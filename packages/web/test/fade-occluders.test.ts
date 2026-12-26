@@ -6,6 +6,7 @@ import { FadeOccluders, SPOT_ORDER } from '@/scene/fadeOccluders';
 import type { KeptBody } from '@/scene/fadeOccluders';
 import { LOOT_BEAM_NAME, LOOT_LABEL_ORDER } from '@/scene/lootMarkers';
 import type { ModelAssets } from '@/scene/modelAssets';
+import { joinParts } from '@/scene/movements';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { QUEST_MARKER_NAME } from '@/scene/questMarkers';
 import { groundDepthMesh, turfMaterial, GROUND_DRAW_ORDER } from '@/scene/turf';
@@ -31,6 +32,7 @@ const FACING_CAMERA = THREE.MathUtils.radToDeg(BEARING);
 const BODY_METERS = 0.8;
 
 const BARK = new THREE.MeshStandardMaterial();
+const MOSS = new THREE.MeshStandardMaterial();
 /** A column 0.6 m across and 4 m tall, and a slab 0.2 m thick that hangs 3.38 to 3.58 m up. */
 const COLUMN = new THREE.BoxGeometry(0.6, 4, 0.6).translate(0, 2, 0);
 const SLAB = new THREE.BoxGeometry(0.4, 0.2, 0.4).translate(0, 3.48, 0);
@@ -288,6 +290,28 @@ describe('a placement that hides the player from the camera', () => {
   });
 
   /** Its placeholder stands 0.64 m tall, under the line to the player 1.5 m off. */
+  it('goes on in what moves in its stead, drawn by the same bones, until its own model shows again', () => {
+    const scene = sceneAmong(placement('column', 'column', toward(PLAYER_AT, 1.2)));
+    run(scene, 1);
+    expect(isOpened(scene, 'column')).toBe(true);
+    const { occluders } = scene as unknown as { occluders: FadeOccluders };
+    const moving = joinParts(new THREE.Object3D().add(new THREE.Mesh(COLUMN, MOSS)));
+    const mesh = moving.children.find((child) => (child as THREE.Mesh).isMesh) as THREE.SkinnedMesh;
+    const { material } = mesh;
+    const stood = scene.placementNode('Land', 'column')!;
+    occluders.carry(stood, moving);
+    run(scene, FRAME);
+    expect([isOpened(scene, 'column'), mesh.material === material]).toEqual([false, false]);
+    // The spot draws it shaded as it is without one.
+    const { vertexShader } = patchedShader(mesh.material as THREE.Material, THREE.ShaderLib.standard);
+    expect(vertexShader).toBe(patchedShader(material as THREE.Material, THREE.ShaderLib.standard).vertexShader);
+    expect(mesh.children.filter((part) => (part as THREE.SkinnedMesh).skeleton === mesh.skeleton)).toHaveLength(3);
+    occluders.forget(stood);
+    expect([mesh.material, mesh.children.filter((part) => (part as THREE.Mesh).isMesh)]).toEqual([material, []]);
+    run(scene, FRAME);
+    expect(isOpened(scene, 'column')).toBe(true);
+  });
+
   it("is found once its model has taken a placeholder's place", async () => {
     const models = assets({ object: () => undefined });
     const scene = makeScene(models);
@@ -618,17 +642,28 @@ describe('what a placement draws with in a spot', () => {
       return fragmentShader.slice(fragmentShader.indexOf('void main()'));
     });
     const leavesOut = ['left < 1.0', 'left == 1.0', 'left == 1.0', 'left == 1.0'];
+    // The two that keep no color end before they are lit, as the light is most of what building a pipeline takes.
+    const ends = ['diffuseColor.a = left;', 'return;', 'return;', 'diffuseColor.a = left;'];
     for (const [index, main] of mains.entries()) {
       const order = [
         'float left = leftBySpots();',
         `if ( ${leavesOut[index]} ) discard;`,
         '#include <alphatest_fragment>',
-        'diffuseColor.a = left;',
+        ends[index]!,
+        '#include <lights_fragment_begin>',
         '#include <opaque_fragment>',
       ].map((text) => main.indexOf(text));
       expect(order[0]).toBeGreaterThan(-1);
       expect(order).toEqual(order.toSorted((a, b) => a - b));
     }
+  });
+
+  it('goes by what the material defines, as what is drawn as ground does', () => {
+    const wet = new THREE.MeshStandardMaterial();
+    wet.defines = { ...wet.defines, LOOK_GROUND: '' };
+    const { around, overTurf, depth, veil } = opened(wet);
+    expect(around.material).not.toBe(wet);
+    for (const { material } of [around, overTurf, depth, veil]) expect((material as THREE.Material).defines).toEqual(wet.defines);
   });
 
   it('draws its nearest face alone in the spots, after what may lie behind it', () => {

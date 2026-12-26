@@ -34,8 +34,8 @@ function placement(id: string, modelId: string, x: number, z: number, yaw = 0, e
   return { id, modelId, x, z, yaw, elevation };
 }
 
-function blocker(id: string, x: number, z: number, width: number, depth: number): Blocker {
-  return { id, x, z, width, depth };
+function blocker(id: string, x: number, z: number, width: number, depth: number, yaw = 0): Blocker {
+  return { id, x, z, width, depth, yaw };
 }
 
 /** One 20 m outdoor sector at the origin holding the given records. */
@@ -64,6 +64,17 @@ describe('clear and blocked points', () => {
     expect(isClear(collision, { x: 10.5, z: 5 }, RADIUS)).toBe(false);
     expect(isClear(collision, { x: 9.71, z: 5 }, RADIUS)).toBe(false);
     expect(isClear(collision, { x: 9.7, z: 5 }, RADIUS)).toBe(true);
+  });
+
+  it('blocks where a turned blocker stands, turned round its center counter-clockwise from above', () => {
+    // 6 m by 1 m about (10, 10), its east end turned north by 30 degrees.
+    const collision = field([], [blocker('wall', 7, 9.5, 6, 1, 30)]);
+    const east = { x: 10 + 2.8 * Math.cos(Math.PI / 6), z: 10 - 2.8 * Math.sin(Math.PI / 6) };
+    expect(isClear(collision, east, RADIUS)).toBe(false);
+    expect(isClear(collision, { x: east.x, z: 20 - east.z }, RADIUS)).toBe(true);
+    const off = (distance: number): Point => ({ x: 10 - Math.sin(Math.PI / 6) * distance, z: 10 - Math.cos(Math.PI / 6) * distance });
+    expect(isClear(collision, off(0.79), RADIUS)).toBe(false);
+    expect(isClear(collision, off(0.8), RADIUS)).toBe(true);
   });
 
   it('blocks on a placed model by its footprint with no blocker record', () => {
@@ -241,6 +252,15 @@ describe('the slide', () => {
     const displacement = { x: moved.x - from.x, z: moved.z - from.z };
     expect(displacement.x * normal.x + displacement.z * normal.z).toBeCloseTo(0, 12);
     expect(displacement.x * tangent.x + displacement.z * tangent.z).toBeCloseTo(into, 12);
+  });
+
+  it('glides along a turned blocker as along a turned model', () => {
+    const wall = field([], [blocker('wall', 5, 9.5, 10, 1, 30)]);
+    const path = walk(wall, { x: 9, z: 12 }, { x: 0, z: -1 }, 120);
+    const [met, end] = [path.findIndex((at, index) => index > 0 && at.x !== path[index - 1]!.x), path.at(-1)!];
+    const along = (Math.atan2(path[met]!.z - end.z, end.x - path[met]!.x) * 180) / Math.PI;
+    expect(along).toBeCloseTo(30, 6);
+    expect(distance(path[met]!, end)).toBeGreaterThan(1.5);
   });
 
   it('glides along a turned face it grazes, though the step pushes into it by less than rounding', () => {

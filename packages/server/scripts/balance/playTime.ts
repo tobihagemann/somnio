@@ -2,6 +2,7 @@ import {
   DAY_END_HOUR,
   DAY_START_HOUR,
   DROP_ODDS,
+  HANDLING,
   LAND_TABLE,
   NO_QUESTS,
   QUEST_GEAR_RARITIES,
@@ -23,6 +24,7 @@ import {
   heldQuest,
   hourOfDay,
   isBossKindId,
+  isBroodKindId,
   isSetTier,
   killExperience,
   landCell,
@@ -38,7 +40,6 @@ import {
   quest,
   questComplete,
   rareChance,
-  reachedAt,
   rectCenter,
   resolveDoor,
   rollDrops,
@@ -69,16 +70,18 @@ import type {
   MonsterSpawn,
   Point,
   QuestId,
+  QuestLog,
   QuestObjective,
   QuestReward,
   Sector,
   Tier,
 } from '@somnio/core';
+import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import { WAKE_SECTOR } from '../../src/sectors/sectorCache.ts';
 
 /**
- * How long a lone dreamer takes through spring: a route over the committed lands and quests, walked
+ * How long a lone dreamer takes through a season: a route over the committed lands and quests, walked
  * event by event against the lands' own spawn timers, with each fight as long as it was measured.
  * It simulates no fight and rolls nothing, so a fight that may be lost, or a nightmare that may be
  * an elite, counts by its chance.
@@ -100,44 +103,77 @@ const ANY_DAY = 0;
 const SALE_SAMPLES = 20_000;
 /** The last quest of each thread of the chain: from the Library to the first land, and from there to spring's Heart. No quest of the second needs one of the first. */
 const CHAIN_ENDS = ['east-of-the-gate', 'soothing-ver'] as const satisfies readonly QuestId[];
+/** The same of summer: from Edaria's south gate to the first land, and from there to summer's Heart. */
+const SUMMER_CHAIN_ENDS = ['south-of-the-gate', 'soothing-aestas'] as const satisfies readonly QuestId[];
+/** Where a dreamer sets out into summer: at Edaria's south gate. */
+const SUMMER_START = 'npc:EdariaSquare/unda';
+/** How long an egg takes to break, a few swings. An estimate, since no fight measures one. */
+const EGG_SECONDS = 5;
 
 const HOURS_PER_DAY = 24;
 /** The real seconds of an hour of the world. */
 const WORLD_HOUR_SECONDS = 3600 / WORLD_TIME_RATE;
 const WORLD_DAY_SECONDS = HOURS_PER_DAY * WORLD_HOUR_SECONDS;
 
-const LANDS: Readonly<Record<string, Land>> = LAND_TABLE;
-
-/** The land of spring a sector counts with: the sector its keeper stands in, so a lair's rooms count with the outdoor land they open from. None for any other sector. */
-function landOf(sector: string): string | undefined {
-  const land = LANDS[sector];
-  return land?.season === 'spring' ? sectorOfNPC(land.keeper) : undefined;
-}
-
-/** The land of spring an NPC stands in, by its carrier id. None for any other carrier. */
-function landOfCarrier(carrier: string): string | undefined {
-  const sector = sectorOfNPC(carrier);
-  return sector === undefined ? undefined : landOf(sector);
-}
-
-function sectorOfNPC(carrier: string): string | undefined {
-  return Object.keys(LANDS).find((sector) => carrier.startsWith(npcEntityId(sector, '')));
-}
-
-/** Spring's lands, in the order a dreamer comes to them. */
-const SPRING_LANDS: readonly string[] = [...new Set(Object.keys(LANDS).flatMap((sector) => landOf(sector) ?? []))];
-
-/** The quests that lead from the Library to spring's Heart, in order. */
-const SPRING_CHAIN: readonly QuestId[] = CHAIN_ENDS.flatMap(questsThrough);
-
 function questsThrough(last: QuestId): QuestId[] {
   return [...neededQuests(quest(last).needs ?? {}).flatMap(questsThrough), last];
 }
 
-/** Every quest of the route: the chain, and those each land gives to anyone. */
-const ROUTE_QUESTS: readonly QuestId[] = QUEST_IDS.filter((questId) => {
-  const { giver, needs } = quest(questId);
-  return SPRING_CHAIN.includes(questId) || (landOfCarrier(giver) !== undefined && needs?.people === undefined && needs?.role === undefined);
+/** What a season asks of a dreamer who plays it through alone: its lands in the order they come to them, its chain, and every quest given there. */
+class SeasonRoute {
+  /** The quests that lead through the season, in order. */
+  readonly chain: readonly QuestId[];
+  /** Every quest of the route: the chain, and those each land gives to anyone. */
+  readonly quests: readonly QuestId[];
+  /** The season's lands, each the sector its keeper stands in. */
+  readonly landNames: readonly string[];
+  /** The carrier the dreamer sets out from, what they turned in before, and the level they set out at. */
+  readonly start: string;
+  readonly before: readonly QuestId[];
+  readonly level: number;
+  private readonly lands: Readonly<Record<string, Land>>;
+
+  constructor(lands: Readonly<Record<string, Land>>, chainEnds: readonly QuestId[], from: { start?: string; before: readonly QuestId[]; level: number }) {
+    this.lands = lands;
+    this.chain = chainEnds.flatMap(questsThrough).filter((questId) => !from.before.includes(questId));
+    this.landNames = [...new Set(Object.keys(lands).flatMap((sector) => this.landOf(sector) ?? []))];
+    this.quests = QUEST_IDS.filter((questId) => {
+      const { giver, needs } = quest(questId);
+      return this.chain.includes(questId) || (this.landOfCarrier(giver) !== undefined && needs?.people === undefined && needs?.role === undefined);
+    });
+    this.start = from.start ?? quest(this.chain[0]!).giver;
+    this.before = from.before;
+    this.level = from.level;
+  }
+
+  /** The land a sector counts with: the sector its keeper stands in, so a lair's rooms count with the outdoor land they open from. None for any other sector. */
+  landOf(sector: string): string | undefined {
+    const land = this.lands[sector];
+    return land === undefined ? undefined : this.sectorOfNPC(land.keeper);
+  }
+
+  /** The land an NPC stands in, by its carrier id. None for any other carrier. */
+  landOfCarrier(carrier: string): string | undefined {
+    const sector = this.sectorOfNPC(carrier);
+    return sector === undefined ? undefined : this.landOf(sector);
+  }
+
+  private sectorOfNPC(carrier: string): string | undefined {
+    return Object.keys(this.lands).find((sector) => carrier.startsWith(npcEntityId(sector, '')));
+  }
+}
+
+const isSpring = ([, { season }]: [string, Land]): boolean => season === 'spring';
+
+const SPRING_ROUTE = new SeasonRoute(Object.fromEntries(Object.entries<Land>(LAND_TABLE).filter(isSpring)), CHAIN_ENDS, {
+  before: [],
+  level: 1,
+});
+
+const SUMMER_ROUTE = new SeasonRoute(Object.fromEntries(Object.entries<Land>(LAND_TABLE).filter((entry) => !isSpring(entry))), SUMMER_CHAIN_ENDS, {
+  start: SUMMER_START,
+  before: SPRING_ROUTE.quests,
+  level: SEASON_LEVELS.summer.first,
 });
 
 /** How a dreamer fares against a nightmare over a chain of fights, lost ones included. */
@@ -164,8 +200,8 @@ export function fightMeasure(
   };
 }
 
-/** The measure against a nightmare of a kind and rank, with the build a dreamer brings to the land, an elite's over every trait. */
-export type FightLookup = (land: string, kindId: MonsterKindId, rank: DropRank) => FightMeasure | undefined;
+/** The measure against a nightmare of a kind and rank, with the build a dreamer brings to its land, an elite's over every trait. */
+export type FightLookup = (kindId: MonsterKindId, rank: DropRank) => FightMeasure | undefined;
 
 export interface PlayTimeInput {
   sectors: ReadonlyMap<string, Sector>;
@@ -432,8 +468,9 @@ interface RouteLand {
 }
 
 /** The ranks a spawn's nightmares come as. */
-function ranksOf({ kind, eliteChance }: MonsterSpawn): FoeRank[] {
+function ranksOf({ kind, eliteChance, named }: MonsterSpawn): FoeRank[] {
   if (isBossKindId(kind)) return [{ rank: 'boss', share: 1 }];
+  if (named !== undefined) return [{ rank: 'elite', share: 1 }];
   const ranks: FoeRank[] = [
     { rank: 'nightmare', share: 1 - eliteChance },
     { rank: 'elite', share: eliteChance },
@@ -445,9 +482,10 @@ function ranksOf({ kind, eliteChance }: MonsterSpawn): FoeRank[] {
  * What a spawn's nightmare costs. A dreamer who cannot drive off its elites leaves them be and
  * fights the rest, and one who cannot drive off its ordinary nightmares leaves the spawn alone.
  */
-function fightCost(land: string, spawn: MonsterSpawn, fights: FightLookup): FightCost | undefined {
+function fightCost(spawn: MonsterSpawn, fights: FightLookup): FightCost | undefined {
   const ranks = ranksOf(spawn);
-  const winnable = ranks.filter(({ rank }) => measured(fights, land, spawn.kind, rank).wonShare >= WINNABLE_SHARE);
+  if (spawn.hatches !== undefined) return { ranks, fightSeconds: EGG_SECONDS, restSeconds: 0, losses: 0, lostRestSeconds: 0, experience: 0 };
+  const winnable = ranks.filter(({ rank }) => measured(fights, spawn.kind, rank).wonShare >= WINNABLE_SHARE);
   if (winnable[0]?.rank !== ranks[0]!.rank) return undefined;
   const whole = winnable.reduce((sum, { share }) => sum + share, 0);
   const cost = {
@@ -459,7 +497,7 @@ function fightCost(land: string, spawn: MonsterSpawn, fights: FightLookup): Figh
     experience: 0,
   };
   for (const { rank, share } of cost.ranks) {
-    const { seconds, restSeconds, wonShare, experience } = measured(fights, land, spawn.kind, rank);
+    const { seconds, restSeconds, wonShare, experience } = measured(fights, spawn.kind, rank);
     const losses = 1 / wonShare - 1;
     cost.fightSeconds += share * seconds * (1 + losses);
     cost.restSeconds += share * restSeconds;
@@ -470,9 +508,9 @@ function fightCost(land: string, spawn: MonsterSpawn, fights: FightLookup): Figh
   return cost;
 }
 
-function measured(fights: FightLookup, land: string, kindId: MonsterKindId, rank: DropRank): FightMeasure {
-  const measure = fights(land, kindId, rank);
-  if (measure === undefined) throw new Error(`no fight was measured in ${land} against a ${kindId} of rank ${rank}`);
+function measured(fights: FightLookup, kindId: MonsterKindId, rank: DropRank): FightMeasure {
+  const measure = fights(kindId, rank);
+  if (measure === undefined) throw new Error(`no fight was measured against a ${kindId} of rank ${rank}`);
   return measure;
 }
 
@@ -480,106 +518,126 @@ function routeLand(name: string, atlas: Atlas, sectors: readonly Sector[], fight
   const spawns = sectors.flatMap((sector) =>
     sector.monsterSpawns.map((spawn): LandSpawn => {
       const center = { sector: sector.name, point: rectCenter(spawnArea(atlas.sector(sector.name), spawn)) };
-      return { spawn, kindId: spawn.kind, center, cost: fightCost(name, spawn, fights) };
+      return { spawn, kindId: spawn.kind, center, cost: fightCost(spawn, fights) };
     }),
   );
   const kinds = bountyLands(sectors).flatMap((land) => land.kinds.filter(({ rare }) => rare === undefined).map((kept) => ({ sector: land.name, kept })));
   const commonest = least(kinds, ({ kept }) => -kept.alive);
   if (commonest === undefined) throw new Error(`${name} keeps no nightmare at every hour`);
-  const [bounty] = dayBounties(ANY_DAY, [{ name: commonest.sector, kinds: [commonest.kept] }]);
+  const [bounty] = dayBounties(ANY_DAY, [{ name: commonest.sector, kinds: [commonest.kept], wayLevel: 0 }]);
   return { name, spawns, commonest: commonest.kept.kind, bounty: bounty! };
 }
 
-/** Spring as a dreamer with these fights finds it. */
-interface Spring {
+/** A season as a dreamer with these fights finds it. */
+interface SeasonWalk {
+  route: SeasonRoute;
   atlas: Atlas;
   lands: readonly RouteLand[];
 }
 
-function springOf({ sectors, fights }: PlayTimeInput): Spring {
+function walkOf(route: SeasonRoute, { sectors, fights }: PlayTimeInput): SeasonWalk {
   const atlas = new Atlas(sectors);
   return {
+    route,
     atlas,
-    lands: SPRING_LANDS.map((name) =>
+    lands: route.landNames.map((name) =>
       routeLand(
         name,
         atlas,
-        [...sectors.values()].filter((sector) => landOf(sector.name) === name),
+        [...sectors.values()].filter((sector) => route.landOf(sector.name) === name),
         fights,
       ),
     ),
   };
 }
 
-/** Whether driving off a nightmare of the kind in the sector counts toward the objective. A trophy is found wherever its kind is driven off. */
-function countsToward(objective: QuestObjective, kindId: MonsterKindId, sector: string): boolean {
-  return drivesOff(objective, kindId, sector) || (objective.kind === 'collect' && objective.monsterKind === kindId);
+/** Whether driving off a nightmare of the spawn counts toward the objective. A trophy is found wherever its kind is driven off. */
+function countsToward(objective: QuestObjective, { spawn, kindId, center }: LandSpawn): boolean {
+  return drivesOff(objective, kindId, center.sector, spawn.named) || (objective.kind === 'collect' && objective.monsterKind === kindId);
 }
 
 /** One event of a run, in order: what the dreamer spent it on, how long it took, and in which land, none for Edaria. */
 type RouteEvent = { land: string | undefined; seconds: number } & (
   | { kind: 'rest' | 'wake' | 'walk' | 'wait' }
+  /** A thing handled, a place held, or a nightmare led somewhere. */
+  | { kind: 'deed' }
   /** One nightmare driven off, with the fights lost to it before, and the experience they give a dreamer of its level. */
-  | { kind: 'fight'; monsterKind: MonsterKindId; ranks: readonly FoeRank[]; experience: number }
+  | { kind: 'fight'; monsterKind: MonsterKindId; ranks: readonly FoeRank[]; losses: number; experience: number }
   /** A stop at a carrier, with what was turned in and taken there. */
   | { kind: 'carrier'; carrier: string; turnedIn: readonly ActiveQuest[]; taken: readonly ActiveQuest['questId'][] }
 );
 
+/** Something to do at a spot that is no fight, and how long it takes there. */
+interface Deed {
+  objective: QuestObjective;
+  spot: Spot;
+  seconds: number;
+}
+
 /** The dreamer as the quest rules read them, of no people whose own quest they would be given. */
 const ANYONE = { people: undefined };
 
-/** A dreamer on the route, from the Library at `startHour` until the chain is done. */
+/** A dreamer on the route, from where it starts at `startHour` until its chain is done and every land of it played. The route's first lands suit the level it is set out at, so their bounties stand for the day's three. */
 class Journey {
   readonly events: RouteEvent[] = [];
-  private readonly spring: Spring;
+  private readonly walk: SeasonWalk;
+  private readonly route: SeasonRoute;
+  private readonly startHour: number;
   private readonly supplies: ReadonlyMap<LandSpawn, SpawnSupply>;
   private readonly visited = new Set<string>();
   private spot: Spot;
   private seconds = 0;
-  private log = NO_QUESTS;
+  private log: QuestLog;
   /** The nightmares met on the way and not fought yet. */
   private met = 0;
 
-  constructor(spring: Spring, startHour: number) {
-    this.spring = spring;
-    this.supplies = new Map(spring.lands.flatMap(({ spawns }) => spawns.map((each) => [each, new SpawnSupply(each.spawn, startHour)])));
-    this.spot = spring.atlas.carrier(quest(SPRING_CHAIN[0]!).giver);
+  constructor(walk: SeasonWalk, startHour: number) {
+    this.walk = walk;
+    this.route = walk.route;
+    this.startHour = startHour;
+    this.log = { ...NO_QUESTS, done: [...walk.route.before], bounties: walk.lands.slice(0, SOMNIO_PROTOCOL_CONSTANTS.maxBounties).map(({ bounty }) => bounty) };
+    this.supplies = new Map(walk.lands.flatMap(({ spawns }) => spawns.map((each) => [each, new SpawnSupply(each.spawn, startHour)])));
+    this.spot = walk.atlas.carrier(walk.route.start);
   }
 
-  /** Plays the chain through. A land the chain passes over is played before the first one beyond it. */
+  /** Plays the chain through, and then every land it never led to. A land the chain passes over is played before the first one beyond it. */
   play(): RouteEvent[] {
     for (let next = this.nextQuest(); next !== undefined; next = this.nextQuest()) {
       const before = this.log;
       const land = this.landAskedFor(next);
-      const passed = land === undefined ? [] : SPRING_LANDS.slice(0, SPRING_LANDS.indexOf(land));
+      const passed = land === undefined ? [] : this.route.landNames.slice(0, this.route.landNames.indexOf(land));
       for (const other of passed) if (!this.visited.has(other)) this.playLand(other);
       this.playLand(land);
       if (this.log === before) throw new Error(`the route gets no further with ${next}`);
     }
+    for (const land of this.route.landNames) if (!this.visited.has(land)) this.playLand(land);
     return this.events;
   }
 
   private nextQuest(): QuestId | undefined {
-    return SPRING_CHAIN.find((questId) => !this.log.done.includes(questId));
+    return this.route.chain.find((questId) => !this.log.done.includes(questId));
   }
 
   /** The land the quest sends the dreamer to now, none for Edaria: its giver's, then its objectives' in order, then its turn-in's. */
   private landAskedFor(questId: QuestId): string | undefined {
     const { giver, turnIn } = quest(questId);
-    if (!this.log.active.some((held) => held.questId === questId)) return landOfCarrier(giver);
+    if (!this.log.active.some((held) => held.questId === questId)) return this.route.landOfCarrier(giver);
     const objective = this.unmet().find((each) => each.held.questId === questId)?.objective;
-    return objective === undefined ? landOfCarrier(turnIn) : this.landOfObjective(objective);
+    return objective === undefined ? this.route.landOfCarrier(turnIn) : this.landOfObjective(objective);
   }
 
   private landOfObjective(objective: QuestObjective): string | undefined {
     switch (objective.kind) {
       case 'visit':
-        return landOfCarrier(objective.carrier);
+        return this.route.landOfCarrier(objective.carrier);
       case 'reach':
-        return landOf(objective.sector);
+      case 'handle':
+      case 'stay':
+      case 'lead':
+        return this.route.landOf(objective.sector);
       case 'driveOff':
       case 'collect':
-        return this.spring.lands.find(({ spawns }) => spawns.some(({ kindId, center }) => countsToward(objective, kindId, center.sector)))?.name;
+        return this.walk.lands.find(({ spawns }) => spawns.some((each) => countsToward(objective, each)))?.name;
       case 'mend':
         return undefined;
     }
@@ -594,19 +652,22 @@ class Journey {
   /** Everything to do in the land, or in Edaria: takes its quests, does what any quest held asks there, then turns in what is done, until nothing is left. */
   private playLand(name: string | undefined): void {
     if (name !== undefined) this.visited.add(name);
-    const land = this.spring.lands.find((candidate) => candidate.name === name);
-    const carriers = [...new Set(ROUTE_QUESTS.flatMap(carriersOf))].filter((carrier) => landOfCarrier(carrier) === name);
+    const land = this.walk.lands.find((candidate) => candidate.name === name);
+    const carriers = [...new Set(this.route.quests.flatMap(carriersOf))].filter((carrier) => this.route.landOfCarrier(carrier) === name);
     const nearest = (asked: (carrier: string) => boolean): string | undefined =>
-      least(carriers.filter(asked), (carrier) => this.walkSeconds(this.spring.atlas.carrier(carrier)));
+      least(carriers.filter(asked), (carrier) => this.walkSeconds(this.walk.atlas.carrier(carrier)));
     for (;;) {
       const asked = nearest(
         (carrier) => this.offers(carrier) || this.unmet().some(({ objective }) => objective.kind === 'visit' && objective.carrier === carrier),
       );
-      const place = asked === undefined ? this.placeToReach(name) : undefined;
-      const fight = asked === undefined && place === undefined && land !== undefined ? this.nextFight(land) : undefined;
+      const deed = asked === undefined ? this.nextDeed(name) : undefined;
+      // One that has to wait for its hour comes last, once nothing else is left to do meanwhile.
+      const now = deed !== undefined && this.secondsToHour(deed.objective) === 0 ? deed : undefined;
+      const fight = asked === undefined && now === undefined && land !== undefined ? this.nextFight(land) : undefined;
       if (asked !== undefined) this.stopAt(asked);
-      else if (place !== undefined) this.reach(place);
+      else if (now !== undefined) this.doDeed(now);
       else if (fight !== undefined) this.fight(land!, fight);
+      else if (deed !== undefined) this.doDeed(deed);
       else {
         const turnIn = nearest((carrier) => this.log.active.some((held) => questComplete(held) && turnedInAt(held, { id: carrier })));
         if (turnIn === undefined) return;
@@ -620,15 +681,15 @@ class Journey {
   }
 
   private questsOffered(carrier: string): QuestId[] {
-    return ROUTE_QUESTS.filter((questId) => quest(questId).giver === carrier && mayAccept(questId, this.log, ANYONE));
+    return this.route.quests.filter((questId) => quest(questId).giver === carrier && mayAccept(questId, this.log, ANYONE));
   }
 
   private bountiesOffered(carrier: string): Bounty[] {
-    return this.spring.lands.flatMap(({ bounty }) => (bountyTurnedInAt(bounty, { id: carrier }) && mayTakeBounty(bounty, this.log) ? [bounty] : []));
+    return this.log.bounties.filter((bounty) => bountyTurnedInAt(bounty, { id: carrier }) && mayTakeBounty(bounty, this.log));
   }
 
   private stopAt(carrier: string): void {
-    this.walkTo(this.spring.atlas.carrier(carrier));
+    this.walkTo(this.walk.atlas.carrier(carrier));
     this.log = advancedQuests(this.log, visiting(carrier));
     const turnedIn = this.log.active.filter((held) => questComplete(held) && turnedInAt(held, { id: carrier }));
     for (const { questId } of turnedIn) this.log = withTurnedIn(this.log, questId);
@@ -637,28 +698,69 @@ class Journey {
     for (const bounty of this.bountiesOffered(carrier)) this.log = withAcceptedBounty(this.log, bounty);
     const taken = this.log.active.slice(before.length).map(({ questId }) => questId);
     this.log = advancedQuests(this.log, (objective, progress) => (this.hopeless(objective) ? objectiveGoal(objective) : progress));
-    this.spend({ kind: 'carrier', land: landOf(this.spot.sector), seconds: CARRIER_SECONDS, carrier, turnedIn, taken });
+    this.spend({ kind: 'carrier', land: this.route.landOf(this.spot.sector), seconds: CARRIER_SECONDS, carrier, turnedIn, taken });
   }
 
   /** Whether the dreamer can drive off none of the nightmares the objective asks for. The route goes on as if it were met, so that the lands after it are measured too. */
   private hopeless(objective: QuestObjective): boolean {
-    const asked = this.spring.lands.flatMap(({ spawns }) => spawns.filter(({ kindId, center }) => countsToward(objective, kindId, center.sector)));
+    const asked = this.walk.lands.flatMap(({ spawns }) => spawns.filter((each) => countsToward(objective, each)));
     return asked.length > 0 && asked.every(({ cost }) => cost === undefined);
   }
 
-  private placeToReach(land: string | undefined): Spot | undefined {
-    for (const { objective } of this.unmet()) {
-      if (objective.kind !== 'reach' || landOf(objective.sector) !== land) continue;
-      const sector = this.spring.atlas.sector(objective.sector);
-      return { sector: sector.name, point: objective.place === undefined ? rectCenter(sectorRect(sector)) : sectorPointInSpace(sector, objective.place) };
-    }
-    return undefined;
+  /** The next thing to do in the land that is no fight, the one with the shortest walk and wait: a place to reach or to hold, a thing to handle, or a nightmare to lead. */
+  private nextDeed(land: string | undefined): Deed | undefined {
+    const deeds = this.unmet().flatMap(({ held, objective }) => {
+      if (!('sector' in objective) || objective.sector === undefined || this.route.landOf(objective.sector) !== land) return [];
+      return this.deedOf(objective, held) ?? [];
+    });
+    return least(deeds, ({ objective, spot }) => this.secondsToHour(objective) + this.walkSeconds(spot));
   }
 
-  private reach(place: Spot): void {
-    this.walkTo(place);
-    const sector = this.spring.atlas.sector(place.sector);
-    this.log = advancedQuests(this.log, (objective, progress) => (reachedAt(objective, sector, place.point) ? 1 : progress));
+  private deedOf(objective: QuestObjective, held: ActiveQuest): Deed | undefined {
+    if (objective.kind !== 'reach' && objective.kind !== 'handle' && objective.kind !== 'stay' && objective.kind !== 'lead') return undefined;
+    const sector = this.walk.atlas.sector(objective.sector);
+    const at = (point: Point): Spot => ({ sector: sector.name, point: sectorPointInSpace(sector, point) });
+    switch (objective.kind) {
+      case 'reach':
+        return {
+          objective,
+          spot: objective.place === undefined ? { sector: sector.name, point: rectCenter(sectorRect(sector)) } : at(objective.place),
+          seconds: 0,
+        };
+      case 'handle': {
+        const done = held.progress[heldQuest(held).objectives.indexOf(objective)] ?? 0;
+        const thing = sector.things.filter(({ group }) => group === objective.things)[done]!;
+        return { objective, spot: at(sector.placements.find(({ id }) => id === thing.placement)!), seconds: HANDLING[thing.verb!].seconds };
+      }
+      case 'stay':
+        return { objective, spot: at(objective.place), seconds: objective.seconds };
+      case 'lead': {
+        const herd = this.walk.lands.flatMap(({ spawns }) => spawns.filter(({ kindId }) => kindId === objective.monsterKind));
+        const spot = at(objective.place);
+        const from = least(herd, ({ center }) => distance(center.point, spot.point))!.center;
+        return { objective, spot: from, seconds: distance(from.point, spot.point) / monsterKind(objective.monsterKind).chaseMetersPerSecond };
+      }
+    }
+  }
+
+  /** The seconds until the hours an objective keeps to begin: none while they last, and for one that keeps to no hours. */
+  private secondsToHour(objective: QuestObjective): number {
+    if (objective.kind !== 'stay' || objective.hours === undefined) return 0;
+    const { from, to } = objective.hours;
+    const hour = hourOfDay(this.startHour * 3600 + this.seconds * WORLD_TIME_RATE);
+    return hour >= from && hour < to ? 0 : nextHour(from, this.startHour, this.seconds) - this.seconds;
+  }
+
+  /** Walks to a deed, waits for its hour where it has one, and does it. */
+  private doDeed({ objective, spot, seconds }: Deed): void {
+    this.walkTo(spot);
+    const land = this.route.landOf(spot.sector);
+    const wait = this.secondsToHour(objective);
+    if (wait > 0) this.spend({ kind: 'wait', land, seconds: wait });
+    if (seconds > 0) this.spend({ kind: 'deed', land, seconds });
+    this.log = advancedQuests(this.log, (each, progress) =>
+      each !== objective ? progress : objective.kind === 'handle' ? progress + 1 : objectiveGoal(objective),
+    );
   }
 
   /**
@@ -669,10 +771,10 @@ class Journey {
     const unmet = this.unmet();
     const wanted = land.spawns.flatMap((each) => {
       const { cost, kindId, center } = each;
-      const asked = unmet.some(({ objective }) => countsToward(objective, kindId, center.sector)) || (this.met >= 1 && kindId === land.commonest);
+      const asked = unmet.some(({ objective }) => countsToward(objective, each)) || (this.met >= 1 && kindId === land.commonest);
       if (cost === undefined || !asked) return [];
       const begins = this.supplies.get(each)!.standsAt(this.seconds + this.walkSeconds(center));
-      return [{ each, begins, ends: begins + untilDrivenOff(this.spring.atlas, center, cost) }];
+      return [{ each, begins, ends: begins + untilDrivenOff(this.walk.atlas, center, cost) }];
     });
     const soonest = [...new Set(wanted.map(({ each }) => each.kindId))].map((kindId) =>
       least(
@@ -694,27 +796,36 @@ class Journey {
     this.seconds = begunAt;
     if (cost.losses > 0) {
       this.spend({ kind: 'wake', land: land.name, seconds: cost.losses * WAKE_SECONDS });
-      for (const { sector, seconds } of this.spring.atlas.walkBack(center)) {
-        this.spend({ kind: 'walk', land: landOf(sector), seconds: cost.losses * seconds });
+      for (const { sector, seconds } of this.walk.atlas.walkBack(center)) {
+        this.spend({ kind: 'walk', land: this.route.landOf(sector), seconds: cost.losses * seconds });
       }
       this.spend({ kind: 'rest', land: land.name, seconds: cost.lostRestSeconds });
     }
-    this.spend({ kind: 'fight', land: land.name, seconds: cost.fightSeconds, monsterKind: kindId, ranks: cost.ranks, experience: cost.experience });
+    this.spend({
+      kind: 'fight',
+      land: land.name,
+      seconds: cost.fightSeconds,
+      monsterKind: kindId,
+      ranks: cost.ranks,
+      losses: cost.losses,
+      experience: cost.experience,
+    });
     supply.driveOff(begunAt, this.seconds);
     this.spend({ kind: 'rest', land: land.name, seconds: cost.restSeconds });
     const before = this.log;
-    this.log = advancedQuests(this.log, (objective, progress) => (countsToward(objective, kindId, center.sector) ? progress + 1 : progress));
+    this.log = advancedQuests(this.log, (objective, progress) => (countsToward(objective, each) ? progress + 1 : progress));
     const askedByQuest = this.log.active.some((held, index) => held.definition === undefined && held !== before.active[index]);
     if (askedByQuest) this.met += MET_PER_ASKED;
     else if (this.met >= 1 && kindId === land.commonest) this.met -= 1;
   }
 
   private walkSeconds(to: Spot): number {
-    return this.spring.atlas.walkSeconds(this.spot, to);
+    return this.walk.atlas.walkSeconds(this.spot, to);
   }
 
   private walkTo(to: Spot): void {
-    for (const { sector, seconds } of this.spring.atlas.walk(this.spot, to)) if (seconds > 0) this.spend({ kind: 'walk', land: landOf(sector), seconds });
+    for (const { sector, seconds } of this.walk.atlas.walk(this.spot, to))
+      if (seconds > 0) this.spend({ kind: 'walk', land: this.route.landOf(sector), seconds });
     this.spot = to;
   }
 
@@ -791,6 +902,7 @@ function payOf(events: readonly RouteEvent[], role: Role): Pay {
   const pay: Pay = { coins: { nightmares: 0, sales: 0, quests: 0, bounties: 0 }, rares: 0, setPieces: 0 };
   for (const event of events) {
     if (event.kind === 'fight') {
+      if (isBroodKindId(event.monsterKind)) continue;
       const { tier, bounty } = monsterKind(event.monsterKind);
       pay.coins.nightmares += bounty;
       for (const { rank, share } of event.ranks) {
@@ -816,21 +928,23 @@ function payOf(events: readonly RouteEvent[], role: Role): Pay {
 export const EXPERIENCE_SOURCES = ['nightmares', 'quests', 'bounties'] as const;
 export type ExperienceSource = (typeof EXPERIENCE_SOURCES)[number];
 
-/** How a dreamer grows over a run: their level on first reaching each land and at the end, and the experience from each source. */
+/** How a dreamer grows over a run: their level on first reaching each land, once they have done the last thing there, and at the end, and the experience from each source. */
 interface Growth {
   arrivals: ReadonlyMap<string, number>;
+  leavings: ReadonlyMap<string, number>;
   level: number;
   experience: Record<ExperienceSource, number>;
 }
 
 /**
- * A run's events taken in order by a dreamer setting out at level 1, each paying as the rules pay a
+ * A run's events taken in order by a dreamer setting out at a level, each paying as the rules pay a
  * dreamer of the level they stand at then. A fight's experience was measured at its nightmare's
  * level, so it is scaled as `nightmareExperience` reads that level against theirs, mending's alike.
  */
-function growthOf(events: readonly RouteEvent[]): Growth {
-  let progress: LevelProgress = { level: 1, experience: 0 };
+function growthOf(events: readonly RouteEvent[], from: number): Growth {
+  let progress: LevelProgress = { level: from, experience: 0 };
   const arrivals = new Map<string, number>();
+  const leavings = new Map<string, number>();
   const experience: Record<ExperienceSource, number> = { nightmares: 0, quests: 0, bounties: 0 };
   const gain = (source: ExperienceSource, amount: number): void => {
     experience[source] += amount;
@@ -846,8 +960,9 @@ function growthOf(events: readonly RouteEvent[]): Growth {
         gain(definition === undefined ? 'quests' : 'bounties', turnInExperience(definition === undefined ? questId : definition, progress.level));
       }
     }
+    if (event.land !== undefined && event.kind !== 'walk') leavings.set(event.land, levelOf(progress));
   }
-  return { arrivals, level: levelOf(progress), experience };
+  return { arrivals, leavings, level: levelOf(progress), experience };
 }
 
 /** The level, and the share of the way to the next gathered. */
@@ -875,8 +990,9 @@ export interface LandTime {
    */
   worst: LandFoe;
   finishedAlone: boolean;
-  /** The level the dreamer reaches the land at, a fraction for the way to the next. */
+  /** The level the dreamer reaches the land at, and the one they stand at once they have done the last thing there, each a fraction for the way to the next. */
   arrivalLevel: number;
+  leavingLevel: number;
 }
 
 /** A boss fought again each time it comes back. */
@@ -902,25 +1018,21 @@ export interface SpringTime {
   secondsPerKill: number;
 }
 
-/** The seasons after spring up to winter's Heart, each projected by `climbHours`. */
-export const CLIMB_SEASONS = ['summer', 'autumn', 'winter'] as const;
+/** The seasons after summer up to winter's Heart, each projected by `climbHours`. */
+export const CLIMB_SEASONS = ['autumn', 'winter'] as const;
 
 /**
- * The hours a dreamer who ends spring as the route does takes through the season, or with
- * `fromSpring` from spring's end up to the season's end. Each level asks the kills of their own
- * level its experience comes to (`experienceToNext` over `killExperience`), of which kills earn the
- * share of spring's experience they earned there. Each kill takes spring's seconds a kill, which
- * already holds the rest of the route's time. Levels spring's end already passed count for nothing,
- * and the level it ends part-way through, spring's own last one included, counts for what is left of it.
+ * The hours a dreamer who goes on as they went through spring takes through the season's levels.
+ * Each level asks the kills of their own level its experience comes to (`experienceToNext` over
+ * `killExperience`), of which kills earn the share of spring's experience they earned there. Each
+ * kill takes spring's seconds a kill, which already holds the rest of the route's time.
  */
-export function climbHours(spring: SpringTime, season: (typeof CLIMB_SEASONS)[number], fromSpring = false): number {
+export function climbHours(spring: SpringTime, season: (typeof CLIMB_SEASONS)[number]): number {
   const experience = Object.values(spring.experiencePerHour).reduce((total, perHour) => total + perHour, 0);
   const killShare = spring.experiencePerHour.nightmares / experience;
-  const first = fromSpring ? Math.min(SEASON_LEVELS.summer.first, Math.floor(spring.level)) : SEASON_LEVELS[season].first;
   let seconds = 0;
-  for (let level = first; level <= SEASON_LEVELS[season].last; level += 1) {
-    const left = Math.min(1, Math.max(0, level + 1 - spring.level));
-    seconds += left * (experienceToNext(level)! / killExperience(level)) * killShare * spring.secondsPerKill;
+  for (let level = SEASON_LEVELS[season].first; level <= SEASON_LEVELS[season].last; level += 1) {
+    seconds += (experienceToNext(level)! / killExperience(level)) * killShare * spring.secondsPerKill;
   }
   return seconds / 3600;
 }
@@ -936,39 +1048,116 @@ export interface PlayTime {
   bosses: readonly BossWait[];
 }
 
+/** A season played through from each hour of the world's day, and what is read off every run. */
+class SeasonRuns {
+  readonly walk: SeasonWalk;
+  readonly events: readonly RouteEvent[];
+  /** Every run's events until the dreamer first reaches the season's last land, its Heart. */
+  readonly toTheHeart: readonly RouteEvent[];
+  readonly growths: readonly Growth[];
+  readonly lands: readonly LandTime[];
+
+  constructor(route: SeasonRoute, input: PlayTimeInput) {
+    this.walk = walkOf(route, input);
+    const runs = Array.from({ length: HOURS_PER_DAY }, (_, startHour) => new Journey(this.walk, startHour).play());
+    this.events = runs.flat();
+    const heart = route.landNames.at(-1);
+    this.toTheHeart = runs.flatMap((events) =>
+      events.slice(
+        0,
+        events.findIndex(({ land }) => land === heart),
+      ),
+    );
+    this.growths = runs.map((events) => growthOf(events, route.level));
+    this.lands = this.walk.lands.map((land): LandTime => {
+      const { name } = land;
+      const { route: met, every } = foesOf(route, land, input.fights);
+      const beyond = met.filter(({ wonShare }) => wonShare < WINNABLE_SHARE);
+      const worst = least(every, ({ wonShare }) => wonShare)!;
+      return {
+        land: name,
+        minutes: beyond.length > 0 ? undefined : this.minutesOf((event) => event.land === name),
+        beyond,
+        worst,
+        finishedAlone: worst.wonShare >= ALONE_SHARE,
+        arrivalLevel: this.meanGrowth(({ arrivals }) => arrivals.get(name)!),
+        leavingLevel: this.meanGrowth(({ leavings }) => leavings.get(name)!),
+      };
+    });
+  }
+
+  get hours(): number {
+    return this.minutesOf(() => true) / 60;
+  }
+
+  get level(): number {
+    return this.meanGrowth((growth) => growth.level);
+  }
+
+  perRun(total: number): number {
+    return total / this.growths.length;
+  }
+
+  minutesOf(counts: (event: RouteEvent) => boolean): number {
+    return this.perRun(this.events.reduce((sum, event) => sum + (counts(event) ? event.seconds : 0), 0)) / 60;
+  }
+
+  meanGrowth(of: (growth: Growth) => number): number {
+    return this.perRun(this.growths.reduce((sum, growth) => sum + of(growth), 0));
+  }
+}
+
+/** What a dreamer has gathered on reaching the season's Heart, quests' gifts included. */
+interface Gathered {
+  /** From nightmares, quests, and bounties. */
+  coins: number;
+  /** What everything nightmares dropped sells for. */
+  sales: number;
+  rares: number;
+  setPieces: number;
+}
+
+/** How long a season takes a lone dreamer, land by land, the level they end it at, and what it cost and brought them. */
+export interface SeasonTime {
+  lands: readonly LandTime[];
+  hours: number;
+  level: number;
+  quests: number;
+  /** How often they fall over the whole of it. */
+  falls: number;
+  atTheHeart: Gathered;
+}
+
+/** How long summer takes a lone dreamer who comes to it at its first level. */
+export function summerTime(input: PlayTimeInput): SeasonTime {
+  const runs = new SeasonRuns(SUMMER_ROUTE, input);
+  const { coins, rares, setPieces } = payOf(runs.toTheHeart, input.role);
+  return {
+    lands: runs.lands,
+    hours: runs.hours,
+    level: runs.level,
+    quests: SUMMER_ROUTE.quests.length,
+    falls: runs.perRun(runs.events.reduce((sum, event) => sum + (event.kind === 'fight' ? event.losses : 0), 0)),
+    atTheHeart: {
+      coins: runs.perRun(coins.nightmares + coins.quests + coins.bounties),
+      sales: runs.perRun(coins.sales),
+      rares: runs.perRun(rares),
+      setPieces: runs.perRun(setPieces),
+    },
+  };
+}
+
 /** How long spring takes a lone dreamer of the role, and what it brings them. */
 export function playTime(input: PlayTimeInput): PlayTime {
   const { role } = input;
-  const spring = springOf(input);
-  const runs = Array.from({ length: HOURS_PER_DAY }, (_, startHour) => new Journey(spring, startHour).play());
-  const events = runs.flat();
-  const minutesOf = (counts: (event: RouteEvent) => boolean): number =>
-    events.reduce((sum, event) => sum + (counts(event) ? event.seconds : 0), 0) / runs.length / 60;
-  const hours = minutesOf(() => true) / 60;
+  const runs = new SeasonRuns(SPRING_ROUTE, input);
+  const { walk: spring, events, lands, hours, level } = runs;
   const pay = payOf(events, role);
-  const perRun = (total: number): number => total / runs.length;
-  const growths = runs.map(growthOf);
-  const meanGrowth = (of: (growth: Growth) => number): number => perRun(growths.reduce((sum, growth) => sum + of(growth), 0));
-  const level = meanGrowth((growth) => growth.level);
-
-  const lands = spring.lands.map((land): LandTime => {
-    const { name } = land;
-    const { route, every } = foesOf(land, input.fights);
-    const beyond = route.filter(({ wonShare }) => wonShare < WINNABLE_SHARE);
-    const worst = least(every, ({ wonShare }) => wonShare)!;
-    return {
-      land: name,
-      minutes: beyond.length > 0 ? undefined : minutesOf((event) => event.land === name),
-      beyond,
-      worst,
-      finishedAlone: worst.wonShare >= ALONE_SHARE,
-      arrivalLevel: meanGrowth(({ arrivals }) => arrivals.get(name)!),
-    };
-  });
+  const perRun = (total: number): number => runs.perRun(total);
 
   return {
     lands,
-    edariaMinutes: minutesOf((event) => event.land === undefined),
+    edariaMinutes: runs.minutesOf((event) => event.land === undefined),
     spring: lands.some(({ minutes }) => minutes === undefined)
       ? undefined
       : {
@@ -979,7 +1168,7 @@ export function playTime(input: PlayTimeInput): PlayTime {
           level,
           hoursPerLevel: hours / (level - 1),
           experiencePerHour: Object.fromEntries(
-            EXPERIENCE_SOURCES.map((source) => [source, meanGrowth((growth) => growth.experience[source]) / hours]),
+            EXPERIENCE_SOURCES.map((source) => [source, runs.meanGrowth((growth) => growth.experience[source]) / hours]),
           ) as Record<ExperienceSource, number>,
           secondsPerKill: (hours * 3600) / perRun(events.filter((event) => event.kind === 'fight').length),
         },
@@ -989,21 +1178,21 @@ export function playTime(input: PlayTimeInput): PlayTime {
 }
 
 /** The nightmares the route fights in the land, and those and one of each kind that sets a bounty there. */
-function foesOf({ name, spawns, commonest }: RouteLand, fights: FightLookup): { route: LandFoe[]; every: LandFoe[] } {
-  const objectives = ROUTE_QUESTS.flatMap((questId) => quest(questId).objectives);
+function foesOf({ quests }: SeasonRoute, { spawns, commonest }: RouteLand, fights: FightLookup): { route: LandFoe[]; every: LandFoe[] } {
+  const objectives = quests.flatMap((questId) => quest(questId).objectives);
   const foes = (kept: (each: LandSpawn) => boolean): LandFoe[] =>
-    [...new Set(spawns.filter(kept).map(({ kindId }) => kindId))].map((kindId) => {
+    [...new Set(spawns.filter((each) => each.spawn.hatches === undefined && kept(each)).map(({ kindId }) => kindId))].map((kindId) => {
       const ranks = spawns.filter((each) => each.kindId === kindId).map(({ spawn }) => ranksOf(spawn)[0]!.rank);
       const rank = ranks.includes('nightmare') ? 'nightmare' : ranks[0]!;
-      return { kindId, rank, wonShare: measured(fights, name, kindId, rank).wonShare };
+      return { kindId, rank, wonShare: measured(fights, kindId, rank).wonShare };
     });
-  const asked = ({ kindId, center }: LandSpawn): boolean => objectives.some((objective) => countsToward(objective, kindId, center.sector));
+  const asked = (each: LandSpawn): boolean => objectives.some((objective) => countsToward(objective, each));
   const route = (each: LandSpawn): boolean => asked(each) || each.kindId === commonest;
   return { route: foes(route), every: foes((each) => route(each) || (each.spawn.hours === undefined && !isBossKindId(each.kindId))) };
 }
 
-/** Each boss of spring, fought as soon as it stands again, its respawn counted from its fall and long enough to rest in. */
-function bossWaits({ atlas, lands }: Spring, role: Role): BossWait[] {
+/** Each boss of the season, fought as soon as it stands again, its respawn counted from its fall and long enough to rest in. */
+function bossWaits({ atlas, lands }: SeasonWalk, role: Role): BossWait[] {
   return lands.flatMap(({ spawns }) =>
     spawns.flatMap(({ spawn, kindId, center, cost }): BossWait[] => {
       if (!isBossKindId(kindId)) return [];

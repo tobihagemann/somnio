@@ -1,0 +1,17 @@
+import type { SceneSoundSink } from '@/scene/worldScene';
+
+/** A sound sink that hears nothing but what `overrides` listens for. */
+export function silentSink(overrides: Partial<SceneSoundSink> = {}): SceneSoundSink {
+  return {
+    footsteps: { models: [], contacts: {}, grounds: {}, bodies: {}, silent: [] },
+    movements: {},
+    handled: () => undefined,
+    sound: () => undefined,
+    chamberChanged: () => {},
+    standing: () => {},
+    dragged: () => {},
+    audible: () => true,
+    silenceSpace: () => {},
+    ...overrides,
+  };
+}

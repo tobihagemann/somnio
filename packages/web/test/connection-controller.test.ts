@@ -172,7 +172,7 @@ describe('connection state machine', () => {
 
 /** Between authentication and the world, the player chooses on the card. */
 describe('the character card', () => {
-  const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
+  const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [], place: { spaceId: 'EdariaInn', x: 3, z: 4 } };
   const saibot: CharacterSummaryMessage = {
     id: 'saibot',
     name: 'Saibot',
@@ -180,6 +180,7 @@ describe('the character card', () => {
     role: 'fighter',
     level: 9,
     outfit: [{ slot: 'mainHand', baseId: 'sword', tier: 1 }],
+    place: { spaceId: 'outdoors', x: 10, z: 10 },
   };
   let rig: Rig;
   let outcomes: string[];
@@ -235,6 +236,57 @@ describe('the character card', () => {
       expect(rig.controller.worldSecondsNow()).toBe(7200);
     } finally {
       now.mockRestore();
+    }
+  });
+
+  /** The rig on the card, over a surface that has what the player will see as `prepared` says and is told where they may join. */
+  function preparing(prepared: { here: boolean }): { rig: Rig; asked: unknown[] } {
+    const asked: unknown[] = [];
+    const surface = { ...noopRenderSurface, joinPrepared: () => prepared.here, prepareJoin: (...place: unknown[]) => void asked.push(place) };
+    const waiting = makeRig({ renderSurface: surface });
+    waiting.controller.connect({ kind: 'login', credentials: { email: 'saibot@example.com', password: 'hunter2', rememberMe: false } });
+    waiting.socket().open();
+    waiting.deliver(hello());
+    waiting.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    waiting.deliver({ tag: 'characters', payload: { characters: [saibot, ida] } });
+    return { rig: waiting, asked };
+  }
+
+  /** A dreamer in the world is open to attack, so none joins while their player would see the loading cover alone. */
+  it('joins only once what the player will see where the character stands is here, the one before them loading ahead of the choice', () => {
+    const prepared = { here: false };
+    const { rig: waiting, asked } = preparing(prepared);
+    waiting.controller.prepareCharacter('saibot');
+    expect(asked).toEqual([[saibot, false]]);
+
+    waiting.controller.selectCharacter('ida');
+    waiting.controller.settleJoin();
+    expect(asked.at(-1)).toEqual([ida, true]);
+    expect([waiting.sentTags(), waiting.controller.awaitingModels, waiting.controller.awaitingCharacterAnswer]).toEqual([['login'], true, true]);
+
+    prepared.here = true;
+    waiting.controller.settleJoin();
+    waiting.controller.settleJoin();
+    expect([waiting.sentTags(), waiting.controller.awaitingModels, waiting.controller.awaitingCharacterAnswer]).toEqual([
+      ['login', 'selectCharacter'],
+      false,
+      true,
+    ]);
+
+    // Refused, it goes on loading what the one before the player will see.
+    waiting.deliver({ tag: 'characterResult', payload: { result: 'failure' } });
+    expect(asked.at(-1)).toEqual([saibot, false]);
+  });
+
+  it('joins no more once the player logged out or the socket closed while the models loaded', () => {
+    for (const end of [(waiting: Rig) => waiting.controller.logOut(), (waiting: Rig) => waiting.socket().deliverClose()]) {
+      const prepared = { here: false };
+      const { rig: waiting, asked } = preparing(prepared);
+      waiting.controller.selectCharacter('ida');
+      end(waiting);
+      prepared.here = true;
+      waiting.controller.settleJoin();
+      expect([waiting.sentTags().includes('selectCharacter'), waiting.controller.awaitingModels, asked.at(-1)]).toEqual([false, false, [undefined, false]]);
     }
   });
 
@@ -649,7 +701,7 @@ describe('token failure and revocation', () => {
 
   describe('leaving the game', () => {
     const TOKEN = 'somnio.sessionToken';
-    const ida = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
+    const ida = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [], place: { spaceId: 'EdariaInn', x: 3, z: 4 } };
 
     /** A remembered login playing in the world, with a line heard. */
     function inWorld() {
@@ -1134,6 +1186,57 @@ describe('duplicate-login race on refresh', () => {
     expect(controller.presentedOverlay).toEqual({ kind: 'login' });
   });
 
+  it('resumes once what the player will see where they last stood is here, saved beside a session remembered', () => {
+    const storage = new MemoryStorage();
+    const first = makeRig({ storage });
+    first.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: true } });
+    first.socket().open();
+    first.deliver(hello());
+    first.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    first.deliver(enterSpaceFrame());
+    first.deliver(entityFrame());
+    first.controller.rememberDreamer();
+    expect(first.controller.sessionStore.dreamer()).toBeUndefined();
+    first.deliver({ tag: 'sessionToken', payload: { token: 'kept', expiresInSeconds: 3600 } });
+    first.controller.rememberDreamer();
+    const { x, z } = first.controller.entities.get('self')!.position;
+
+    const prepared = { here: false };
+    const asked: unknown[] = [];
+    const surface = { ...noopRenderSurface, joinPrepared: () => prepared.here, prepareJoin: (...place: unknown[]) => void asked.push(place) };
+    const next = makeRig({ storage, renderSurface: surface });
+    expect(next.controller.resumeStoredSession()).toBe(true);
+    expect(asked).toEqual([[{ people: 'vigils', outfit: [], place: { spaceId: 'outdoors', x, z } }, true]]);
+    expect([next.controller.connectionState, next.controller.awaitingModels]).toEqual(['disconnected', true]);
+    prepared.here = true;
+    next.controller.settleJoin();
+    expect([next.controller.connectionState, next.controller.awaitingModels]).toEqual(['awaitingHello', false]);
+
+    const left = makeRig({ storage, renderSurface: { ...surface, joinPrepared: () => false } });
+    left.controller.resumeStoredSession();
+    left.controller.leaveGame();
+    expect([left.controller.sessionStore.load(), left.controller.sessionStore.dreamer()]).toEqual([undefined, undefined]);
+  });
+
+  it.each([
+    ['no JSON', '{"people":'],
+    ['null', 'null'],
+    ['one with no place', JSON.stringify({ people: 'vigils', outfit: [] })],
+    ['one at no point', JSON.stringify({ people: 'vigils', outfit: [], place: { spaceId: 'outdoors', x: 'here', z: 1 } })],
+  ])('resumes at once with %s stored for the dreamer, as with none', (_, stored) => {
+    const storage = new MemoryStorage();
+    storage.setItem('somnio.sessionToken', JSON.stringify({ token: 'kept', expiresAt: Date.now() + 60_000 }));
+    const dreamer = { people: 'vigils', outfit: [], place: { spaceId: 'outdoors', x: 1, z: 1 } };
+    storage.setItem('somnio.sessionDreamer', JSON.stringify(dreamer));
+    expect(new SessionStore(storage).dreamer()).toEqual(dreamer);
+
+    storage.setItem('somnio.sessionDreamer', stored);
+    const asked: unknown[] = [];
+    const { controller } = makeRig({ storage, renderSurface: { ...noopRenderSurface, prepareJoin: (...place: unknown[]) => void asked.push(place) } });
+    expect(controller.resumeStoredSession()).toBe(true);
+    expect([asked, controller.connectionState]).toEqual([[[undefined, true]], 'awaitingHello']);
+  });
+
   /**
    * The account-takeover shape the *unconditional* store clear does not reach on its own, because
    * the clear sits below `connect`'s state guard.
@@ -1351,6 +1454,80 @@ describe('leave removes a departed peer', () => {
 
     expect(rig.controller.entities.has(`${kind}:1`)).toBe(false);
     expect(rig.controller.chatHistory.slice(before)).toEqual([]);
+  });
+});
+
+describe('the loading cover', () => {
+  /** A player placed in a space, over a surface that says what of it is drawn as `drawn` does. */
+  function placed(drawn: { body: boolean; surroundings: boolean; obstacleUnseen: boolean }): Rig {
+    const rig = makeRig({
+      renderSurface: {
+        ...noopRenderSurface,
+        ownBodyDressed: () => drawn.body,
+        surroundingsDrawn: () => drawn.surroundings,
+        unseenObstacleNear: () => drawn.obstacleUnseen,
+      },
+    });
+    rig.controller.connect({ kind: 'login', credentials: { email: 'a@example.com', password: 'b', rememberMe: false } });
+    rig.socket().open();
+    rig.deliver(hello());
+    rig.deliver({ tag: 'loginResult', payload: { result: 'ok' } });
+    rig.deliver(enterSpaceFrame());
+    rig.deliver(entityFrame());
+    return rig;
+  }
+
+  it.each([
+    { body: false, surroundings: true },
+    { body: true, surroundings: false },
+  ])('stands over an entry until the body and what stands round it are drawn, from %j', (missing) => {
+    const drawn = { ...missing, obstacleUnseen: false };
+    const { controller } = placed(drawn);
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(true);
+    // A fight does not show a place still bare.
+    controller.settleLoadingCover(true);
+    expect(controller.loadingCovered).toBe(true);
+
+    Object.assign(drawn, { body: true, surroundings: true });
+    controller.settleLoadingCover(false);
+    // A piece put on, or a model still to come further off, raises it no more.
+    Object.assign(drawn, { body: false, surroundings: false });
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(false);
+  });
+
+  it('rises over a player walking up to an obstacle still to come, out of a fight alone, until what stands round them is drawn', () => {
+    const drawn = { body: true, surroundings: true, obstacleUnseen: false };
+    const { controller } = placed(drawn);
+    controller.settleLoadingCover(false);
+
+    Object.assign(drawn, { surroundings: false, obstacleUnseen: true });
+    controller.settleLoadingCover(true);
+    expect(controller.loadingCovered).toBe(false);
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(true);
+
+    drawn.obstacleUnseen = false;
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(true);
+    drawn.surroundings = true;
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(false);
+  });
+
+  it('goes down as a fight begins behind it where it rose over a player on foot, and rises again after the fight', () => {
+    const drawn = { body: true, surroundings: true, obstacleUnseen: false };
+    const { controller } = placed(drawn);
+    controller.settleLoadingCover(false);
+    Object.assign(drawn, { surroundings: false, obstacleUnseen: true });
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(true);
+
+    controller.settleLoadingCover(true);
+    expect(controller.loadingCovered).toBe(false);
+    controller.settleLoadingCover(false);
+    expect(controller.loadingCovered).toBe(true);
   });
 });
 

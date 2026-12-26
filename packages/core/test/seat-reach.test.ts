@@ -95,8 +95,8 @@ function seatReachFailures(room: Sector): string[] {
 /**
  * The quarter turns each committed place keeps, by room, placement, and place. A stool turns every
  * way its legs have room, a bench's place to its own end and to the back, and a chair and an armchair
- * never: the Fighter Hall's benches stand against a wall, so only their ends are left, and the
- * Healer Hall's stools stand by the beds.
+ * never. The Fighter Hall's benches stand against a wall, so only their ends are left. The stools of the
+ * Healer Hall and the Threshing Barn stand by the beds, and the Oasis' poufs at its tables.
  */
 const COMMITTED_TURNS: Record<string, number[]> = {
   'EdariaArena bench-1 0': [2],
@@ -167,6 +167,34 @@ const COMMITTED_TURNS: Record<string, number[]> = {
   'SmokeKitchen p34 1': [1, 2],
   'ReedCradle p29 0': [2, 3],
   'ReedCradle p29 1': [1, 2],
+  'ThreshingBarn stool-1 0': [3],
+  'ThreshingBarn bench-1 0': [2, 3],
+  'ThreshingBarn bench-1 1': [1, 2],
+  'WaterHouse pouf-blue-1 0': [2, 3],
+  'WaterHouse pouf-ochre-1 0': [2, 3],
+  'Caravanserai pouf-ochre-1 0': [2, 3],
+  'Caravanserai pouf-blue-1 0': [2],
+  'Caravanserai pouf-ochre-2 0': [2, 3],
+  'Caravanserai pouf-blue-2 0': [2, 3],
+  'Caravanserai pouf-ochre-3 0': [2, 3],
+  'Caravanserai divan-1 0': [],
+  'Caravanserai divan-1 1': [],
+  'Caravanserai divan-2 0': [],
+  'Caravanserai divan-2 1': [],
+  'LampLoft stool-1 0': [1, 2, 3],
+  'DateStore pouf-ochre-1 0': [2, 3],
+  'WrecksHold crew-bench-1 0': [2],
+  'WrecksHold crew-bench-1 1': [2],
+  'WrecksHold crew-bench-2 0': [2],
+  'WrecksHold crew-bench-2 1': [2],
+  'WrecksHold crew-bench-3 0': [2, 3],
+  'WrecksHold crew-bench-3 1': [2],
+  'WrecksHold crew-bench-4 0': [2],
+  'WrecksHold crew-bench-4 1': [1, 2],
+  'WreckersHut keg-seat-1 0': [1, 2, 3],
+  'WreckersHut keg-seat-2 0': [1, 2, 3],
+  'WreckersHut keg-seat-3 0': [1, 2, 3],
+  'WreckersHut keg-seat-4 0': [1, 2, 3],
 };
 
 describe('the committed rooms', () => {

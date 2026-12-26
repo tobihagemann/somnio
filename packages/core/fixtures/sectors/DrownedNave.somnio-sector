@@ -1,0 +1,533 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "navedoorway-20",
+      "target": {
+        "door": "to-drownednave",
+        "sector": "SunkenTemple"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "drowned-water",
+    "marks": [
+      {
+        "id": "aisle",
+        "materialId": "nave-paving",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0.9,
+              "z": 3.5
+            },
+            {
+              "x": 4.4,
+              "z": 3.3
+            },
+            {
+              "x": 8.2,
+              "z": 3.55
+            },
+            {
+              "x": 10.6,
+              "z": 3.2
+            },
+            {
+              "x": 13.2,
+              "z": 3.4
+            },
+            {
+              "x": 13.3,
+              "z": 5.3
+            },
+            {
+              "x": 9.4,
+              "z": 5.45
+            },
+            {
+              "x": 6.2,
+              "z": 5.25
+            },
+            {
+              "x": 2.2,
+              "z": 5.5
+            },
+            {
+              "x": 0.8,
+              "z": 5.2
+            }
+          ]
+        }
+      },
+      {
+        "id": "aisle-west",
+        "materialId": "nave-paving",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 0.8,
+              "z": 5
+            },
+            {
+              "x": 2.6,
+              "z": 5.1
+            },
+            {
+              "x": 3,
+              "z": 6
+            },
+            {
+              "x": 2.8,
+              "z": 7.2
+            },
+            {
+              "x": 3.3,
+              "z": 8.2
+            },
+            {
+              "x": 2.2,
+              "z": 8.7
+            },
+            {
+              "x": 0.7,
+              "z": 8.6
+            },
+            {
+              "x": 0.5,
+              "z": 7
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "interior",
+  "monsterSpawns": [
+    {
+      "depth": 1.1,
+      "eliteChance": 0.1,
+      "id": "cantors-lectern",
+      "kind": "drowned-cantor",
+      "maxAlive": 2,
+      "width": 1.2,
+      "x": 0.8,
+      "z": 7.1
+    },
+    {
+      "depth": 1.2,
+      "eliteChance": 0.1,
+      "id": "cantors-aisle",
+      "kind": "drowned-cantor",
+      "maxAlive": 2,
+      "width": 1.4,
+      "x": 7.4,
+      "z": 3.9
+    },
+    {
+      "depth": 1.3,
+      "eliteChance": 0.1,
+      "id": "cantors-bell",
+      "kind": "drowned-cantor",
+      "maxAlive": 2,
+      "width": 1.1,
+      "x": 12.3,
+      "z": 3.8
+    }
+  ],
+  "placements": [
+    {
+      "id": "navewallblind-0",
+      "modelId": "nave-wall-blind",
+      "x": 0.64,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-1",
+      "modelId": "nave-wall-low",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-2",
+      "modelId": "nave-wall",
+      "x": 1.92,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-3",
+      "modelId": "nave-wall-low",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewalllow-4",
+      "modelId": "nave-wall-low",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewalllow-5",
+      "modelId": "nave-wall-low",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-6",
+      "modelId": "nave-wall",
+      "x": 5.76,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-7",
+      "modelId": "nave-wall-low",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-8",
+      "modelId": "nave-wall",
+      "x": 7.04,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-9",
+      "modelId": "nave-wall-low",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewallblind-10",
+      "modelId": "nave-wall-blind",
+      "x": 8.32,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-11",
+      "modelId": "nave-wall-low",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-12",
+      "modelId": "nave-wall",
+      "x": 9.6,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-13",
+      "modelId": "nave-wall-low",
+      "x": 9.6,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-14",
+      "modelId": "nave-wall",
+      "x": 10.88,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-15",
+      "modelId": "nave-wall-low",
+      "x": 10.88,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewallblind-16",
+      "modelId": "nave-wall-blind",
+      "x": 12.16,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-17",
+      "modelId": "nave-wall-low",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navewall-18",
+      "modelId": "nave-wall",
+      "x": 13.44,
+      "z": -0.216
+    },
+    {
+      "id": "navewalllow-19",
+      "modelId": "nave-wall-low",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 9.176
+    },
+    {
+      "id": "navedoorway-20",
+      "modelId": "nave-doorway",
+      "x": 3.84,
+      "z": -0.216
+    },
+    {
+      "id": "navewall-21",
+      "modelId": "nave-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "navewalllow-22",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 0.64
+    },
+    {
+      "id": "navewallblind-23",
+      "modelId": "nave-wall-blind",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "navewalllow-24",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 1.92
+    },
+    {
+      "id": "navewall-25",
+      "modelId": "nave-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "navewalllow-26",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 3.2
+    },
+    {
+      "id": "navewall-27",
+      "modelId": "nave-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "navewalllow-28",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 4.48
+    },
+    {
+      "id": "navewallblind-29",
+      "modelId": "nave-wall-blind",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "navewalllow-30",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 5.76
+    },
+    {
+      "id": "navewall-31",
+      "modelId": "nave-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "navewalllow-32",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 7.04
+    },
+    {
+      "id": "navewall-33",
+      "modelId": "nave-wall",
+      "x": -0.216,
+      "yaw": 90,
+      "z": 8.32
+    },
+    {
+      "id": "navewalllow-34",
+      "modelId": "nave-wall-low",
+      "x": 14.296,
+      "yaw": 270,
+      "z": 8.32
+    },
+    {
+      "id": "navepillar-35",
+      "modelId": "nave-pillar",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "navepillar-36",
+      "modelId": "nave-pillar",
+      "x": -0.324,
+      "z": 9.284
+    },
+    {
+      "id": "navepillar-37",
+      "modelId": "nave-pillar",
+      "x": 14.404,
+      "z": -0.324
+    },
+    {
+      "id": "navepillarlow-38",
+      "modelId": "nave-pillar-low",
+      "x": 14.404,
+      "z": 9.284
+    },
+    {
+      "id": "navepillar-39",
+      "modelId": "nave-pillar",
+      "x": 6.4,
+      "z": -0.194
+    },
+    {
+      "id": "navepillar-40",
+      "modelId": "nave-pillar",
+      "x": 10.24,
+      "z": -0.194
+    },
+    {
+      "id": "choirbench-41",
+      "modelId": "choir-bench",
+      "x": 5.2,
+      "z": 2.2
+    },
+    {
+      "id": "choirbench-42",
+      "modelId": "choir-bench",
+      "x": 7.5,
+      "z": 2.2
+    },
+    {
+      "id": "choirbench-43",
+      "modelId": "choir-bench",
+      "x": 7.4,
+      "z": 1.2
+    },
+    {
+      "id": "choirbenchadrift-44",
+      "modelId": "choir-bench-adrift",
+      "x": 5.1,
+      "yaw": 14,
+      "z": 1.05
+    },
+    {
+      "id": "choirbench-45",
+      "modelId": "choir-bench",
+      "x": 5.4,
+      "yaw": 180,
+      "z": 6.7
+    },
+    {
+      "id": "choirbenchadrift-46",
+      "modelId": "choir-bench-adrift",
+      "x": 7.9,
+      "yaw": 158,
+      "z": 6.9
+    },
+    {
+      "id": "choirbench-47",
+      "modelId": "choir-bench",
+      "x": 10.3,
+      "yaw": 180,
+      "z": 6.6
+    },
+    {
+      "id": "navelectern-48",
+      "modelId": "nave-lectern",
+      "x": 1.6,
+      "yaw": 60,
+      "z": 4.4
+    },
+    {
+      "id": "navebell-49",
+      "modelId": "nave-bell",
+      "x": 11.4,
+      "yaw": 345,
+      "z": 2.5
+    },
+    {
+      "id": "navelamplit-50",
+      "modelId": "nave-lamp",
+      "x": 3.4,
+      "z": 3.1
+    },
+    {
+      "id": "navelamplit-51",
+      "modelId": "nave-lamp",
+      "x": 9.2,
+      "z": 3
+    },
+    {
+      "id": "navelamp-52",
+      "modelId": "nave-lamp",
+      "x": 3.3,
+      "z": 6.6
+    },
+    {
+      "id": "navelamp-53",
+      "modelId": "nave-lamp",
+      "x": 12,
+      "z": 5.9
+    }
+  ],
+  "size": {
+    "depth": 8.96,
+    "width": 14.08
+  },
+  "things": [
+    {
+      "doneModelId": "nave-lamp-lit",
+      "group": "nave-lamps",
+      "id": "nave-lamp-1",
+      "placement": "navelamplit-50",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "nave-lamp-lit",
+      "group": "nave-lamps",
+      "id": "nave-lamp-2",
+      "placement": "navelamplit-51",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "nave-lamp-lit",
+      "group": "nave-lamps",
+      "id": "nave-lamp-3",
+      "placement": "navelamp-52",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "nave-lamp-lit",
+      "group": "nave-lamps",
+      "id": "nave-lamp-4",
+      "placement": "navelamp-53",
+      "verb": "light"
+    }
+  ]
+}

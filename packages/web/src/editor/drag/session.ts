@@ -1,5 +1,5 @@
 import { angularDistance } from '@somnio/core';
-import type { Point, Rect, Sector } from '@somnio/core';
+import type { Point, Sector } from '@somnio/core';
 import type { GroundShape } from '@somnio/protocol';
 import { gridPoint, selectRecord } from '../canvasController';
 import type { EditorTool, PlacingTool } from '../canvasController';
@@ -7,7 +7,7 @@ import { appendSample, boundedShape } from '../groundMarks';
 import type { ScreenPoint } from '../picking';
 import { quantize, stepOrFine } from '../preferences';
 import { ID_PREFIX, containsSelection, nextFreeId, rectRecord, toggleSelection } from '../selection';
-import type { EditorSelection } from '../selection';
+import type { EditorSelection, RectRecord } from '../selection';
 import {
   FACING_CLEARANCE_PT,
   TAP_TRANSLATION_THRESHOLD_PT,
@@ -39,7 +39,7 @@ import type { PlacementDefaults } from './mutations';
 export type DragSession =
   | { kind: 'placement'; tool: PlacingTool; anchor: Point }
   | { kind: 'move'; originals: { selection: EditorSelection; origin: Point }[] }
-  | { kind: 'resize'; selection: EditorSelection; handle: ResizeHandle; rect: Rect }
+  | { kind: 'resize'; selection: EditorSelection; handle: ResizeHandle; rect: RectRecord }
   | { kind: 'rotate'; selection: EditorSelection }
   | { kind: 'marquee' }
   /** The drag's ground points, sampled as it goes. A press that never travels is a tap, which the shell takes as a polygon vertex. */
@@ -80,7 +80,7 @@ export function beginSession(
     const handle = rect === undefined ? undefined : hitHandle(location, rect, context);
     if (rect !== undefined && handle !== undefined) {
       return {
-        session: { kind: 'resize', selection: selected, handle, rect: { x: rect.x, z: rect.z, width: rect.width, depth: rect.depth } },
+        session: { kind: 'resize', selection: selected, handle, rect: { x: rect.x, z: rect.z, width: rect.width, depth: rect.depth, yaw: rect.yaw ?? 0 } },
         selection: [...selection],
       };
     }
@@ -125,7 +125,7 @@ export function preview(
       return transient;
     }
     case 'resize': {
-      const delta = gridDelta(start, current, context);
+      const delta = gridDelta(start, current, context, session.rect.yaw);
       const transient = structuredClone(sector);
       applyBounds(session.selection, resizedBounds(session.rect, session.handle, delta.dx, delta.dz, stepOrFine(context.gridStep)), transient);
       return transient;
@@ -198,7 +198,7 @@ export function endSession(
       return [...selection];
     }
     case 'resize': {
-      const delta = gridDelta(start, end, context);
+      const delta = gridDelta(start, end, context, session.rect.yaw);
       if (delta.dx === 0 && delta.dz === 0) return [...selection];
       const bounds = resizedBounds(session.rect, session.handle, delta.dx, delta.dz, stepOrFine(context.gridStep));
       document.mutate('Resize selection', (draft) => {

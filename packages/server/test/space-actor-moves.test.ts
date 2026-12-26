@@ -257,7 +257,7 @@ const REFUSALS: [string, readonly MoveKind[], (kind: MoveKind) => { f: Field; mo
       const t = trio({
         aAt: { x: 4.9, z: 5 },
         bAt: { x: 5.7, z: 5 },
-        sector: { blockers: [{ id: 'wall', x: 5.25, z: 4, width: 0.1, depth: 2 }] },
+        sector: { blockers: [{ id: 'wall', x: 5.25, z: 4, width: 0.1, depth: 2, yaw: 0 }] },
         b: targetFor(kind),
       });
       return { f: t, moverId: t.a.entityId, targetId: t.b.entityId };
@@ -348,7 +348,7 @@ describe('a push', () => {
   });
 
   it('moves no one, and starts no cooldown, where the target has no room to move', () => {
-    const { a, b, space } = trio({ sector: { blockers: [{ id: 'wall', x: 5.9, z: 4, width: 0.4, depth: 2 }] } });
+    const { a, b, space } = trio({ sector: { blockers: [{ id: 'wall', x: 5.9, z: 4, width: 0.4, depth: 2, yaw: 0 }] } });
     space.handlePush(b.entityId, a.entityId);
     expect(payloads(b.sent, 'moved')).toEqual([]);
     expect([positionOf(space, a.entityId), positionOf(space, b.entityId)]).toEqual([
@@ -359,7 +359,7 @@ describe('a push', () => {
   });
 
   it("ends a lying pusher's pose, and a refused push keeps it", () => {
-    const walled = trio({ sector: { blockers: [{ id: 'wall', x: 5.9, z: 4, width: 0.4, depth: 2 }] } });
+    const walled = trio({ sector: { blockers: [{ id: 'wall', x: 5.9, z: 4, width: 0.4, depth: 2, yaw: 0 }] } });
     walled.space.handleEmote('lie', walled.a.entityId);
     walled.space.handlePush(walled.b.entityId, walled.a.entityId);
     expect(payloads(walled.b.sent, 'posture').map(({ posture }) => posture)).toEqual([{ pose: 'lying' }]);
@@ -543,7 +543,7 @@ function holdsOf(sent: readonly SomnioMessage[], heldId: string) {
 
 describe('a drag', () => {
   /** A wall from z 0 to 8 at x 5 to 5.4, with Bob fallen just past its south end and Alice west of him. */
-  const CORNER: Partial<Sector> = { blockers: [{ id: 'wall', x: 5, z: 0, width: 0.4, depth: 8 }] };
+  const CORNER: Partial<Sector> = { blockers: [{ id: 'wall', x: 5, z: 0, width: 0.4, depth: 8, yaw: 0 }] };
 
   it('leaves the body lying while the rope is slack round a corner, then pulls it along the bend it kept, only ever where a body stands', () => {
     const { space, join } = field(CORNER);

@@ -2655,6 +2655,14 @@
       "z": 24.24
     }
   ],
+  "sights": [
+    {
+      "id": "ferry-bell",
+      "line": "It called the ferry, before the newts came. Whoever cast it had another river in mind.",
+      "placement": "ferry-bell",
+      "title": "The ferry bell"
+    }
+  ],
   "size": {
     "depth": 40.96,
     "width": 40.96

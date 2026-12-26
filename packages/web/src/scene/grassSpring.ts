@@ -62,11 +62,16 @@ export function indexTufts(roots: Float32Array): TuftIndex {
   return { ...cells, starts, order };
 }
 
-/** One batch of tufts: their roots and the index of them, their half-width, and the tilts the shader reads, two floats a tuft. */
+/**
+ * One batch of tufts: their roots and the index of them, their half-width, and the tilts the shader reads,
+ * two floats a tuft. Every contact leans them at least `lean`, where given, as tall stalks have to part for
+ * what stands among them to be seen.
+ */
 export interface GrassBatch {
   roots: Float32Array;
   index: TuftIndex;
   halfWidth: number;
+  lean?: number;
   tilts: Float32Array;
 }
 
@@ -94,6 +99,7 @@ interface Push {
 }
 
 const NO_PUSHES: ReadonlyMap<number, Push> = new Map();
+const NONE: ReadonlySet<number> = new Set();
 
 export class GrassSpring {
   /** Each batch, with its tufts not yet upright, which keep springing back with no contact near. */
@@ -110,6 +116,11 @@ export class GrassSpring {
 
   clear(): void {
     this.leaning.clear();
+  }
+
+  /** The batch's tufts not upright, by their place in it. */
+  leaningOf(batch: GrassBatch): ReadonlySet<number> {
+    return this.leaning.get(batch) ?? NONE;
   }
 
   /**
@@ -161,7 +172,7 @@ function spanOf(contact: GrassContact): ContactSpan {
 
 /** Each tuft of the batch a contact reaches, by its place in the batch: away from the nearest point of every contact over it, deeper in pushing further. */
 function pushesOn(batch: GrassBatch, spans: readonly ContactSpan[]): ReadonlyMap<number, Push> {
-  const { roots, index, halfWidth } = batch;
+  const { roots, index, halfWidth, lean: least = 0 } = batch;
   let pushes: Map<number, Push> | undefined;
   for (const { contact, west, east, north, south } of spans) {
     const reach = contact.radius + halfWidth;
@@ -183,7 +194,7 @@ function pushesOn(batch: GrassBatch, spans: readonly ContactSpan[]): ReadonlyMap
         if (Math.abs(dx) >= reach || Math.abs(dz) >= reach) continue;
         const distance = Math.hypot(dx, dz);
         if (distance >= reach) continue;
-        const lean = contact.lean ?? MAX_TILT;
+        const lean = Math.max(contact.lean ?? MAX_TILT, least);
         const depth = (1 - distance / reach) * lean;
         pushes ??= new Map();
         let push = pushes.get(tuft);

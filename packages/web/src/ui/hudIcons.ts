@@ -556,6 +556,10 @@ export const HUD_ICONS = {
   hungry: drawn(line('M12 2l8.7 5v10L12 22l-8.7-5V7zM8 12h8', 2.4)),
   /** An unfilled comb cell with a plus in it, for a boss Gorged on what its nurses fed it. */
   gorged: drawn(line('M12 2l8.7 5v10L12 22l-8.7-5V7zM12 8v8M8 12h8', 2.4)),
+  /** Three claw marks with a drop falling from them, for a boss with a Taste of Blood. */
+  blood: drawn(
+    line('M4 3Q8 8 7 14M10.5 2.5Q14 8 12.5 15M17 3.5Q20 8 18.5 13', 2.4) + '<path d="M12 16.5c-1.4 2-2.4 3-2.4 4.2a2.4 2.4 0 0 0 4.8 0c0-1.2-1-2.2-2.4-4.2z"/>',
+  ),
   /** A stem with two leaves, for a boss Overgrown while its Thornlings stand. */
   overgrown: drawn(line('M10.5 22Q10.5 12 15 3M10.5 16.5Q2 16.5 2.5 8Q11.5 8.5 10.5 16.5zM12 11Q12.5 3 21.5 2.5Q21.5 10.5 12 11z', 2.2)),
   /** Two chevrons sinking, for a boss Spent and slumped. */
@@ -779,6 +783,10 @@ export const EFFECT_GLYPHS: Record<EffectId, HUDGlyph> = {
   'gorged-3': HUD_ICONS.gorged,
   'gorged-4': HUD_ICONS.gorged,
   overgrown: HUD_ICONS.overgrown,
+  'blood-1': HUD_ICONS.blood,
+  'blood-2': HUD_ICONS.blood,
+  'blood-3': HUD_ICONS.blood,
+  'blood-4': HUD_ICONS.blood,
   'royal-jelly': HUD_ICONS.royalJelly,
   'shield-walled': ABILITY_GLYPHS['shield-wall'],
   flurrying: ABILITY_GLYPHS.flurry,

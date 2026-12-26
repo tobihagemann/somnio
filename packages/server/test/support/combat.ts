@@ -208,6 +208,11 @@ export function coinsOf(space: SpaceActor, entityId: string): number {
   return space.snapshotForPlayer(entityId)!.inventory.coins;
 }
 
+/** The seconds left of the effect the dreamer holds, or `undefined` for one they hold not, read as they leave the space. */
+export function secondsOf(space: SpaceActor, entityId: string, effectId: string): number | undefined {
+  return space.handOver(entityId, false)!.transient.effects.find((held) => held.effectId === effectId)?.seconds;
+}
+
 type PayloadOf<T extends SomnioMessage['tag']> = Extract<SomnioMessage, { tag: T }>['payload'];
 
 /** The payload of every frame carrying `tag`, in order. */

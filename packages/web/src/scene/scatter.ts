@@ -23,7 +23,7 @@ import type { GroundField } from './groundField';
 import { indexTufts } from './grassSpring';
 import type { TuftIndex } from './grassSpring';
 import { GROUND_MATERIAL_IDS, GROUND_USES, TURF_FLOORS } from './groundMaterials';
-import type { GroundGrowth } from './groundMaterials';
+import type { GroundGrowth, TURF_GROWTHS } from './groundMaterials';
 
 /**
  * What grows on a sector's ground and never blocks: turf, flower clusters, and pebbles, placed by
@@ -63,13 +63,39 @@ const BANK_TURF = { thinsFrom: 0.3, goneBy: 0.8, rag: 0.95, cells: 1.6, most: 0.
 
 /** A tuft's blades, in meters: how high they stand before the tuft's own height, how far out from its root they grow, and how far out they lean. */
 export const TURF_BLADES = { count: 6, height: [0.13, 0.27], out: [0.015, 0.0925], lean: [0.0425, 0.1275], width: 0.04 } as const;
+/** A clump of wheat's stalks, as a tuft's blades, `height` being an ear's tip and `ear` how long and how wide the ears are. */
+export const WHEAT_STALKS = {
+  count: 4,
+  height: [0.34, 0.42],
+  out: [0.02, 0.085],
+  lean: [0.02, 0.07],
+  width: 0.022,
+  ear: { length: 0.14, width: 0.05 },
+} as const;
 /** A tuft's own height, times its blades'. */
-const TUFT_HEIGHTS = [0.75, 1.25] as const;
-/** The most a tuft reaches up from its root, and out from it. */
-export const TURF_REACH = { height: TURF_BLADES.height[1] * TUFT_HEIGHTS[1], across: TURF_BLADES.out[1] + TURF_BLADES.lean[1] + TURF_BLADES.width / 2 };
+const TUFT_HEIGHTS = { turf: [0.75, 1.25], wheat: [0.88, 1.14] } as const;
+/** The most a tuft of turf reaches up from its root, and out from it. */
+export const TURF_REACH = { height: TURF_BLADES.height[1] * TUFT_HEIGHTS.turf[1], across: TURF_BLADES.out[1] + TURF_BLADES.lean[1] + TURF_BLADES.width / 2 };
+/** The most a clump of wheat does. */
+export const WHEAT_REACH = {
+  height: WHEAT_STALKS.height[1] * TUFT_HEIGHTS.wheat[1],
+  across: WHEAT_STALKS.out[1] + WHEAT_STALKS.lean[1] + WHEAT_STALKS.ear.width / 2,
+};
+
+/** How thickly each growth of turf stands, as the share of the grid's cells that take a tuft, and how high, times a tuft's own height. */
+const SWARDS: Readonly<Record<(typeof TURF_GROWTHS)[number], { density: number; height: number }>> = {
+  grass: { density: 0.97, height: 1 },
+  forest: { density: 0.75, height: 1 },
+  stubble: { density: 0.73, height: 0.5 },
+  wheat: { density: 0.82, height: 1 },
+};
+
+/** What a tile's tufts are drawn as: blades, or stalks of wheat with their ears. */
+export type TuftKind = keyof typeof TUFT_HEIGHTS;
 
 /** The turf of one tile, ready to upload, in shuffled order, so the first tufts of a tile are an even share of it. */
 export interface TurfTile {
+  kind: TuftKind;
   /** Each tuft's place, turn, and height, a column-major matrix each. */
   matrices: Float32Array;
   /** The floor each tuft stands on, by its place in `TURF_FLOORS`. */
@@ -95,8 +121,13 @@ export interface ScatterFlower {
   height: number;
 }
 
+/** The spacing of the points, on one grid of the space, whose lean a plant placed as a model reads. */
+export const YIELD_CELL_METERS = 0.2;
+
 export interface Scatter {
   turf: TurfTile[];
+  /** The points under the sector's plants that give way (`ObjectModelRule.yields`), absent where none stands. */
+  plants?: { roots: Float32Array; index: TuftIndex };
   pebbles: ScatterPebble[];
   flowers: ScatterFlower[];
 }
@@ -124,13 +155,16 @@ const growing = (growth: GroundGrowth): number[] => GROUND_MATERIAL_IDS.flatMap(
 const GRASS = growing('grass');
 const FOREST = growing('forest');
 const LITTER = growing('litter');
+const DRY = [...growing('stubble'), ...growing('wheat')];
 const PATH = growing('path');
-const PAVED = growing('paved');
-const TRODDEN = [...PATH, ...PAVED];
+const BARE = growing('bare');
+const TRODDEN = [...PATH, ...BARE];
 const SODDEN = growing('sodden');
 const BANK = growing('bank');
 /** Where among the weights each floor that grows turf stands, in `TURF_FLOORS` order. */
 const TURF = TURF_FLOORS.map((id) => GROUND_MATERIAL_IDS.indexOf(id));
+/** How each floor that grows turf grows it, in `TURF_FLOORS` order. */
+const TURF_SWARDS = TURF_FLOORS.map((id) => ({ ...SWARDS[growthOf(id)], kind: growthOf(id) === 'wheat' ? ('wheat' as const) : ('turf' as const) }));
 
 function sum(weights: readonly number[], ids: readonly number[]): number {
   return ids.reduce((total, id) => total + weights[id]!, 0);
@@ -174,7 +208,8 @@ export function scatterSector(inputs: ScatterInputs): Scatter {
   const clear = (point: Point): boolean =>
     !obstaclesNear(point).some((obstacle) => rectContains(obstacle.rect, worldToModel(obstacle.transform, point))) && offDoors(point);
 
-  const scatter: Scatter = { turf: growTurf(sector, field, offDoors), pebbles: [], flowers: [] };
+  const plants = plantPoints(inputs);
+  const scatter: Scatter = { turf: growTurf(sector, field, offDoors), ...(plants === undefined ? {} : { plants }), pebbles: [], flowers: [] };
   const columns = Math.floor(rect.width / CELL_METERS);
   const rows = Math.floor(rect.depth / CELL_METERS);
   for (let j = 0; j < rows; j += 1) {
@@ -182,12 +217,14 @@ export function scatterSector(inputs: ScatterInputs): Scatter {
       const roll = (n: number): number => hash2(i, j, seed + n * 7919);
       const point = { x: rect.x + (i + roll(0)) * CELL_METERS, z: rect.z + (j + roll(1)) * CELL_METERS };
       const weights = sampleGroundField(field, point.x, point.z);
-      // Nothing grows on a path or a paved floor, only toward its feathered edge, and nothing on a sodden floor or a bank, nor on their fringe.
+      // No pebble or flower stands on a path or a bare floor, only toward its feathered edge, and none on a sodden floor, a bank, or their fringe.
       if (most(weights, TRODDEN) > 0.5 || sum(weights, SODDEN) + sum(weights, BANK) > 0.12 || !clear(point)) continue;
-      const open = Math.max(0, 1 - (sum(weights, PATH) + sum(weights, PAVED))) ** 3;
+      const open = Math.max(0, 1 - (sum(weights, PATH) + sum(weights, BARE))) ** 3;
       const onPathEdge = sum(weights, PATH) > 0.12;
+      // Hardly a pebble lies along a path through dry turf.
+      const pebbly = sum(weights, DRY) > 0.12 ? 0.026 : 0.22;
       const underTrees = sum(weights, FOREST) + sum(weights, LITTER) > 0.6;
-      if ((onPathEdge && roll(5) < SCATTER_DENSITY * 0.22) || (underTrees && roll(5) < SCATTER_DENSITY * 0.03)) {
+      if ((onPathEdge && roll(5) < SCATTER_DENSITY * pebbly) || (underTrees && roll(5) < SCATTER_DENSITY * 0.03)) {
         scatter.pebbles.push({ ...point, yaw: roll(3) * 360 });
       }
       const clump = 0.35 + 1.3 * fbm(point.x * 0.35, point.z * 0.35, seed + 1);
@@ -205,9 +242,10 @@ export function scatterSector(inputs: ScatterInputs): Scatter {
 }
 
 /**
- * Turf over all the floors that grow it, in tiles. It ends where a path or paving holds most of the ground,
- * or a sodden floor much of it, and thins on a wood's floor, toward a bank, and in some patches. Each tuft
- * stands on one of the floors painted under it, drawn by their shares, so two turfs mingle where they meet.
+ * Turf over all the floors that grow it, in tiles, wheat in tiles of its own. It ends where a path or a bare
+ * floor holds most of the ground, or sodden floors much of it. It thins by its floor's growth, toward a bank,
+ * and in some patches. Each tuft stands on one of the floors painted under it, drawn by their shares, so two
+ * turfs mingle where they meet.
  */
 function growTurf(sector: SectorView, field: GroundField, offDoors: (point: Point) => boolean): TurfTile[] {
   if (!field.materials.some((id) => TURF_FLOORS.includes(id))) return [];
@@ -216,7 +254,7 @@ function growTurf(sector: SectorView, field: GroundField, offDoors: (point: Poin
   const columns = Math.min(TURF_CELL.most, Math.ceil(rect.width / TURF_CELL.meters));
   const rows = Math.min(TURF_CELL.most, Math.ceil(rect.depth / TURF_CELL.meters));
   const tileColumns = Math.ceil(rect.width / TURF_TILE_METERS);
-  const tiles = Array.from({ length: tileColumns * Math.ceil(rect.depth / TURF_TILE_METERS) }, (): Tuft[] => []);
+  const tiles = Array.from({ length: tileColumns * Math.ceil(rect.depth / TURF_TILE_METERS) }, (): Record<TuftKind, Tuft[]> => ({ turf: [], wheat: [] }));
   for (let j = 0; j < rows; j += 1) {
     for (let i = 0; i < columns; i += 1) {
       const roll = (n: number): number => hash2(i, j, seed + n * 7919);
@@ -228,25 +266,33 @@ function growTurf(sector: SectorView, field: GroundField, offDoors: (point: Poin
       const bank = sum(painted, BANK);
       if (bank > BANK_TURF.most) continue;
       const weights = bank === 0 ? painted : painted.map((weight) => weight / (1 - bank));
-      const grass = sum(weights, GRASS);
-      const forest = sum(weights, FOREST);
-      const turf = grass + forest;
+      const turf = sum(weights, TURF);
       if (turf <= 0.38 || most(weights, TRODDEN) > 0.62 || sum(weights, SODDEN) > 0.4) continue;
       const patch = fbm(point.x * 0.35, point.z * 0.35, TURF_PATCH_SEED) < 0.21 ? 0.55 : 1;
-      const density = ((0.97 * grass + 0.75 * forest) / turf) * Math.min(1, turf / 0.55) * patch * bankTurf(bank, point);
+      const thickness = TURF.reduce((total, id, index) => total + weights[id]! * TURF_SWARDS[index]!.density, 0) / turf;
+      const density = thickness * Math.min(1, turf / 0.55) * patch * bankTurf(bank, point);
       if (roll(2) >= density || !offDoors(point)) continue;
-      tiles[Math.floor(down / TURF_TILE_METERS) * tileColumns + Math.floor(across / TURF_TILE_METERS)]!.push({
+      const floor = floorAt(weights, roll(5) * turf);
+      const { kind, height } = TURF_SWARDS[floor]!;
+      const [low, high] = TUFT_HEIGHTS[kind];
+      tiles[Math.floor(down / TURF_TILE_METERS) * tileColumns + Math.floor(across / TURF_TILE_METERS)]![kind].push({
         ...point,
         yaw: roll(3) * 2 * Math.PI,
-        height: (TUFT_HEIGHTS[0] + (TUFT_HEIGHTS[1] - TUFT_HEIGHTS[0]) * roll(4)) * (1 - BANK_TURF.stunting * bank),
-        floor: floorAt(weights, roll(5) * turf),
+        height: height * (low + (high - low) * roll(4)) * (1 - BANK_TURF.stunting * bank),
+        floor,
       });
     }
   }
   // Each tile by a seed of its own, so one thinned keeps the tufts it shows as a neighbor's leaving changes the tiles at the border.
-  return tiles.flatMap((tufts, tile) =>
-    tufts.length === 0 ? [] : [packTile(seededShuffle(tufts, seededSequence(hashString(`${sector.name} turf ${tile}`))))],
+  return tiles.flatMap((grown, tile) =>
+    (['turf', 'wheat'] as const).flatMap((kind) =>
+      grown[kind].length === 0 ? [] : [packTile(kind, seededShuffle(grown[kind], seededSequence(hashString(`${sector.name} ${kind} ${tile}`))))],
+    ),
   );
+}
+
+function growthOf(id: (typeof TURF_FLOORS)[number]): (typeof TURF_GROWTHS)[number] {
+  return GROUND_USES[id].growth as (typeof TURF_GROWTHS)[number];
 }
 
 /** How much of its turf the ground at a point keeps where a bank holds this much of it, from 1 down to 0 in ragged clumps. */
@@ -273,7 +319,7 @@ interface Tuft {
   floor: number;
 }
 
-function packTile(tufts: readonly Tuft[]): TurfTile {
+function packTile(kind: TuftKind, tufts: readonly Tuft[]): TurfTile {
   const matrices = new Float32Array(tufts.length * 16);
   const roots = new Float32Array(tufts.length * 2);
   tufts.forEach(({ x, z, yaw, height }, tuft) => {
@@ -281,16 +327,42 @@ function packTile(tufts: readonly Tuft[]): TurfTile {
     matrices.set([cos, 0, -sin, 0, 0, height, 0, 0, sin, 0, cos, 0, x, 0, z, 1], tuft * 16);
     roots.set([x, z], tuft * 2);
   });
+  const { height, across } = kind === 'wheat' ? WHEAT_REACH : TURF_REACH;
   const xs = tufts.map((tuft) => tuft.x);
   const zs = tufts.map((tuft) => tuft.z);
   return {
+    kind,
     matrices,
     floors: Float32Array.from(tufts, (tuft) => tuft.floor),
     roots,
     index: indexTufts(roots),
-    min: [Math.min(...xs) - TURF_REACH.across, 0, Math.min(...zs) - TURF_REACH.across],
-    max: [Math.max(...xs) + TURF_REACH.across, TURF_REACH.height, Math.max(...zs) + TURF_REACH.across],
+    min: [Math.min(...xs) - across, 0, Math.min(...zs) - across],
+    max: [Math.max(...xs) + across, height, Math.max(...zs) + across],
   };
+}
+
+/** The grid's points under each plant of the sector that gives way, and a point's reach round it, each once. */
+function plantPoints({ sector, registry }: ScatterInputs): Scatter['plants'] {
+  const origin = sectorOrigin(sector);
+  const points = new Map<string, Point>();
+  for (const placement of sector.placements) {
+    const rule = objectModel(registry, placement.modelId);
+    if (rule?.yields === undefined) continue;
+    const { width, depth } = rule.footprint;
+    const transform = { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw };
+    const rect = { x: -width / 2, z: -depth / 2, width, depth };
+    const reach = Math.ceil(Math.hypot(width, depth) / 2 / YIELD_CELL_METERS) + 1;
+    const [column, row] = [Math.round(transform.x / YIELD_CELL_METERS), Math.round(transform.z / YIELD_CELL_METERS)];
+    for (let j = row - reach; j <= row + reach; j += 1) {
+      for (let i = column - reach; i <= column + reach; i += 1) {
+        const point = { x: i * YIELD_CELL_METERS, z: j * YIELD_CELL_METERS };
+        if (rectContains(rect, worldToModel(transform, point), YIELD_CELL_METERS)) points.set(`${i} ${j}`, point);
+      }
+    }
+  }
+  if (points.size === 0) return undefined;
+  const roots = new Float32Array([...points.values()].flatMap(({ x, z }) => [x, z]));
+  return { roots, index: indexTufts(roots) };
 }
 
 /** The footprints of every placement here and next door that blocks, as rects in each model's space. */

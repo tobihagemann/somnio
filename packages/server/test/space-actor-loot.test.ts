@@ -478,7 +478,7 @@ describe('an item dropped to the ground', () => {
   });
 
   it('lands short of a wall in the way, on the side it was thrown from', () => {
-    const wall = { id: 'wall', x: 5.6, z: 0, width: 0.2, depth: 20 };
+    const wall = { id: 'wall', x: 5.6, z: 0, width: 0.2, depth: 20, yaw: 0 };
     const { space } = makeClockedSpace(makeWorld(makeSectorLine({ west: { blockers: [wall] } })));
     const dropper = join(space, DROPPER_AT, 'dropper', carrying({ bag: [UNCOMMON_CAP] }));
     space.handleDropItem(UNCOMMON_CAP.id, 90, dropper.entityId);

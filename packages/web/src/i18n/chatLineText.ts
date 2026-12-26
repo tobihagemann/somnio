@@ -209,6 +209,8 @@ function renderShareAnswer({ name, questId, outcome }: ShareAnswerLine, lookup: 
       return lookup('%1$@ already holds %2$@.', name, title);
     case 'done':
       return lookup('%1$@ turned in %2$@ before.', name, title);
+    case 'bountiesTaken':
+      return lookup('%@ has already taken three bounties today.', name);
     case 'cannotYet':
       return lookup("%1$@ can't take %2$@ yet.", name, title);
   }
@@ -230,7 +232,7 @@ function emoteTargetName(emoteId: Emote, target: EmoteTarget | undefined, lookup
   if (target === undefined) return undefined;
   const pointed = emoteId === 'point';
   if ('name' in target) return pointed ? lookup('at %@', target.name) : target.name;
-  const key = (pointed ? nightmarePointedAtKey : nightmareTargetKey)(target.nightmare, target.trait);
+  const key = (pointed ? nightmarePointedAtKey : nightmareTargetKey)(target.nightmare, target.trait, target.named);
   return key === undefined ? undefined : lookup(key);
 }
 

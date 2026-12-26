@@ -1,7 +1,7 @@
 import { LEVEL_CAP, SOMNIO_PROTOCOL_CONSTANTS, truncateToUTF8Bytes, utf8ByteLength } from './constants.ts';
 import { WireDecodingError } from './errors.ts';
-import type { SectorView, Service } from './sectorView.ts';
-import { SERVICES, decodeSectorView } from './sectorView.ts';
+import type { Placement, SectorView, Service, ThingVerb } from './sectorView.ts';
+import { SERVICES, THING_VERBS, decodePlacements, decodeSectorView } from './sectorView.ts';
 import {
   PROTOCOL_BYTE_CAPS,
   isAbsent,
@@ -91,6 +91,10 @@ export type ForcedMove = (typeof FORCED_MOVES)[number];
 export const POSES = ['sitting', 'lying', 'pushups', 'situps', 'seated', 'dancing', 'kneeling', 'laughing', 'crying'] as const;
 export type Pose = (typeof POSES)[number];
 
+/** Where a dreamer handling a thing stands: just begun, or ended, with it done or broken off. */
+export const HANDLING_STATES = ['begun', 'done', 'broken'] as const;
+export type HandlingState = (typeof HANDLING_STATES)[number];
+
 export const RAISING_STATES = ['holding', 'broken', 'done'] as const;
 export type RaisingState = (typeof RAISING_STATES)[number];
 
@@ -118,15 +122,15 @@ export const NIGHTMARE_RANKS = ['elite', 'boss'] as const;
 export type NightmareRank = (typeof NIGHTMARE_RANKS)[number];
 
 /** What a nightmare telegraphs on the ground before it strikes there, or, for a `bud`, the harmless circle a bud fills. */
-export const TELEGRAPH_KINDS = ['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud'] as const;
+export const TELEGRAPH_KINDS = ['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud', 'charge', 'roar', 'wave', 'pull', 'noon'] as const;
 export type TelegraphKind = (typeof TELEGRAPH_KINDS)[number];
 
 /**
  * What befalls a boss that no other frame says: it calls up summons (`call`), which come with the
  * call, or at its release for a boss that holds still to call; it enters a new phase of its fight
- * (`rouse`); or every bud of one flight was tended (`fullBloom`).
+ * (`rouse`); every bud of one flight was tended (`fullBloom`); or its charge ran into rock (`crash`).
  */
-export const BOSS_MOMENTS = ['call', 'rouse', 'fullBloom'] as const;
+export const BOSS_MOMENTS = ['call', 'rouse', 'fullBloom', 'crash'] as const;
 export type BossMoment = (typeof BOSS_MOMENTS)[number];
 
 /** How a bud ends as it fills: `opened` by a dreamer standing in it, or `burst` with no one there. */
@@ -142,7 +146,7 @@ export const BOUNTY_OBJECTIVES = ['driveOff', 'collect'] as const;
 export type BountyObjective = (typeof BOUNTY_OBJECTIVES)[number];
 
 /** How a dreamer a quest was shared with came out of it: took it on, let it pass, or could not take it, and why. */
-export const QUEST_SHARE_OUTCOMES = ['took', 'didNotTake', 'logFull', 'holds', 'done', 'cannotYet'] as const;
+export const QUEST_SHARE_OUTCOMES = ['took', 'didNotTake', 'logFull', 'holds', 'done', 'bountiesTaken', 'cannotYet'] as const;
 export type QuestShareOutcome = (typeof QUEST_SHARE_OUTCOMES)[number];
 
 /** How loudly a line is spoken, which sets how far it carries. */
@@ -279,6 +283,11 @@ export interface InteractMessage {
   carrierId: string;
 }
 
+/** Begins handling a thing of the land a quest held asks for, by its id: lighting it, opening it, or what else its verb says. */
+export interface HandleMessage {
+  thingId: string;
+}
+
 /** The entity the dreamer acts on from now on; absent clears it. */
 export interface TargetMessage {
   targetId?: string;
@@ -396,13 +405,25 @@ export interface RegisterResultMessage {
   result: RegisterResult;
 }
 
-export interface CharacterSummaryMessage {
+/** A point of a space, in its coordinates. */
+export interface SpacePlace {
+  spaceId: string;
+  x: number;
+  z: number;
+}
+
+/** What a client knows of a dreamer about to join: whose body, wearing what, will stand where, so it has the models there first. */
+export interface JoiningDreamer {
+  people: string;
+  outfit: ItemPiece[];
+  place: SpacePlace;
+}
+
+export interface CharacterSummaryMessage extends JoiningDreamer {
   id: string;
   name: string;
-  people: string;
   role?: Role;
   level: number;
-  outfit: ItemPiece[];
 }
 
 /** The account's characters, the one played last first. */
@@ -435,6 +456,25 @@ export interface EnterSpaceMessage {
 export interface SectorMessage {
   sector: SectorView;
   outdoorDoorIds?: string[];
+  /** The levels at home in the lands the sector's signposts name, left out where there are none. No client holds a land's nightmares, so the server derives these too. */
+  landLevels?: LandLevels[];
+}
+
+/** The levels of the nightmares a land keeps, from the lowest to the highest. A land that keeps none has no entry. */
+export interface LandLevels {
+  land: string;
+  lowest: number;
+  highest: number;
+}
+
+/**
+ * Placements of `sector` that a fight changed as they stand now, each in place of the one of its id: a
+ * rock a boss cracked or brought down, or one standing whole again. It goes to everyone who sees the
+ * sector, and a `sector` sent later holds them as they stand then.
+ */
+export interface PlacementsMessage {
+  sector: string;
+  placements: Placement[];
 }
 
 /** One place of a seat: a placement in a sector, and which of its places, from 0 below `maxSeatPlaces`. */
@@ -485,6 +525,8 @@ export interface EntityMessage {
   rank?: NightmareRank;
   /** The trait an elite carries, by id. */
   trait?: string;
+  /** The nightmare with a name of its own this elite is, by its id. */
+  named?: string;
   /** The boss that has just called the nightmare up, on the frame that shows it arriving and no other. */
   summonedBy?: string;
   /** The dreamer whose summon it is, on a summon's and no other's. */
@@ -671,13 +713,15 @@ export interface LootGoneMessage {
 
 /**
  * `crumbled` is set on a nightmare that crumbles where it stands rather than falling: a summon as its boss's fight ends, or a night pack's by day.
- * `fedId` names the boss a summon reached and fed, which is how it leaves the space, and is never set beside `crumbled`.
+ * `hatched` is set on an egg that broke open by itself, whose hatchling the frame before it showed.
+ * `fedId` names the boss a summon reached and fed, which is how it leaves the space. No two of the three are ever set together.
  * `door` names the door a dreamer took out of the space, or was dragged through after their dragger, and is absent on any other leave.
  */
 export interface LeaveMessage {
   entityId: string;
   leftGame: boolean;
   crumbled?: boolean;
+  hatched?: boolean;
   fedId?: string;
   door?: UseDoorMessage;
 }
@@ -741,21 +785,24 @@ export interface BountyMessage extends BountyIdParts {
 export interface HeldQuestMessage {
   questId: string;
   progress: number[];
+  /** The things of the land handled for it, by id, left out while there are none. */
+  handled?: string[];
   definition?: BountyMessage;
 }
 
-/** The quests a dreamer holds and those they turned in, and the bounties of the day, sent to that dreamer alone. */
+/** The quests a dreamer holds and those they turned in, and their bounties of the day, taken or not, sent to that dreamer alone. */
 export interface QuestsMessage {
   active: HeldQuestMessage[];
   done: string[];
   bounties: BountyMessage[];
 }
 
-/** `fromName`, a dreamer near this one, shared a quest with them. They answer it by `offerId`. */
+/** `fromName`, a dreamer near this one, shared a quest with them, for a bounty with what it is. They answer it by `offerId`. */
 export interface QuestOfferMessage {
   offerId: number;
   fromName: string;
   questId: string;
+  definition?: BountyMessage;
 }
 
 /**
@@ -810,6 +857,7 @@ export interface EmoteTargetMessage {
   kind: EntityKind;
   name: string;
   trait?: string;
+  named?: string;
 }
 
 /** What an emote says in chat: the emoter's name, and whom they aimed it at. */
@@ -959,6 +1007,17 @@ export interface RaisingMessage {
 }
 
 /**
+ * A dreamer handles a thing, shown to everyone who sees them. `verb` is what they do to it, which
+ * says how long it takes. What it changes is the dreamer's alone, so nobody else is told of it.
+ */
+export interface HandlingMessage {
+  entityId: string;
+  thingId: string;
+  verb: ThingVerb;
+  state: HandlingState;
+}
+
+/**
  * A Healer mended a dreamer: by a touch, Shared Light, a Pool of Light, Moonstrike, or Moonlit Edge.
  * Only the Healer's and the mended dreamer's own frames carry the health it gave (`amount`), `crit`
  * on a critical heal, and what it would have given past full Health (`overheal`, at least 1),
@@ -1022,13 +1081,32 @@ export interface PoolOfLightMessage {
 }
 
 /**
- * An area on the ground that `casterId` strikes once `seconds` have run, hitting every dreamer
- * inside it whom nightmares do not leave alone, or a bud that fills over them. Its shape and size are
- * its kind's, which both sides read from core's table, laid at `x`/`z` and, for a line, along
- * `heading`, fixed as it was cast. `totalSeconds` is its whole warning, which may be longer than its
- * kind's, and `seconds` never exceeds it. It goes to everyone who sees the caster's sector as it
- * begins, and with the seconds left to a dreamer who comes into view of it under way. Its end sends
- * nothing but a bud's `budOutcome`: it strikes, or it ends with its caster, driven off or out of view.
+ * The tide on the beach a boss of `sector` keeps, laid round the spot at `x`/`z` it rests on: `meters`
+ * of sand lie dry as it is sent, and the tide line is on its way to leave `to` of them, at the pace
+ * core's table gives. It goes to everyone who sees the sector as the tide turns, and as the sector
+ * comes into a dreamer's view, whether or not a boss stands there or the tide has moved.
+ */
+export interface TideMessage {
+  sector: string;
+  x: number;
+  z: number;
+  meters: number;
+  to: number;
+}
+
+/**
+ * An area on the ground that `casterId` strikes once `seconds` have run, hitting every dreamer inside it whom
+ * nightmares do not leave alone, or a bud that fills over them. Its shape and size are its kind's, which both
+ * sides read from core's table. It is laid at `x`/`z` and, for a line, along `heading`, fixed as it was cast.
+ *
+ * `reach` is how far a line runs where something stops it short of its kind's length, or how many meters of a
+ * beach's sand lie before the tide line. `lanes` are the lanes of a beach it strikes, from 0 in the west.
+ * `totalSeconds` is its whole warning, which may be longer than its kind's, and `seconds` never exceeds it.
+ *
+ * It goes to everyone who sees the caster's sector as it begins, and to a dreamer who comes into view of it
+ * under way with the seconds left. Those are 0 for a line its caster is running down by then and for a wave
+ * rolling in, and the wave's `ran` says for how many seconds it has rolled. Its end sends nothing but a bud's
+ * `budOutcome`: it strikes, or it ends with its caster, driven off or out of view.
  */
 export interface TelegraphMessage {
   id: string;
@@ -1038,8 +1116,11 @@ export interface TelegraphMessage {
   z: number;
   /** Continuous heading in degrees (0 = south, 90 = east) the move was cast along. */
   heading: number;
+  reach?: number;
+  lanes?: number[];
   seconds: number;
   totalSeconds: number;
+  ran?: number;
 }
 
 /** The bud of telegraph `id` filled: `opened`, or `burst`. It goes to everyone who sees its caster's sector then. */
@@ -1235,6 +1316,10 @@ export function decodeInteractMessage(container: Record<string, unknown>, path: 
   return { carrierId: requireEntityId(container, 'carrierId', path) };
 }
 
+export function decodeHandleMessage(container: Record<string, unknown>, path: string): HandleMessage {
+  return { thingId: requireEntityId(container, 'thingId', path) };
+}
+
 export function decodeTargetMessage(container: Record<string, unknown>, path: string): TargetMessage {
   return isAbsent(container, 'targetId') ? {} : { targetId: requireEntityId(container, 'targetId', path) };
 }
@@ -1377,10 +1462,25 @@ function decodeCharacterSummaryMessage(container: Record<string, unknown>, path:
   return {
     id: requireEntityId(container, 'id', path),
     name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.identifier),
-    people: requireId(container, 'people', path),
     ...(isAbsent(container, 'role') ? {} : { role: requireStringEnum(container, 'role', path, ROLES) }),
     level: requireLevel(container, 'level', path),
+    ...decodeJoiningDreamer(container, path),
+  };
+}
+
+export function decodeJoiningDreamer(container: Record<string, unknown>, path: string): JoiningDreamer {
+  return {
+    people: requireId(container, 'people', path),
     outfit: decodeOutfit(container, 'outfit', path),
+    place: decodeSpacePlace(requireNested(container, 'place', path), `${path}.place`),
+  };
+}
+
+function decodeSpacePlace(container: Record<string, unknown>, path: string): SpacePlace {
+  return {
+    spaceId: requireBoundedString(container, 'spaceId', path, PROTOCOL_BYTE_CAPS.sectorName),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
   };
 }
 
@@ -1412,7 +1512,22 @@ export function decodeSectorMessage(container: Record<string, unknown>, path: st
     ...(isAbsent(container, 'outdoorDoorIds')
       ? {}
       : { outdoorDoorIds: requireIds(container, 'outdoorDoorIds', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorDoors) }),
+    ...(isAbsent(container, 'landLevels')
+      ? {}
+      : { landLevels: mapArray(container, 'landLevels', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorSights, decodeLandLevels) }),
   };
+}
+
+function decodeLandLevels(container: Record<string, unknown>, path: string): LandLevels {
+  const land = requireBoundedString(container, 'land', path, PROTOCOL_BYTE_CAPS.sectorName);
+  const lowest = requireInt32(container, 'lowest', path);
+  const highest = requireInt32(container, 'highest', path);
+  if (lowest < 1 || highest < lowest) throw new WireDecodingError(path, `expected levels from 1 up, the lowest first, got ${lowest} and ${highest}`);
+  return { land, lowest, highest };
+}
+
+export function decodePlacementsMessage(container: Record<string, unknown>, path: string): PlacementsMessage {
+  return { sector: requireBoundedString(container, 'sector', path, PROTOCOL_BYTE_CAPS.sectorName), placements: decodePlacements(container, path) };
 }
 
 /**
@@ -1447,6 +1562,7 @@ export function decodeEntityMessage(container: Record<string, unknown>, path: st
     ...(isAbsent(container, 'posture') ? {} : { posture: decodePosture(requireNested(container, 'posture', path), `${path}.posture`) }),
     ...(isAbsent(container, 'rank') ? {} : { rank: requireStringEnum(container, 'rank', path, NIGHTMARE_RANKS) }),
     ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
+    ...(isAbsent(container, 'named') ? {} : { named: requireId(container, 'named', path) }),
     ...(isAbsent(container, 'summonedBy') ? {} : { summonedBy: requireEntityId(container, 'summonedBy', path) }),
     ...(kind === 'summon' ? { ownerId: requireEntityId(container, 'ownerId', path) } : {}),
   };
@@ -1744,13 +1860,13 @@ export function decodeLootGoneMessage(container: Record<string, unknown>, path: 
 }
 
 export function decodeLeaveMessage(container: Record<string, unknown>, path: string): LeaveMessage {
-  if (!isAbsent(container, 'crumbled') && !isAbsent(container, 'fedId')) {
-    throw new WireDecodingError(`${path}.fedId`, 'expected no fedId beside crumbled');
-  }
+  const [first, second] = ['crumbled', 'hatched', 'fedId'].filter((ending) => !isAbsent(container, ending));
+  if (second !== undefined) throw new WireDecodingError(`${path}.${second}`, `expected no ${second} beside ${first}`);
   return {
     entityId: requireEntityId(container, 'entityId', path),
     leftGame: requireBool(container, 'leftGame', path),
     ...(isAbsent(container, 'crumbled') ? {} : { crumbled: requireBool(container, 'crumbled', path) }),
+    ...(isAbsent(container, 'hatched') ? {} : { hatched: requireBool(container, 'hatched', path) }),
     ...(isAbsent(container, 'fedId') ? {} : { fedId: requireEntityId(container, 'fedId', path) }),
     ...(isAbsent(container, 'door') ? {} : { door: decodeUseDoorMessage(requireNested(container, 'door', path), `${path}.door`) }),
   };
@@ -1852,8 +1968,15 @@ function decodeHeldQuestMessage(container: Record<string, unknown>, path: string
       const elementPath = `${path}.progress[${index}]`;
       return requireNonNegative(requireFloatValue(value, elementPath), elementPath);
     }),
-    ...(isAbsent(container, 'definition') ? {} : { definition: decodeBountyMessage(requireNested(container, 'definition', path), `${path}.definition`) }),
+    ...(isAbsent(container, 'handled') ? {} : { handled: requireEntityIds(container, 'handled', path, SOMNIO_PROTOCOL_CONSTANTS.maxHandledThings) }),
+    ...decodeDefinition(container, path),
   };
+}
+
+/** What a bounty is, beside its quest id; nothing for any other quest. */
+function decodeDefinition(container: Record<string, unknown>, path: string): { definition?: BountyMessage } {
+  if (isAbsent(container, 'definition')) return {};
+  return { definition: decodeBountyMessage(requireNested(container, 'definition', path), `${path}.definition`) };
 }
 
 /** The kind decodes as an id: the kinds are core's, so core's reader checks it. */
@@ -1888,6 +2011,7 @@ export function decodeQuestOfferMessage(container: Record<string, unknown>, path
     offerId: requireOfferId(container, path),
     fromName: requireBoundedString(container, 'fromName', path, PROTOCOL_BYTE_CAPS.identifier),
     questId: requireQuestId(container, 'questId', path),
+    ...decodeDefinition(container, path),
   };
 }
 
@@ -1974,6 +2098,7 @@ function decodeEmoteTargetMessage(container: Record<string, unknown>, path: stri
     kind: requireStringEnum(container, 'kind', path, ENTITY_KINDS),
     name: truncateToUTF8Bytes(requireString(container, 'name', path), PROTOCOL_BYTE_CAPS.identifier),
     ...(isAbsent(container, 'trait') ? {} : { trait: requireId(container, 'trait', path) }),
+    ...(isAbsent(container, 'named') ? {} : { named: requireId(container, 'named', path) }),
   };
 }
 
@@ -2160,6 +2285,15 @@ export function decodeRaisingMessage(container: Record<string, unknown>, path: s
   };
 }
 
+export function decodeHandlingMessage(container: Record<string, unknown>, path: string): HandlingMessage {
+  return {
+    entityId: requireEntityId(container, 'entityId', path),
+    thingId: requireEntityId(container, 'thingId', path),
+    verb: requireStringEnum(container, 'verb', path, THING_VERBS),
+    state: requireStringEnum(container, 'state', path, HANDLING_STATES),
+  };
+}
+
 /** One pause per Healer named, so the count is checked against theirs before any pause is decoded. */
 function decodePausedSeconds(container: Record<string, unknown>, path: string, healerCount: number): { pausedSeconds?: number[] } {
   if (isAbsent(container, 'pausedSeconds')) return {};
@@ -2214,6 +2348,8 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
   if (totalSeconds < seconds) {
     throw new WireDecodingError(`${path}.totalSeconds`, `expected at least the seconds left (${seconds}), got ${totalSeconds}`);
   }
+  const ran = isAbsent(container, 'ran') ? undefined : requireNonNegative(requireFloat(container, 'ran', path), `${path}.ran`);
+  if (ran !== undefined && seconds > 0) throw new WireDecodingError(`${path}.ran`, `expected none with ${seconds} seconds of the warning left`);
   return {
     id: requireId(container, 'id', path),
     casterId: requireEntityId(container, 'casterId', path),
@@ -2221,8 +2357,33 @@ export function decodeTelegraphMessage(container: Record<string, unknown>, path:
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
     heading: requireFloat(container, 'heading', path),
+    ...(isAbsent(container, 'reach') ? {} : { reach: requirePositiveMeters(container, 'reach', path) }),
+    ...(isAbsent(container, 'lanes') ? {} : { lanes: requireLanes(container, 'lanes', path) }),
     seconds,
     totalSeconds,
+    ...(ran === undefined ? {} : { ran }),
+  };
+}
+
+/** Lanes of a beach, each named once by its place from the west. */
+function requireLanes(container: Record<string, unknown>, key: string, path: string): number[] {
+  const { maxTelegraphLanes } = SOMNIO_PROTOCOL_CONSTANTS;
+  const lanes = requireArray(container, key, path);
+  if (lanes.length > maxTelegraphLanes) throw new WireDecodingError(`${path}.${key}`, `exceeds ${maxTelegraphLanes} lanes (got ${lanes.length})`);
+  return lanes.map((lane, index) => {
+    if (typeof lane !== 'number' || !Number.isInteger(lane) || lane < 0 || lane >= maxTelegraphLanes || lanes.indexOf(lane) !== index)
+      throw new WireDecodingError(`${path}.${key}[${index}]`, `expected a lane from 0 to ${maxTelegraphLanes - 1}, named once`);
+    return lane;
+  });
+}
+
+export function decodeTideMessage(container: Record<string, unknown>, path: string): TideMessage {
+  return {
+    sector: requireBoundedString(container, 'sector', path, PROTOCOL_BYTE_CAPS.sectorName),
+    x: requireMeters(container, 'x', path),
+    z: requireMeters(container, 'z', path),
+    meters: requirePositiveMeters(container, 'meters', path),
+    to: requirePositiveMeters(container, 'to', path),
   };
 }
 

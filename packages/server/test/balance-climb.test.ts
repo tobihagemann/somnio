@@ -1,22 +1,20 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { climbHours } from '../scripts/balance/playTime.ts';
+import { CLIMB_SEASONS, climbHours } from '../scripts/balance/playTime.ts';
 import type { SpringTime } from '../scripts/balance/playTime.ts';
 
-/** A spring that ends at `level`, 40 s of the route a kill, and kills earning half of its experience. */
-function springEndingAt(level: number): SpringTime {
-  return {
-    hours: 4,
-    hoursPerRare: 1,
-    hoursPerSetPiece: 1,
-    coinsPerHour: { nightmares: 0, sales: 0, quests: 0, bounties: 0 },
-    level,
-    hoursPerLevel: 1,
-    experiencePerHour: { nightmares: 300, quests: 200, bounties: 100 },
-    secondsPerKill: 40,
-  };
-}
+/** A spring of 40 s of the route a kill, and kills earning half of its experience. */
+const SPRING: SpringTime = {
+  hours: 4,
+  hoursPerRare: 1,
+  hoursPerSetPiece: 1,
+  coinsPerHour: { nightmares: 0, sales: 0, quests: 0, bounties: 0 },
+  level: 7,
+  hoursPerLevel: 1,
+  experiencePerHour: { nightmares: 300, quests: 200, bounties: 100 },
+  secondsPerKill: 40,
+};
 
 /** The hours of the levels from `first` to `last` taken whole: each asks 31 more than its level even kills, half of them fought, 40 s each. */
 function wholeLevelsHours(first: number, last: number): number {
@@ -26,15 +24,11 @@ function wholeLevelsHours(first: number, last: number): number {
 }
 
 describe("the climb to winter's Heart", () => {
-  it('takes the kills of each level that kills earn of it, at the route seconds a kill', () => {
-    expect(climbHours(springEndingAt(7), 'summer')).toBeCloseTo(wholeLevelsHours(7, 12), 10);
-    expect(climbHours(springEndingAt(7), 'winter')).toBeCloseTo(wholeLevelsHours(19, 24), 10);
-  });
-
-  it("counts what is left of the level spring ends part-way through, and from spring's end every season up to winter's", () => {
-    const partWay = springEndingAt(6.5);
-    expect(climbHours(partWay, 'winter', true)).toBeCloseTo(0.5 * wholeLevelsHours(6, 6) + wholeLevelsHours(7, 24), 10);
-    expect(climbHours(springEndingAt(8.25), 'summer')).toBeCloseTo(0.75 * wholeLevelsHours(8, 8) + wholeLevelsHours(9, 12), 10);
+  it('takes the kills of each level that kills earn of it, at the route seconds a kill, through every season past summer', () => {
+    expect(CLIMB_SEASONS.map((season) => climbHours(SPRING, season))).toEqual([
+      expect.closeTo(wholeLevelsHours(13, 18), 10),
+      expect.closeTo(wholeLevelsHours(19, 24), 10),
+    ]);
   });
 });
 
@@ -49,5 +43,8 @@ describe('the balance report', () => {
     });
     for (const heading of ['## Fights', '## Play time', "### The climb to winter's Heart, a projection", '## Bands', '## Summary'])
       expect(report, heading).toContain(`\n${heading}\n`);
+    // The climb is summed from the level after summer's last, which its text and its total both name.
+    expect(report).toContain('built: from the start of autumn (level 13) on, the even kills');
+    expect(report).toContain("| Hours from the start of autumn (level 13) to winter's Heart |");
   });
 });

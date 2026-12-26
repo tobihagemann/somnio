@@ -16,6 +16,7 @@ import { enterSpaceFrame, entityFrame, sectorFrame } from './helpers/worldFixtur
  * scene, frame by frame. The scene settles when a test says so.
  */
 
+const place = { spaceId: 'outdoors', x: 10, z: 10 };
 const saibot: CharacterSummaryMessage = {
   id: 'saibot',
   name: 'Saibot',
@@ -23,9 +24,10 @@ const saibot: CharacterSummaryMessage = {
   role: 'fighter',
   level: 9,
   outfit: [{ slot: 'mainHand', baseId: 'sword', tier: 1 }],
+  place,
 };
-const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
-const odd: CharacterSummaryMessage = { id: 'odd', name: '健さん', people: 'somnambuli', level: 1, outfit: [] };
+const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [], place };
+const odd: CharacterSummaryMessage = { id: 'odd', name: '健さん', people: 'somnambuli', level: 1, outfit: [], place };
 
 describe('the dreamers in the Library', () => {
   let container: HTMLElement;
@@ -154,6 +156,42 @@ describe('the dreamers in the Library', () => {
     f.settled.is = true;
     f.frames(0.5);
     expect(f.dip()).toBe(0);
+  });
+
+  it('stays dark for as long as the models it waits for are coming, and counts its 3 s from there', () => {
+    const f = onLogin();
+    f.settled.is = false;
+    const awaits = vi.spyOn(f.scene, 'awaitsModels').mockReturnValue(true);
+    f.logIn(saibot);
+    f.frames(5);
+    expect(f.dip()).toBe(1);
+    awaits.mockReturnValue(false);
+    f.frames(2.5);
+    expect(f.dip()).toBe(1);
+    f.frames(1.5);
+    expect(f.dip()).toBe(0);
+  });
+
+  it('says over Play that the world is loading while the models round the dreamer played are, and offers to load them again after 3 s', () => {
+    const f = onLogin();
+    f.logIn(saibot, ida);
+    const here = vi.spyOn(f.scene, 'joinPrepared').mockReturnValue(false);
+    const retried = vi.spyOn(f.scene, 'retryEntry').mockImplementation(() => {});
+    const note = container.querySelector<HTMLElement>('.dreamer-screen__middle .loading-note')!;
+    const again = note.querySelector('button')!;
+    f.frame();
+    expect(isHidden(note)).toBe(true);
+    f.press('Play');
+    f.frame();
+    expect([isHidden(note), note.querySelector('p')!.textContent, isHidden(again), f.sent()]).toEqual([false, 'Loading the world...', true, []]);
+    f.frames(3);
+    expect(isHidden(again)).toBe(false);
+    again.click();
+    expect(retried).toHaveBeenCalledOnce();
+    here.mockReturnValue(true);
+    f.frame();
+    f.frame();
+    expect([isHidden(note), f.sent()]).toEqual([true, [{ tag: 'selectCharacter', payload: { characterId: 'saibot' } }]]);
   });
 
   it('waits anew for each visit, not on from one cut short', () => {

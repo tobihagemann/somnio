@@ -60,13 +60,12 @@ export interface Effect {
 }
 
 /**
- * The effects, by id: the abilities' timed ones, the elites' traits, which hold as long as their
- * holder, and the states a boss's fight lays, which come from the world rather than a dreamer's
- * ability (see `BOSS_MOVES`): `spent`, `hungry`, the `gorged` stacks, and `overgrown` on a boss, and
- * `royal-jelly` on a dreamer. `stumbling` comes from a dreamer's own swing made short of Balance.
- * An id travels the wire, so it is kebab-case like a record id. An effect applied again to a
- * holder that has it starts its seconds over rather than stacking, but for a harm over time from
- * another caster, which runs beside it (`harmPerSecond`).
+ * The effects, by id: the abilities' timed ones, the elites' traits, which hold as long as their holder, and
+ * the states a boss's fight lays, which come from the world rather than a dreamer's ability (see `BOSS_MOVES`):
+ * `spent`, `hungry`, the `gorged` and `blood` stacks, and `overgrown` on a boss, and `royal-jelly` on a
+ * dreamer. `stumbling` comes from a dreamer's own swing made short of Balance. An id travels the wire, so it is
+ * kebab-case like a record id. An effect applied again to a holder that has it starts its seconds over rather
+ * than stacking, but for a harm over time from another caster, which runs beside it (`harmPerSecond`).
  */
 export const EFFECTS = {
   braced: { seconds: { atRank1: 4, perRank: 1 }, damageTaken: 0.5, movement: 'noRun' },
@@ -94,6 +93,10 @@ export const EFFECTS = {
   'gorged-3': { damageDealt: 1.45 },
   'gorged-4': { damageDealt: 1.6 },
   overgrown: { damageDealt: 1.3 },
+  'blood-1': { damageDealt: 1.15 },
+  'blood-2': { damageDealt: 1.3 },
+  'blood-3': { damageDealt: 1.45 },
+  'blood-4': { damageDealt: 1.6 },
   'royal-jelly': { seconds: 8, damageDealt: 1.25, healthPerSecond: 2 },
 } as const satisfies Record<string, Effect>;
 export type EffectId = keyof typeof EFFECTS;

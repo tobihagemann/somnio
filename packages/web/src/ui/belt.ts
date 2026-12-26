@@ -102,8 +102,13 @@ function attackRefusalLine(refusal: AttackRefusal): string {
     case 'hand':
       return handLine('mainHand');
     case 'striking':
-      return t('Not while a quest forbids striking');
+      return strikingLine();
   }
+}
+
+/** What a quest held that forbids striking says on slot 1 and on every ability that strikes. */
+function strikingLine(): string {
+  return t('Not while a quest forbids striking');
 }
 
 /**
@@ -257,6 +262,8 @@ function refusalLine(used: Ability, refusal: AbilityRefusal): string | undefined
       return t('Not while dragging');
     case 'hand':
       return handLine(used.hand);
+    case 'striking':
+      return strikingLine();
     case 'cost':
       return t('Not enough Spirit');
     case 'recipient':

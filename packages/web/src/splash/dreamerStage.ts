@@ -9,12 +9,12 @@ import type { WorldScene } from '@/scene/worldScene';
 import { SETTLE_LIMIT_SECONDS } from './director';
 import { DIP_SECONDS } from './reel';
 import type { Viewport } from './reel';
-import { splashSectors } from './sectors';
+import { committedSectors } from './sectors';
 
 /** What the stage draws through: the scene, minus everything a session alone needs. */
 export type DreamerStageSurface = Pick<
   WorldScene,
-  'showSplash' | 'addSector' | 'placeEntity' | 'removeEntity' | 'relocate' | 'setClock' | 'frameStage' | 'isSettled'
+  'showSplash' | 'addSector' | 'placeEntity' | 'removeEntity' | 'relocate' | 'setClock' | 'frameStage' | 'isSettled' | 'awaitsModels'
 >;
 
 export interface DreamerStageOptions {
@@ -85,8 +85,9 @@ function entityOf(body: StageBody): string {
 /**
  * Stands the account's dreamers and the four peoples in the Library behind the screens that choose,
  * make, and delete a dreamer: the chosen one before the camera, a dreamer in what they wear. All of them
- * are placed as the stage is set, so changing between them only changes places. Until they are dressed
- * and the room is painted the stage is dark, for at most `SETTLE_LIMIT_SECONDS`, and it is dark again
+ * are placed as the stage is set, so changing between them only changes places. The stage is dark until
+ * the models of all of them and of the room are here, and then until they are dressed and the room is
+ * painted, for at most `SETTLE_LIMIT_SECONDS` more. It is dark again
  * from the moment a session attaches, since the join takes its camera and its lights away.
  *
  * A failure must never stand between a player and their dreamers, so a throw leaves the empty splash
@@ -169,7 +170,7 @@ export class DreamerStage {
   }
 
   private start(): void {
-    const sectors = splashSectors();
+    const sectors = committedSectors();
     const library = sectors.find((sector) => sector.name === LIBRARY);
     if (library === undefined) throw new Error(`no sector ${LIBRARY}`);
     this.surface.showSplash();
@@ -214,6 +215,7 @@ export class DreamerStage {
       posture: undefined,
       rank: undefined,
       trait: undefined,
+      named: undefined,
     });
     this.settling ??= 0;
   }
@@ -241,7 +243,7 @@ export class DreamerStage {
   private settle(seconds: number): void {
     if (this.settling !== undefined) {
       this.dip = 1;
-      this.settling += seconds;
+      if (!this.surface.awaitsModels()) this.settling += seconds;
       if (!this.surface.isSettled() && this.settling < SETTLE_LIMIT_SECONDS) return;
       this.settling = undefined;
       if (this.reducedMotion) this.dip = 0;

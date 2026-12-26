@@ -144,6 +144,18 @@ describe('sector data', () => {
     expect(world.collision.sectors).toHaveLength(3);
   });
 
+  it('stands changed placements in the place of those of their ids, opening the ground a rock stood on', () => {
+    const world = new ClientWorld('Hall', TEST_REGISTRY);
+    const box = { id: 'box-1', modelId: 'box', x: 5, z: 5, yaw: 0, elevation: 0 };
+    world.addSector(interiorSector('Hall', { placements: [box] }));
+    expect(isClear(world.collision, { x: 5, z: 5 }, 0.3)).toBe(false);
+
+    world.changePlacements('Hall', [{ ...box, x: 2 }]);
+
+    expect(isClear(world.collision, { x: 5, z: 5 }, 0.3)).toBe(true);
+    expect(isClear(world.collision, { x: 2, z: 5 }, 0.3)).toBe(false);
+  });
+
   it('resolves the doors of every held sector, in space coordinates', () => {
     const world = new ClientWorld('outdoors', TEST_REGISTRY);
     world.addSector(outdoorSector('Middle', { x: 0, z: -20 }, makeDoor('exit', { x: 10, z: 12 }, { sector: 'Hall', door: 'entry' })));

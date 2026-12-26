@@ -1,0 +1,417 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-threshingbarn",
+        "sector": "WheatFields"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "dirt-path"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "barn-room-wall-1",
+      "modelId": "barn-room-wall",
+      "x": 0.64,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-1",
+      "modelId": "barn-room-wall-low",
+      "x": 0.64,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-wall-2",
+      "modelId": "barn-room-wall",
+      "x": 1.92,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-2",
+      "modelId": "barn-room-wall-low",
+      "x": 1.92,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-wall-3",
+      "modelId": "barn-room-wall",
+      "x": 3.2,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-3",
+      "modelId": "barn-room-wall-low",
+      "x": 3.2,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-wall-4",
+      "modelId": "barn-room-wall",
+      "x": 4.48,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-5",
+      "modelId": "barn-room-wall",
+      "x": 5.76,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-hatch-wall-1",
+      "modelId": "barn-room-hatch-wall",
+      "x": 7.04,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-4",
+      "modelId": "barn-room-wall-low",
+      "x": 7.04,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-wall-6",
+      "modelId": "barn-room-wall",
+      "x": 8.32,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-5",
+      "modelId": "barn-room-wall-low",
+      "x": 8.32,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-cat-wall-1",
+      "modelId": "barn-room-cat-wall",
+      "x": 9.6,
+      "z": -0.1
+    },
+    {
+      "id": "barn-room-wall-low-6",
+      "modelId": "barn-room-wall-low",
+      "x": 9.6,
+      "z": 7.8
+    },
+    {
+      "id": "barn-room-wall-7",
+      "modelId": "barn-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "barn-room-wall-low-7",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "barn-room-wall-8",
+      "modelId": "barn-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "barn-room-wall-low-8",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "barn-room-wall-9",
+      "modelId": "barn-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "barn-room-wall-low-9",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "barn-room-wall-10",
+      "modelId": "barn-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "barn-room-wall-low-10",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "barn-room-hatch-wall-2",
+      "modelId": "barn-room-hatch-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "barn-room-wall-low-11",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "barn-room-wall-11",
+      "modelId": "barn-room-wall",
+      "x": -0.1,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "barn-room-wall-low-12",
+      "modelId": "barn-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "timber-room-post-1",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "timber-room-post-2",
+      "modelId": "timber-room-post",
+      "x": -0.14,
+      "z": 7.82
+    },
+    {
+      "id": "timber-room-post-3",
+      "modelId": "timber-room-post",
+      "x": 10.38,
+      "z": -0.14
+    },
+    {
+      "id": "timber-room-post-low-1",
+      "modelId": "timber-room-post-low",
+      "x": 10.38,
+      "z": 7.82
+    },
+    {
+      "id": "timber-room-post-low-2",
+      "modelId": "timber-room-post-low",
+      "x": 3.84,
+      "z": 7.82
+    },
+    {
+      "id": "timber-room-post-low-3",
+      "modelId": "timber-room-post-low",
+      "x": 6.4,
+      "z": 7.82
+    },
+    {
+      "id": "exit",
+      "modelId": "timber-room-threshold",
+      "x": 5.12,
+      "z": 7.8
+    },
+    {
+      "id": "floor-boards-1",
+      "modelId": "floor-boards",
+      "x": 3.2,
+      "z": 2.56
+    },
+    {
+      "id": "floor-boards-2",
+      "modelId": "floor-boards",
+      "x": 4.48,
+      "z": 2.56
+    },
+    {
+      "id": "floor-boards-3",
+      "modelId": "floor-boards",
+      "x": 5.76,
+      "z": 2.56
+    },
+    {
+      "id": "floor-boards-4",
+      "modelId": "floor-boards",
+      "x": 7.04,
+      "z": 2.56
+    },
+    {
+      "id": "floor-boards-5",
+      "modelId": "floor-boards",
+      "x": 3.2,
+      "z": 3.84
+    },
+    {
+      "id": "floor-boards-6",
+      "modelId": "floor-boards",
+      "x": 4.48,
+      "z": 3.84
+    },
+    {
+      "id": "floor-boards-7",
+      "modelId": "floor-boards",
+      "x": 5.76,
+      "z": 3.84
+    },
+    {
+      "id": "floor-boards-8",
+      "modelId": "floor-boards",
+      "x": 7.04,
+      "z": 3.84
+    },
+    {
+      "id": "floor-boards-9",
+      "modelId": "floor-boards",
+      "x": 3.2,
+      "z": 5.12
+    },
+    {
+      "id": "floor-boards-10",
+      "modelId": "floor-boards",
+      "x": 4.48,
+      "z": 5.12
+    },
+    {
+      "id": "floor-boards-11",
+      "modelId": "floor-boards",
+      "x": 5.76,
+      "z": 5.12
+    },
+    {
+      "id": "floor-boards-12",
+      "modelId": "floor-boards",
+      "x": 7.04,
+      "z": 5.12
+    },
+    {
+      "elevation": 0.02,
+      "id": "threshed-wheat-1",
+      "modelId": "threshed-wheat",
+      "x": 4.55,
+      "z": 4.05
+    },
+    {
+      "id": "sheaf-mow-1",
+      "modelId": "sheaf-mow",
+      "x": 1.45,
+      "z": 0.72
+    },
+    {
+      "id": "sheaf-mow-2",
+      "modelId": "sheaf-mow",
+      "x": 0.72,
+      "yaw": 90,
+      "z": 3.4
+    },
+    {
+      "elevation": 0.22,
+      "id": "flail-rack-1",
+      "modelId": "flail-rack",
+      "x": 4.6,
+      "z": 0.14
+    },
+    {
+      "id": "winnowing-baskets-1",
+      "modelId": "winnowing-baskets",
+      "x": 7.35,
+      "z": 1.05
+    },
+    {
+      "id": "gnawed-sacks-1",
+      "modelId": "gnawed-sacks",
+      "x": 9.25,
+      "z": 0.62
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 9.8,
+      "yaw": 270,
+      "z": 2.6
+    },
+    {
+      "id": "lantern-post-1",
+      "modelId": "lantern-post",
+      "x": 8.4,
+      "z": 0.35
+    },
+    {
+      "id": "straw-bed-1",
+      "modelId": "straw-bed",
+      "x": 1.1,
+      "z": 6.95
+    },
+    {
+      "id": "stool-1",
+      "modelId": "stool",
+      "x": 2.3,
+      "yaw": 180,
+      "z": 6.9
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 9.55,
+      "yaw": 270,
+      "z": 4.6
+    },
+    {
+      "id": "crate-stack-1",
+      "modelId": "crate-stack",
+      "x": 9.6,
+      "z": 6.95
+    },
+    {
+      "id": "lantern-post-2",
+      "modelId": "lantern-post",
+      "x": 9.75,
+      "yaw": 180,
+      "z": 5.6
+    },
+    {
+      "id": "lantern-post-3",
+      "modelId": "lantern-post",
+      "x": 3.35,
+      "z": 0.45
+    },
+    {
+      "id": "lantern-post-4",
+      "modelId": "lantern-post",
+      "x": 2.55,
+      "yaw": 180,
+      "z": 6.35
+    },
+    {
+      "id": "water-jug-1",
+      "modelId": "water-jug",
+      "x": 6.2,
+      "z": 0.6
+    },
+    {
+      "elevation": 0.02,
+      "id": "dust-beam-1",
+      "modelId": "dust-beam",
+      "x": 6.2,
+      "z": 3.35
+    }
+  ],
+  "size": {
+    "depth": 7.68,
+    "width": 10.24
+  }
+}

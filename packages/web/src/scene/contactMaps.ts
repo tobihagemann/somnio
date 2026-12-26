@@ -36,6 +36,23 @@ const DEPTH_METERS = 50;
 /** How low something stands, from 1 on the ground down to 0 at the reach, so the lowest wins where the brighter value does. */
 const lowness = (height: string): string => `clamp( 1.0 - ${height} / ${glslFloat(REACH_METERS)}, 0.0, 1.0 )`;
 
+/** Each vertex in the world, as its instance stands or as its bone poses it. */
+const STANDING_VERTEX = /* glsl */ `
+varying float vHeight;
+#include <skinning_pars_vertex>
+void main() {
+	vec3 transformed = position;
+	#include <skinbase_vertex>
+	#include <skinning_vertex>
+	#ifdef USE_INSTANCING
+		vec4 at = instanceMatrix * vec4( transformed, 1.0 );
+	#else
+		vec4 at = modelMatrix * vec4( transformed, 1.0 );
+	#endif
+	vHeight = at.y;
+	gl_Position = projectionMatrix * viewMatrix * at;
+}`;
+
 /**
  * The shade in red, and how low an underside stands in green. In blue, how low a top side stands, where it
  * is low enough to count as lying on the ground.
@@ -116,8 +133,8 @@ export class SectorContacts {
 /**
  * Draws the sectors' contact maps, from above and into targets of their own: every placement low
  * enough, the brighter value winning wherever two overlap, then two blur passes. The placements are
- * drawn in a scene of this class's own, so nothing else in the world can get into a map, and a mesh of
- * a model is one draw however often the model stands.
+ * drawn in a scene of this class's own, so nothing else in the world can get into a map, and a rigid
+ * mesh of a model is one draw however often the model stands.
  */
 export class ContactMaps {
   private readonly scene = new THREE.Scene();
@@ -145,10 +162,14 @@ export class ContactMaps {
     this.camera.up.set(0, 0, -1);
   }
 
-  /** Compiles both programs as `draw` draws with them: in a scene without lights or a fog, instanced, and into a target. */
+  /** Compiles every program as `draw` draws with it: in a scene without lights or a fog, instanced or on bones, and into a target. */
   async compile(renderer: ContactCompiler): Promise<void> {
     const samples = new THREE.Group();
-    samples.add(new THREE.InstancedMesh(this.screen.geometry, this.standing.solid, 1), new THREE.Mesh(this.screen.geometry, this.blur));
+    samples.add(
+      new THREE.InstancedMesh(this.screen.geometry, this.standing.solid, 1),
+      new THREE.SkinnedMesh(this.screen.geometry, this.standing.solid),
+      new THREE.Mesh(this.screen.geometry, this.blur),
+    );
     const target = renderer.getRenderTarget();
     renderer.setRenderTarget(this.halfBlurred);
     const compiled = renderer.compileAsync(samples, this.camera, this.scene);
@@ -171,7 +192,10 @@ export class ContactMaps {
     this.blurInto(renderer, map, this.halfBlurred, BLUR.step / covered.width, 0);
     this.blurInto(renderer, this.halfBlurred, map, 0, BLUR.step / covered.depth);
     renderer.setRenderTarget(target, face, level);
-    for (const mesh of meshes) mesh.removeFromParent().dispose();
+    for (const mesh of meshes) {
+      mesh.removeFromParent();
+      if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
+    }
     this.halfBlurred.dispose();
   }
 
@@ -194,17 +218,28 @@ export class ContactMaps {
     camera.lookAt(camera.position.x, 0, camera.position.z);
   }
 
-  /** Each mesh of the placements that reaches low enough over `covered`, one instanced mesh for all that share a geometry. */
-  private standingIn(covered: Rect, placements: Iterable<Standing>): THREE.InstancedMesh[] {
+  /**
+   * Each mesh of the placements that reaches low enough over `covered`, one instanced mesh for all that share
+   * a geometry. A mesh on bones is drawn as it is posed, on its own and wherever it stands.
+   */
+  private standingIn(covered: Rect, placements: Iterable<Standing>): THREE.Mesh[] {
     this.area.min.set(covered.x, -Infinity, covered.z);
     this.area.max.set(covered.x + covered.width, REACH_METERS, covered.z + covered.depth);
     const matrices = new Map<THREE.BufferGeometry, { solid: boolean; placed: THREE.Matrix4[] }>();
+    const posed: THREE.SkinnedMesh[] = [];
     for (const { node, solid } of placements) {
       // The map may be drawn before the world's first render of a placement, or in a drag that has just moved it.
       node.updateWorldMatrix(true, true);
       node.traverse((object) => {
         const { isMesh, geometry, matrixWorld } = object as THREE.Mesh;
         if (isMesh !== true) return;
+        if (object instanceof THREE.SkinnedMesh) {
+          const mesh = new THREE.SkinnedMesh(geometry, solid ? this.standing.solid : this.standing.leafy);
+          mesh.bind(object.skeleton, object.bindMatrix);
+          mesh.frustumCulled = false;
+          posed.push(mesh);
+          return;
+        }
         if (geometry.boundingBox === null) geometry.computeBoundingBox();
         if (!this.bounds.copy(geometry.boundingBox!).applyMatrix4(matrixWorld).intersectsBox(this.area)) return;
         const known = matrices.get(geometry);
@@ -212,12 +247,13 @@ export class ContactMaps {
         else known.placed.push(matrixWorld);
       });
     }
-    return [...matrices].map(([geometry, { solid, placed }]) => {
+    const instanced = [...matrices].map(([geometry, { solid, placed }]) => {
       const mesh = new THREE.InstancedMesh(geometry, solid ? this.standing.solid : this.standing.leafy, placed.length);
       placed.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
       mesh.frustumCulled = false;
       return mesh;
     });
+    return [...instanced, ...posed];
   }
 }
 
@@ -230,8 +266,7 @@ function standingMaterial(topLying: number): THREE.ShaderMaterial {
     blending: THREE.CustomBlending,
     blendEquation: THREE.MaxEquation,
     uniforms: { topLying: { value: topLying } },
-    vertexShader:
-      'varying float vHeight;\nvoid main() {\n\tvec4 at = instanceMatrix * vec4( position, 1.0 );\n\tvHeight = at.y;\n\tgl_Position = projectionMatrix * viewMatrix * at;\n}',
+    vertexShader: STANDING_VERTEX,
     fragmentShader: STANDING_FRAGMENT,
   });
 }

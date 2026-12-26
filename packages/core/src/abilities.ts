@@ -3,7 +3,7 @@ import type { Body } from './collision.ts';
 import { COMBAT, farLightMeters, handAllows, wholeAmount } from './combat.ts';
 import type { EngageTarget, HandNeed } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
-import { scaled, scaledOr } from './effects.ts';
+import { effect, scaled, scaledOr } from './effects.ts';
 import type { EffectId, Scaled } from './effects.ts';
 import { clamp, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
@@ -12,6 +12,8 @@ import type { SetBonuses } from './sets.ts';
 import type { Build } from './specs.ts';
 import { SPEECH } from './speech.ts';
 import { PATHS } from './paths.ts';
+import { forbidsStriking } from './quests.ts';
+import type { ActiveQuest } from './quests.ts';
 import { TALENT_IDS, takenRank, talent } from './talents.ts';
 import type { HeldTalent, TalentId } from './talents.ts';
 
@@ -257,6 +259,17 @@ export function ability(abilityId: AbilityId): Ability {
   return ABILITIES[abilityId];
 }
 
+/**
+ * Whether a quest that forbids striking (`forbidsStriking`) keeps a dreamer from the ability: every
+ * one that lands on a nightmare, whatever it does there, Flurry, which only quickens swings, and Call
+ * Shade, whose Shade fights for them. What mends, wards, steadies, or hides a dreamer stays, and so
+ * does Recall Shade, which ends its Shade's fight.
+ */
+export function strikes({ aim, among, does }: Ability): boolean {
+  if (aim === 'enemy' || among === 'nightmare' || does.kind === 'callShade') return true;
+  return does.kind === 'effect' && effect(does.effectId).swingPause !== undefined;
+}
+
 /** The catalog key of the ability's name: its own for one a path gives, else its talent's. */
 export function abilityLabelKey(abilityId: AbilityId): string {
   return ability(abilityId).labelKey ?? talent(abilityTalent(abilityId)!).labelKey;
@@ -374,6 +387,8 @@ export interface AbilityState<B extends AbilityBody> {
   /** The build in use (`activeBuild`): what it knows of each ability, and its bar, the only place an ability is used from. */
   build: Pick<Build, 'talents' | 'granted' | 'bar'>;
   hands: Hands;
+  /** The quests they hold, one of which may forbid striking (`strikes`). */
+  quests: readonly Pick<ActiveQuest, 'questId'>[];
   energy: Pick<Energy, 'spiritCurrent'>;
   /** The set's steps the dreamer reaches, which may cut a cost. */
   bonuses: SetBonuses;
@@ -402,15 +417,15 @@ export interface AbilityState<B extends AbilityBody> {
 
 /** The first of `abilityAllowed`'s needs a dreamer misses. */
 export type AbilityRefusal =
-  'fallen' | 'channeling' | 'dragging' | 'untaught' | 'notOnBar' | 'hand' | 'cost' | 'cooldown' | 'summoned' | 'unsummoned' | 'recipient' | 'wall';
+  'fallen' | 'channeling' | 'dragging' | 'untaught' | 'notOnBar' | 'hand' | 'striking' | 'cost' | 'cooldown' | 'summoned' | 'unsummoned' | 'recipient' | 'wall';
 
 /**
- * Why the dreamer cannot use the ability now, or who it lands on: they stand, channel nothing, drag
- * no body for a leap, know it, hold it on their bar, hold what its kit needs in hand, have its cost
- * in Spirit, are past both its own cooldown and the global one, call no Shade while one of theirs
- * stands and recall none while none does, and it has a recipient. A leap also needs a clear line
- * from where it sets out to where it lands. The recipient and the range are judged from the caster,
- * the landing from `leapsFrom`.
+ * Why the dreamer cannot use the ability now, or who it lands on. They stand, channel nothing, know it, hold it
+ * on their bar, hold what its kit needs in hand, have its cost in Spirit, and are past both its own cooldown
+ * and the global one, and it has a recipient. One that `strikes` needs them to hold no quest that forbids
+ * striking. Call Shade needs no Shade of theirs to stand, and Recall Shade needs one. A leap needs them to drag
+ * no body, and a clear line from where it sets out to where it lands. The recipient and the range are judged
+ * from the caster, the landing from `leapsFrom`.
  */
 function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: AbilityId, target: B | undefined): AbilityRefusal | { recipient: B } {
   const used = abilityAt(abilityId, state.build.talents);
@@ -420,6 +435,7 @@ function judgedUse<B extends AbilityBody>(state: AbilityState<B>, abilityId: Abi
   if (abilityRank(state.build, abilityId) < 1) return 'untaught';
   if (!state.build.bar.includes(abilityId)) return 'notOnBar';
   if (!handAllows(used.hand, state.hands)) return 'hand';
+  if (strikes(used) && forbidsStriking(state.quests)) return 'striking';
   if (state.energy.spiritCurrent < abilityCostFor(state, abilityId)) return 'cost';
   if (state.now < state.globalReadyAt || state.now < (state.readyAt[abilityId] ?? state.now)) return 'cooldown';
   if (used.does.kind === 'callShade' && state.summoned === true) return 'summoned';
@@ -435,6 +451,8 @@ export interface FreeUseFacts {
   talents: readonly HeldTalent[];
   /** The swings in a row of theirs that landed, which Heavy Moon counts. */
   landedInRow: number;
+  /** The Moonstrikes of theirs in this space, which a set's `freeMoonstrikeEvery` counts. */
+  moonstrikes: number;
   /** The steps of their set they reach. */
   bonuses: SetBonuses;
   /** Whether a Dream-Bolt of theirs was loosed at their target already, or the target is no nightmare. */
@@ -444,17 +462,35 @@ export interface FreeUseFacts {
 }
 
 /**
- * The abilities whose next use costs the dreamer no Spirit (`freeUses`): Moonstrike once Heavy Moon
- * has counted its swings in a row that land, a Dream-Bolt at a nightmare not yet bolted by a wearer
- * of `firstBoltFree`, and a Creeping Dark while another holds by a wearer of `secondDarkFree`. The
- * server counts them, and the client from its own `blow` and `ability` frames.
+ * The abilities whose next use costs the dreamer no Spirit (`freeUses`). Moonstrike is free once Heavy Moon has
+ * counted its swings in a row that land, or by a set (`setFreesMoonstrike`). With `firstBoltFree` a Dream-Bolt
+ * is free at a nightmare the dreamer has not bolted yet, and with `secondDarkFree` a Creeping Dark is while
+ * another of theirs holds. The server counts what this reads, and the client counts it from its own `blow` and
+ * `ability` frames.
  */
-export function freeAbilityUses({ talents, landedInRow, bonuses, boltedTarget, darkHolds }: FreeUseFacts): AbilityId[] {
+export function freeAbilityUses(facts: FreeUseFacts): AbilityId[] {
+  const { talents, landedInRow, bonuses, boltedTarget, darkHolds } = facts;
+  const heavyMoon = takenRank(talents, 'heavy-moon') >= 1 && landedInRow >= PATHS.heavyMoonSwings;
   return [
-    ...(takenRank(talents, 'heavy-moon') >= 1 && landedInRow >= PATHS.heavyMoonSwings ? (['moonstrike'] as const) : []),
+    ...(heavyMoon || setFreesMoonstrike(facts) ? (['moonstrike'] as const) : []),
     ...(bonuses.firstBoltFree && !boltedTarget ? (['dream-bolt'] as const) : []),
     ...(bonuses.secondDarkFree && darkHolds ? (['creeping-dark'] as const) : []),
   ];
+}
+
+/** Whether the dreamer's set frees their next Moonstrike of Spirit: every `freeMoonstrikeEvery`th. */
+function setFreesMoonstrike({ bonuses, moonstrikes }: FreeUseFacts): boolean {
+  return bonuses.freeMoonstrikeEvery > 0 && (moonstrikes + 1) % bonuses.freeMoonstrikeEvery === 0;
+}
+
+/**
+ * What the dreamer's counts read after a Moonstrike of theirs, used on the facts given: one Moonstrike
+ * more, and no swings in a row where Heavy Moon freed it. One their set frees leaves Heavy Moon's
+ * swings counted.
+ */
+export function afterMoonstrike(facts: FreeUseFacts): Pick<FreeUseFacts, 'landedInRow' | 'moonstrikes'> {
+  const spent = freeAbilityUses(facts).includes('moonstrike') && !setFreesMoonstrike(facts);
+  return { landedInRow: spent ? 0 : facts.landedInRow, moonstrikes: facts.moonstrikes + 1 };
 }
 
 /** The Spirit the ability costs the dreamer now: none for a use their state frees (`freeUses`), else `abilityCost`. */

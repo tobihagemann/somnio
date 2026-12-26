@@ -1,0 +1,386 @@
+{
+  "brightness": 92,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-wreckershut",
+        "sector": "PirateShore"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "dirt-path",
+    "marks": [
+      {
+        "id": "mark-1",
+        "materialId": "wood-warm",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 1.7,
+              "z": 0.95
+            },
+            {
+              "x": 4.9,
+              "z": 0.9
+            },
+            {
+              "x": 6.1,
+              "z": 1.8
+            },
+            {
+              "x": 6.2,
+              "z": 3.9
+            },
+            {
+              "x": 5.9,
+              "z": 5.6
+            },
+            {
+              "x": 4.5,
+              "z": 5.95
+            },
+            {
+              "x": 3,
+              "z": 5.8
+            },
+            {
+              "x": 1.75,
+              "z": 5.5
+            },
+            {
+              "x": 1.5,
+              "z": 3.2
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "interior",
+  "monsterSpawns": [
+    {
+      "depth": 1.35,
+      "eliteChance": 0.15,
+      "id": "wreckers-bench",
+      "kind": "wrecker",
+      "maxAlive": 2,
+      "width": 0.6,
+      "x": 0.7,
+      "z": 0.95
+    }
+  ],
+  "placements": [
+    {
+      "id": "hut-gable-1",
+      "modelId": "hut-gable",
+      "x": 0.64,
+      "z": -0.0125
+    },
+    {
+      "id": "hut-roof-a-1",
+      "modelId": "hut-roof-a",
+      "x": 0.1146,
+      "z": 0.64
+    },
+    {
+      "id": "hut-wall-low-1",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "hut-wall-low-2",
+      "modelId": "hut-wall-low",
+      "x": 0.64,
+      "z": 7.7815
+    },
+    {
+      "id": "hut-gable-2",
+      "modelId": "hut-gable",
+      "x": 1.92,
+      "z": -0.0125
+    },
+    {
+      "id": "hut-roof-b-1",
+      "modelId": "hut-roof-b",
+      "x": 0.1055,
+      "z": 1.92
+    },
+    {
+      "id": "hut-wall-low-3",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "hut-wall-low-4",
+      "modelId": "hut-wall-low",
+      "x": 1.92,
+      "z": 7.7815
+    },
+    {
+      "id": "hut-gable-3",
+      "modelId": "hut-gable",
+      "x": 3.2,
+      "z": -0.0125
+    },
+    {
+      "id": "hut-roof-a-2",
+      "modelId": "hut-roof-a",
+      "x": 0.1146,
+      "z": 3.2
+    },
+    {
+      "id": "hut-wall-low-5",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "hut-gable-4",
+      "modelId": "hut-gable",
+      "x": 4.48,
+      "z": -0.0125
+    },
+    {
+      "id": "hut-roof-a-3",
+      "modelId": "hut-roof-a",
+      "x": 0.1146,
+      "z": 4.48
+    },
+    {
+      "id": "hut-wall-low-6",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "hut-gable-window-1",
+      "modelId": "hut-gable-window",
+      "x": 5.76,
+      "z": 0.0225
+    },
+    {
+      "id": "hut-roof-b-2",
+      "modelId": "hut-roof-b",
+      "x": 0.1055,
+      "z": 5.76
+    },
+    {
+      "id": "hut-wall-low-7",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "hut-wall-low-8",
+      "modelId": "hut-wall-low",
+      "x": 5.76,
+      "z": 7.7815
+    },
+    {
+      "id": "hut-gable-5",
+      "modelId": "hut-gable",
+      "x": 7.04,
+      "z": -0.0125
+    },
+    {
+      "id": "hut-roof-a-4",
+      "modelId": "hut-roof-a",
+      "x": 0.1146,
+      "z": 7.04
+    },
+    {
+      "id": "hut-wall-low-9",
+      "modelId": "hut-wall-low",
+      "x": 7.7815,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "hut-wall-low-10",
+      "modelId": "hut-wall-low",
+      "x": 7.04,
+      "z": 7.7815
+    },
+    {
+      "id": "hut-post-1",
+      "modelId": "hut-post",
+      "x": -0.005,
+      "z": -0.11
+    },
+    {
+      "id": "hut-post-2",
+      "modelId": "hut-post",
+      "x": 7.845,
+      "z": -0.06
+    },
+    {
+      "id": "hut-post-3",
+      "modelId": "hut-post",
+      "x": -0.055,
+      "z": 7.79
+    },
+    {
+      "id": "hut-post-low-1",
+      "modelId": "hut-post-low",
+      "x": 2.56,
+      "z": 7.78
+    },
+    {
+      "id": "hut-post-low-2",
+      "modelId": "hut-post-low",
+      "x": 5.12,
+      "z": 7.78
+    },
+    {
+      "id": "hut-post-low-3",
+      "modelId": "hut-post-low",
+      "x": 7.8,
+      "z": 7.78
+    },
+    {
+      "id": "exit",
+      "modelId": "hut-threshold",
+      "x": 3.84,
+      "z": 7.74
+    },
+    {
+      "id": "hut-ribs-1",
+      "modelId": "hut-ribs",
+      "x": 3.84,
+      "z": 2.35
+    },
+    {
+      "id": "lantern-row-1",
+      "modelId": "lantern-row",
+      "x": 3.25,
+      "z": 0.34
+    },
+    {
+      "id": "lantern-bench-1",
+      "modelId": "lantern-bench",
+      "x": 2.2,
+      "z": 1.7462
+    },
+    {
+      "id": "bell-stove-1",
+      "modelId": "bell-stove",
+      "x": 6.8366,
+      "z": 0.6437
+    },
+    {
+      "id": "figurehead-1",
+      "modelId": "figurehead",
+      "x": 0.677,
+      "z": 0.4441
+    },
+    {
+      "elevation": 0.5048,
+      "id": "taken-oars-1",
+      "modelId": "taken-oars",
+      "x": 0.165,
+      "yaw": 90,
+      "z": 3.3
+    },
+    {
+      "elevation": 0.7937,
+      "id": "cut-names-1",
+      "modelId": "cut-names",
+      "x": 0.214,
+      "yaw": 90,
+      "z": 1.5703
+    },
+    {
+      "id": "wreck-bunks-1",
+      "modelId": "wreck-bunks",
+      "x": 0.5804,
+      "z": 4.9541
+    },
+    {
+      "id": "wreck-bunks-2",
+      "modelId": "wreck-bunks",
+      "x": 0.5804,
+      "z": 6.7241
+    },
+    {
+      "id": "spoils-table-1",
+      "modelId": "spoils-table",
+      "x": 3.9,
+      "z": 4.15
+    },
+    {
+      "id": "keg-seat-1",
+      "modelId": "keg-seat",
+      "x": 2.9,
+      "yaw": 90,
+      "z": 4.05
+    },
+    {
+      "id": "keg-seat-2",
+      "modelId": "keg-seat",
+      "x": 4.95,
+      "yaw": 270,
+      "z": 4.2
+    },
+    {
+      "id": "keg-seat-3",
+      "modelId": "keg-seat",
+      "x": 3.55,
+      "yaw": 180,
+      "z": 4.95
+    },
+    {
+      "id": "keg-seat-4",
+      "modelId": "keg-seat",
+      "x": 4.25,
+      "z": 3.35
+    },
+    {
+      "id": "plunder-1",
+      "modelId": "plunder",
+      "x": 6.7174,
+      "z": 6.6872
+    },
+    {
+      "id": "sea-chest-searched-1",
+      "modelId": "sea-chest-searched",
+      "x": 6.8,
+      "yaw": 300,
+      "z": 5
+    },
+    {
+      "id": "sea-chest-searched-2",
+      "modelId": "sea-chest-searched",
+      "x": 6.85,
+      "yaw": 318,
+      "z": 3.3
+    },
+    {
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 1.25,
+      "z": 0.35
+    },
+    {
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 5.7,
+      "z": 7.1
+    }
+  ],
+  "size": {
+    "depth": 7.68,
+    "width": 7.68
+  }
+}

@@ -128,6 +128,7 @@ describe('login handler over Postgres', () => {
               { slot: 'mainHand', baseId: 'mace', tier: 1 },
               { slot: 'head', baseId: 'cap', tier: 3, line: 'healer' },
             ],
+            place: { spaceId: STARTER_SECTOR, x: expect.any(Number), z: expect.any(Number) },
           },
         ],
       },

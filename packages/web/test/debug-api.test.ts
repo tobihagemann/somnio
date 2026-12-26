@@ -176,7 +176,7 @@ describe('the debug API', () => {
     // Sana and Tacita offer their trials too, but stand out of view; no scene draws anything in this shell.
     expect(api.questMarkers()).toEqual([
       { carrierId: 'npc:EdariaLibrary/libus', marker: 'offer', screen: undefined },
-      { carrierId: 'fixture:Meadow/fixture-1', marker: 'offer', screen: undefined },
+      { carrierId: 'fixture:Meadow/fixture-1', marker: 'bountyOffer', screen: undefined },
     ]);
     // Before the player's body is placed the HUD shows nothing, the tracker included.
     expect(api.questTracker()).toEqual({

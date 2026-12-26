@@ -240,7 +240,7 @@ Each people leans eight points into the pools and has one small trait. The trait
 
 Each set has steps at 2, 4, and 6 pieces worn. A dreamer with no path reads the role's line, and one with a path reads that path's. A tip shows the steps of its reader's path or role where the piece is of the reader's role, else that role's own line.
 
-**Where the pieces come from.** Spring's sets: the Hive Queen drops the head, shoulders, hands, and both bracelets, and Ver the chest, legs, feet, and neck. The quests The Queen in the Comb and Soothing Ver each give its neck piece or a bracelet. The Necromancer's sets: the Necromancer drops all nine, and the quest Into the Crypt gives its neck piece or a bracelet.
+**Where the pieces come from.** Spring's sets: the Hive Queen drops the head, shoulders, hands, and both bracelets, and Ver the chest, legs, feet, and neck. The quests The Queen in the Comb and Soothing Ver each give its neck piece or a bracelet. Summer's sets: the Sunmane drops the head, shoulders, hands, and feet, and Aestas the chest, legs, neck, and both bracelets. The Necromancer's sets: the Necromancer drops all nine, and the quest Into the Crypt gives its neck piece or a bracelet.
 
 ### Spring's sets
 
@@ -261,6 +261,26 @@ Each set has steps at 2, 4, and 6 pieces worn. A dreamer with no path reads the 
 | Mystic, no path yet | Ward holds a quarter more. | When your Ward breaks, 8 Spirit come back to you. | Your first Dream-Bolt at each nightmare costs no Spirit. |
 | Nightweaver | Creeping Dark lasts 3 s longer. | Ward holds a quarter more. | A second Creeping Dark costs no Spirit while the first still holds. |
 | Shadecaller | After your Shade falls, you can call it 10 s sooner. | Your Shade meets each fight behind a Ward that holds 10 harm. | Your Shade's first strike at each nightmare hits twice as hard. |
+
+### Summer's sets
+
+| The Salt Corsair (Der Salzkorsar) | 2 pieces | 4 pieces | 6 pieces |
+|---|---|---|---|
+| Fighter, no path yet | Lunge is ready 3 s sooner. | Cleave is ready half a second sooner. | Your first swing after a Lunge hits twice as hard. |
+| Shieldbearer | Challenge is ready 5 s sooner. | Shield Wall lasts 4 s longer. | Each nightmare your Challenge turns on you gives you 20 Balance. |
+| Twinblade | Lunge is ready 3 s sooner. | As a Flurry begins, you get 40 Balance back. | Every sixth swing that lands hits twice as hard. |
+
+| The Turning Tide (Die Gezeitenwende) | 2 pieces | 4 pieces | 6 pieces |
+|---|---|---|---|
+| Healer, no path yet | Radiance is ready 5 s sooner. | Deep Mend is ready 2 s sooner. | Radiance also starts a Renewal for 5 s on everyone it mends. |
+| Moonmender | Shared Light is ready 2 s sooner. | Radiance is ready 4 s sooner. | Shared Light finds one more dreamer. |
+| Moonblade | Moonstrike is ready 1 s sooner. | Renewal lasts 4 s longer. | Every third Moonstrike costs no Spirit. |
+
+| The Broken Moon (Der Zerbrochene Mond) | 2 pieces | 4 pieces | 6 pieces |
+|---|---|---|---|
+| Mystic, no path yet | Dream-Bolt is ready 1 s sooner. | Weaken lasts 3 s longer. | A Bind that runs its time gives you back the Spirit it cost. |
+| Nightweaver | Weaken lasts 3 s longer. | Dream-Bolt harms a sixth more. | Each Dream-Bolt makes your Creeping Dark last 2 s longer. |
+| Shadecaller | Recall Shade is ready 4 s sooner. | Your Shade strikes a tenth harder. | While your Shade stands, your Ward holds a third more. |
 
 ### The Necromancer's sets
 

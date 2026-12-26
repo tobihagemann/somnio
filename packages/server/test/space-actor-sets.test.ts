@@ -19,6 +19,7 @@ import {
   energyOf,
   payloads,
   progression,
+  secondsOf,
   runSwings,
   wounded,
 } from './support/combat.ts';
@@ -60,11 +61,6 @@ function wearer(
     character: { progression: grown } satisfies Partial<Character>,
     inventory: carrying({ worn: [...hands, ...pieces], ...(spec === undefined ? {} : { spec }) }),
   };
-}
-
-/** The seconds left of the effect the dreamer holds, or `undefined` for one they hold not. */
-function secondsOf(space: SpaceActor, entityId: string, effectId: string): number | undefined {
-  return space.handOver(entityId, false)!.transient.effects.find((held) => held.effectId === effectId)?.seconds;
 }
 
 /** The seconds left of the dreamer's cooldown of the ability. */
@@ -521,5 +517,208 @@ describe('The Green Oracle and the Marsh Witch for a Shadecaller', () => {
         `tier ${tier}`,
       ).toBe(warded);
     }
+  });
+});
+
+/** What each hit of the dreamer's own on the Ghost landed for, as their own copy of the blow tells it, a miss as 0. */
+async function ownBlows(outbox: Parameters<typeof collectMessages>[0], attackerId: string): Promise<number[]> {
+  return payloads(await collectMessages(outbox), 'blow')
+    .filter((blow) => blow.attackerId === attackerId)
+    .map(({ hit, amount }) => (hit ? amount! : 0));
+}
+
+const balanceOf = (space: SpaceActor, entityId: string) => energyOf(space, entityId).balanceCurrent;
+
+describe("The Salt Corsair, the Fighters' summer set", () => {
+  it('readies Lunge 3 s and Cleave half a second sooner for a Fighter with no path, at two and four pieces', () => {
+    const { space, clock } = arena();
+    const alice = attachPlayer(
+      space,
+      { x: 10, z: 13 },
+      'alice',
+      wearer('fighter', undefined, piecesOf(4, 'fighter', 2), [CUDGEL], { strike: 2, lunge: 1, cleave: 1 }, ['lunge', 'cleave']),
+    );
+    space.handleTarget(GHOST, alice.entityId);
+    space.handleUseAbility('lunge', alice.entityId);
+    clock.ms += 1000;
+    space.handleUseAbility('cleave', alice.entityId);
+    const { cooldowns } = space.handOver(alice.entityId, false)!.transient;
+    expect(cooldowns).toEqual([
+      { abilityId: 'lunge', seconds: 10 - 3 - 1 },
+      { abilityId: 'cleave', seconds: 3 - 0.5 },
+    ]);
+  });
+
+  it('hits twice as hard with the first swing after a Lunge alone, which a miss spends, at six pieces', async () => {
+    // A Stony elite Ghost outlasts the swings.
+    const landed = async (firstHits: boolean) => {
+      const world = arena({}, { elite: 'stony' });
+      const alice = attachPlayer(
+        world.space,
+        { x: 10, z: 13 },
+        'alice',
+        wearer('fighter', undefined, piecesOf(6, 'fighter', 2), [CUDGEL], { strike: 2, lunge: 1 }, ['lunge']),
+      );
+      world.space.handleTarget(GHOST, alice.entityId);
+      world.space.handleUseAbility('lunge', alice.entityId);
+      world.space.handleMove({ ...BESIDE_GHOST, facing: 180, gait: 'run', placementRevision: 0 }, alice.entityId);
+      attackGhost(world.space, alice.entityId);
+      world.dice.hit = firstHits;
+      runSwings(world, 1);
+      world.dice.hit = true;
+      runSwings(world, 2);
+      return ownBlows(alice.outbox, alice.entityId);
+    };
+    const [first, second, third] = await landed(true);
+    expect(second).toBe(third);
+    // The harm of a swing is told whole, so its double is within one of twice it.
+    expect(Math.abs(first! - 2 * second!)).toBeLessThanOrEqual(1);
+    expect(await landed(false)).toEqual([0, second, second]);
+  });
+
+  it("holds a Shieldbearer's Shield Wall 4 s longer and gives them 20 Balance for each nightmare their Challenge turns, at four and six pieces", () => {
+    const after = (tier: SetTier) => {
+      const { space } = arena({ monsterSpawns: [makeMonsterSpawn(GHOST_AT), { ...makeMonsterSpawn({ x: 12, z: 10 }), id: 'second' }] });
+      const worn = wearer('fighter', 'fighter-tank', piecesOf(6, 'fighter', tier), [CUDGEL, SHIELD], { challenge: 1 }, ['challenge']);
+      const tank = attachPlayer(space, BESIDE_GHOST, 'tank', { ...worn, character: { ...worn.character, energy: energy({ balanceCurrent: 20 }) } });
+      space.handleUseAbility('challenge', tank.entityId);
+      return { space, tank };
+    };
+    const { space, tank } = after(2);
+    const control = after(1);
+    expect(balanceOf(space, tank.entityId) - balanceOf(control.space, control.tank.entityId)).toBe(2 * 20);
+    expect(cooldownOf(space, tank.entityId, 'challenge')).toBe(20 - 5);
+    const walled = arena({}, { ghost: false });
+    const alone = attachPlayer(walled.space, BESIDE_GHOST, 'tank', wearer('fighter', 'fighter-tank', piecesOf(4, 'fighter', 2), [CUDGEL, SHIELD]));
+    walled.space.handleUseAbility('shield-wall', alone.entityId);
+    expect(secondsOf(walled.space, alone.entityId, 'shield-walled')).toBe(6 + 4);
+  });
+
+  it('gives a Twinblade 40 Balance as a Flurry begins, one a Lunge starts included, at four pieces', () => {
+    const balanceAfter = (tier: SetTier, abilityId: 'flurry' | 'lunge') => {
+      const { space } = arena();
+      const worn = wearer('fighter', 'fighter-blades', piecesOf(4, 'fighter', tier), [SWORD, DAGGER], { strike: 2, lunge: 1, 'running-start': 1 }, ['lunge']);
+      const alice = attachPlayer(space, { x: 10, z: 13 }, 'alice', { ...worn, character: { ...worn.character, energy: energy({ balanceCurrent: 20 }) } });
+      space.handleTarget(GHOST, alice.entityId);
+      space.handleUseAbility(abilityId, alice.entityId);
+      return balanceOf(space, alice.entityId);
+    };
+    for (const abilityId of ['flurry', 'lunge'] as const) expect([balanceAfter(2, abilityId), balanceAfter(1, abilityId)], abilityId).toEqual([20 + 40, 20]);
+  });
+});
+
+describe("The Turning Tide, the Healers' summer set", () => {
+  it('readies Radiance and Deep Mend sooner for a Healer with no path, and starts a Renewal for 5 s on everyone Radiance mends but one a longer holds on, at six pieces', () => {
+    const { space, clock } = arena({}, { ghost: false });
+    const bob = attachPlayer(space, { x: 10, z: 12 }, 'bob', { character: wounded(30) });
+    const carol = attachPlayer(space, { x: 12, z: 13 }, 'carol', { character: wounded(30) });
+    const held = { depth: 1, renewal: 1, radiance: 1, 'deep-mend': 1 } as const;
+    const healer = attachPlayer(
+      space,
+      { x: 10, z: 13 },
+      'healer',
+      wearer('healer', undefined, piecesOf(6, 'healer', 2), [MOONSTONE], held, ['renewal', 'radiance', 'deep-mend']),
+    );
+    space.handleTarget(carol.entityId, healer.entityId);
+    space.handleUseAbility('renewal', healer.entityId);
+    clock.ms += 1000;
+    space.handleUseAbility('radiance', healer.entityId);
+    clock.ms += 1000;
+    space.handleUseAbility('deep-mend', healer.entityId);
+    expect([bob, carol].map(({ entityId }) => secondsOf(space, entityId, 'renewing'))).toEqual([5 - 1, 10 - 2]);
+    const { cooldowns, effects } = space.handOver(healer.entityId, false)!.transient;
+    expect(effects.find(({ effectId }) => effectId === 'renewing')?.seconds).toBe(5 - 1);
+    expect(cooldowns.filter(({ abilityId }) => abilityId !== 'renewal')).toEqual([
+      { abilityId: 'radiance', seconds: 12 - 5 - 1 },
+      { abilityId: 'deep-mend', seconds: 6 - 2 },
+    ]);
+  });
+
+  it("mends one dreamer more with a Moonmender's Shared Light, at six pieces", () => {
+    const mended = (tier: SetTier) => {
+      const { space } = arena({}, { ghost: false });
+      const healer = attachPlayer(space, { x: 10, z: 7 }, 'healer', wearer('healer', 'healer-mender', piecesOf(6, 'healer', tier), [MOONSTONE]));
+      const hurt = [30, 31, 32, 33, 34].map((health, index) => attachPlayer(space, { x: 8 + index, z: 10 }, `hurt-${index}`, { character: wounded(health) }));
+      space.handleTarget(hurt[0]!.entityId, healer.entityId);
+      space.handleUseAbility('shared-light', healer.entityId);
+      return hurt.map(({ entityId }, index) => healthOf(space, entityId) > 30 + index);
+    };
+    expect(mended(2)).toEqual([true, true, true, true, false]);
+    expect(mended(3)).toEqual([true, true, true, false, false]);
+  });
+
+  it("frees every third Moonstrike of a Moonblade's of Spirit, at six pieces", () => {
+    const spent = (tier: SetTier) => {
+      const { space, clock } = arena({ monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), kind: 'skeleton-warrior' }] });
+      const healer = attachPlayer(space, BESIDE_GHOST, 'healer', wearer('healer', 'healer-warden', piecesOf(6, 'healer', tier), [SWORD, MOONSTONE]));
+      space.handleTarget(GHOST, healer.entityId);
+      return [1, 2, 3, 4].map(() => {
+        const before = spiritOf(space, healer.entityId);
+        space.handleUseAbility('moonstrike', healer.entityId);
+        clock.ms += 6000;
+        return before - spiritOf(space, healer.entityId);
+      });
+    };
+    expect(spent(2)).toEqual([12, 12, 0, 12]);
+    expect(spent(3)).toEqual([12, 12, 12, 12]);
+  });
+});
+
+describe("The Broken Moon, the Mystics' summer set", () => {
+  it('gives a Mystic with no path the Spirit of a Bind that runs its time back, and none of one on a nightmare driven off meanwhile, at six pieces', () => {
+    // A Nightweaver in the same pieces reads other steps.
+    const spiritAfter = (spec: Spec | undefined, drivenOff: boolean) => {
+      const world = arena();
+      const alice = attachPlayer(
+        world.space,
+        { x: 10, z: 15 },
+        'alice',
+        wearer('mystic', spec, piecesOf(6, 'mystic', 2), [WAND], { weaken: 1, bind: 1 }, ['bind']),
+      );
+      const bob = attachPlayer(world.space, BESIDE_GHOST, 'bob', { character: STRIKER, inventory: carrying({ worn: [CUDGEL] }) });
+      world.space.handleTarget(GHOST, alice.entityId);
+      world.space.handleUseAbility('bind', alice.entityId);
+      if (drivenOff) attackGhost(world.space, bob.entityId);
+      world.steps(3 * 20 - 1);
+      const before = spiritOf(world.space, alice.entityId);
+      world.steps(2);
+      return spiritOf(world.space, alice.entityId) - before;
+    };
+    expect(spiritAfter(undefined, false) - spiritAfter('mystic-shadow', false)).toBe(abilityCost('bind', NO_SET_BONUSES));
+    expect(spiritAfter(undefined, true) - spiritAfter('mystic-shadow', true)).toBe(0);
+  });
+
+  it("holds a Nightweaver's Creeping Dark 2 s longer with each Dream-Bolt of theirs that lands on its nightmare, at six pieces", () => {
+    const secondsAfter = (tier: SetTier) => {
+      const world = arena({ monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), kind: 'skeleton-warrior' }] });
+      const worn = wearer('mystic', 'mystic-shadow', piecesOf(6, 'mystic', tier), [WAND], { 'dream-bolt': 1 }, ['dream-bolt']);
+      const alice = attachPlayer(world.space, { x: 10, z: 15 }, 'alice', worn);
+      const recorded = recordingOutbox();
+      const watcher = attachPlayer(world.space, { x: 1, z: 1 }, 'watcher', { outbox: recorded.outbox });
+      world.space.handleTarget(GHOST, alice.entityId);
+      world.space.handleTarget(GHOST, watcher.entityId);
+      world.space.handleUseAbility('creeping-dark', alice.entityId);
+      world.steps(20);
+      world.space.handleUseAbility('dream-bolt', alice.entityId);
+      world.steps(20);
+      // The watcher takes the nightmare as their target again, which tells them what it holds now.
+      world.space.handleTarget(undefined, watcher.entityId);
+      world.space.handleTarget(GHOST, watcher.entityId);
+      const [dark] = payloads(recorded.sent, 'effects').findLast(({ entityId }) => entityId === GHOST)!.effects;
+      return dark!.seconds!;
+    };
+    expect(secondsAfter(2) - secondsAfter(3)).toBeCloseTo(2, 5);
+  });
+
+  it("holds a third more in a Shadecaller's Ward while their Shade stands, and no more while none does, at six pieces", () => {
+    const shieldOf = (tier: SetTier, shade: boolean) => {
+      const { space, clock } = arena({}, { ghost: false });
+      const alice = attachPlayer(space, BESIDE_GHOST, 'alice', wearer('mystic', 'mystic-summoner', piecesOf(6, 'mystic', tier), [WAND], { ward: 1 }, ['ward']));
+      if (shade) space.handleUseAbility('call-shade', alice.entityId);
+      clock.ms += 1000;
+      space.handleUseAbility('ward', alice.entityId);
+      return space.handOver(alice.entityId, false)!.transient.effects.find(({ effectId }) => effectId === 'warded')!.shield!;
+    };
+    expect(shieldOf(2, true)).toBeCloseTo((shieldOf(2, false) * 4) / 3, 9);
   });
 });

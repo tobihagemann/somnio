@@ -74,7 +74,7 @@ describe('AuthoringOverlay', () => {
           },
         ],
       },
-      blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 2, depth: 1 }],
+      blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 2, depth: 1, yaw: 0 }],
       placements: [
         { id: 'box-1', modelId: 'box', x: 6, z: 6, yaw: 0, elevation: 0 },
         { id: 'rug-1', modelId: 'rug', x: 9, z: 6, yaw: 0, elevation: 0 },
@@ -108,7 +108,7 @@ describe('AuthoringOverlay', () => {
 
   it('stands at the sector origin, so records draw at their sector-relative positions', () => {
     const overlay = new AuthoringOverlay();
-    const body = emptySector({ origin: { x: 5.12, z: -30.72 }, blockers: [{ id: 'blocker-1', x: 2, z: 4, width: 2, depth: 1 }] });
+    const body = emptySector({ origin: { x: 5.12, z: -30.72 }, blockers: [{ id: 'blocker-1', x: 2, z: 4, width: 2, depth: 1, yaw: 0 }] });
     overlay.update(input(body));
     expect(overlay.root.position.toArray()).toEqual([5.12, 0, -30.72]);
     const center = centerOf(meshes(overlay.root)[0]!, overlay);
@@ -289,9 +289,16 @@ describe('AuthoringOverlay', () => {
     }
   });
 
+  it('draws a blocker turned round its center by its yaw', () => {
+    const overlay = new AuthoringOverlay();
+    overlay.update(input(emptySector({ blockers: [{ id: 'blocker-1', x: 3, z: 4, width: 4, depth: 2, yaw: 90 }] })));
+    const drawn = new THREE.Box3().setFromObject(overlay.root);
+    expect([drawn.min.x, drawn.min.z, drawn.max.x, drawn.max.z].map((side) => Math.round(side * 1000) / 1000)).toEqual([4, 3, 6, 7]);
+  });
+
   it('renders an empty placeholder for a zero-extent record instead of a degenerate plane', () => {
     const overlay = new AuthoringOverlay();
-    overlay.update(input(emptySector({ blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 0, depth: 1 }] })));
+    overlay.update(input(emptySector({ monsterSpawns: [{ id: 'spawn-1', kind: 'ghost', x: 0, z: 0, width: 0, depth: 1, maxAlive: 1, eliteChance: 0 }] })));
     expect(overlay._childCount()).toBe(1);
     expect(overlay.root.children[0]?.children.length).toBe(0);
   });
@@ -336,7 +343,7 @@ describe('overlayLabels', () => {
 function withBlocker(shell: EditorShell): void {
   shell.document.create(SETTINGS);
   shell.document.mutate('Place blocker', (draft) => {
-    draft.blockers.push({ id: 'blocker-1', x: 0, z: 0, width: 1, depth: 1 });
+    draft.blockers.push({ id: 'blocker-1', x: 0, z: 0, width: 1, depth: 1, yaw: 0 });
   });
   shell.present(undefined);
   shell.selection = [{ kind: 'blocker', id: 'blocker-1' }];

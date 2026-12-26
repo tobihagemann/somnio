@@ -1,4 +1,16 @@
-import { buildSpaceCollision, findPath, neighborSectors, placedFixtures, placedSeats, resolveDoor, sectorAt, walkRasterInputs } from '@somnio/core';
+import {
+  buildSpaceCollision,
+  findPath,
+  findPathBeside,
+  neighborSectors,
+  placedFixtures,
+  placedSeats,
+  placedSights,
+  placedThings,
+  resolveDoor,
+  sectorAt,
+  walkRasterInputs,
+} from '@somnio/core';
 import type {
   AbilityBody,
   Body,
@@ -6,16 +18,20 @@ import type {
   EngageTarget,
   FoundPath,
   ModelRegistry,
+  NamedEliteId,
   People,
   PlacedFixture,
   PlacedSeat,
+  PlacedSight,
+  PlacedThing,
+  ReachTarget,
   Point,
   ResolvedDoor,
   SpaceCollision,
   WalkRaster,
   WorldEntity,
 } from '@somnio/core';
-import type { Condition, NightmareRank, Outfit, Posture, SectorView, Service } from '@somnio/protocol';
+import type { Condition, LandLevels, NightmareRank, Outfit, Placement, Posture, SectorView, Service } from '@somnio/protocol';
 import type { WorldRenderSurface } from './renderSurface';
 import { defaultWalkRasterizer } from './walkRasterizer';
 import type { WalkRasterizer } from './walkRasterizer';
@@ -38,6 +54,8 @@ export interface ClientEntity extends WorldEntity {
   rank: NightmareRank | undefined;
   /** The trait an elite carries, when this build knows it. */
   trait: EliteTraitId | undefined;
+  /** The named elite it is, when this build knows it. */
+  named?: NamedEliteId | undefined;
   /** The dreamer whose summon it is, on a summon alone. */
   ownerId?: string;
 }
@@ -82,6 +100,12 @@ export class ClientWorld {
   doors: ClientDoor[] = [];
   /** The fixtures of the held sectors, each where its placement stands. */
   fixtures: PlacedFixture[] = [];
+  /** The things of the held sectors a quest may ask for, each where its placement stands. */
+  things: PlacedThing[] = [];
+  /** The sights of the held sectors, each where its placement stands. */
+  sights: PlacedSight[] = [];
+  /** The levels at home in the lands the held sectors' signposts name, by land, as their frames gave them. */
+  readonly landLevels = new Map<string, LandLevels>();
   /** Each place to sit on in the held sectors, with where a dreamer stands to sit on it. */
   seats: PlacedSeat[] = [];
   /** The sector the predicted position was last found in. */
@@ -108,7 +132,8 @@ export class ClientWorld {
     this.collision = buildSpaceCollision({ id: spaceId, sectors: this.sectors }, registry);
   }
 
-  addSector(sector: SectorView, outdoorDoorIds: readonly string[] = []): void {
+  addSector(sector: SectorView, outdoorDoorIds: readonly string[] = [], landLevels: readonly LandLevels[] = []): void {
+    for (const levels of landLevels) this.landLevels.set(levels.land, levels);
     const index = this.sectors.findIndex((held) => held.name === sector.name);
     if (index === -1) this.sectors.push(sector);
     else this.sectors[index] = sector;
@@ -121,11 +146,24 @@ export class ClientWorld {
       }),
     );
     this.fixtures = this.sectors.flatMap(placedFixtures);
+    this.things = this.sectors.flatMap((held) => placedThings(held, this.registry));
+    this.sights = this.sectors.flatMap((held) => placedSights(held, this.registry));
     this.sectorSeats.set(sector.name, placedSeats(sector, this.registry));
     this.seats = this.sectors.flatMap((held) => this.sectorSeats.get(held.name) ?? []);
     // A sector edge with no held neighbor blocks, so the sectors touching this one walk differently now too.
     this.rasterizeWalkable(sector);
     for (const neighbor of neighborSectors({ id: this.spaceId, sectors: this.sectors }, sector.name)) this.rasterizeWalkable(neighbor);
+  }
+
+  /**
+   * Replaces the held sector's placements of the same ids with `placements`, as a fight changed them, in its
+   * collision and its paths.
+   */
+  changePlacements(name: string, placements: readonly Placement[]): void {
+    const sector = this.sectors.find((held) => held.name === name);
+    if (sector === undefined) return;
+    const changed = new Map(placements.map((placement) => [placement.id, placement]));
+    this.addSector({ ...sector, placements: sector.placements.map((placement) => changed.get(placement.id) ?? placement) }, this.outdoorDoorIds.get(name));
   }
 
   /**
@@ -135,6 +173,11 @@ export class ClientWorld {
    */
   findPath(from: Point, to: Point, bodies: readonly Body[], excludedEdges: Set<string>): FoundPath {
     return findPath({ collision: this.collision, rasters: this.walkRasters.values() }, from, to, bodies, excludedEdges);
+  }
+
+  /** A path from `from` to the nearest spot in reach of the target, searched as `findPath` searches one. */
+  findPathBeside(from: Point, target: ReachTarget, bodies: readonly Body[], excludedEdges: Set<string>): FoundPath {
+    return findPathBeside({ collision: this.collision, rasters: this.walkRasters.values() }, from, target, bodies, excludedEdges);
   }
 
   private rasterizeWalkable(sector: SectorView): void {

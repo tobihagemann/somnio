@@ -1,24 +1,27 @@
-import { BOUNTY_OBJECTIVES, bountyId, bountyIdParts, decodeBountyMessage, requireObject } from '@somnio/protocol';
-import type { BountyMessage, BountyObjective, Service } from '@somnio/protocol';
+import { BOUNTY_OBJECTIVES, LEVEL_CAP, SOMNIO_PROTOCOL_CONSTANTS, bountyId, bountyIdParts, decodeBountyMessage, requireObject } from '@somnio/protocol';
+import type { BountyIdParts, BountyMessage, BountyObjective, Service } from '@somnio/protocol';
+import { EDGE_TOLERANCE, rectDistance } from './geometry.ts';
 import { hashString, seededSequence, seededShuffle } from './hash.ts';
 import { isTier } from './items.ts';
 import type { Tier } from './items.ts';
 import { keeperOf } from './lands.ts';
+import { conColorOf } from './levels.ts';
 import { monsterKind } from './monsterKinds.ts';
-import type { BossKindId, MonsterKindId, SummonedKindId } from './monsterKinds.ts';
+import type { BossKindId, MonsterKindId, UnpaidKindId } from './monsterKinds.ts';
+import { TROPHIES } from './quests.ts';
 import type { QuestCarrier, QuestObjective, QuestReward, QuestTerms } from './quests.ts';
-import { spawnRespawnSeconds } from './sector.ts';
+import { sectorRect, spawnRespawnSeconds } from './sector.ts';
 import type { Sector } from './sector.ts';
 
 /**
  * The bounties. Each UTC day sets one in every land. A land is a sector that keeps nightmares
  * alive, and its bounty asks a dreamer to drive off nightmares of one of its kinds there or to
- * gather the trophies they leave. They follow from the day and the spawns alone, so every dreamer
- * is offered the same, and the server generates them from its sectors, since a `sector` frame
- * carries no spawns. The bounty board posts three of them, in lands shuffled from the day, and a
- * land's keeper offers its own land's.
- * A bounty taken is held by what it was on its day, so it is finished and paid as it was offered
- * whatever the server or the spawns do meanwhile, until the board turns and it runs out.
+ * gather the trophies they leave. Of those, the day chooses three for each dreamer, in lands that
+ * suit the level they stand at then (`chosenBounties`). The bounty board offers a dreamer their
+ * three, and a land's keeper its own land's when it is one of them. The server chooses them, since a
+ * `sector` frame carries no spawns.
+ * A dreamer's three are kept by what they were when chosen, so each is offered, finished, and paid
+ * alike whatever the server or the spawns do meanwhile, until the board turns and it runs out.
  */
 
 /** How long the board's day lasts: a UTC day, in milliseconds. */
@@ -34,11 +37,8 @@ export function boardTurnsAt(day: number): number {
   return (day + 1) * BOARD_DAY_MS;
 }
 
-/** How many of the day's bounties the bounty board posts. */
-const BOARD_SIZE = 3;
-
-/** How many bounties a dreamer takes a day, held and turned in together, from the board and the keepers alike. */
-export const DAILY_BOUNTY_LIMIT = 3;
+/** How far above a dreamer's level the strongest nightmare of a land that suits them stands at the most, before the choice is widened (`suits`). */
+const LEVELS_ABOVE_SUITED = 2;
 
 /** The chance that a bounty pays an item besides its coins. */
 const ITEM_CHANCE = 0.25;
@@ -48,7 +48,7 @@ const ITEM_CHANCE = 0.25;
  * between returns, for every dreamer to share, and none that only a boss brings into its fight, which
  * counts for nothing. A boss's chamber is no land.
  */
-export type BountyKindId = Exclude<MonsterKindId, BossKindId | SummonedKindId>;
+export type BountyKindId = Exclude<MonsterKindId, BossKindId | UnpaidKindId>;
 
 /**
  * The lines a bounty says what it asks in, by kind and objective: core catalog keys taking the count, whole
@@ -79,6 +79,31 @@ export const BOUNTY_KINDS: Record<BountyKindId, Record<BountyObjective, string>>
   'plume-warden': { driveOff: 'Drive off %@ Plume Wardens.', collect: 'Gather %@ Plumes from Plume Wardens.' },
   'bloom-thrall': { driveOff: 'Drive off %@ Bloom Thralls.', collect: "Gather %@ Thrall's Briars from Bloom Thralls." },
   'strangler-vine': { driveOff: 'Drive off %@ Strangler Vines.', collect: 'Gather %@ Vine Nectaries from Strangler Vines.' },
+  'swarm-scout': { driveOff: 'Drive off %@ Swarm Scouts.', collect: "Gather %@ Scout's Wings from Swarm Scouts." },
+  'briar-fox': { driveOff: 'Drive off %@ Briar Foxes.', collect: 'Gather %@ Briar Brushes from Briar Foxes.' },
+  'dusk-chafer': { driveOff: 'Drive off %@ Dusk Chafers.', collect: 'Gather %@ Chafer Cases from Dusk Chafers.' },
+  'scythe-cricket': { driveOff: 'Drive off %@ Scythe Crickets.', collect: 'Gather %@ Cricket Shanks from Scythe Crickets.' },
+  'poppy-sleeper': { driveOff: 'Drive off %@ Poppy Sleepers.', collect: "Gather %@ Sleeper's Petals from Poppy Sleepers." },
+  'grass-hyena': { driveOff: 'Drive off %@ Grass Hyenas.', collect: 'Gather %@ Hyena Teeth from Grass Hyenas.' },
+  'dust-rhino': { driveOff: 'Drive off %@ Dust Rhinos.', collect: 'Gather %@ Dust Plates from Dust Rhinos.' },
+  'chaff-rat': { driveOff: 'Drive off %@ Chaff Rats.', collect: 'Gather %@ Chaff Tails from Chaff Rats.' },
+  'noon-witch': { driveOff: 'Drive off %@ Noon Witches.', collect: 'Gather %@ Broken Sickles from Noon Witches.' },
+  'den-lioness': { driveOff: 'Drive off %@ Den Lionesses.', collect: 'Gather %@ Lioness Claws from Den Lionesses.' },
+  'pride-guard': { driveOff: 'Drive off %@ Pride Guards.', collect: "Gather %@ Guard's Tufts from Pride Guards." },
+  'horned-viper': { driveOff: 'Drive off %@ Horned Vipers.', collect: 'Gather %@ Viper Horns from Horned Vipers.' },
+  'dust-devil': { driveOff: 'Drive off %@ Dust Devils.', collect: 'Gather %@ Caravan Rags from Dust Devils.' },
+  'moon-scorpion': { driveOff: 'Drive off %@ Moon Scorpions.', collect: 'Gather %@ Moon Stings from Moon Scorpions.' },
+  'reed-crocodile': { driveOff: 'Drive off %@ Reed Crocodiles.', collect: 'Gather %@ Crocodile Scutes from Reed Crocodiles.' },
+  'waste-vulture': { driveOff: 'Drive off %@ Waste Vultures.', collect: 'Gather %@ Vulture Quills from Waste Vultures.' },
+  mirage: { driveOff: 'Drive off %@ Mirages.', collect: 'Gather %@ Mirror Shards from Mirages.' },
+  'salt-husk': { driveOff: 'Drive off %@ Salt Husks.', collect: 'Gather %@ Salt Crystals from Salt Husks.' },
+  'sun-scarab': { driveOff: 'Drive off %@ Sun Scarabs.', collect: 'Gather %@ Sun Disks from Sun Scarabs.' },
+  'bronze-sentinel': { driveOff: 'Drive off %@ Bronze Sentinels.', collect: 'Gather %@ Bronze Rays from Bronze Sentinels.' },
+  'drowned-cantor': { driveOff: 'Drive off %@ Drowned Cantors.', collect: 'Gather %@ Wet Psalms from Drowned Cantors.' },
+  wrecker: { driveOff: 'Drive off %@ Wreckers.', collect: "Gather %@ Wrecker's Hooks from Wreckers." },
+  'reef-crab': { driveOff: 'Drive off %@ Reef Crabs.', collect: 'Gather %@ Crab Pincers from Reef Crabs.' },
+  'drowned-deckhand': { driveOff: 'Drive off %@ Drowned Deckhands.', collect: 'Gather %@ Sodden Knots from Drowned Deckhands.' },
+  'surf-stallion': { driveOff: 'Drive off %@ Surf Stallions.', collect: 'Gather %@ Surf Crests from Surf Stallions.' },
   wolf: { driveOff: 'Drive off %@ Wolves.', collect: "Gather %@ Wolf's Fangs from Wolves." },
   boar: { driveOff: 'Drive off %@ Boars.', collect: "Gather %@ Boar's Tusks from Boars." },
   bogey: { driveOff: 'Drive off %@ Bogeys.', collect: "Gather %@ Bogey's Knots from Bogeys." },
@@ -86,36 +111,19 @@ export const BOUNTY_KINDS: Record<BountyKindId, Record<BountyObjective, string>>
   'skeleton-warrior': { driveOff: 'Drive off %@ Skeleton Warriors.', collect: 'Gather %@ Cracked Skulls from Skeleton Warriors.' },
 };
 
-/** `BOUNTY_KINDS` in the singular, for a bounty that asks for one: core catalog keys taking no count. */
-export const BOUNTY_KINDS_FOR_ONE: Record<BountyKindId, Record<BountyObjective, string>> = {
-  ghost: { driveOff: 'Drive off a Ghost.', collect: 'Gather a Ghostly Wisp from Ghosts.' },
-  'petal-wisp': { driveOff: 'Drive off a Petal Wisp.', collect: 'Gather a Wisp Petal from Petal Wisps.' },
-  'meadow-hare': { driveOff: 'Drive off a Meadow Hare.', collect: "Gather a Hare's Foot from Meadow Hares." },
-  'field-bee': { driveOff: 'Drive off a Field Bee.', collect: 'Gather a Bee Sting from Field Bees.' },
-  'bloom-mantis': { driveOff: 'Drive off a Bloom Mantis.', collect: 'Gather a Mantis Hook from Bloom Mantises.' },
-  'nettle-sprite': { driveOff: 'Drive off a Nettle Sprite.', collect: 'Gather a Nettle Barb from Nettle Sprites.' },
-  'blossom-stag': { driveOff: 'Drive off a Blossom Stag.', collect: 'Gather a Blossom Antler Tip from Blossom Stags.' },
-  werewolf: { driveOff: 'Drive off a Werewolf.', collect: 'Gather a Werewolf Tuft from Werewolves.' },
-  'hive-guard': { driveOff: 'Drive off a Hive Guard.', collect: 'Gather a Guard Mandible from Hive Guards.' },
-  'wax-golem': { driveOff: 'Drive off a Wax Golem.', collect: 'Gather a Wax Core from Wax Golems.' },
-  'comb-drone': { driveOff: 'Drive off a Comb Drone.', collect: 'Gather a Wax Plate from Comb Drones.' },
-  'orchard-crow': { driveOff: 'Drive off an Orchard Crow.', collect: 'Gather a Crow Feather from Orchard Crows.' },
-  'melt-newt': { driveOff: 'Drive off a Melt Newt.', collect: 'Gather a Newt Crest from Melt Newts.' },
-  'mud-toad': { driveOff: 'Drive off a Mud Toad.', collect: 'Gather a Wart Stone from Mud Toads.' },
-  'bud-shaman': { driveOff: 'Drive off a Bud Shaman.', collect: "Gather a Shaman's Bud from Bud Shamans." },
-  'lantern-moth': { driveOff: 'Drive off a Lantern Moth.', collect: 'Gather an Eyespot Scale from Lantern Moths.' },
-  'troll-raider': { driveOff: 'Drive off a Troll Raider.', collect: 'Gather a Troll Tusk from Troll Raiders.' },
-  'thorn-warden': { driveOff: 'Drive off a Thorn Warden.', collect: "Gather a Warden's Thorn from Thorn Wardens." },
-  'moss-troll': { driveOff: 'Drive off a Moss Troll.', collect: 'Gather a Moss Cap from Moss Trolls.' },
-  'plume-warden': { driveOff: 'Drive off a Plume Warden.', collect: 'Gather a Plume from Plume Wardens.' },
-  'bloom-thrall': { driveOff: 'Drive off a Bloom Thrall.', collect: "Gather a Thrall's Briar from Bloom Thralls." },
-  'strangler-vine': { driveOff: 'Drive off a Strangler Vine.', collect: 'Gather a Vine Nectary from Strangler Vines.' },
-  wolf: { driveOff: 'Drive off a Wolf.', collect: "Gather a Wolf's Fang from Wolves." },
-  boar: { driveOff: 'Drive off a Boar.', collect: "Gather a Boar's Tusk from Boars." },
-  bogey: { driveOff: 'Drive off a Bogey.', collect: "Gather a Bogey's Knot from Bogeys." },
-  'skeleton-minion': { driveOff: 'Drive off a Skeleton.', collect: 'Gather an Old Bone from Skeletons.' },
-  'skeleton-warrior': { driveOff: 'Drive off a Skeleton Warrior.', collect: 'Gather a Cracked Skull from Skeleton Warriors.' },
-};
+/**
+ * The catalog key of the line a bounty for `count` of the kind says: `BOUNTY_KINDS`' own, or for one
+ * a line in the singular, which takes no count. Its article goes by the first letter of the name it
+ * stands before, so a name written with a vowel but not spoken with one, or the other way round, would
+ * need a rule of its own.
+ */
+export function bountyLineKey(kind: BountyKindId, objective: BountyObjective, count: number): string {
+  const line = BOUNTY_KINDS[kind][objective];
+  if (count !== 1) return line;
+  const asked = objective === 'driveOff' ? monsterKind(kind).name : TROPHIES[kind];
+  const one = `${/^[AEIOU]/.test(asked) ? 'an' : 'a'} ${asked}`;
+  return objective === 'driveOff' ? `Drive off ${one}.` : `Gather ${one}${line.slice(line.lastIndexOf(' from '))}`;
+}
 
 export function isBountyKindId(value: string): value is BountyKindId {
   return Object.hasOwn(BOUNTY_KINDS, value);
@@ -124,7 +132,7 @@ export function isBountyKindId(value: string): value is BountyKindId {
 /** The title every bounty goes by: a core catalog key taking its land's place name. */
 export const BOUNTY_LABEL_KEY = 'Bounty: %@';
 
-/** The service of the bounty board, where the bounties it posts are offered, and every bounty is turned in while its land has no keeper. */
+/** The service of the bounty board, where a dreamer's bounties of the day are offered, and where each is turned in while its land has no keeper. */
 export const BOUNTY_BOARD = 'bountyBoard' satisfies Service;
 
 /** The most nightmares a bounty asks to drive off or trophies it asks to gather. */
@@ -147,20 +155,6 @@ export function bountyIdOf(bounty: Bounty): BountyId {
   return bountyId(bounty) as BountyId;
 }
 
-/**
- * The bounty of the id among the day's `bounties` that is offered anywhere: posted on the board, or
- * offered by its land's keeper. One the board did not post, in a land with no keeper, is offered nowhere.
- */
-export function offeredBounty(bounties: readonly Bounty[], questId: string): Bounty | undefined {
-  return offeredBounties(bounties).find((offered) => bountyIdOf(offered) === questId);
-}
-
-/** The day's `bounties` offered anywhere: those the board posts, and those whose land has a keeper. */
-function offeredBounties(bounties: readonly Bounty[]): Bounty[] {
-  const posted = boardBounties(bounties);
-  return bounties.filter((bounty) => posted.includes(bounty) || keeperOf(bounty.land) !== undefined);
-}
-
 export function isBountyId(value: string): value is BountyId {
   return bountyIdParts(value) !== undefined;
 }
@@ -179,6 +173,8 @@ export function bountyDay(id: BountyId): number {
 export interface BountyLand {
   name: string;
   kinds: { kind: BountyKindId; alive: number; rare?: true }[];
+  /** The level of the strongest nightmare kept on the way there from the bounty board, on the way where that is lowest; 0 when none is. */
+  wayLevel: number;
 }
 
 /** Whether a spawn refills more slowly than its kind does, as a land's rare does. */
@@ -186,8 +182,40 @@ function isRareSpawn(spawn: Sector['monsterSpawns'][number]): boolean {
   return spawnRespawnSeconds(spawn) > monsterKind(spawn.kind).respawnSeconds;
 }
 
-/** The lands of the sectors, in name order. */
-export function bountyLands(sectors: readonly Pick<Sector, 'name' | 'monsterSpawns'>[]): BountyLand[] {
+/**
+ * The level of the strongest nightmare on the way to each sector from the bounty board, by name, on
+ * the way where that is lowest: past every sector between, through doors and over the sides outdoor
+ * sectors share. A sector no way leads to is left out. In a world with no board, no way is hard.
+ */
+function wayLevels(sectors: readonly Sector[]): Map<string, number> {
+  const boards = sectors.filter(({ fixtures }) => fixtures.some(({ service }) => service === BOUNTY_BOARD));
+  if (boards.length === 0) return new Map(sectors.map(({ name }) => [name, 0]));
+  const ways = new Map(boards.map(({ name }) => [name, 0]));
+  const reached = [...boards];
+  for (const sector of reached) {
+    const past = Math.max(ways.get(sector.name)!, ...sector.monsterSpawns.map((spawn) => monsterKind(spawn.kind).level));
+    for (const next of sectors) {
+      if (!leadsInto(sector, next) || (ways.get(next.name) ?? Infinity) <= past) continue;
+      ways.set(next.name, past);
+      reached.push(next);
+    }
+  }
+  return ways;
+}
+
+/** Whether a dreamer walks from one sector into the other: by a door, or over a side two outdoor sectors share. Sectors that meet at a corner alone lead past a third. */
+function leadsInto(from: Sector, to: Sector): boolean {
+  if (from.doors.some(({ target }) => target.sector === to.name)) return true;
+  if (from === to || from.kind !== 'outdoor' || to.kind !== 'outdoor') return false;
+  const [a, b] = [sectorRect(from), sectorRect(to)];
+  const meetAlongX = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > EDGE_TOLERANCE;
+  const meetAlongZ = Math.min(a.z + a.depth, b.z + b.depth) - Math.max(a.z, b.z) > EDGE_TOLERANCE;
+  return rectDistance(a, b) <= EDGE_TOLERANCE && (meetAlongX || meetAlongZ);
+}
+
+/** The lands of the sectors a dreamer can walk to, in name order. */
+export function bountyLands(sectors: readonly Sector[]): BountyLand[] {
+  const ways = wayLevels(sectors);
   return sectors
     .flatMap((sector) => {
       const ordinary = new Map<BountyKindId, number>();
@@ -199,7 +227,8 @@ export function bountyLands(sectors: readonly Pick<Sector, 'name' | 'monsterSpaw
       }
       const rareOnly = [...rare].filter(([kind]) => !ordinary.has(kind)).map(([kind, count]) => ({ kind, alive: count, rare: true as const }));
       const kinds = [...[...ordinary].map(([kind, count]) => ({ kind, alive: count })), ...rareOnly].sort((a, b) => (a.kind < b.kind ? -1 : 1));
-      return kinds.length === 0 ? [] : [{ name: sector.name, kinds }];
+      const wayLevel = ways.get(sector.name);
+      return kinds.length === 0 || wayLevel === undefined ? [] : [{ name: sector.name, kinds, wayLevel }];
     })
     .sort((a, b) => (a.name < b.name ? -1 : 1));
 }
@@ -207,13 +236,12 @@ export function bountyLands(sectors: readonly Pick<Sector, 'name' | 'monsterSpaw
 /**
  * The bounties of a day: one in each land, in the lands' order. Each rolls one of its land's kinds,
  * an objective, and whether it pays an item, from the day and the land. A drive-off counts only in
- * its land, and a trophy wherever its kind left it. So a `collect` of a kind another offered bounty
- * of the day rolled too becomes a `driveOff`, and no nightmare advances two that a dreamer can take.
- * The board picks its three from the day alone, whatever they ask, so which are offered is settled
- * before any `collect` becomes a `driveOff`. Each asks as many as the land keeps alive of the kind,
- * at most `MOST_ASKED`, and one of a `rare` kind, so one sweep of the land finishes it with no wait
- * for a nightmare to come back. It pays the kind's bounty in coins for each it asks, and by
- * `ITEM_CHANCE` an item at the highest tier among the land's kinds.
+ * its land, and a trophy wherever its kind left it. So a `collect` of a kind another land rolled that
+ * day too becomes a `driveOff`, and no nightmare advances two bounties, a shared one included. Each
+ * asks as many as the land keeps alive of the kind, at most `MOST_ASKED`, and one of a `rare` kind,
+ * so one sweep of the land finishes it with no wait for a nightmare to come back. It pays the kind's
+ * bounty in coins for each it asks, and by `ITEM_CHANCE` an item at the highest tier among the
+ * land's kinds.
  */
 export function dayBounties(day: number, lands: readonly BountyLand[]): Bounty[] {
   const rolled = lands.map((land): Bounty => {
@@ -225,9 +253,56 @@ export function dayBounties(day: number, lands: readonly BountyLand[]): Bounty[]
     const gear = Math.max(...land.kinds.map((candidate) => monsterKind(candidate.kind).tier)) as Tier;
     return { day, land: land.name, monsterKind: kind, objective, count, reward: { coins: count * monsterKind(kind).bounty, ...(paysItem ? { gear } : {}) } };
   });
-  const offered = offeredBounties(rolled);
   return rolled.map((bounty) =>
-    offered.some((other) => other.land !== bounty.land && other.monsterKind === bounty.monsterKind) ? { ...bounty, objective: 'driveOff' } : bounty,
+    rolled.some((other) => other.land !== bounty.land && other.monsterKind === bounty.monsterKind) ? { ...bounty, objective: 'driveOff' } : bounty,
+  );
+}
+
+/**
+ * The bounties the day chooses for the dreamer beside those of it they have already (`had`):
+ * `SOMNIO_PROTOCOL_CONSTANTS.maxBounties` with those, or as many as there are. Each lies in a land of its own
+ * that suits the dreamer's level (`suits`), widened a level each way at a time until enough lands do, and names
+ * a kind of its own while the lands allow it, each kind as likely as another. They follow from the day, the
+ * lands, the dreamer, and `had` alone.
+ */
+export function chosenBounties(
+  day: number,
+  lands: readonly BountyLand[],
+  dreamer: { id: string; level: number },
+  had: readonly Pick<BountyIdParts, 'land' | 'monsterKind'>[],
+): Bounty[] {
+  const missing = Math.max(0, SOMNIO_PROTOCOL_CONSTANTS.maxBounties - had.length);
+  const free = dayBounties(day, lands).filter(({ land }) => !had.some((other) => other.land === land));
+  const suited = (widened: number): Bounty[] =>
+    free.filter((bounty) =>
+      suits(
+        lands.find(({ name }) => name === bounty.land)!,
+        bounty.monsterKind,
+        dreamer.level,
+        widened,
+      ),
+    );
+  let widened = 0;
+  while (suited(widened).length < missing && widened < LEVEL_CAP) widened += 1;
+  const sequence = seededSequence(hashString(`${day}:${dreamer.id}`));
+  const shuffled = seededShuffle(suited(widened), sequence);
+  const ofNewKinds = shuffled.filter(
+    ({ monsterKind: kind }, index) => !had.some((other) => other.monsterKind === kind) && shuffled.findIndex((other) => other.monsterKind === kind) === index,
+  );
+  return [...seededShuffle(ofNewKinds, sequence), ...shuffled.filter((bounty) => !ofNewKinds.includes(bounty))].slice(0, missing);
+}
+
+/**
+ * Whether a land suits a dreamer of the level for a bounty of the kind: none of the kinds a bounty may name
+ * there stands more than `LEVELS_ABOVE_SUITED` above them, and the kind still pays them experience, both
+ * widened by `widened` levels. However wide, no nightmare on the way there may read red to them.
+ */
+function suits({ kinds, wayLevel }: BountyLand, kind: BountyKindId, level: number, widened: number): boolean {
+  const strongest = Math.max(...kinds.map((kept) => monsterKind(kept.kind).level));
+  return (
+    strongest <= level + LEVELS_ABOVE_SUITED + widened &&
+    conColorOf(monsterKind(kind).level + widened, level) !== 'gray' &&
+    conColorOf(wayLevel, level) !== 'red'
   );
 }
 
@@ -237,28 +312,16 @@ export function dayBounties(day: number, lands: readonly BountyLand[]): Bounty[]
  */
 export function bountyQuest(bounty: Bounty): QuestTerms {
   const { land, monsterKind: kind, objective, count, reward } = bounty;
-  const labelKey = (count === 1 ? BOUNTY_KINDS_FOR_ONE : BOUNTY_KINDS)[kind][objective];
+  const labelKey = bountyLineKey(kind, objective, count);
   const asked: QuestObjective =
     objective === 'driveOff' ? { kind: 'driveOff', count, monsterKind: kind, sector: land, labelKey } : { kind: 'collect', count, monsterKind: kind, labelKey };
   const paid: QuestReward = reward.gear === undefined ? { coins: reward.coins } : { coins: reward.coins, gear: reward.gear, gearRarity: 'uncommon' };
   return { labelKey: BOUNTY_LABEL_KEY, objectives: [asked], reward: paid };
 }
 
-/**
- * The day's bounties the bounty board posts: `BOARD_SIZE` of them, in lands shuffled from the day
- * alone, or every one when there are fewer. `bounties` are the day's, in any order.
- */
-export function boardBounties(bounties: readonly Bounty[]): Bounty[] {
-  const day = bounties[0]?.day;
-  if (day === undefined) return [];
-  const byLand = [...bounties].sort((a, b) => (a.land < b.land ? -1 : 1));
-  return seededShuffle(byLand, seededSequence(hashString(`board:${day}`))).slice(0, BOARD_SIZE);
-}
-
-/** The day's bounties the carrier offers: any bounty board those it posts (`boardBounties`), and a land's keeper its own land's. */
+/** The dreamer's `bounties` of the day the carrier offers them: any bounty board every one, and a land's keeper its own land's. */
 export function bountiesOfferedAt(carrier: QuestCarrier, bounties: readonly Bounty[]): Bounty[] {
-  const posted = carrier.service === BOUNTY_BOARD ? boardBounties(bounties) : [];
-  return bounties.filter((bounty) => posted.includes(bounty) || carrier.id === keeperOf(bounty.land));
+  return bounties.filter((bounty) => carrier.service === BOUNTY_BOARD || carrier.id === keeperOf(bounty.land));
 }
 
 /** The keeper, by carrier id, a bounty is turned in to, or `undefined` while its land has none and the bounty board takes it in. */
@@ -279,19 +342,19 @@ export function bountyOf(message: BountyMessage): Bounty | undefined {
 }
 
 /**
- * The bounty a stored definition of the held bounty `questId` holds, read as the wire reads one.
- * A sound definition of a kind this build no longer knows is `retired`. Anything else is
- * `undefined`, including a definition other than the one `questId` names and a tier this build
- * does not know.
+ * The bounty a stored definition holds, read as the wire reads one, of the held bounty `questId`
+ * where one is given. A sound definition of a kind this build no longer knows is `retired`. Anything
+ * else is `undefined`, including a definition other than the one `questId` names and a tier this
+ * build does not know.
  */
-export function storedBounty(raw: unknown, questId: BountyId): Bounty | 'retired' | undefined {
+export function storedBounty(raw: unknown, questId?: BountyId): Bounty | 'retired' | undefined {
   let message: BountyMessage;
   try {
     message = decodeBountyMessage(requireObject(raw, 'definition'), 'definition');
   } catch {
     return undefined;
   }
-  return bountyId(message) === questId ? readBounty(message) : undefined;
+  return questId === undefined || bountyId(message) === questId ? readBounty(message) : undefined;
 }
 
 /** Every field but the kind is judged first, so only a definition sound but for its kind is `retired`. */

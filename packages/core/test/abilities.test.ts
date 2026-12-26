@@ -15,10 +15,12 @@ import {
   abilityLabelKey,
   abilityTalent,
   areaRecipients,
+  afterMoonstrike,
   freeAbilityUses,
   isAbilityId,
   leapEnd,
   moveBreaksChannel,
+  strikes,
 } from '../src/abilities.ts';
 import type { Ability, AbilityBody, AbilityId, AbilityState } from '../src/abilities.ts';
 import { engageAction, handAllows } from '../src/combat.ts';
@@ -243,12 +245,30 @@ describe('the table', () => {
   });
 
   it("frees a Moonstrike after Heavy Moon's swings, a Dream-Bolt at a nightmare not yet bolted, and a Creeping Dark while another holds, each only by its rule", () => {
-    const facts = { talents: [], landedInRow: 0, bonuses: NO_SET_BONUSES, boltedTarget: false, darkHolds: true };
+    const facts = { talents: [], landedInRow: 0, moonstrikes: 2, bonuses: NO_SET_BONUSES, boltedTarget: false, darkHolds: true };
     expect(freeAbilityUses(facts)).toEqual([]);
     expect(freeAbilityUses({ ...facts, talents: [{ talentId: 'heavy-moon', rank: 1 }], landedInRow: PATHS.heavyMoonSwings })).toEqual(['moonstrike']);
     const set: SetBonuses = { ...NO_SET_BONUSES, firstBoltFree: true, secondDarkFree: true };
     expect(freeAbilityUses({ ...facts, bonuses: set })).toEqual(['dream-bolt', 'creeping-dark']);
     expect(freeAbilityUses({ ...facts, bonuses: set, boltedTarget: true, darkHolds: false })).toEqual([]);
+  });
+
+  it("frees every third Moonstrike by a set, counting each one used, and leaves Heavy Moon's swings counted by one the set frees", () => {
+    const heavyMoon = [{ talentId: 'heavy-moon', rank: 1 }] as const;
+    const charged = PATHS.heavyMoonSwings;
+    const facts = {
+      talents: [],
+      landedInRow: charged,
+      moonstrikes: 0,
+      bonuses: { ...NO_SET_BONUSES, freeMoonstrikeEvery: 3 },
+      boltedTarget: true,
+      darkHolds: false,
+    };
+    const freed = [0, 1, 2, 3, 4, 5].map((moonstrikes) => freeAbilityUses({ ...facts, moonstrikes }).includes('moonstrike'));
+    expect(freed).toEqual([false, false, true, false, false, true]);
+    expect(afterMoonstrike(facts)).toEqual({ landedInRow: charged, moonstrikes: 1 });
+    expect(afterMoonstrike({ ...facts, talents: heavyMoon })).toEqual({ landedInRow: 0, moonstrikes: 1 });
+    expect(afterMoonstrike({ ...facts, talents: heavyMoon, moonstrikes: 2 })).toEqual({ landedInRow: charged, moonstrikes: 3 });
   });
 
   it('lists the abilities a build knows in the book order, not the order they were learned in', () => {
@@ -398,6 +418,7 @@ describe('abilityAllowed', () => {
     caster,
     build: { talents: talents({ strike: 2, lunge: 1, guard: 1, brace: 1 }), granted: [], bar: ['brace', undefined, 'lunge', undefined, undefined] },
     hands: holding(common('cudgel'), undefined),
+    quests: [],
     energy: { spiritCurrent: ABILITIES.lunge.cost },
     now: 10,
     globalReadyAt: 10,
@@ -424,6 +445,7 @@ describe('abilityAllowed', () => {
       'notOnBar',
     ],
     ['what is in the main hand does not swing', { hands: holding(common('moonstone'), undefined) }, 'hand'],
+    ['a quest held forbids striking', { quests: [{ questId: 'follow-no-water' }] }, 'striking'],
     ['Spirit is short of the cost', { energy: { spiritCurrent: ABILITIES.lunge.cost - 1 } }, 'cost'],
     ['its own cooldown runs', { readyAt: { lunge: 10.1 } }, 'cooldown'],
     ['the global cooldown runs', { globalReadyAt: 10.1 }, 'cooldown'],
@@ -444,6 +466,24 @@ describe('abilityAllowed', () => {
     const dragging = { ...ready, dragging: true, energy: { spiritCurrent: 100 } };
     expect(abilityAllowed(dragging, 'brace', undefined)).toBe(caster);
     expect(abilityRefusal(dragging, 'lunge', inReach)).toBe('dragging');
+  });
+
+  it('keeps from a dreamer whose quest forbids striking all that harms a nightmare or fights one, and nothing that helps a dreamer or gets them away', () => {
+    expect(ABILITY_IDS.filter((id) => strikes(ability(id)))).toEqual([
+      'cleave',
+      'challenge',
+      'lunge',
+      'weaken',
+      'bind',
+      'dream-bolt',
+      'flurry',
+      'moonstrike',
+      'creeping-dark',
+      'call-shade',
+    ]);
+    const forbidden: AbilityState<Named> = { ...ready, quests: [{ questId: 'follow-no-water' }], energy: { spiritCurrent: 100 } };
+    expect(abilityAllowed(forbidden, 'brace', undefined)).toBe(caster);
+    expect(abilityAllowed({ ...forbidden, quests: [{ questId: 'white-horses' }] }, 'lunge', inReach)).toBe(inReach);
   });
 
   it('refuses with no recipient', () => {

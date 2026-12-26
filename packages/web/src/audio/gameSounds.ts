@@ -4,22 +4,33 @@
  * The fliers' wings and the scrapes of the fallen dragged are voices of their own, and what moves
  * them passes through here to the engine.
  */
-import { BOSS_KIND_IDS, BOSS_MOVES, hitClassOf, isBaseItemId, isBossKindId, isMonsterKindId } from '@somnio/core';
-import type { AbilityId, BossKindId, BossMoves, CueId, EquipKind, FootstepSounds, SoundRegistry } from '@somnio/core';
+import {
+  BOSS_KIND_IDS,
+  BOSS_MOVES,
+  bossSoundMoments,
+  comingOutCue,
+  hitClassOf,
+  isBaseItemId,
+  isBossKindId,
+  isMonsterKindId,
+  rotationMoves,
+} from '@somnio/core';
+import type { AbilityId, BossKindId, CueId, EquipKind, FootstepSounds, GroundSurface, HeavySteps, Point, SoundRegistry } from '@somnio/core';
 import type { CombatSound } from '@/scene/combatEffects';
 import type { SceneSoundSink, SoundSubject } from '@/scene/worldScene';
 import type { Drag } from './dragVoices';
 import type { Sighting } from './flightVoices';
+import { footstepOn } from './footsteps';
 import type { SoundEngine, VoiceHandle } from './soundEngine';
+
+/** How long a nightmare hurt stays quiet after it cried out, a boss longer, since a whole party strikes it for minutes. */
+const CRY_EVERY_MS = { nightmare: 1500, boss: 6000 };
 
 /** The cast each channeled ability sounds while it channels. */
 const CHANNEL_CASTS: Partial<Record<AbilityId, CueId>> = { 'deep-mend': 'ability-deep-mend-cast' };
 
 /** The boss whose summons, broken, give Royal Jelly: the one whose rotation calls them. */
-const JELLY_BOSS: BossKindId | undefined = BOSS_KIND_IDS.find((kind) => {
-  const moves: BossMoves = BOSS_MOVES[kind];
-  return moves.schedule === 'rotation' && moves.call !== undefined;
-});
+const JELLY_BOSS: BossKindId | undefined = BOSS_KIND_IDS.find((kind) => rotationMoves(kind)?.call !== undefined);
 
 /** A cue a moment plays. */
 interface MomentCue {
@@ -36,19 +47,26 @@ interface MomentCue {
 
 export class GameSounds implements SceneSoundSink {
   readonly footsteps: FootstepSounds;
+  readonly movements: SoundRegistry['movements'];
   private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>;
   private readonly registry: SoundRegistry;
   private readonly subjectOf: (entityId: string) => SoundSubject | undefined;
+  private readonly now: () => number;
+  /** When each body last cried out at a blow or sounded a boss's own cue, on `now`'s clock. */
+  private readonly criedAt = new Map<string, number>();
 
   constructor(
     engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>,
     registry: SoundRegistry,
     subjectOf: (entityId: string) => SoundSubject | undefined,
+    now: () => number = () => performance.now(),
   ) {
     this.engine = engine;
     this.registry = registry;
     this.subjectOf = subjectOf;
+    this.now = now;
     this.footsteps = registry.footsteps;
+    this.movements = registry.movements;
   }
 
   /** Plays the moment's cues at its body, and answers the voice of the first. A flier's attack dives its wings, and its fall runs them down. */
@@ -57,8 +75,11 @@ export class GameSounds implements SceneSoundSink {
       if (event.kind === 'swing') this.engine.flights?.dive(event.entityId, event.landsIn);
       if (event.kind === 'fall') this.engine.flights?.fall(event.entityId, event.landsIn, event.fallSeconds);
     }
+    const cues = this.momentCues(event);
+    // A boss does not cry out at a blow over a cue of its own.
+    if (cues.some(({ cueId }) => cueId.startsWith('boss-'))) this.keepCry(event.entityId, this.now() + event.landsIn * 1000);
     let first: VoiceHandle | undefined;
-    for (const { cueId, after = 0, until, gainDb, fromStart = event.fromStart === true } of this.momentCues(event)) {
+    for (const { cueId, after = 0, until, gainDb, fromStart = event.fromStart === true } of cues) {
       const voice = this.engine.play(cueId, {
         landsIn: event.landsIn + after,
         ...(fromStart ? { fromStart: true } : {}),
@@ -69,6 +90,14 @@ export class GameSounds implements SceneSoundSink {
       first ??= voice;
     }
     return first;
+  }
+
+  chamberChanged(boss: BossKindId, moment: 'rockfall' | 'tide', at: Point): void {
+    this.engine.play(`boss-${boss}-${moment}`, { at, fromStart: true });
+  }
+
+  handled(cue: CueId, from: { subject: string } | { at: Point }, landsIn: number): VoiceHandle {
+    return this.engine.play(cue, { ...from, landsIn, fromStart: true });
   }
 
   standing(sightings: readonly Sighting[]): void {
@@ -84,13 +113,14 @@ export class GameSounds implements SceneSoundSink {
   }
 
   silenceSpace(): void {
+    this.criedAt.clear();
     this.engine.silenceSpace();
   }
 
   /**
    * A nightmare's fall plays what its kind's `falls` entry lists, at fractions of its fall clip, and
-   * a boss's call casts from its summon clip's start until the call lands. Every other moment plays
-   * its cues at the moment.
+   * a boss's call casts from its summon clip's start until the call lands. A heavy body's foot plays
+   * at its contact's level. Every other moment plays its cues at the moment.
    */
   private momentCues(event: CombatSound): MomentCue[] {
     const plain = this.cuesOf(event).map((cueId) => ({ cueId }));
@@ -111,6 +141,10 @@ export class GameSounds implements SceneSoundSink {
     if (event.kind === 'call') {
       const cast = this.bossCue(event.entityId, (boss) => `boss-${boss}-call-cast`);
       return [...cast.map((cueId) => ({ cueId, after: -event.landsIn, until: 0, fromStart: true })), ...plain];
+    }
+    if (event.kind === 'footstep' && event.heavy !== undefined) {
+      const { gainDb } = event.heavy;
+      return plain.map((cue) => ({ ...cue, gainDb }));
     }
     return plain;
   }
@@ -149,12 +183,21 @@ export class GameSounds implements SceneSoundSink {
         return this.bossCue(event.entityId, (boss) => `boss-${boss}-${event.telegraph}`);
       case 'notice':
         return this.cry(event.entityId, 'aggro');
+      case 'hatch':
+        return this.cry(event.entityId, 'death');
+      case 'comingOut': {
+        const kind = this.subjectOf(event.entityId)?.monsterKind;
+        const cue = kind !== undefined && isMonsterKindId(kind) ? comingOutCue(kind) : undefined;
+        return cue === undefined ? [] : [cue];
+      }
       case 'call':
         return this.bossCue(event.entityId, (boss) => `boss-${boss}-call`);
       case 'rouse':
         return this.cry(event.entityId, 'aggro');
       case 'spent':
-        return this.bossCue(event.entityId, (boss) => `boss-${boss}-spent`);
+        return this.momentCue(event.entityId, 'spent');
+      case 'crash':
+        return this.momentCue(event.entityId, 'crash');
       case 'fullBloom':
         return this.bossCue(event.entityId, (boss) => `boss-${boss}-full-bloom`);
       case 'feed':
@@ -168,7 +211,7 @@ export class GameSounds implements SceneSoundSink {
       case 'fall':
         return this.subjectOf(event.entityId)?.kind === 'monster' ? this.cry(event.entityId, 'death') : ['body-fall'];
       case 'footstep':
-        return [`footstep-${event.surface}`];
+        return this.footstepCues(event.surface, event.heavy?.steps);
       case 'ropeThrow':
         return ['action-rope-taut'];
       case 'voice': {
@@ -183,6 +226,17 @@ export class GameSounds implements SceneSoundSink {
         return [`action-${event.turn}-${kind}`];
       }
     }
+  }
+
+  /**
+   * A person's footstep on the floor, or a heavy body's foot and what a soft ground does under it. A
+   * `whole` foot sounds alone on land, and in water the water's cue takes its place.
+   */
+  private footstepCues(surface: GroundSurface, heavy: HeavySteps | undefined): CueId[] {
+    if (heavy === undefined || heavy.cue === 'footstep') return [`footstep-${footstepOn(surface)}`];
+    const ground = this.footsteps.grounds[surface];
+    if (ground === undefined || (heavy.whole && surface !== 'water')) return [heavy.cue];
+    return heavy.whole ? [ground] : [heavy.cue, ground];
   }
 
   /** A ward takes a blow with its absorb, and a blow that spends one breaks it. A brace blocks with a shield's knock, and silently with none. A miss sounds only its swing. */
@@ -202,7 +256,8 @@ export class GameSounds implements SceneSoundSink {
 
   /**
    * A blow on a nightmare strikes its body by the kind of weapon in the main hand and hurts it,
-   * unless it fells it, which its death cry answers. A nightmare's blow hurts a dreamer by its kind.
+   * unless it fells it, which its death cry answers. Every blow is heard, but the hurt nightmare cries
+   * out only every so often (`CRY_EVERY_MS`). A nightmare's blow hurts a dreamer by its kind.
    */
   private hitCues(event: Extract<CombatSound, { kind: 'landing' }>): CueId[] {
     const target = this.subjectOf(event.entityId);
@@ -212,16 +267,37 @@ export class GameSounds implements SceneSoundSink {
       const material = kind === undefined ? undefined : this.registry.monsters[kind]?.material;
       if (kind === undefined || material === undefined) return [];
       const struck: CueId = `hit-${hitClassOf(this.equipOf(attacker?.mainHand))}-${material}`;
-      return event.fells ? [struck] : [struck, `creature-${kind}-hurt`];
+      return event.fells || !this.criesOut(event.entityId, kind, event.landsIn) ? [struck] : [struck, `creature-${kind}-hurt`];
     }
     const blow = attacker?.monsterKind === undefined ? undefined : this.registry.monsters[attacker.monsterKind]?.blow;
     return blow === undefined ? [] : [`body-hurt-${blow}`];
   }
 
-  /** A boss's own cue, by the boss's kind; none for a body that is no boss this build knows. */
-  private bossCue(entityId: string, cue: (boss: BossKindId) => CueId): CueId[] {
+  /** Whether a blow landing in `landsIn` seconds has the nightmare cry out, which then stays quiet for a while. */
+  private criesOut(entityId: string, kind: string, landsIn: number): boolean {
+    const at = this.now() + landsIn * 1000;
+    const last = this.criedAt.get(entityId);
+    if (last !== undefined && at - last < (isBossKindId(kind) ? CRY_EVERY_MS.boss : CRY_EVERY_MS.nightmare)) return false;
+    this.keepCry(entityId, at);
+    return true;
+  }
+
+  /** Keeps when a body cried out or sounded a boss's cue, and forgets every time too long ago to keep any quiet. */
+  private keepCry(entityId: string, at: number): void {
+    for (const [id, last] of this.criedAt) if (this.now() - last >= CRY_EVERY_MS.boss) this.criedAt.delete(id);
+    this.criedAt.set(entityId, at);
+  }
+
+  /** The cue of a slump or a crash; none for a boss whose moments (`bossSoundMoments`) leave it out. */
+  private momentCue(entityId: string, moment: 'spent' | 'crash'): CueId[] {
+    return this.bossCue(entityId, (boss) => (bossSoundMoments(BOSS_MOVES[boss]).includes(moment) ? `boss-${boss}-${moment}` : undefined));
+  }
+
+  /** A boss's own cue, by the boss's kind; none for a body that is no boss this build knows, or a boss with no such cue. */
+  private bossCue(entityId: string, cueOf: (boss: BossKindId) => CueId | undefined): CueId[] {
     const monsterKind = this.subjectOf(entityId)?.monsterKind;
-    return monsterKind !== undefined && isBossKindId(monsterKind) ? [cue(monsterKind)] : [];
+    const cue = monsterKind !== undefined && isBossKindId(monsterKind) ? cueOf(monsterKind) : undefined;
+    return cue === undefined ? [] : [cue];
   }
 
   /** A body's cry by its kind. A companion notices nothing, so only a nightmare cries out as it notices. */

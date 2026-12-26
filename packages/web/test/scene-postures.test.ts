@@ -43,6 +43,7 @@ import { stubModelAssets } from './helpers/modelAssets';
 import { loadSectorFixtures } from '../../core/test/support/sectorFixture.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
+import { silentSink } from './helpers/silentSink';
 
 /**
  * How a dreamer's posture is drawn: the pose's clips in their order, the body moved onto its seat or
@@ -2404,7 +2405,7 @@ describe('sheathing and drawing', () => {
       const turnOf = (scene: WorldScene, bone: string): THREE.Quaternion => nodeOf(scene, 'peer').getObjectByName(bone)!.quaternion.clone();
 
       /** Whether a one-shot still owns the peer's animation, read from the scene's own state. */
-      const oneShotOn = (scene: WorldScene): boolean => (entityStateOf(scene, 'peer') as unknown as { oneShot: object | undefined }).oneShot !== undefined;
+      const oneShotOn = (scene: WorldScene): boolean => entityStateOf(scene, 'peer').oneShot !== undefined;
 
       it('plays a swing on walking legs over the torso alone, the walk whole under it, the hips and the leg walking and every upper bone swinging', () => {
         const swinging = riggedPeer();
@@ -2602,17 +2603,15 @@ describe('sheathing and drawing', () => {
           scene.placeEntity(clientEntity({ id: 'monster:1', kind: 'monster', name: 'Ghost', position: { x: 4.3, z: 3.5 } }));
           const steps: number[] = [];
           let frame = 0;
-          scene.setSoundSink({
-            footsteps: bundledSoundRegistry().footsteps,
-            sound: (event) => {
-              if (event.kind === 'footstep' && event.entityId === 'peer') steps.push(frame);
-              return undefined;
-            },
-            standing: () => {},
-            dragged: () => {},
-            audible: () => true,
-            silenceSpace: () => {},
-          });
+          scene.setSoundSink(
+            silentSink({
+              footsteps: bundledSoundRegistry().footsteps,
+              sound: (event) => {
+                if (event.kind === 'footstep' && event.entityId === 'peer') steps.push(frame);
+                return undefined;
+              },
+            }),
+          );
           for (; frame < 1.5 / FRAME; frame += 1) {
             if (swings && frame === 0.3 / FRAME) scene.showBlow('peer', 'monster:1', false);
             scene.updatePosition('peer', { x: 3.5 + (frame + 1) * WALK_SPEED * FRAME, z: 3.5 }, 90, 90);

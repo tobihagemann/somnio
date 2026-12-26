@@ -99,13 +99,15 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
 ## Notes
 
 - The sector's single spawn point is selected as `{ kind: 'spawn', id: 'spawn' }`. Placements
-  move and rotate but do not resize; blockers and monster-spawn areas resize, and a ground mark
-  only moves.
-  A single selected placement, NPC, or spawn point carries a facing handle; a placement's
-  turns its `yaw`.
+  move and rotate but do not resize, blockers rotate and resize, monster-spawn areas resize, and
+  a ground mark only moves.
+  A single selected placement, blocker, NPC, or spawn point carries a facing handle; a
+  placement's or a blocker's turns its `yaw`. A turned blocker's resize handles follow its own
+  axes.
 - Collision comes from the registry: a placement blocks through its model's colliders, and the
   overlay shows them along with walk surfaces, ledges, door triggers, and arrival points. Add a
-  blocker only for ground no model covers.
+  blocker only for ground no model covers, and turn it to follow what is drawn there: outdoors a
+  dreamer may be stopped at most 0.4 m short of a collider or water (`unseen-walls.test.ts`).
 - The ground tool paints marks with the brush its palette entry carries: a material, and a
   stroke's radius, capped at the widest the sector takes. A drag paints one stroke. Taps lay a
   polygon's vertices, and Enter or a double-click closes them into one mark (the double-click's
@@ -117,15 +119,16 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   lists the same: a door that does not resolve, has no sound counterpart, or arrives on
   something solid (an NPC included). A door that arrives within a nightmare's notice of a monster
   spawn's area is reported too, though it stays live. So are walk surfaces of two placements that
-  overlap, an `elevation` on a model with walk surfaces, an unmapped model, an NPC outfit no client
-  would draw, and a leg of a monster spawn's route that a body of its kind cannot walk straight.
+  overlap, an `elevation` on a model with walk surfaces or a mound, an unmapped model, an NPC outfit
+  no client would draw, and a leg of a monster spawn's route that a body of its kind cannot walk straight.
   What the server logs at boot about the rules' named sectors is not among them. That is an
   `EdariaInn` without a spawn, a quest a quest needs that does not exist, and anything a quest in
   `packages/core/data/quests.json` names that is not loaded. That covers a
   carrier, such as `npc:Graveyard/memor` or the board's fixture `fixture:EdariaSquare/fixture-1`,
   and a sector, such as `BeeFields`, which the Healers' trial names, or `BlossomMeadow` or
-  `BlossomWood`. Renaming such an NPC, fixture, or sector breaks the quests that name it. It is
-  also a resize of `BlossomMeadow`, `BeeFields`, or `BlossomWood` that leaves outside it the
+  `BlossomWood`. It covers more things of a group than the sector has, and a named elite no spawn
+  keeps, too. Renaming such an NPC, fixture, sector, or group of things breaks the quests that name
+  it. It is also a resize of `BlossomMeadow`, `BeeFields`, or `BlossomWood` that leaves outside it the
   hidden place the Mystics' trial puts there (sector-relative at `(17, 39.5)`, `(37.5, 37.5)`,
   and `(35.5, 18)`). Tacita's dialog in `EdariaMysticTower` hints at each place, so moving one
   means rewording its hint.
@@ -152,8 +155,8 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   `Max alive`. `Respawn seconds` is the spawn's own respawn time, rounded to whole seconds;
   emptied, the key is left out of the file and the spawn takes its kind's. `Elite chance` is the
   chance, clamped to 0 to 1 and rounded to hundredths, that a monster it spawns is an elite. At
-  0 the key is left out of the file. A spawn of a kind in `BOSS_MOVES` (the Necromancer, the
-  Hive Queen, Ver) spawns a boss whatever it says. Its `Kind` picker leaves out the kinds only
+  0 the key is left out of the file. A spawn of a kind in `BOSS_MOVES` spawns a boss whatever
+  it says. Its `Kind` picker leaves out the kinds only
   a boss brings into its fight (`SUMMONED_KINDS`: the Nurse Bee, the Thornling). The spawn's label
   shows only `<kind> x<maxAlive>`, not the chance.
 - Placement tools place on tap; only the Select tool picks. The placement tool stamps the

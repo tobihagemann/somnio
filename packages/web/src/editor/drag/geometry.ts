@@ -1,11 +1,12 @@
 import type * as THREE from 'three';
-import { headingFromVector, pointAhead } from '@somnio/core';
+import { headingFromVector, modelToWorld, pointAhead, rectCenter, worldToModel } from '@somnio/core';
 import type { Heading, ModelRegistry, Point, Rect, Size } from '@somnio/core';
 import { gridPoint, screenPoint } from '../canvasController';
 import type { PlacingTool } from '../canvasController';
 import { floorPointAtScreen } from '../picking';
 import type { ScreenPoint, ViewportSize } from '../picking';
 import { millimeters, quantize, stepOrFine } from '../preferences';
+import type { RectRecord } from '../selection';
 
 /**
  * The geometry of a canvas drag, in sector-relative meters: deltas, placement and resize rects,
@@ -62,12 +63,13 @@ export function metersPerViewportPoint(context: DragContext): number {
 
 /**
  * Quantized ground delta between two viewport points. Quantizing the delta (not the endpoints)
- * keeps a group move's relative offsets intact.
+ * keeps a group move's relative offsets intact. It runs along the axes of a record turned by `yaw`.
  */
-export function gridDelta(start: ScreenPoint, end: ScreenPoint, context: DragContext): { dx: number; dz: number } {
+export function gridDelta(start: ScreenPoint, end: ScreenPoint, context: DragContext, yaw = 0): { dx: number; dz: number } {
   const from = floorPointAtScreen(context.camera, context.viewport, start);
   const to = floorPointAtScreen(context.camera, context.viewport, end);
-  return { dx: quantize(to.x - from.x, context.gridStep), dz: quantize(to.z - from.z, context.gridStep) };
+  const along = worldToModel({ x: 0, z: 0, yaw }, { x: to.x - from.x, z: to.z - from.z });
+  return { dx: quantize(along.x, context.gridStep), dz: quantize(along.z, context.gridStep) };
 }
 
 /**
@@ -102,8 +104,8 @@ export function rubberBandBounds(anchor: Point, point: Point, minExtent: number)
   };
 }
 
-/** The rect after dragging one handle by a quantized delta: the moved edge stops `minExtent` short of the opposite one, which stays put. */
-export function resizedBounds(rect: Rect, handle: ResizeHandle, dx: number, dz: number, minExtent: number): Rect {
+/** The rect after dragging one handle by a quantized delta along its own axes: the moved edge stops `minExtent` short of the opposite one, which stays put. */
+export function resizedBounds(rect: RectRecord, handle: ResizeHandle, dx: number, dz: number, minExtent: number): Rect {
   let minX = rect.x;
   let minZ = rect.z;
   let maxX = minX + rect.width;
@@ -112,14 +114,28 @@ export function resizedBounds(rect: Rect, handle: ResizeHandle, dx: number, dz: 
   if (movesRightEdge(handle)) maxX = Math.max(maxX + dx, minX + minExtent);
   if (movesTopEdge(handle)) minZ = Math.min(minZ + dz, maxZ - minExtent);
   if (movesBottomEdge(handle)) maxZ = Math.max(maxZ + dz, minZ + minExtent);
-  return { x: millimeters(minX), z: millimeters(minZ), width: millimeters(maxX - minX), depth: millimeters(maxZ - minZ) };
+  // The yaw turns the rect round its center, which moving an edge shifts along the rect's own axes.
+  const moved = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
+  const center = turnedWith(rect, moved);
+  return {
+    x: millimeters(minX + center.x - moved.x),
+    z: millimeters(minZ + center.z - moved.z),
+    width: millimeters(maxX - minX),
+    depth: millimeters(maxZ - minZ),
+  };
+}
+
+/** Where a point of the rect as it lies unturned comes to stand once the rect's yaw turns it. */
+function turnedWith(rect: RectRecord, point: Point): Point {
+  const center = rectCenter(rect);
+  return modelToWorld({ ...center, yaw: rect.yaw ?? 0 }, { x: point.x - center.x, z: point.z - center.z });
 }
 
 /**
- * The 8 handle centers on a rect. Hit-testing projects these, and the overlay draws the same
+ * The 8 handle centers on a rect, turned as it is. Hit-testing projects these, and the overlay draws the same
  * centers, so the visible and grabbable handles cannot drift.
  */
-export function handleCenters(rect: Rect): { handle: ResizeHandle; point: Point }[] {
+export function handleCenters(rect: RectRecord): { handle: ResizeHandle; point: Point }[] {
   const minX = rect.x;
   const minZ = rect.z;
   const maxX = minX + rect.width;
@@ -136,10 +152,10 @@ export function handleCenters(rect: Rect): { handle: ResizeHandle; point: Point 
     bottom: { x: midX, z: maxZ },
     bottomRight: { x: maxX, z: maxZ },
   };
-  return RESIZE_HANDLES.map((handle) => ({ handle, point: centers[handle] }));
+  return RESIZE_HANDLES.map((handle) => ({ handle, point: turnedWith(rect, centers[handle]) }));
 }
 
-export function hitHandle(location: ScreenPoint, rect: Rect, context: DragContext): ResizeHandle | undefined {
+export function hitHandle(location: ScreenPoint, rect: RectRecord, context: DragContext): ResizeHandle | undefined {
   return handleCenters(rect).find(({ point }) => hitsHandle(location, point, context))?.handle;
 }
 

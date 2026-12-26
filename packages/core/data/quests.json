@@ -112,7 +112,10 @@
     "giver": "npc:Hive/lentus",
     "turnIn": "npc:Hive/lentus",
     "needs": { "quest": "the-swollen-comb" },
-    "objectives": [{ "kind": "driveOff", "monsterKind": "hive-queen", "count": 1, "labelKey": "Drive off the Hive Queen in the Queen's Cell." }],
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "hive-queen", "count": 1, "labelKey": "Drive off the Hive Queen in the Queen's Cell." },
+      { "kind": "collect", "monsterKind": "hive-queen", "count": 1, "labelKey": "Bring back the Queen's Crown." }
+    ],
     "reward": { "coins": 150, "gear": 1, "setPiece": true }
   },
   "what-the-thaw-carries": {
@@ -155,7 +158,10 @@
     "giver": "npc:VersHeart/custos",
     "turnIn": "npc:VersHeart/custos",
     "needs": { "quest": "into-the-bloom" },
-    "objectives": [{ "kind": "driveOff", "monsterKind": "ver", "count": 1, "labelKey": "Soothe Ver in her Heart." }],
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "ver", "count": 1, "labelKey": "Soothe Ver in her Heart." },
+      { "kind": "collect", "monsterKind": "ver", "count": 1, "labelKey": "Bring back a Heartbloom from Ver." }
+    ],
     "reward": { "coins": 300, "gear": 1, "setPiece": true }
   },
   "half-remembered": {
@@ -179,6 +185,7 @@
     "labelKey": "Hares on the Road",
     "giver": "npc:BlossomMeadow/verna",
     "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "the-first-green" },
     "objectives": [{ "kind": "collect", "monsterKind": "meadow-hare", "count": 3, "labelKey": "Gather 3 Hare's Feet from Meadow Hares." }],
     "reward": { "coins": 30 }
   },
@@ -298,7 +305,769 @@
     "giver": "npc:Graveyard/memor",
     "turnIn": "npc:Graveyard/memor",
     "needs": { "quest": "cracked-skulls" },
-    "objectives": [{ "kind": "driveOff", "monsterKind": "necromancer", "count": 1, "labelKey": "Drive off the Necromancer in the burial chamber." }],
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "necromancer", "count": 1, "labelKey": "Drive off the Necromancer in the burial chamber." },
+      { "kind": "collect", "monsterKind": "necromancer", "count": 1, "labelKey": "Bring back the Necromancer's Sigil." }
+    ],
     "reward": { "coins": 250, "gear": 3, "setPiece": true }
+  },
+  "the-warmth-goes-south": {
+    "labelKey": "The Warmth Goes South",
+    "giver": "npc:VersHeart/custos",
+    "turnIn": "npc:EdariaSquare/unda",
+    "needs": { "quest": "soothing-ver" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:EdariaSquare/unda", "labelKey": "Find Unda at Edaria's south gate." }],
+    "reward": { "coins": 40 }
+  },
+  "south-of-the-gate": {
+    "labelKey": "South of the Gate",
+    "giver": "npc:EdariaSquare/unda",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "needs": { "quest": "the-warmth-goes-south" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:PoppyMeadow/flammea", "labelKey": "Find Flammea in the Poppy Meadow." }],
+    "reward": { "coins": 50 }
+  },
+  "the-hay-that-hums": {
+    "labelKey": "The Hay That Hums",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "objectives": [
+      { "kind": "reach", "sector": "EarlySummer", "place": { "x": 18.5, "z": 12.8, "radius": 3 }, "labelKey": "Stand at the hollow oak in Early Summer." }
+    ],
+    "reward": { "coins": 50 }
+  },
+  "thin-the-swarm": {
+    "labelKey": "Thin the Swarm",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "needs": { "quest": "the-hay-that-hums" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "swarm-scout", "sector": "EarlySummer", "count": 5, "labelKey": "Drive off 5 Swarm Scouts in Early Summer." }
+    ],
+    "reward": { "coins": 100 }
+  },
+  "smoke-for-the-swarm": {
+    "labelKey": "Smoke for the Swarm",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "needs": { "quest": "thin-the-swarm" },
+    "objectives": [
+      { "kind": "handle", "sector": "EarlySummer", "things": "smudge-pots", "count": 3, "labelKey": "Light the 3 smudge pots round the hollow oak." }
+    ],
+    "reward": { "coins": 90 }
+  },
+  "foxes-in-the-dog-roses": {
+    "labelKey": "Foxes in the Dog Roses",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "objectives": [{ "kind": "collect", "monsterKind": "briar-fox", "count": 4, "labelKey": "Gather 4 Briar Brushes from Briar Foxes." }],
+    "reward": { "coins": 100 }
+  },
+  "before-they-hatch": {
+    "labelKey": "Before They Hatch",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "needs": { "quest": "smoke-for-the-swarm" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "brood-egg", "sector": "EarlySummer", "count": 4, "labelKey": "Break 4 Brood Eggs on the fallen comb." }
+    ],
+    "reward": { "coins": 90 }
+  },
+  "beetles-at-midsummer": {
+    "labelKey": "Beetles at Midsummer",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:EarlySummer/faenia",
+    "needs": { "quest": "foxes-in-the-dog-roses" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "dusk-chafer", "sector": "EarlySummer", "count": 4, "labelKey": "Drive off 4 Dusk Chafers in Early Summer." }
+    ],
+    "reward": { "coins": 110, "gear": 1 }
+  },
+  "a-home-for-the-queenless": {
+    "labelKey": "A Home for the Queenless",
+    "giver": "npc:EarlySummer/faenia",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "before-they-hatch" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:BeeFields/mellita", "labelKey": "Find Mellita in the Bee Fields." }],
+    "reward": { "coins": 60 }
+  },
+  "the-red-sleep": {
+    "labelKey": "The Red Sleep",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "poppy-sleeper", "sector": "PoppyMeadow", "count": 4, "labelKey": "Drive off 4 Poppy Sleepers in the Poppy Meadow." }
+    ],
+    "reward": { "coins": 110 }
+  },
+  "do-not-lie-down": {
+    "labelKey": "Do Not Lie Down",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "needs": { "quest": "three-cold-hearths" },
+    "objectives": [
+      { "kind": "reach", "sector": "PoppyMeadow", "place": { "x": 8.2, "z": 34.4, "radius": 3 }, "labelKey": "Cross the deep poppies to the far cairn." }
+    ],
+    "withoutStriking": true,
+    "reward": { "coins": 60 }
+  },
+  "wake-them-gently": {
+    "labelKey": "Wake Them Gently",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "needs": { "quest": "the-red-sleep" },
+    "objectives": [
+      { "kind": "handle", "sector": "PoppyMeadow", "things": "wake-bells", "count": 4, "labelKey": "Ring the 4 bells beside the sleeping travelers." }
+    ],
+    "reward": { "coins": 90, "gear": 2 }
+  },
+  "crickets-in-the-cut": {
+    "labelKey": "Crickets in the Cut",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "objectives": [{ "kind": "collect", "monsterKind": "scythe-cricket", "count": 4, "labelKey": "Gather 4 Cricket Shanks from Scythe Crickets." }],
+    "reward": { "coins": 110 }
+  },
+  "red-for-sana": {
+    "labelKey": "Red for Sana",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:EdariaHealerHall/sana",
+    "needs": { "quest": "do-not-lie-down" },
+    "objectives": [{ "kind": "handle", "sector": "PoppyMeadow", "things": "tall-poppies", "count": 5, "labelKey": "Cut 5 tall poppies in the Poppy Meadow." }],
+    "reward": { "coins": 100 }
+  },
+  "the-loudest-cricket": {
+    "labelKey": "The Loudest Cricket",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "needs": { "quest": "crickets-in-the-cut" },
+    "objectives": [{ "kind": "driveOff", "named": "old-rasp", "count": 1, "labelKey": "Drive off Old Rasp in the Poppy Meadow." }],
+    "reward": { "coins": 120, "gear": 2 }
+  },
+  "three-cold-hearths": {
+    "labelKey": "Three Cold Hearths",
+    "giver": "npc:PoppyMeadow/flammea",
+    "turnIn": "npc:PoppyMeadow/flammea",
+    "needs": { "quest": "wake-them-gently" },
+    "objectives": [
+      {
+        "kind": "reach",
+        "sector": "PoppyMeadow",
+        "place": { "x": 26.6, "z": 5.6, "radius": 2 },
+        "labelKey": "Stand at the 3 cold hearths in the Poppy Meadow."
+      },
+      {
+        "kind": "reach",
+        "sector": "PoppyMeadow",
+        "place": { "x": 37, "z": 16.9, "radius": 2 },
+        "labelKey": "Stand at the 3 cold hearths in the Poppy Meadow."
+      },
+      {
+        "kind": "reach",
+        "sector": "PoppyMeadow",
+        "place": { "x": 17.1, "z": 37.6, "radius": 2 },
+        "labelKey": "Stand at the 3 cold hearths in the Poppy Meadow."
+      }
+    ],
+    "reward": { "coins": 70 }
+  },
+  "show-it-your-back": {
+    "labelKey": "Show It Your Back",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "the-red-sleep" },
+    "objectives": [
+      {
+        "kind": "lead",
+        "monsterKind": "dust-rhino",
+        "sector": "Savanna",
+        "place": { "x": 29.2, "z": 26.4, "radius": 2.6 },
+        "things": "thorn-pen",
+        "labelKey": "Lead a Dust Rhino into the thorn pen and run out again."
+      }
+    ],
+    "reward": { "coins": 120 }
+  },
+  "teeth-in-the-grass": {
+    "labelKey": "Teeth in the Grass",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "still-as-the-tree" },
+    "objectives": [{ "kind": "collect", "monsterKind": "grass-hyena", "count": 5, "labelKey": "Gather 5 Hyena Teeth from Grass Hyenas." }],
+    "reward": { "coins": 120 }
+  },
+  "where-the-water-was": {
+    "labelKey": "Where the Water Was",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "objectives": [
+      { "kind": "reach", "sector": "Savanna", "place": { "x": 15.4, "z": 6.2, "radius": 2 }, "labelKey": "Stand at the 3 dry waterholes in the Savanna." },
+      { "kind": "reach", "sector": "Savanna", "place": { "x": 14.6, "z": 29.4, "radius": 2 }, "labelKey": "Stand at the 3 dry waterholes in the Savanna." },
+      { "kind": "reach", "sector": "Savanna", "place": { "x": 25.4, "z": 36, "radius": 2 }, "labelKey": "Stand at the 3 dry waterholes in the Savanna." }
+    ],
+    "reward": { "coins": 70 }
+  },
+  "dust-on-the-road": {
+    "labelKey": "Dust on the Road",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "thorn-for-the-fence" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "dust-rhino", "sector": "Savanna", "count": 3, "labelKey": "Drive off 3 Dust Rhinos in the Savanna." }],
+    "reward": { "coins": 130, "gear": 2 }
+  },
+  "thorn-for-the-fence": {
+    "labelKey": "Thorn for the Fence",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "show-it-your-back" },
+    "objectives": [{ "kind": "handle", "sector": "Savanna", "things": "thorn-branches", "count": 4, "labelKey": "Cut 4 thorn branches in the Savanna." }],
+    "reward": { "coins": 100 }
+  },
+  "the-matriarch": {
+    "labelKey": "The Matriarch",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "teeth-in-the-grass" },
+    "objectives": [{ "kind": "driveOff", "named": "matriarch", "count": 1, "labelKey": "Drive off the Matriarch in the Savanna." }],
+    "reward": { "coins": 130, "gear": 2 }
+  },
+  "still-as-the-tree": {
+    "labelKey": "Still as the Tree",
+    "giver": "npc:Savanna/venator",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "where-the-water-was" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "Savanna",
+        "place": { "x": 14.8, "z": 18.7, "radius": 1.4 },
+        "seconds": 20,
+        "labelKey": "Stand under the great baobab for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "rats-in-the-sheaves": {
+    "labelKey": "Rats in the Sheaves",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "chaff-rat", "sector": "WheatFields", "count": 7, "labelKey": "Drive off 7 Chaff Rats in the Wheat Fields." }
+    ],
+    "reward": { "coins": 120 }
+  },
+  "stand-them-to-dry": {
+    "labelKey": "Stand Them to Dry",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "needs": { "quest": "rats-in-the-sheaves" },
+    "objectives": [
+      { "kind": "handle", "sector": "WheatFields", "things": "fallen-sheaves", "count": 5, "labelKey": "Set up 5 fallen sheaves in the Wheat Fields." }
+    ],
+    "reward": { "coins": 100 }
+  },
+  "she-who-walks-at-noon": {
+    "labelKey": "She Who Walks at Noon",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "noon-witch", "sector": "WheatFields", "count": 3, "labelKey": "Drive off 3 Noon Witches in the Wheat Fields." }
+    ],
+    "reward": { "coins": 130, "gear": 2 }
+  },
+  "rest-at-noon": {
+    "labelKey": "Rest at Noon",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "needs": { "quest": "she-who-walks-at-noon" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "WheatFields",
+        "place": { "x": 20.8, "z": 12.4, "radius": 2.2 },
+        "seconds": 10,
+        "hours": { "from": 9, "to": 17 },
+        "labelKey": "Rest under the lime tree while the sun is high."
+      }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "broken-sickles": {
+    "labelKey": "Broken Sickles",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "needs": { "quest": "she-who-walks-at-noon" },
+    "objectives": [{ "kind": "collect", "monsterKind": "noon-witch", "count": 3, "labelKey": "Gather 3 Broken Sickles from Noon Witches." }],
+    "reward": { "coins": 120 }
+  },
+  "bread-before-dark": {
+    "labelKey": "Bread Before Dark",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:Savanna/venator",
+    "needs": { "quest": "the-fattest-rat" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:WheatFields/messor", "labelKey": "Take a loaf from Messor." },
+      { "kind": "visit", "carrier": "npc:Savanna/venator", "labelKey": "Bring it to Venator in the Savanna." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 70 }
+  },
+  "the-fattest-rat": {
+    "labelKey": "The Fattest Rat",
+    "giver": "npc:WheatFields/messor",
+    "turnIn": "npc:WheatFields/messor",
+    "needs": { "quest": "stand-them-to-dry" },
+    "objectives": [{ "kind": "driveOff", "named": "fattest-rat", "count": 1, "labelKey": "Drive off the Fattest Rat in the Wheat Fields." }],
+    "reward": { "coins": 130, "gear": 2 }
+  },
+  "what-the-lions-left": {
+    "labelKey": "What the Lions Left",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "objectives": [{ "kind": "handle", "sector": "LionDen", "things": "bone-heaps", "count": 3, "labelKey": "Search the 3 bone heaps at the Lion Den." }],
+    "reward": { "coins": 100 }
+  },
+  "claws-in-the-stone": {
+    "labelKey": "Claws in the Stone",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "needs": { "quest": "the-young-males" },
+    "objectives": [{ "kind": "collect", "monsterKind": "den-lioness", "count": 4, "labelKey": "Gather 4 Lioness Claws from Den Lionesses." }],
+    "reward": { "coins": 120 }
+  },
+  "barefoot-past-the-pride": {
+    "labelKey": "Barefoot Past the Pride",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "needs": { "quest": "what-the-lions-left" },
+    "objectives": [
+      { "kind": "reach", "sector": "GnawedHall", "place": { "x": 4.2, "z": 4.6, "radius": 1.5 }, "labelKey": "Reach the ledge at the back of the Gnawed Hall." }
+    ],
+    "withoutStriking": true,
+    "reward": { "coins": 80 }
+  },
+  "the-young-males": {
+    "labelKey": "The Young Males",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "needs": { "quest": "barefoot-past-the-pride" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "pride-guard", "sector": "GnawedHall", "count": 6, "labelKey": "Drive off 6 Pride Guards in the Gnawed Hall." }
+    ],
+    "reward": { "coins": 140 }
+  },
+  "the-lion-who-ate-the-sun": {
+    "labelKey": "The Lion Who Ate the Sun",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "needs": { "quest": "show-it-your-back" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "sunmane", "count": 1, "labelKey": "Drive off the Sunmane behind the Gnawed Hall." },
+      { "kind": "collect", "monsterKind": "sunmane", "count": 1, "labelKey": "Bring back an Ember Lock from the Sunmane." }
+    ],
+    "reward": { "coins": 225, "gear": 2, "setPiece": true }
+  },
+  "an-old-collar": {
+    "labelKey": "An Old Collar",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "the-lion-who-ate-the-sun" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:Oasis/fontana", "labelKey": "Find Fontana in the Oasis." }],
+    "reward": { "coins": 80 }
+  },
+  "the-den-mother": {
+    "labelKey": "The Den Mother",
+    "giver": "npc:LionDen/domitor",
+    "turnIn": "npc:LionDen/domitor",
+    "needs": { "quest": "claws-in-the-stone" },
+    "objectives": [{ "kind": "driveOff", "named": "den-mother", "count": 1, "labelKey": "Drive off the Den Mother at the Lion Den." }],
+    "reward": { "coins": 140, "gear": 2 }
+  },
+  "water-for-the-road": {
+    "labelKey": "Water for the Road",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "glass-where-lightning-fell" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:Desert/harena", "labelKey": "Take a full skin from Harena." },
+      { "kind": "visit", "carrier": "npc:Oasis/fontana", "labelKey": "Bring it to Fontana in the Oasis." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 80 }
+  },
+  "horns-in-the-sand": {
+    "labelKey": "Horns in the Sand",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "needs": { "quest": "from-well-to-well" },
+    "objectives": [{ "kind": "collect", "monsterKind": "horned-viper", "count": 4, "labelKey": "Gather 4 Viper Horns from Horned Vipers." }],
+    "reward": { "coins": 140 }
+  },
+  "dig-out-the-well": {
+    "labelKey": "Dig Out the Well",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "objectives": [{ "kind": "handle", "sector": "Desert", "things": "buried-wells", "count": 3, "labelKey": "Dig out the 3 buried wells in the Desert." }],
+    "reward": { "coins": 130 }
+  },
+  "the-wind-with-teeth": {
+    "labelKey": "The Wind with Teeth",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "needs": { "quest": "dig-out-the-well" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "dust-devil", "sector": "Desert", "count": 5, "labelKey": "Drive off 5 Dust Devils in the Desert." }],
+    "reward": { "coins": 150 }
+  },
+  "from-well-to-well": {
+    "labelKey": "From Well to Well",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "objectives": [
+      { "kind": "reach", "sector": "Desert", "place": { "x": 29.6, "z": 12.4, "radius": 2 }, "labelKey": "Stand at the 3 cairns of the old road." },
+      { "kind": "reach", "sector": "Desert", "place": { "x": 30.5, "z": 28.4, "radius": 2 }, "labelKey": "Stand at the 3 cairns of the old road." },
+      { "kind": "reach", "sector": "Desert", "place": { "x": 17, "z": 32.2, "radius": 2 }, "labelKey": "Stand at the 3 cairns of the old road." }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "lights-under-the-sand": {
+    "labelKey": "Lights Under the Sand",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "needs": { "quest": "horns-in-the-sand" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "moon-scorpion", "sector": "Desert", "count": 4, "labelKey": "Drive off 4 Moon Scorpions in the Desert." }
+    ],
+    "reward": { "coins": 150, "gear": 2 }
+  },
+  "glass-where-lightning-fell": {
+    "labelKey": "Glass Where Lightning Fell",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "needs": { "quest": "the-wind-with-teeth" },
+    "objectives": [{ "kind": "handle", "sector": "Desert", "things": "sand-glass", "count": 3, "labelKey": "Pick up 3 pieces of sand glass in the Desert." }],
+    "reward": { "coins": 120 }
+  },
+  "the-snake-under-the-caravan": {
+    "labelKey": "The Snake Under the Caravan",
+    "giver": "npc:Desert/harena",
+    "turnIn": "npc:Desert/harena",
+    "needs": { "quest": "horns-in-the-sand" },
+    "objectives": [{ "kind": "driveOff", "named": "caravan-snake", "count": 1, "labelKey": "Drive off the Snake Under the Caravan." }],
+    "reward": { "coins": 150, "gear": 2 }
+  },
+  "open-the-sluices": {
+    "labelKey": "Open the Sluices",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "an-old-collar" },
+    "objectives": [{ "kind": "handle", "sector": "Oasis", "things": "sluices", "count": 3, "labelKey": "Open the 3 sluices in the Oasis." }],
+    "reward": { "coins": 130 }
+  },
+  "salt-and-silence": {
+    "labelKey": "Salt and Silence",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "open-the-sluices" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:Wastes/salinus", "labelKey": "Find Salinus in the Wastes." }],
+    "reward": { "coins": 80 }
+  },
+  "teeth-in-the-reeds": {
+    "labelKey": "Teeth in the Reeds",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "dates-before-the-birds" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "reed-crocodile", "sector": "Oasis", "count": 3, "labelKey": "Drive off 3 Reed Crocodiles in the Oasis." }
+    ],
+    "reward": { "coins": 150 }
+  },
+  "shade-by-shade": {
+    "labelKey": "Shade by Shade",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "objectives": [
+      { "kind": "reach", "sector": "Oasis", "place": { "x": 15.6, "z": 22.9, "radius": 2 }, "labelKey": "Stand under the 3 awnings in the Oasis." },
+      { "kind": "reach", "sector": "Oasis", "place": { "x": 4.4, "z": 21.6, "radius": 2 }, "labelKey": "Stand under the 3 awnings in the Oasis." },
+      { "kind": "reach", "sector": "Oasis", "place": { "x": 26.6, "z": 36.6, "radius": 2 }, "labelKey": "Stand under the 3 awnings in the Oasis." }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "scutes-for-the-boats": {
+    "labelKey": "Scutes for the Boats",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "teeth-in-the-reeds" },
+    "objectives": [{ "kind": "collect", "monsterKind": "reed-crocodile", "count": 3, "labelKey": "Gather 3 Crocodile Scutes from Reed Crocodiles." }],
+    "reward": { "coins": 150 }
+  },
+  "dates-before-the-birds": {
+    "labelKey": "Dates Before the Birds",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "shade-by-shade" },
+    "objectives": [{ "kind": "handle", "sector": "Oasis", "things": "date-palms", "count": 4, "labelKey": "Pick dates from 4 palms in the Oasis." }],
+    "reward": { "coins": 120 }
+  },
+  "the-oldest-crocodile": {
+    "labelKey": "The Oldest Crocodile",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "scutes-for-the-boats" },
+    "objectives": [{ "kind": "driveOff", "named": "oldest-crocodile", "count": 1, "labelKey": "Drive off the Oldest Crocodile in the Oasis." }],
+    "reward": { "coins": 160, "gear": 2 }
+  },
+  "viators-lost-load": {
+    "labelKey": "Viator's Lost Load",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Caravanserai/viator",
+    "needs": { "quest": "open-the-sluices" },
+    "objectives": [{ "kind": "handle", "sector": "Desert", "things": "lost-bales", "count": 4, "labelKey": "Find Viator's 4 bales in the Desert." }],
+    "reward": { "coins": 130, "gear": 2 }
+  },
+  "the-lamp-that-was-shared": {
+    "labelKey": "The Lamp That Was Shared",
+    "giver": "npc:Oasis/fontana",
+    "turnIn": "npc:Oasis/fontana",
+    "needs": { "quest": "viators-lost-load", "people": "lumina" },
+    "objectives": [
+      { "kind": "handle", "sector": "SunkenTemple", "things": "old-lamps", "count": 1, "labelKey": "Light the 3 old lamps of the Lumina." },
+      { "kind": "handle", "sector": "LampLoft", "things": "old-lamps", "count": 1, "labelKey": "Light the 3 old lamps of the Lumina." },
+      { "kind": "handle", "sector": "PoppyMeadow", "things": "old-lamps", "count": 1, "labelKey": "Light the 3 old lamps of the Lumina." }
+    ],
+    "reward": { "coins": 120, "gear": 2 }
+  },
+  "what-the-salt-keeps": {
+    "labelKey": "What the Salt Keeps",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "salt-and-silence" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "salt-husk", "sector": "Wastes", "count": 4, "labelKey": "Drive off 4 Salt Husks in the Wastes." }],
+    "reward": { "coins": 160 }
+  },
+  "names-under-the-salt": {
+    "labelKey": "Names Under the Salt",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "objectives": [{ "kind": "handle", "sector": "Wastes", "things": "salt-graves", "count": 4, "labelKey": "Brush the salt off 4 graves in the Wastes." }],
+    "reward": { "coins": 140 }
+  },
+  "quills-for-the-reckoning": {
+    "labelKey": "Quills for the Reckoning",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "names-under-the-salt" },
+    "objectives": [{ "kind": "collect", "monsterKind": "waste-vulture", "count": 4, "labelKey": "Gather 4 Vulture Quills from Waste Vultures." }],
+    "reward": { "coins": 160 }
+  },
+  "until-it-fades": {
+    "labelKey": "Until It Fades",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "what-the-salt-keeps" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "Wastes",
+        "place": { "x": 16.2, "z": 7.2, "radius": 2 },
+        "seconds": 20,
+        "labelKey": "Stand in the false lake for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 100 }
+  },
+  "the-traveler-who-is-not-there": {
+    "labelKey": "The Traveler Who Is Not There",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "until-it-fades" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "mirage", "sector": "Wastes", "count": 4, "labelKey": "Drive off 4 Mirages in the Wastes." }],
+    "reward": { "coins": 170, "gear": 2 }
+  },
+  "follow-no-water": {
+    "labelKey": "Follow No Water",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "the-traveler-who-is-not-there" },
+    "objectives": [
+      { "kind": "reach", "sector": "Wastes", "place": { "x": 24.6, "z": 24.4, "radius": 1.8 }, "labelKey": "Cross the Wastes to the salt pillar." }
+    ],
+    "withoutStriking": true,
+    "reward": { "coins": 90 }
+  },
+  "the-first-to-lie-down": {
+    "labelKey": "The First to Lie Down",
+    "giver": "npc:Wastes/salinus",
+    "turnIn": "npc:Wastes/salinus",
+    "needs": { "quest": "quills-for-the-reckoning" },
+    "objectives": [{ "kind": "driveOff", "named": "first-to-lie-down", "count": 1, "labelKey": "Drive off the First to Lie Down in the Wastes." }],
+    "reward": { "coins": 170, "gear": 2 }
+  },
+  "the-last-lamp": {
+    "labelKey": "The Last Lamp",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "what-the-salt-keeps" },
+    "objectives": [{ "kind": "handle", "sector": "DrownedNave", "things": "nave-lamps", "count": 4, "labelKey": "Light the 4 lamps in the Drowned Nave." }],
+    "reward": { "coins": 150 }
+  },
+  "the-song-below": {
+    "labelKey": "The Song Below",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "the-last-lamp" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "drowned-cantor", "sector": "DrownedNave", "count": 4, "labelKey": "Drive off 4 Drowned Cantors in the nave." }
+    ],
+    "reward": { "coins": 170 }
+  },
+  "turn-the-mirrors": {
+    "labelKey": "Turn the Mirrors",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "objectives": [{ "kind": "handle", "sector": "SunkenTemple", "things": "sun-mirrors", "count": 3, "labelKey": "Turn the 3 mirrors at the Sunken Temple." }],
+    "reward": { "coins": 140 }
+  },
+  "disks-for-the-door": {
+    "labelKey": "Disks for the Door",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "wet-psalms" },
+    "objectives": [{ "kind": "collect", "monsterKind": "sun-scarab", "count": 4, "labelKey": "Gather 4 Sun Disks from Sun Scarabs." }],
+    "reward": { "coins": 160 }
+  },
+  "bronze-that-still-walks": {
+    "labelKey": "Bronze That Still Walks",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "turn-the-mirrors" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "bronze-sentinel", "sector": "SunkenTemple", "count": 3, "labelKey": "Drive off 3 Bronze Sentinels at the temple." }
+    ],
+    "reward": { "coins": 170, "gear": 2 }
+  },
+  "wet-psalms": {
+    "labelKey": "Wet Psalms",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "the-last-lamp" },
+    "objectives": [{ "kind": "collect", "monsterKind": "drowned-cantor", "count": 3, "labelKey": "Gather 3 Wet Psalms from Drowned Cantors." }],
+    "reward": { "coins": 160 }
+  },
+  "the-first-sentinel": {
+    "labelKey": "The First Sentinel",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:SunkenTemple/candela",
+    "needs": { "quest": "bronze-that-still-walks" },
+    "objectives": [{ "kind": "driveOff", "named": "first-sentinel", "count": 1, "labelKey": "Drive off the First Sentinel at the temple." }],
+    "reward": { "coins": 170, "gear": 2 }
+  },
+  "light-for-the-shore": {
+    "labelKey": "Light for the Shore",
+    "giver": "npc:SunkenTemple/candela",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "the-song-below" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:SunkenTemple/candela", "labelKey": "Take a flame from Candela." },
+      { "kind": "visit", "carrier": "npc:PirateShore/nauta", "labelKey": "Bring it to Nauta on the Pirate Shore." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 90 }
+  },
+  "where-the-tide-stopped": {
+    "labelKey": "Where the Tide Stopped",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "light-for-the-shore" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "wrecker", "sector": "PirateShore", "count": 5, "labelKey": "Drive off 5 Wreckers on the Pirate Shore." }
+    ],
+    "reward": { "coins": 180 }
+  },
+  "false-lights": {
+    "labelKey": "False Lights",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "objectives": [
+      { "kind": "handle", "sector": "PirateShore", "things": "false-lanterns", "count": 4, "labelKey": "Put out 4 false lanterns on the Pirate Shore." }
+    ],
+    "reward": { "coins": 150 }
+  },
+  "claws-in-the-keel": {
+    "labelKey": "Claws in the Keel",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "where-the-tide-stopped" },
+    "objectives": [{ "kind": "collect", "monsterKind": "reef-crab", "count": 4, "labelKey": "Gather 4 Crab Pincers from Reef Crabs." }],
+    "reward": { "coins": 180 }
+  },
+  "what-the-hold-held": {
+    "labelKey": "What the Hold Held",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "claws-in-the-keel" },
+    "objectives": [{ "kind": "handle", "sector": "WrecksHold", "things": "sea-chests", "count": 3, "labelKey": "Search the 3 chests in the Wreck's Hold." }],
+    "reward": { "coins": 150 }
+  },
+  "the-crew-comes-home": {
+    "labelKey": "The Crew Comes Home",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "what-the-hold-held" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "drowned-deckhand", "count": 4, "labelKey": "Drive off 4 Drowned Deckhands at night." }],
+    "reward": { "coins": 190, "gear": 2 }
+  },
+  "the-lantern-captain": {
+    "labelKey": "The Lantern Captain",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:PirateShore/nauta",
+    "needs": { "quest": "false-lights" },
+    "objectives": [{ "kind": "driveOff", "named": "lantern-captain", "count": 1, "labelKey": "Drive off the Lantern Captain on the shore." }],
+    "reward": { "coins": 190, "gear": 2 }
+  },
+  "the-last-dry-path": {
+    "labelKey": "The Last Dry Path",
+    "giver": "npc:PirateShore/nauta",
+    "turnIn": "npc:AestasHeart/litora",
+    "needs": { "quest": "where-the-tide-stopped" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:AestasHeart/litora", "labelKey": "Find Litora at Aestas' Heart." }],
+    "reward": { "coins": 100 }
+  },
+  "white-horses": {
+    "labelKey": "White Horses",
+    "giver": "npc:AestasHeart/litora",
+    "turnIn": "npc:AestasHeart/litora",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "surf-stallion", "sector": "AestasHeart", "count": 4, "labelKey": "Drive off 4 Surf Stallions on the beach." }
+    ],
+    "reward": { "coins": 180 }
+  },
+  "stakes-against-the-sea": {
+    "labelKey": "Stakes Against the Sea",
+    "giver": "npc:AestasHeart/litora",
+    "turnIn": "npc:AestasHeart/litora",
+    "needs": { "quest": "white-horses" },
+    "objectives": [
+      { "kind": "handle", "sector": "AestasHeart", "things": "tide-stakes", "count": 3, "labelKey": "Set up the 3 fallen tide stakes on the beach." }
+    ],
+    "reward": { "coins": 150 }
+  },
+  "soothing-aestas": {
+    "labelKey": "Soothing Aestas",
+    "giver": "npc:AestasHeart/litora",
+    "turnIn": "npc:AestasHeart/litora",
+    "needs": { "quest": "the-last-dry-path" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "aestas", "count": 1, "labelKey": "Soothe Aestas in her Heart." },
+      { "kind": "collect", "monsterKind": "aestas", "count": 1, "labelKey": "Bring back a Sundrop from Aestas." }
+    ],
+    "reward": { "coins": 450, "gear": 2, "setPiece": true }
+  },
+  "the-evening-goes-west": {
+    "labelKey": "The Evening Goes West",
+    "giver": "npc:AestasHeart/litora",
+    "turnIn": "npc:EdariaSquare/nuntius",
+    "needs": { "quest": "soothing-aestas" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:EdariaSquare/nuntius", "labelKey": "Find Nuntius on the square in Edaria." }],
+    "reward": { "coins": 60 }
   }
 }

@@ -1,7 +1,19 @@
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { SUN_SHADOW } from '@/scene/dayNightSun';
-import { SunSnapshots, nextCapture, outrunsSnapshots, snapshotCenter, snapshotTimes } from '@/scene/sunSnapshots';
+import { PORTRAIT_LAYERS } from '@/scene/portraits';
+import {
+  CAPTURE_LAYER,
+  CAPTURE_MERGE_LAYER,
+  MERGE_LAYERS,
+  MOVING_SHADOW_LAYER,
+  STATIC_SHADOW_LAYERS,
+  SunSnapshots,
+  nextCapture,
+  outrunsSnapshots,
+  snapshotCenter,
+  snapshotTimes,
+} from '@/scene/sunSnapshots';
 import type { SnapshotKey } from '@/scene/sunSnapshots';
 import { castDirection } from './helpers/fixedLights';
 import { recordingRenderer } from './helpers/recordingRenderer';
@@ -51,9 +63,20 @@ function from(sun: THREE.DirectionalLight): THREE.Vector3 {
   return sun.position.clone().sub(sun.target.position).normalize();
 }
 
-/** Captures for four frames, enough for nothing more to be due. */
+/** The frames one snapshot's capture takes, a part of the static casters each. */
+const PARTS = STATIC_SHADOW_LAYERS.length;
+/** What a capture taken whole draws. */
+const WHOLE = mask(...STATIC_SHADOW_LAYERS);
+
+/** Captures one snapshot, a part a frame. */
+function captureOne(snapshots: SunSnapshots, scene: THREE.Scene, renderer: RecordingRenderer): void {
+  for (let frame = 0; frame < PARTS; frame += 1) snapshots.capture(renderer, scene);
+}
+
+/** Captures both snapshots, enough for nothing more to be due. */
 function settle(snapshots: SunSnapshots, scene: THREE.Scene, renderer: RecordingRenderer): void {
-  for (let frame = 0; frame < 4; frame += 1) snapshots.capture(renderer, scene);
+  captureOne(snapshots, scene, renderer);
+  captureOne(snapshots, scene, renderer);
 }
 
 describe('the sun snapshots', () => {
@@ -106,17 +129,33 @@ describe('the sun snapshots', () => {
     expect(nextCapture([key(MORNING, CENTER, 5), undefined], [key(MORNING, CENTER, 6), key(LATER, CENTER, 6)])).toEqual({ swap: false, capture: 1 });
   });
 
+  it('shares no layer with a portrait, nor one shadow pass with another, and leaves layer 0 to the world', () => {
+    const layers = [...Object.values(PORTRAIT_LAYERS), MOVING_SHADOW_LAYER, ...STATIC_SHADOW_LAYERS, ...MERGE_LAYERS, CAPTURE_LAYER, CAPTURE_MERGE_LAYER].sort(
+      (a, b) => a - b,
+    );
+    expect(layers).toEqual([...new Set(layers)]);
+    expect(layers[0]).toBeGreaterThan(0);
+    expect(layers.at(-1)).toBeLessThan(32);
+  });
+
   it('draws only the moving casters and its own merge caster into each sun’s map', () => {
     const { snapshots } = staged();
     expect(snapshots.suns.map((sun) => sun.shadow.camera.layers.mask)).toEqual([mask(5, 6), mask(5, 7)]);
   });
 
-  it('captures a snapshot in two halves on two frames, through the capture light alone, and gives the renderer its target back', () => {
+  it('captures a snapshot in four parts on four frames, through the capture light alone, and gives the renderer its target back', () => {
     const { snapshots, scene, renderer } = staged();
     const held = new THREE.WebGLRenderTarget(1, 1);
     renderer.setRenderTarget(held);
     snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     const [first, second] = shown(snapshots);
+    const drawnInto = () => renderer.renders.at(-1)!.shadows[0]!.map!.depthTexture;
+    /** What the merge caster of a capture brings into the part being drawn. */
+    const broughtIn = () => {
+      const helpers = snapshots.objects().find((object) => object.name === 'somnio-sun-snapshots')!;
+      const merge = helpers.children.find((child) => child.layers.isEnabled(10)) as THREE.Mesh;
+      return (merge.customDepthMaterial as THREE.ShaderMaterial).uniforms.snapshot!.value as THREE.Texture | null;
+    };
 
     snapshots.capture(renderer, scene);
     expect(renderer.renders).toHaveLength(1);
@@ -124,21 +163,31 @@ describe('the sun snapshots', () => {
     expect(renderer.getRenderTarget()).toBe(held);
     expect(renderer.renders[0]!.shadows).toHaveLength(1);
     expect(renderer.renders[0]!.shadows[0]!.layers).toBe(mask(4));
-    expect([first, second]).not.toContain(renderer.renders[0]!.shadows[0]!.map!.depthTexture);
-    expect(merged(snapshots)).toEqual([false, false]);
 
+    for (const layer of STATIC_SHADOW_LAYERS.slice(1, -1)) {
+      const soFar = drawnInto();
+      expect([first, second]).not.toContain(soFar);
+      snapshots.capture(renderer, scene);
+      expect(renderer.renders.at(-1)!.shadows[0]!.layers).toBe(mask(layer, 10));
+      expect(broughtIn()).toBe(soFar);
+      expect(drawnInto()).not.toBe(soFar);
+      expect(merged(snapshots)).toEqual([false, false]);
+    }
+
+    const soFar = drawnInto();
+    expect([first, second]).not.toContain(soFar);
     snapshots.capture(renderer, scene);
-    expect(renderer.renders[1]!.shadows[0]!.layers).toBe(mask(9, 10));
-    expect(renderer.renders[1]!.shadows[0]!.map!.depthTexture).toBe(first);
+    expect(renderer.renders.at(-1)!.shadows[0]!.layers).toBe(mask(STATIC_SHADOW_LAYERS.at(-1)!, 10));
+    expect(broughtIn()).toBe(soFar);
+    expect(drawnInto()).toBe(first);
     expect(merged(snapshots)).toEqual([true, false]);
 
-    snapshots.capture(renderer, scene);
-    snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(4);
-    expect(renderer.renders[3]!.shadows[0]!.map!.depthTexture).toBe(second);
+    captureOne(snapshots, scene, renderer);
+    expect(renderer.renders).toHaveLength(2 * PARTS);
+    expect(drawnInto()).toBe(second);
     expect(merged(snapshots)).toEqual([true, true]);
     snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(4);
+    expect(renderer.renders).toHaveLength(2 * PARTS);
   });
 
   it('hands the later snapshot to the first sun at its tick, and captures the next into the map it gave up', () => {
@@ -151,10 +200,10 @@ describe('the sun snapshots', () => {
     snapshots.capture(renderer, scene);
     expect(shown(snapshots)).toEqual([second, first]);
     expect(castDirection(snapshots.suns[0])).toEqual(expect.objectContaining({ x: expect.closeTo(LATER.x, 9), y: expect.closeTo(LATER.y, 9) }));
-    expect(renderer.renders).toHaveLength(5);
+    expect(renderer.renders).toHaveLength(2 * PARTS + 1);
 
-    snapshots.capture(renderer, scene);
-    expect(renderer.renders[5]!.shadows[0]!.map!.depthTexture).toBe(first);
+    for (let part = 1; part < PARTS; part += 1) snapshots.capture(renderer, scene);
+    expect(renderer.renders.at(-1)!.shadows[0]!.map!.depthTexture).toBe(first);
     expect(merged(snapshots)).toEqual([true, true]);
   });
 
@@ -164,12 +213,12 @@ describe('the sun snapshots', () => {
 
     snapshots.capture(renderer, scene);
     snapshots.markDirty();
-    snapshots.capture(renderer, scene);
+    for (let part = 1; part < PARTS; part += 1) snapshots.capture(renderer, scene);
     expect(merged(snapshots)).toEqual([true, false]);
-    for (let frame = 0; frame < 4; frame += 1) snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(6);
+    settle(snapshots, scene, renderer);
+    expect(renderer.renders).toHaveLength(3 * PARTS);
     snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(6);
+    expect(renderer.renders).toHaveLength(3 * PARTS);
   });
 
   it('keeps both snapshots coming while the static casters change every frame, as while a sector builds', () => {
@@ -178,12 +227,12 @@ describe('the sun snapshots', () => {
     settle(snapshots, scene, renderer);
     const settled = renderer.renders.length;
 
-    for (let frame = 0; frame < 8; frame += 1) {
+    for (let frame = 0; frame < 4 * PARTS; frame += 1) {
       snapshots.markDirty();
       snapshots.capture(renderer, scene);
     }
 
-    const finished = renderer.renders.slice(settled).filter((render) => render.shadows[0]!.layers === mask(9, 10));
+    const finished = renderer.renders.slice(settled).filter((render) => render.shadows[0]!.layers === mask(STATIC_SHADOW_LAYERS.at(-1)!, 10));
     expect(finished.map((render) => render.shadows[0]!.map!.depthTexture)).toEqual([...shown(snapshots), ...shown(snapshots)]);
   });
 
@@ -194,15 +243,15 @@ describe('the sun snapshots', () => {
 
     snapshots.markDirty(true);
     snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(6);
-    expect(renderer.renders.slice(4).map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9), mask(4, 9)]);
-    expect(renderer.renders.slice(4).map((render) => render.shadows[0]!.map!.depthTexture)).toEqual(shown(snapshots));
+    expect(renderer.renders).toHaveLength(2 * PARTS + 2);
+    expect(renderer.renders.slice(-2).map((render) => render.shadows[0]!.layers)).toEqual([WHOLE, WHOLE]);
+    expect(renderer.renders.slice(-2).map((render) => render.shadows[0]!.map!.depthTexture)).toEqual(shown(snapshots));
     snapshots.markDirty();
     snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(7);
+    expect(renderer.renders).toHaveLength(2 * PARTS + 3);
   });
 
-  it('drops a first half waiting when it captures whole, so the casters before the change never show', () => {
+  it('drops a capture under way when it captures whole, so the casters before the change never show', () => {
     const { snapshots, scene, renderer } = staged();
     snapshots.want(MORNING, LATER, CENTER, 0, 1, new THREE.Color());
     snapshots.capture(renderer, scene);
@@ -210,7 +259,7 @@ describe('the sun snapshots', () => {
     snapshots.markDirty(true);
     snapshots.capture(renderer, scene);
     snapshots.capture(renderer, scene);
-    expect(renderer.renders.slice(1).map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9), mask(4, 9)]);
+    expect(renderer.renders.slice(1).map((render) => render.shadows[0]!.layers)).toEqual([WHOLE, WHOLE]);
   });
 
   it('captures both snapshots whole again once a lost context is restored, since it lost their depth', () => {
@@ -220,7 +269,7 @@ describe('the sun snapshots', () => {
 
     renderer.domElement.dispatchEvent(new Event('webglcontextrestored'));
     snapshots.capture(renderer, scene);
-    expect(renderer.renders.slice(4).map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9), mask(4, 9)]);
+    expect(renderer.renders.slice(2 * PARTS).map((render) => render.shadows[0]!.layers)).toEqual([WHOLE, WHOLE]);
     expect(merged(snapshots)).toEqual([true, true]);
   });
 
@@ -230,7 +279,7 @@ describe('the sun snapshots', () => {
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
 
     expect(snapshots.capture(renderer, scene)).toBe(true);
-    expect(renderer.renders.map((render) => render.shadows[0]!.layers)).toEqual([mask(4, 9)]);
+    expect(renderer.renders.map((render) => render.shadows[0]!.layers)).toEqual([WHOLE]);
     expect(merged(snapshots)[0]).toBe(true);
     expect(snapshots.capture(renderer, scene)).toBe(false);
     snapshots.follow(LATER, CENTER, 2, new THREE.Color());
@@ -239,9 +288,8 @@ describe('the sun snapshots', () => {
 
     snapshots.want(LATER, EVEN_LATER, CENTER, 0.5, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
-    snapshots.capture(renderer, scene);
-    snapshots.capture(renderer, scene);
-    expect(renderer.renders).toHaveLength(4);
+    captureOne(snapshots, scene, renderer);
+    expect(renderer.renders).toHaveLength(2 + PARTS);
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1, 1]);
   });
 
@@ -254,15 +302,13 @@ describe('the sun snapshots', () => {
 
     snapshots.want(LATER, EVEN_LATER, CENTER, 0.5, 2, new THREE.Color());
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([2, 0]);
-    snapshots.capture(renderer, scene);
-    snapshots.capture(renderer, scene);
+    captureOne(snapshots, scene, renderer);
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([0, 2]);
-    snapshots.capture(renderer, scene);
-    snapshots.capture(renderer, scene);
+    captureOne(snapshots, scene, renderer);
     expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1, 1]);
   });
 
-  it('starts a capture over when the box re-centers again before its second half', () => {
+  it('starts a capture over when the box re-centers again before its last part', () => {
     const { snapshots, scene, renderer } = staged();
     snapshots.want(MORNING, LATER, CENTER, 0.5, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
@@ -271,7 +317,7 @@ describe('the sun snapshots', () => {
     snapshots.capture(renderer, scene);
     snapshots.want(MORNING, LATER, new THREE.Vector3(8, 0, 0), 0.5, 2, new THREE.Color());
     snapshots.capture(renderer, scene);
-    expect(renderer.renders.slice(4).map((render) => render.shadows[0]!.layers)).toEqual([mask(4), mask(4)]);
+    expect(renderer.renders.slice(2 * PARTS).map((render) => render.shadows[0]!.layers)).toEqual([mask(4), mask(4)]);
   });
 
   it('follows a clock running faster than twice the pace of the world however its frames are paced, and one gap of a whole span', () => {
@@ -312,7 +358,7 @@ describe('the sun snapshots', () => {
     snapshots.capture(renderer, scene);
     snapshots.want(UP, UP, CENTER, 0, 2, new THREE.Color());
     settle(snapshots, scene, renderer);
-    expect(renderer.renders).toHaveLength(4);
+    expect(renderer.renders).toHaveLength(2 * PARTS);
     expect(merged(snapshots)).toEqual([true, true]);
   });
 
@@ -331,7 +377,7 @@ describe('the sun snapshots', () => {
     settle(snapshots, scene, renderer);
 
     const moved = new THREE.Vector3(4, 0, 0);
-    for (let frame = 0; frame < 4; frame += 1) {
+    for (let frame = 0; frame < 2 * PARTS; frame += 1) {
       snapshots.want(MORNING, LATER, moved, 0.5, 2, new THREE.Color());
       snapshots.capture(renderer, scene);
       expect(snapshots.suns.map((sun) => sun.intensity)).toEqual([1, 1]);

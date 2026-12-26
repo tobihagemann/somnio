@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ROLES } from '@somnio/protocol';
-import type { Role } from '@somnio/protocol';
+import { isSpec } from '@somnio/core';
+import { ROLES, SPECS } from '@somnio/protocol';
+import type { Role, Spec } from '@somnio/protocol';
 import { BAND_CHECKS, BalanceMeasures, bandIssues, chainsFromTheStart } from '../../scripts/balance/bands.ts';
 import type { BandCheck, RowFights } from '../../scripts/balance/bands.ts';
 import { fightMeasure } from '../../scripts/balance/playTime.ts';
@@ -9,10 +10,11 @@ import type { Band } from '../../scripts/balance/targets.ts';
 import { OLDER_LANDS, SCENARIOS, expectedRows } from './balance.ts';
 
 /**
- * Spring's floor and bands as `npm test` registers them: each role's from a file of its own, and
- * what no role's file holds from `balance-targets.test.ts`. `registerBandChecks` registers the bands
- * of dreamers on paths as well. Each check returns what breaks it, judged by the rows the committed
- * world calls for, so a row left out of the results is named like one off its target.
+ * The seasons' floor and spring's bands as `npm test` registers them: each role's and each path's from a
+ * file of its own, and what no such file holds from `balance-targets.test.ts`. `registerBandChecks`
+ * registers the bands of dreamers on paths as well, which `balance-paths.test.ts` holds. Each check
+ * returns what breaks it, judged by the rows the committed world calls for, so a row left out of the
+ * results is named like one off its target.
  */
 
 type Bands = Readonly<Record<string, Band>>;
@@ -64,25 +66,28 @@ export function registerBandChecks(checks: readonly BandCheck[], measures: Balan
   // A check reads whole chains of fights, up to every row of spring alone for the play time, or a Shadecaller's against an elite each to the time limit.
   for (const { name, readings } of checks) {
     if (OUTSIDE_TODAY.has(name)) {
-      it(`lie outside ${name}, as they do until tuned`, { timeout: 60_000 }, () => {
+      it(`lie outside ${name}, as they do until tuned`, { timeout: 120_000 }, () => {
         const issues = bandIssues(readings(measures));
         expect(issues).not.toEqual([]);
         expect(issues.filter((issue) => issue.endsWith(' was not measured'))).toEqual([]);
       });
     } else {
-      it(`hold ${name}`, { timeout: 60_000 }, () => {
+      it(`hold ${name}`, { timeout: 120_000 }, () => {
         expect(bandIssues(readings(measures))).toEqual([]);
       });
     }
   }
 }
 
-/** The role whose file holds a floored row or a band check, or `undefined` for one no role owns. */
-type Owner = Role | undefined;
+/** Whose floor and bands a file of its own holds: a role's, or a path's. */
+export const OWNERS: readonly (Role | Spec)[] = [...ROLES, ...SPECS];
 
-/** The role a row's party (`, <role>`) or a check's member (`: <role>`) names last. */
+/** The role or path whose file holds a floored row or a band check, or `undefined` for one nobody owns. */
+type Owner = Role | Spec | undefined;
+
+/** The role or path a row's party (`, <role>`) or a check's member (`: <role>`) names last. */
 function ownerOf(name: string, separator: ', ' | ': '): Owner {
-  return ROLES.find((role) => name.endsWith(`${separator}${role}`));
+  return OWNERS.find((owner) => name.endsWith(`${separator}${owner}`));
 }
 
 /** Holds each floored row the owners hold to its floor, fought by `fightsOf`. */
@@ -102,21 +107,24 @@ export function registerBands(owners: readonly Owner[], measures: BalanceMeasure
   );
 }
 
-/** The file that holds a role's floor and bands, beside the shared `balance-targets.test.ts`. */
-export function roleFileOf(role: Role): string {
-  return `balance-targets-${role}.test.ts`;
+/** The file that holds a role's floor and bands, or a path's floor, beside the shared `balance-targets.test.ts`. */
+export function ownFileOf(owner: Role | Spec): string {
+  return `balance-targets-${owner}.test.ts`;
 }
 
 /**
- * The floor and bands of the role a role file is named for, given that file's `import.meta.url`.
- * The rows are fought once for both, the play time reading the floor's. Taking the role from the
- * file's name keeps a file from holding another role's checks while its own run nowhere.
+ * Registers the floor of the role or path a file is named for, given that file's `import.meta.url`, and
+ * a role's bands. A path's bands are held by `balance-paths.test.ts`. The rows are fought once for both,
+ * the play time reading the floor's. Each owner has a file of its own, since its fights take a while and
+ * the files then run side by side. Taking the owner from the file's name keeps a file from holding
+ * another's checks while its own run nowhere.
  */
-export function registerRole(file: string): void {
-  const role = ROLES.find((each) => file.endsWith(`/${roleFileOf(each)}`));
-  if (role === undefined) throw new Error(`${file} is named for no role`);
+export function registerOwner(file: string): void {
+  const owner = OWNERS.find((each) => file.endsWith(`/${ownFileOf(each)}`));
+  if (owner === undefined) throw new Error(`${file} is named for no role or path`);
   const fightsOf = chainsFromTheStart();
+  describe('the playable floor', () => registerFloor([owner], fightsOf));
+  if (isSpec(owner)) return;
   const measures = new BalanceMeasures(fightsOf);
-  describe('the playable floor', () => registerFloor([role], fightsOf));
-  describe("spring's bands", () => registerBands([role], measures));
+  describe("spring's bands", () => registerBands([owner], measures));
 }

@@ -18,7 +18,7 @@ import {
   resolveDoor,
   sectorPointInSpace,
 } from '@somnio/core';
-import type { Character, ModelRegistry, ResolvedDoor, Sector, SectorSpawn, World } from '@somnio/core';
+import type { Character, ModelRegistry, QuestObjective, ResolvedDoor, Sector, SectorSpawn, World } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 
 export type SectorCacheErrorKind = 'unreadable' | 'tooLarge' | 'parseFailed' | 'noSectorsLoaded';
@@ -93,10 +93,10 @@ export function requireSectorsLoaded(sectors: ReadonlyMap<string, Sector>, direc
 export const WAKE_SECTOR = 'EdariaInn';
 
 /**
- * What the rules name that the loaded sectors lack. The world loads all the same: without the
- * inn's spawn a dreamer who gives up wakes at the starter spawn, and a quest that names a carrier
- * or a sector not loaded, or a place outside the sector it names, cannot be taken, passed, or
- * turned in.
+ * What the rules name that the loaded sectors lack. The world loads all the same: without the inn's spawn a
+ * dreamer who gives up wakes at the starter spawn, and a quest that names a carrier or a sector not loaded, a
+ * place outside the sector it names, more things than the sector holds, or a named elite no sector keeps cannot
+ * be taken, passed, or turned in.
  */
 export function ruleSectorIssues(sectors: ReadonlyMap<string, Sector>): string[] {
   const issues: string[] = [];
@@ -116,17 +116,31 @@ export function ruleSectorIssues(sectors: ReadonlyMap<string, Sector>): string[]
     // The quest table is read from JSON, so a quest it needs is an id no type checked.
     const needed: string[] = needs === undefined ? [] : neededQuests(needs);
     for (const named of needed.filter((candidate) => !isQuestId(candidate))) issues.push(`the ${questId} quest needs quest ${named}, which does not exist`);
-    for (const objective of objectives) {
-      if (objective.kind === 'driveOff' && objective.sector !== undefined && !sectors.has(objective.sector)) {
-        issues.push(`the ${questId} quest names sector ${objective.sector}, which is not loaded`);
-      }
-      if (objective.kind !== 'reach') continue;
-      const sector = sectors.get(objective.sector);
-      if (sector === undefined) issues.push(`the ${questId} quest names sector ${objective.sector}, which is not loaded`);
-      else if (objective.place !== undefined && !rectContains({ x: 0, z: 0, ...sector.size }, objective.place)) {
-        issues.push(`the ${questId} quest names a place at (${objective.place.x}, ${objective.place.z}) outside sector ${objective.sector}`);
-      }
-    }
+    issues.push(...objectives.flatMap((objective) => objectiveIssues(objective, sectors)).map((issue) => `the ${questId} quest ${issue}`));
+  }
+  return issues;
+}
+
+/** What an objective names that the loaded sectors lack: its sector, its place in it, as many things of its group, or a spawn that keeps its named elite. */
+function objectiveIssues(objective: QuestObjective, sectors: ReadonlyMap<string, Sector>): string[] {
+  if (objective.kind === 'driveOff' && objective.named !== undefined) {
+    const { named } = objective;
+    const kept = [...sectors.values()].some(({ monsterSpawns }) => monsterSpawns.some((spawn) => spawn.named === named));
+    return kept ? [] : [`names ${named}, which no loaded sector keeps`];
+  }
+  if (!('sector' in objective) || objective.sector === undefined) return [];
+  const sector = sectors.get(objective.sector);
+  if (sector === undefined) return [`names sector ${objective.sector}, which is not loaded`];
+  const issues: string[] = [];
+  const place = 'place' in objective ? objective.place : undefined;
+  if (place !== undefined && !rectContains({ x: 0, z: 0, ...sector.size }, place)) {
+    issues.push(`names a place at (${place.x}, ${place.z}) outside sector ${objective.sector}`);
+  }
+  const group = 'things' in objective ? objective.things : undefined;
+  const wanted = objective.kind === 'handle' ? objective.count : 1;
+  const things = sector.things.filter((thing) => thing.group === group && (objective.kind !== 'handle' || thing.verb !== undefined));
+  if (group !== undefined && things.length < wanted) {
+    issues.push(`asks for ${wanted} things of ${group} in sector ${objective.sector}, which has ${things.length}`);
   }
   return issues;
 }

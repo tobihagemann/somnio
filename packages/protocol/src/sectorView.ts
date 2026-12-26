@@ -71,10 +71,14 @@ export interface Placement {
 
 export interface Blocker {
   id: string;
+  /** The north-west corner as the rect lies before its yaw turns it round its center. */
   x: number;
   z: number;
   width: number;
   depth: number;
+  yaw: number;
+  /** Water too deep to wade: it stops a body as any blocker does, but not one that swims. */
+  deepWater?: true;
 }
 
 export interface Door {
@@ -99,6 +103,57 @@ export interface Fixture {
   service: Service;
 }
 
+/** What a dreamer does to a thing of the land, which decides the gesture they do it with and how long it takes. */
+export const THING_VERBS = ['light', 'douse', 'open', 'dig', 'ring', 'pick', 'brush', 'turn', 'cut', 'set', 'search'] as const;
+export type ThingVerb = (typeof THING_VERBS)[number];
+
+/**
+ * A placement that stands otherwise for a dreamer who did something for a quest. A quest's objective
+ * asks for the `group` the thing is one of, and no sector names a quest. Outside such a quest it is
+ * scenery like any other placement.
+ */
+export interface Thing {
+  id: string;
+  placement: string;
+  group: string;
+  /** What a dreamer does to it. Left out for a thing that only shows an objective met, as a gate that falls shut. */
+  verb?: ThingVerb;
+  /** The model drawn in its placement's stead once done, for that dreamer alone. Left out for one that looks as before, as a bell rung. */
+  doneModelId?: string;
+  /** What else stands otherwise once it is done, as the ditch behind a sluice that runs with water. Left out for none, and only a thing handled has any. */
+  also?: ThingAlso[];
+}
+
+/** A further placement a thing changes, for the dreamer who handled it. */
+export interface ThingAlso {
+  placement: string;
+  doneModelId: string;
+  /** When its change sets out, in seconds from the beginning of the handling. */
+  after: number;
+}
+
+/**
+ * A placement that says something to whoever rests a mouse on it or taps it, and that nobody does
+ * anything to: a wreck, a gravestone, a signpost. One that is a thing as well says it only to a dreamer
+ * who has done it.
+ */
+export interface Sight {
+  id: string;
+  placement: string;
+  /** What it is, or whose, in English. */
+  title: string;
+  /** What it says, in English. Left out for a signpost, whose arms say it. */
+  line?: string;
+  /** A signpost's arms, one for each way that leaves it. */
+  arms?: SightArm[];
+}
+
+/** One arm of a signpost: the placement it is drawn by, and the land it names, by its sector. */
+export interface SightArm {
+  placement: string;
+  land: string;
+}
+
 export interface SectorView {
   name: string;
   kind: SectorKind;
@@ -112,6 +167,8 @@ export interface SectorView {
   blockers: Blocker[];
   doors: Door[];
   fixtures: Fixture[];
+  things: Thing[];
+  sights: Sight[];
 }
 
 function decodeOrigin(container: Record<string, unknown>, path: string): NonNullable<SectorView['origin']> {
@@ -272,6 +329,11 @@ function decodePlacement(container: Record<string, unknown>, path: string): Plac
   };
 }
 
+/** The placements a container lists, as many as a sector may hold at most. */
+export function decodePlacements(container: Record<string, unknown>, path: string): Placement[] {
+  return mapRecords(container, 'placements', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorPlacements, decodePlacement);
+}
+
 function decodeBlocker(container: Record<string, unknown>, path: string): Blocker {
   return {
     id: requireId(container, 'id', path),
@@ -279,6 +341,8 @@ function decodeBlocker(container: Record<string, unknown>, path: string): Blocke
     z: requireMeters(container, 'z', path),
     width: requirePositiveMeters(container, 'width', path),
     depth: requirePositiveMeters(container, 'depth', path),
+    yaw: isAbsent(container, 'yaw') ? 0 : requireFloat(container, 'yaw', path),
+    ...(isAbsent(container, 'deepWater') || !requireBool(container, 'deepWater', path) ? {} : { deepWater: true }),
   };
 }
 
@@ -305,6 +369,56 @@ function decodeFixture(container: Record<string, unknown>, path: string): Fixtur
   };
 }
 
+function decodeThing(container: Record<string, unknown>, path: string): Thing {
+  const thing: Thing = {
+    id: requireId(container, 'id', path),
+    placement: requireId(container, 'placement', path),
+    group: requireId(container, 'group', path),
+    ...(isAbsent(container, 'verb') ? {} : { verb: requireStringEnum(container, 'verb', path, THING_VERBS) }),
+    ...(isAbsent(container, 'doneModelId') ? {} : { doneModelId: requireString(container, 'doneModelId', path) }),
+    ...(isAbsent(container, 'also') ? {} : { also: mapArray(container, 'also', path, SOMNIO_PROTOCOL_CONSTANTS.maxThingAlso, decodeThingAlso) }),
+  };
+  if (thing.verb === undefined && thing.doneModelId === undefined) throw new WireDecodingError(path, 'expected a verb, a doneModelId, or both');
+  if (thing.also !== undefined && (thing.verb === undefined || thing.doneModelId === undefined)) {
+    throw new WireDecodingError(`${path}.also`, 'expected a verb and a doneModelId beside it');
+  }
+  return thing;
+}
+
+function decodeSight(container: Record<string, unknown>, path: string): Sight {
+  const sight: Sight = {
+    id: requireId(container, 'id', path),
+    placement: requireId(container, 'placement', path),
+    title: requireBoundedString(container, 'title', path, PROTOCOL_BYTE_CAPS.say),
+    ...(isAbsent(container, 'line') ? {} : { line: requireBoundedString(container, 'line', path, PROTOCOL_BYTE_CAPS.say) }),
+    ...(isAbsent(container, 'arms') ? {} : { arms: mapArray(container, 'arms', path, SOMNIO_PROTOCOL_CONSTANTS.maxSightArms, decodeSightArm) }),
+  };
+  if (sight.line === undefined && (sight.arms ?? []).length === 0) throw new WireDecodingError(path, 'expected a line, arms, or both');
+  return sight;
+}
+
+function decodeSightArm(container: Record<string, unknown>, path: string): SightArm {
+  return { placement: requireId(container, 'placement', path), land: requireBoundedString(container, 'land', path, PROTOCOL_BYTE_CAPS.sectorName) };
+}
+
+function decodeThingAlso(container: Record<string, unknown>, path: string): ThingAlso {
+  const after = requireFloat(container, 'after', path);
+  if (after < 0) throw new WireDecodingError(`${path}.after`, `expected no less than 0 seconds, got ${after}`);
+  return { placement: requireId(container, 'placement', path), doneModelId: requireString(container, 'doneModelId', path), after };
+}
+
+/** Throws on the first further change of a thing to a placement the sector does not have, or that a thing changes already: one placement stands one way. */
+function requireOneChangeEach(things: readonly Thing[], placementIds: ReadonlySet<string>, path: string): void {
+  const changed = new Set(things.map((thing) => thing.placement));
+  things.forEach(({ also = [] }, index) => {
+    requirePlacementsIn(also, placementIds, 'also', `${path}.things[${index}]`);
+    also.forEach(({ placement }, at) => {
+      if (changed.has(placement)) throw new WireDecodingError(`${path}.things[${index}].also[${at}].placement`, `a thing changes "${placement}" already`);
+      changed.add(placement);
+    });
+  });
+}
+
 /** Throws on the first record attached to a placement the sector does not have. */
 function requirePlacementsIn(records: readonly { placement: string }[], placementIds: ReadonlySet<string>, key: string, path: string): void {
   records.forEach((record, index) => {
@@ -327,12 +441,18 @@ export function decodeSectorView(container: Record<string, unknown>, path: strin
     throw new WireDecodingError(`${path}.${forbidden}`, `not allowed on an ${kind} sector`);
   }
   const size = decodeSize(requireNested(container, 'size', path), `${path}.size`);
-  const placements = mapRecords(container, 'placements', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorPlacements, decodePlacement);
+  const placements = decodePlacements(container, path);
   const placementIds = new Set(placements.map((placement) => placement.id));
   const doors = mapRecords(container, 'doors', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorDoors, decodeDoor);
   requirePlacementsIn(doors, placementIds, 'doors', path);
   const fixtures = mapRecords(container, 'fixtures', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorFixtures, decodeFixture);
   requirePlacementsIn(fixtures, placementIds, 'fixtures', path);
+  const things = mapRecords(container, 'things', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorThings, decodeThing);
+  requirePlacementsIn(things, placementIds, 'things', path);
+  requireOneChangeEach(things, placementIds, path);
+  const sights = mapRecords(container, 'sights', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorSights, decodeSight);
+  requirePlacementsIn(sights, placementIds, 'sights', path);
+  sights.forEach(({ arms = [] }, index) => requirePlacementsIn(arms, placementIds, 'arms', `${path}.sights[${index}]`));
   return {
     name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.sectorName),
     kind,
@@ -345,6 +465,8 @@ export function decodeSectorView(container: Record<string, unknown>, path: strin
     blockers: mapRecords(container, 'blockers', path, SOMNIO_PROTOCOL_CONSTANTS.maxSectorBlockers, decodeBlocker),
     doors,
     fixtures,
+    things,
+    sights,
   };
 }
 
@@ -367,9 +489,11 @@ export function encodeSectorView(view: SectorView): Record<string, unknown> {
       ...(view.ground.marks.length === 0 ? {} : { marks: view.ground.marks.map(encodeGroundMark) }),
     },
     ...(view.placements.length === 0 ? {} : { placements: view.placements.map(encodePlacement) }),
-    ...(view.blockers.length === 0 ? {} : { blockers: view.blockers }),
+    ...(view.blockers.length === 0 ? {} : { blockers: view.blockers.map(encodeBlocker) }),
     ...(view.doors.length === 0 ? {} : { doors: view.doors }),
     ...(view.fixtures.length === 0 ? {} : { fixtures: view.fixtures }),
+    ...(view.things.length === 0 ? {} : { things: view.things }),
+    ...(view.sights.length === 0 ? {} : { sights: view.sights }),
   };
 }
 
@@ -382,6 +506,10 @@ function encodePlacement(placement: Placement): Record<string, unknown> {
     ...(placement.yaw === 0 ? {} : { yaw: placement.yaw }),
     ...(placement.elevation === 0 ? {} : { elevation: placement.elevation }),
   };
+}
+
+function encodeBlocker({ yaw, ...blocker }: Blocker): Record<string, unknown> {
+  return { ...blocker, ...(yaw === 0 ? {} : { yaw }) };
 }
 
 function encodeGroundMark(mark: GroundMark): Record<string, unknown> {

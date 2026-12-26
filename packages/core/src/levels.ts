@@ -7,6 +7,7 @@ import type { Season } from './lands.ts';
 import type { DropRank } from './loot.ts';
 import { isBossKindId, monsterKind } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
+import { namedElite } from './namedElites.ts';
 import { quest } from './quests.ts';
 import type { Quest, QuestId } from './quests.ts';
 import { carrierSector } from './sector.ts';
@@ -104,33 +105,69 @@ export function mendExperience(health: number, woundLevel: number, healerLevel: 
 }
 
 /** How many times a kill of its level a quest gives: one that only sends the dreamer somewhere, any other, and one that asks for a boss. */
-const QUEST_EXPERIENCE = { errand: 1.5, task: 3, boss: 6 } as const;
+interface QuestPay {
+  errand: number;
+  task: number;
+  boss: number;
+}
+
+/**
+ * What the quests of each season's lands give. A season whose lands ask much gives less for each errand and
+ * task, or its quests would carry a dreamer past the next season's first level. The Sleeper's dungeon and a
+ * quest given in Edaria give as spring's do.
+ */
+export const QUEST_PAY: Record<Season, QuestPay> = {
+  spring: { errand: 1.5, task: 3, boss: 6 },
+  summer: { errand: 0.5, task: 1, boss: 6 },
+  autumn: { errand: 1.5, task: 3, boss: 6 },
+  winter: { errand: 1.5, task: 3, boss: 6 },
+};
+
+/** The pay of the land a quest is given in. A turn's lands pay as the later of their two seasons does. */
+function questPay(giver: string): QuestPay {
+  const sector = carrierSector(giver);
+  const season = sector === undefined ? undefined : landOf(sector)?.season;
+  if (season === undefined || season === 'sleeper') return QUEST_PAY.spring;
+  return QUEST_PAY[typeof season === 'string' ? season : season.turn[1]];
+}
 
 /**
  * The experience turning in a quest gives, worked out from what it asks, so no number is stored to
- * go stale as kinds are retuned: `QUEST_EXPERIENCE` times a kill of its level (`questLevel`).
+ * go stale as kinds are retuned: what the land it is given in pays (`QUEST_PAY`), times a kill of its
+ * level (`questLevel`).
  */
-export function questExperience({ objectives, turnIn }: Pick<Quest, 'objectives' | 'turnIn'>): number {
+export function questExperience({ objectives, giver, turnIn }: Pick<Quest, 'objectives' | 'giver' | 'turnIn'>): number {
+  const pay = questPay(giver);
   const errand = objectives.every((objective) => objective.kind === 'visit' || objective.kind === 'reach');
-  const times = askedKinds(objectives).some(isBossKindId) ? QUEST_EXPERIENCE.boss : errand ? QUEST_EXPERIENCE.errand : QUEST_EXPERIENCE.task;
-  return times * killExperience(questLevel({ objectives, turnIn }));
+  const times = askedKinds(objectives).some(isBossKindId) ? pay.boss : errand ? pay.errand : pay.task;
+  return times * killExperience(questLevel({ objectives, giver, turnIn }));
 }
 
-/** A quest's level: the highest of the kinds it asks for, else the first of the band of the land it is turned in at, else 1. */
-function questLevel({ objectives, turnIn }: Pick<Quest, 'objectives' | 'turnIn'>): number {
+/** A quest's level: the highest of the kinds it asks for, else the higher of the levels of the lands it is given and turned in at (`landLevel`). */
+function questLevel({ objectives, giver, turnIn }: Pick<Quest, 'objectives' | 'giver' | 'turnIn'>): number {
   const kinds = askedKinds(objectives);
-  return kinds.length > 0 ? Math.max(...kinds.map((kind) => monsterKind(kind).level)) : landLevel(turnIn);
+  return kinds.length > 0 ? Math.max(...kinds.map((kind) => monsterKind(kind).level)) : Math.max(landLevel(giver), landLevel(turnIn));
 }
 
 function askedKinds(objectives: Quest['objectives']): MonsterKindId[] {
-  return objectives.flatMap((objective) => ('monsterKind' in objective && objective.monsterKind !== undefined ? [objective.monsterKind] : []));
+  return objectives.flatMap((objective) => {
+    if (objective.kind === 'driveOff' && objective.named !== undefined) return [namedElite(objective.named).kind];
+    return 'monsterKind' in objective && objective.monsterKind !== undefined ? [objective.monsterKind] : [];
+  });
 }
 
-/** The first level of the band of the land a carrier stands in, or 1 outside every land. */
+/**
+ * The level of a quest that asks for no nightmare at the land a carrier stands in: the land's own
+ * (`Land.questLevel`), else the first of its season's band, the last of a turn's, which lies at the
+ * end of its lower season, or 1 outside every land.
+ */
 function landLevel(carrierId: string): number {
   const sector = carrierSector(carrierId);
   const land = sector === undefined ? undefined : landOf(sector);
-  return land === undefined ? 1 : tierBand(seasonTier(land.season)).first;
+  if (land === undefined) return 1;
+  if (land.questLevel !== undefined) return land.questLevel;
+  const band = tierBand(seasonTier(land.season));
+  return typeof land.season === 'string' ? band.first : band.last;
 }
 
 /**

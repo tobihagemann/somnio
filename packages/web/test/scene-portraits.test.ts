@@ -77,6 +77,14 @@ describe('portrait framing', () => {
     expect(THREE.MathUtils.radToDeg(Math.asin((framing.eye.y - framing.focus.y) / PORTRAIT.distance))).toBeCloseTo(PORTRAIT.lyingElevationDegrees);
   });
 
+  it('frames a head carried low under a high back near the middle, and one carried high by the top of the body', () => {
+    const head = { x: 4, y: feet.y + 1, z: 7 };
+    const low = portraitFraming({ head, feet, height: 1, yaw: 0, headBone: 0.15 });
+    expect(low.focus.y - (feet.y + 0.15)).toBeCloseTo(PORTRAIT.lowHead);
+    expect(low.halfHeight).toBeCloseTo(PORTRAIT.frame / 2);
+    expect(portraitFraming({ head, feet, height: 1, yaw: 0, headBone: 0.6 })).toEqual(portraitFraming({ head, feet, height: 1, yaw: 0 }));
+  });
+
   it("frames a dreamer's head alone, from its bone to the top of what it wears, with room over it for a brim", () => {
     const framing = portraitFraming({ head: { x: 4, y: 1.5, z: 7 }, feet, height: 1, yaw: 0, headSpan: 0.4 });
     expect(framing.halfHeight).toBeCloseTo((PORTRAIT.headFrame * 0.4) / 2);
@@ -188,8 +196,8 @@ describe('portrait layers', () => {
     scene.placeEntity(clientEntity({ id: 'b', kind: 'monster', name: 'Ghost', position: { x: 8, z: 5 }, rank: 'elite', trait: 'stony' }));
     scene.setPortraitSubject('target', 'b');
     expect(drawnOn(scene, PORTRAIT_LAYERS.target)).toEqual([8]);
-    // The bodies' shades, which stay off it too, then the body and its aura.
-    expect(drawnOn(scene, 0)).toEqual([0, 8, 8]);
+    // The bodies' shades and the marks of wading, which stay off it too, then the body and its aura.
+    expect(drawnOn(scene, 0)).toEqual([0, 0, 8, 8]);
   });
 
   it('keeps the layer on a subject that leaves and comes back, and on a model put in after the prewarm', async () => {

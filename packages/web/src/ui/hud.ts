@@ -13,7 +13,7 @@ import {
   specTreePoints,
   sunIsUp,
 } from '@somnio/core';
-import type { AbilityId, AttackRefusal, Bar, Bounty, EngageAction, Inventory, People, QuestLog, QuestOrBountyId, TalentId } from '@somnio/core';
+import type { AbilityId, AttackRefusal, Bar, EngageAction, Inventory, People, QuestLog, QuestOrBountyId, TalentId } from '@somnio/core';
 import { CONDITIONS, RARITIES } from '@somnio/protocol';
 import type { Energy, EquipSlot, ProgressionMessage, Role, Service, Spec } from '@somnio/protocol';
 import type { AbilitySlotState, ChatLine, PathTaken, QuestNews, ServiceCarrier, ShadeState } from '@/client';
@@ -37,6 +37,7 @@ import { element, iconButton, isHidden, prefersReducedMotion, setHidden } from '
 import { HUD_ICONS, glyph } from './hudIcons';
 import type { HUDGlyph } from './hudIcons';
 import { HUDTooltip, setTip } from './hudTooltip';
+import type { Tip } from './hudTooltip';
 import { CharacterWindow } from './characterWindow';
 import type { CharacterTab } from './characterWindow';
 import { HUDWindow, PlayersList } from './hudWindows';
@@ -44,7 +45,7 @@ import type { PlayersSelection } from './hudWindows';
 import { QuestFeedback } from './questFeedback';
 import { QuestLogList } from './questLog';
 import { itemTitle } from './itemText';
-import { acceptedSaid, objectiveCount, questTitle, returnLine, turnInSaid } from './questText';
+import { acceptedSaid, freeFacingLine, objectiveCount, questTitle, returnLine, turnInSaid } from './questText';
 import { QuestTracker } from './questTracker';
 import { pathName, pointsToSpendLine, roleName } from './talentText';
 import { TalentWindow } from './talentWindow';
@@ -796,11 +797,13 @@ export class GameHUD {
 
   /** A mouse's HUD shrinks evenly to fit a window too small for it. A finger's layout keeps its size. */
   setViewport(width: number, height: number): void {
-    if (this.coarse) return;
-    this.viewportWidth = width;
-    this.scale = hudScale(width, height);
-    this.root.style.setProperty('--hud-scale', String(this.scale));
-    this.placePanels();
+    if (!this.coarse) {
+      this.viewportWidth = width;
+      this.scale = hudScale(width, height);
+      this.root.style.setProperty('--hud-scale', String(this.scale));
+      this.placePanels();
+    }
+    this.tracker.fit();
   }
 
   /**
@@ -940,7 +943,9 @@ export class GameHUD {
     const collapsedWidth = !this.coarse || this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
     if (collapsedWidth === undefined) this.root.style.removeProperty('--hud-tracker-across');
     else this.root.style.setProperty('--hud-tracker-across', `${collapsedWidth}px`);
+    const appears = shown && isHidden(this.tracker.root);
     setHidden(this.tracker.root, !shown);
+    if (appears) this.tracker.fit();
     this.root.classList.toggle('hud--tracker-shown', shown);
     const saidBetween = !columnRoom && this.hasRoomBetween(left, Math.max(right, trackerWidth));
     this.root.classList.toggle('hud--said-between', saidBetween);
@@ -949,6 +954,11 @@ export class GameHUD {
 
   get shown(): boolean {
     return !isHidden(this.root);
+  }
+
+  /** The tip of something of the world, over where it is drawn, or none (`HUDTooltip.showAt`). */
+  showWorldTip(tip: Tip | undefined, box?: { left: number; top: number; width: number; height: number }): void {
+    this.tooltip.showAt(tip, box);
   }
 
   /** Before the player stands in the world nothing of the HUD shows, and whatever was open closes. */
@@ -964,8 +974,10 @@ export class GameHUD {
       this.slotOne.forget();
     }
     this.chat.setShown(shown);
+    if (!shown) return;
     // Nothing of a hidden HUD can be measured.
-    if (shown) this.placeTracker();
+    this.placeTracker();
+    this.tracker.fit();
   }
 
   /** The player's own pools: Health at the share `health` on their own frame, with Spirit beside it on a finger's, the lanterns on a mouse, and Balance. */
@@ -1179,29 +1191,33 @@ export class GameHUD {
     this.emotes.render(places);
   }
 
-  /** `bounties` are the day's, `level` is the player's, which a bounty's experience is read against, and `role` the player's, which a set piece it pays is of. */
-  renderQuests(quests: QuestLog, bounties: readonly Bounty[], level: number, role: Role | undefined): void {
+  /** `level` is the player's, which a bounty's experience is read against, and `role` the player's, which a set piece it pays is of. */
+  renderQuests(quests: QuestLog, level: number, role: Role | undefined): void {
     const wallMs = this.wallNow();
-    this.quests.render(quests, bounties, level, role, wallMs);
+    this.quests.render(quests, level, role, wallMs);
     if (this.tracker.render(quests, wallMs)) this.placeTracker();
   }
 
   /**
-   * Says over the world what a quest taken on asks for, what moved in a quest held, a line's count or
-   * the quest done, which it lists first in the tracker, or what a quest turned in paid.
+   * Says over the world what a quest taken on asks for, a line's count, that a quest held is done, or what
+   * one turned in paid. The tracker puts a quest that moved at its top while it is held. For `freeFacing`
+   * it says how to turn round and run.
    */
   showQuestNews(news: QuestNews): void {
-    const { held } = news;
     switch (news.kind) {
+      case 'freeFacing':
+        this.questFeedback.showHint(freeFacingLine(this.coarse), this.now());
+        return;
       case 'accepted':
-        this.tracker.moved(held.questId);
-        this.questFeedback.showAccepted(acceptedSaid(held), this.now());
+        this.tracker.moved(news.held.questId);
+        this.questFeedback.showAccepted(acceptedSaid(news.held), this.now());
         return;
       case 'progress':
-        this.tracker.moved(held.questId);
+        this.tracker.moved(news.held.questId);
         this.questFeedback.showCount(objectiveCount(news.line), this.now());
         return;
-      case 'done':
+      case 'done': {
+        const { held } = news;
         this.tracker.moved(held.questId);
         this.questFeedback.showDone(
           {
@@ -1211,6 +1227,7 @@ export class GameHUD {
           this.now(),
         );
         return;
+      }
       case 'turnedIn':
         this.questFeedback.showTurnIn(turnInSaid(news), this.now());
         return;

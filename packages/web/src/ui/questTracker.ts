@@ -5,6 +5,7 @@ import { element, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import { countdown, lineMet, objectiveCount, questLogCount, questTitle, returnLine, runsOutAt, tickCountdowns } from './questText';
 import type { Countdown } from './questText';
+import { keepRowsWhole } from './wholeRows';
 
 /** Where the viewer's choice to hide the tracker's list is kept. */
 const HIDDEN_KEY = 'somnio.questTracker.hidden';
@@ -33,8 +34,9 @@ export interface TrackedQuest {
  * bounty how long it has left. Past the three, "+N more" opens the Quest log. Its heading
  * counts the quests held against the log's room, and a press on it hides and shows the list, a choice
  * kept per browser. While a window leaves room for the heading alone, a press on it opens the Quest log
- * instead. A finger's folds the list to its first quest, with a press that unfolds the rest. It keeps
- * its elements while what it says is unchanged.
+ * instead. A finger's tracker folds the list to its first quest, with a press that unfolds the rest. A
+ * list longer than its room scrolls, and shows whole rows alone. The tracker keeps its elements while
+ * what it says is unchanged.
  */
 export class QuestTracker {
   readonly root: HTMLElement;
@@ -44,6 +46,8 @@ export class QuestTracker {
   private readonly more: HTMLButtonElement;
   private readonly fold: HTMLButtonElement;
   private readonly coarse: boolean;
+  /** Fits the list to its room in whole rows, for when the room changed: the window's size, or the tracker shown again. */
+  readonly fit: () => void;
   /** Names the carrier, by its id, that a done quest is turned in at. */
   private readonly carrierName: (carrierId: string) => string;
   private listHidden = readHidden();
@@ -87,6 +91,7 @@ export class QuestTracker {
       onToggleList();
     });
     this.list = element('div', { className: 'hud-tracker__list fantasy-scroll', attributes: { role: 'list' } });
+    this.fit = keepRowsWhole(this.list);
     this.more = element('button', { className: 'hud-tracker__more', attributes: { type: 'button' } });
     this.more.addEventListener('click', onOpenLog);
     this.fold = element('button', { className: 'hud-tracker__fold', attributes: { type: 'button' } });
@@ -138,8 +143,10 @@ export class QuestTracker {
    * It is laid out for that and put back, whichever of the two shows now and whether any does.
    */
   footOf(part: 'heading' | 'list', scale: number): number {
-    this.showState(part === 'list');
-    const foot = this.laidOut(() => this.root.offsetTop + this.root.offsetHeight * scale);
+    const foot = this.laidOut(() => {
+      this.showState(part === 'list');
+      return this.root.offsetTop + this.root.offsetHeight * scale;
+    });
     this.showState();
     return foot;
   }
@@ -199,7 +206,11 @@ export class QuestTracker {
             ...lines.map(({ text, count }) =>
               element('p', {
                 className: 'hud-tracker__line',
-                children: [document.createTextNode(`${text} `), element('span', { className: 'hud-tracker__count', text: count })],
+                children: [
+                  document.createTextNode(text),
+                  element('span', { className: 'hud-tracker__colon', text: ': ' }),
+                  element('span', { className: 'hud-tracker__count', text: count }),
+                ],
               }),
             ),
             ...(met === undefined ? [] : [element('p', { className: 'hud-tracker__met', text: met })]),
@@ -242,6 +253,7 @@ export class QuestTracker {
     this.more.textContent = t('+%@ more', String(this.held - listed));
     setHidden(this.fold, listGone || listed < 2);
     this.fold.textContent = this.unfolded ? t('Tap to fold') : t('+%@ more', String(listed - 1));
+    this.fit();
   }
 }
 

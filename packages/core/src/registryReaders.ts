@@ -5,6 +5,8 @@ interface RegistryReaders {
   requireNonEmptyString: (value: unknown, path: string) => string;
   requireUniqueIds: (ids: readonly string[], path: string) => void;
   requireOneOf: <Member extends string>(value: unknown, members: readonly Member[], path: string) => Member;
+  /** A mark that is `true` or left out. */
+  requireMark: (value: unknown, path: string) => boolean;
 }
 
 export function registryReaders(RegistryError: new (message: string) => Error): RegistryReaders {
@@ -35,6 +37,10 @@ export function registryReaders(RegistryError: new (message: string) => Error): 
     requireOneOf<Member extends string>(value: unknown, members: readonly Member[], path: string): Member {
       if (!members.includes(value as Member)) throw new RegistryError(`${path}: expected one of ${members.join(', ')}`);
       return value as Member;
+    },
+    requireMark(value, path): boolean {
+      if (value !== undefined && value !== true) throw new RegistryError(`${path}: expected true, or no key at all`);
+      return value === true;
     },
   };
 }

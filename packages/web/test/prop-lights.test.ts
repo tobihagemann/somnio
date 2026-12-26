@@ -3,7 +3,7 @@ import { bundledModelRegistry, modelToWorld, objectModel, rectContains, sectorOr
 import type { Point } from '@somnio/core';
 import { TOWARD_CAMERA } from '@/scene/cameraVectors';
 import { OUTDOOR_FLAME, PROP_LIGHT_POOL_SIZE, nearestFlames } from '@/scene/propLights';
-import { splashSectors } from '@/splash/sectors';
+import { committedSectors } from '@/splash/sectors';
 
 /** `count` flames round (0, 0), `radius` meters off. */
 const ring = (count: number, radius: number): Point[] =>
@@ -73,12 +73,12 @@ describe('the flames the pool lights outdoors', () => {
 
 describe('the committed lands', () => {
   const registry = bundledModelRegistry();
-  const lands = splashSectors().filter((sector) => sector.kind === 'outdoor');
+  const lands = committedSectors().filter((sector) => sector.kind === 'outdoor');
   const flames = lands.flatMap((land) => {
     const origin = sectorOrigin(land);
     return land.placements.flatMap((placement) => {
       const light = objectModel(registry, placement.modelId)?.light;
-      if (light === undefined || light.kind === 'skylight') return [];
+      if (light === undefined || light.kind === 'skylight' || light.kind === 'daylight') return [];
       // Where its halo is drawn, which its light shines from: over the lamp's own flame, a little toward the camera.
       const at = modelToWorld({ x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw }, light);
       return [{ x: at.x + OUTDOOR_FLAME.lift * TOWARD_CAMERA.x, z: at.z + OUTDOOR_FLAME.lift * TOWARD_CAMERA.z }];
@@ -88,14 +88,17 @@ describe('the committed lands', () => {
   /** Where nine stand about as near as one another, the pool dims them all. */
   it('hold the ninth nearest flame at least 3 m further off than the nearest wherever a player stands within 8 m of one', () => {
     expect(flames.length).toBeGreaterThan(0);
+    const close: string[] = [];
     for (const flame of flames) {
       for (let x = flame.x - 8; x <= flame.x + 8; x += 0.5) {
         for (let z = flame.z - 8; z <= flame.z + 8; z += 0.5) {
           if (Math.hypot(x - flame.x, z - flame.z) > 8 || !lands.some((land) => rectContains(sectorRect(land), { x, z }))) continue;
           const distances = flames.map((each) => Math.hypot(each.x - x, each.z - z)).sort((a, b) => a - b);
-          expect((distances[PROP_LIGHT_POOL_SIZE] ?? Infinity) - distances[0]!, `at ${x}, ${z}`).toBeGreaterThanOrEqual(3);
+          const further = (distances[PROP_LIGHT_POOL_SIZE] ?? Infinity) - distances[0]!;
+          if (!(further >= 3)) close.push(`${further} m at ${x}, ${z}`);
         }
       }
     }
+    expect(close).toEqual([]);
   });
 });

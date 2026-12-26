@@ -1,0 +1,436 @@
+{
+  "brightness": 66,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-wreckshold",
+        "sector": "PirateShore"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "ship-planks",
+    "marks": [
+      {
+        "id": "mark-1",
+        "materialId": "wet-sand",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.5,
+              "z": 3.4
+            },
+            {
+              "x": 1.5,
+              "z": 2.2
+            },
+            {
+              "x": 2.6,
+              "z": 3.3
+            },
+            {
+              "x": 2.5,
+              "z": 4.9
+            },
+            {
+              "x": 3.1,
+              "z": 6.3
+            },
+            {
+              "x": 4.2,
+              "z": 7.7
+            },
+            {
+              "x": 5.4,
+              "z": 8.7
+            },
+            {
+              "x": 6.3,
+              "z": 9.5
+            },
+            {
+              "x": 6.6,
+              "z": 10.8
+            },
+            {
+              "x": -0.5,
+              "z": 10.8
+            }
+          ]
+        }
+      },
+      {
+        "id": "mark-2",
+        "materialId": "drowned-water",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.6,
+              "z": 5.7
+            },
+            {
+              "x": 0.7,
+              "z": 5.5
+            },
+            {
+              "x": 1.35,
+              "z": 6.6
+            },
+            {
+              "x": 2.2,
+              "z": 7.1
+            },
+            {
+              "x": 3,
+              "z": 7.9
+            },
+            {
+              "x": 3.3,
+              "z": 9
+            },
+            {
+              "x": 3.4,
+              "z": 10.8
+            },
+            {
+              "x": -0.6,
+              "z": 10.8
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "interior",
+  "monsterSpawns": [
+    {
+      "depth": 0.9,
+      "eliteChance": 0.15,
+      "hours": "night",
+      "id": "deckhands-table",
+      "kind": "drowned-deckhand",
+      "maxAlive": 3,
+      "width": 3.6,
+      "x": 3.3,
+      "z": 4
+    }
+  ],
+  "placements": [
+    {
+      "id": "hold-bow-1",
+      "modelId": "hold-bow",
+      "x": 3.5788,
+      "z": 2.2791
+    },
+    {
+      "elevation": 0.022,
+      "id": "hold-bow-light-1",
+      "modelId": "hold-bow-light",
+      "x": 2.1179,
+      "z": 3.0409
+    },
+    {
+      "id": "hold-wall-1",
+      "modelId": "hold-wall",
+      "x": -0.3066,
+      "z": 5.76
+    },
+    {
+      "id": "hold-wall-gaps-1",
+      "modelId": "hold-wall-gaps",
+      "x": -0.3014,
+      "z": 7.04
+    },
+    {
+      "elevation": 0.022,
+      "id": "hold-wall-light-1",
+      "modelId": "hold-wall-light",
+      "x": 0.2128,
+      "z": 7.5413
+    },
+    {
+      "id": "hold-wall-leak-1",
+      "modelId": "hold-wall-leak",
+      "x": -0.2164,
+      "z": 8.32
+    },
+    {
+      "id": "hold-wall-end-1",
+      "modelId": "hold-wall-end",
+      "x": -0.2905,
+      "z": 9.6
+    },
+    {
+      "id": "hold-corner-frame-1",
+      "modelId": "hold-corner-frame",
+      "x": -0.3034,
+      "z": 10.2398
+    },
+    {
+      "id": "hold-flank-low-1",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 1.92
+    },
+    {
+      "id": "hold-flank-low-2",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 3.2
+    },
+    {
+      "id": "hold-flank-low-3",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 4.48
+    },
+    {
+      "id": "hold-flank-low-4",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 5.76
+    },
+    {
+      "id": "hold-flank-low-5",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 7.04
+    },
+    {
+      "id": "hold-flank-low-6",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 8.32
+    },
+    {
+      "id": "hold-flank-low-7",
+      "modelId": "hold-flank-low",
+      "x": 7.7116,
+      "z": 9.6
+    },
+    {
+      "id": "hold-break-low-1",
+      "modelId": "hold-break-low",
+      "x": 0.64,
+      "z": 10.34
+    },
+    {
+      "id": "hold-break-low-2",
+      "modelId": "hold-break-low",
+      "x": 1.92,
+      "z": 10.34
+    },
+    {
+      "id": "hold-break-low-3",
+      "modelId": "hold-break-low",
+      "x": 3.2,
+      "z": 10.34
+    },
+    {
+      "id": "hold-break-low-4",
+      "modelId": "hold-break-low",
+      "x": 7.04,
+      "z": 10.34
+    },
+    {
+      "id": "hold-post-low-1",
+      "modelId": "hold-post-low",
+      "x": 3.84,
+      "z": 10.34
+    },
+    {
+      "id": "hold-post-low-2",
+      "modelId": "hold-post-low",
+      "x": 6.4,
+      "z": 10.34
+    },
+    {
+      "id": "hold-post-low-3",
+      "modelId": "hold-post-low",
+      "x": 7.8,
+      "z": 10.34
+    },
+    {
+      "id": "exit",
+      "modelId": "hold-threshold",
+      "x": 5.12,
+      "z": 10.33
+    },
+    {
+      "id": "hatch-ladder-1",
+      "modelId": "hatch-ladder",
+      "x": 0.5851,
+      "z": 5.9663
+    },
+    {
+      "elevation": 0.024,
+      "id": "hatch-light-1",
+      "modelId": "hatch-light",
+      "x": 1.98,
+      "z": 6.6937
+    },
+    {
+      "elevation": 0.3257,
+      "id": "oilskin-pegs-1",
+      "modelId": "oilskin-pegs",
+      "x": -0.3316,
+      "z": 7.7669
+    },
+    {
+      "id": "crew-boots-1",
+      "modelId": "crew-boots",
+      "x": 0.2189,
+      "z": 7.4502
+    },
+    {
+      "id": "slid-cargo-a-1",
+      "modelId": "slid-cargo-a",
+      "x": 0.6266,
+      "z": 9.1922
+    },
+    {
+      "id": "slid-cargo-b-1",
+      "modelId": "slid-cargo-b",
+      "x": 2.5652,
+      "z": 9.4174
+    },
+    {
+      "id": "adrift-things-1",
+      "modelId": "adrift-things",
+      "x": 1.7364,
+      "yaw": 20,
+      "z": 7.3786
+    },
+    {
+      "id": "crew-table-1",
+      "modelId": "crew-table",
+      "x": 4.69,
+      "z": 5.9
+    },
+    {
+      "id": "crew-bench-1",
+      "modelId": "crew-bench",
+      "x": 4.12,
+      "yaw": 90,
+      "z": 5.33
+    },
+    {
+      "id": "crew-bench-2",
+      "modelId": "crew-bench",
+      "x": 4.12,
+      "yaw": 90,
+      "z": 6.47
+    },
+    {
+      "id": "crew-bench-3",
+      "modelId": "crew-bench",
+      "x": 5.38,
+      "yaw": 270,
+      "z": 5.33
+    },
+    {
+      "id": "crew-bench-4",
+      "modelId": "crew-bench",
+      "x": 5.38,
+      "yaw": 270,
+      "z": 6.47
+    },
+    {
+      "id": "hammock-row-a-1",
+      "modelId": "hammock-row-a",
+      "x": 3.0078,
+      "z": 2.72
+    },
+    {
+      "id": "hammock-row-b-1",
+      "modelId": "hammock-row-b",
+      "x": 5.9078,
+      "z": 2.9
+    },
+    {
+      "id": "half-carved-ship-1",
+      "modelId": "half-carved-ship",
+      "x": 7.1252,
+      "yaw": 90,
+      "z": 6.077
+    },
+    {
+      "id": "lamp-post-1",
+      "modelId": "lamp-post",
+      "x": 2.937,
+      "z": 4.6
+    },
+    {
+      "id": "lamp-post-2",
+      "modelId": "lamp-post",
+      "x": 6.187,
+      "z": 7.45
+    },
+    {
+      "id": "ship-cage-1",
+      "modelId": "ship-cage",
+      "x": 6.6717,
+      "z": 9.0444
+    },
+    {
+      "id": "sea-chest-1",
+      "modelId": "sea-chest",
+      "x": 6.45,
+      "yaw": 312,
+      "z": 1.1
+    },
+    {
+      "id": "sea-chest-2",
+      "modelId": "sea-chest",
+      "x": 1.35,
+      "yaw": 300,
+      "z": 3.95
+    },
+    {
+      "id": "sea-chest-3",
+      "modelId": "sea-chest",
+      "x": 2.3,
+      "yaw": 318,
+      "z": 8.35
+    },
+    {
+      "id": "tide-wrack-b-1",
+      "modelId": "tide-wrack-b",
+      "x": 3.75,
+      "yaw": 118,
+      "z": 8.75
+    }
+  ],
+  "size": {
+    "depth": 10.24,
+    "width": 7.68
+  },
+  "things": [
+    {
+      "doneModelId": "sea-chest-searched",
+      "group": "sea-chests",
+      "id": "sea-chest-1",
+      "placement": "sea-chest-1",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "sea-chest-searched",
+      "group": "sea-chests",
+      "id": "sea-chest-2",
+      "placement": "sea-chest-2",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "sea-chest-searched",
+      "group": "sea-chests",
+      "id": "sea-chest-3",
+      "placement": "sea-chest-3",
+      "verb": "search"
+    }
+  ]
+}

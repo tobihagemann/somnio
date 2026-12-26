@@ -11,6 +11,7 @@ import {
   outdoorDoorIds,
   peopleBody,
   sectorPointInSpace,
+  spaceIdOf,
 } from '@somnio/core';
 import type { Heading, ModelRegistry, People, Point, Sector } from '@somnio/core';
 import type { Condition, Gait, Outfit, SpeechKind } from '@somnio/protocol';
@@ -159,8 +160,8 @@ const QUIETA = 'npc:EdariaInn/quieta';
 const WOLF = 'monster:splash-1';
 const NORTH_WOOD_SPAWN = { sector: 'NorthWood', id: 'spawn-1' };
 
-// The outfits below are what each dreamer wears in every shot they are in: neutral pieces of the tiers their land
-// drops, the town's first and the North Wood's second.
+// The outfits below are what each dreamer wears in every shot they are in: neutral pieces, of the meadow's designs
+// (tier 1) in town and the forest's (tier 5) in the North Wood.
 const TAMO_OUTFIT: Outfit = [
   { slot: 'head', baseId: 'cap', tier: 1 },
   { slot: 'chest', baseId: 'tunic', tier: 1 },
@@ -182,20 +183,20 @@ const ODO_OUTFIT: Outfit = [
   { slot: 'bracelet1', baseId: 'bracelet', tier: 1 },
 ];
 const AUREL_OUTFIT: Outfit = [
-  { slot: 'head', baseId: 'cap', tier: 2 },
-  { slot: 'shoulders', baseId: 'shoulders', tier: 2 },
-  { slot: 'chest', baseId: 'tunic', tier: 2 },
-  { slot: 'hands', baseId: 'gloves', tier: 2 },
-  { slot: 'legs', baseId: 'trousers', tier: 2 },
+  { slot: 'head', baseId: 'cap', tier: 5 },
+  { slot: 'shoulders', baseId: 'shoulders', tier: 5 },
+  { slot: 'chest', baseId: 'tunic', tier: 5 },
+  { slot: 'hands', baseId: 'gloves', tier: 5 },
+  { slot: 'legs', baseId: 'trousers', tier: 5 },
   { slot: 'feet', baseId: 'boots', tier: 1 },
 ];
 const MIRA_OUTFIT: Outfit = [
-  { slot: 'chest', baseId: 'tunic', tier: 2 },
-  { slot: 'legs', baseId: 'trousers', tier: 2 },
-  { slot: 'feet', baseId: 'boots', tier: 2 },
-  { slot: 'neck', baseId: 'amulet', tier: 2 },
-  { slot: 'bracelet1', baseId: 'bracelet', tier: 2 },
-  { slot: 'bracelet2', baseId: 'bracelet', tier: 2 },
+  { slot: 'chest', baseId: 'tunic', tier: 5 },
+  { slot: 'legs', baseId: 'trousers', tier: 5 },
+  { slot: 'feet', baseId: 'boots', tier: 5 },
+  { slot: 'neck', baseId: 'amulet', tier: 5 },
+  { slot: 'bracelet1', baseId: 'bracelet', tier: 5 },
+  { slot: 'bracelet2', baseId: 'bracelet', tier: 5 },
 ];
 
 /** The reel in the order it plays. Every scripted path is a straight run between points the reel test proves legal. */
@@ -480,7 +481,7 @@ export function stageReel(reel: readonly SplashShot[], sectors: readonly Sector[
   const staged: StagedShot[] = [];
   for (const shot of reel) {
     const previous = staged.at(-1);
-    const spaceSectors = sectors.filter((sector) => (sector.kind === 'outdoor' ? OUTDOOR_SPACE_ID : sector.name) === shot.space);
+    const spaceSectors = sectors.filter((sector) => spaceIdOf(sector) === shot.space);
     if (spaceSectors.length === 0) throw new Error(`splash shot ${shot.id}: no sectors in space ${shot.space}`);
     const actors = shot.actors.map((actor) => stageActor(actor, shot, previous, spaceSectors, registry));
     const beats = shot.beats.map((beat): StagedBeat => {

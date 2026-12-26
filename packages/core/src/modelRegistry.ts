@@ -1,9 +1,11 @@
 import { EQUIP_SLOTS, HANDS, ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Hand, ItemPiece, OutfitPiece, Placement, Role } from '@somnio/protocol';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
+import { SOMNIO_CONSTANTS } from './constants.ts';
 import { rectContains, rectsOverlap } from './geometry.ts';
-import type { Rect, Size } from './geometry.ts';
-import { cardinalStep } from './heading.ts';
+import type { Point, Rect, Size } from './geometry.ts';
+import { cardinalStep, heading } from './heading.ts';
+import type { Heading } from './heading.ts';
 import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
 import type { BaseItemId, BraceletSlot, EquipSlot, Tier } from './items.ts';
 import { isRole } from './progression.ts';
@@ -55,6 +57,33 @@ export interface WalkSurface extends Rect {
   height: number;
 }
 
+/**
+ * Soft ground that rises and falls under a body, such as a low dune, walked over wherever none of the model's
+ * colliders stands. Its heights stand at the corners of a grid of square cells, counted from its north-west
+ * corner, and between corners the height is interpolated (`moundHeightAt`). Its rim lies on the floor.
+ */
+export interface Mound {
+  x: number;
+  z: number;
+  /** A cell's side. */
+  cell: number;
+  /** Each row's heights from the west, in whole centimeters. */
+  rows: number[][];
+}
+
+/** How high the mound stands at a point of its model's space, 0 past its rim. */
+export function moundHeightAt({ x, z, cell, rows }: Mound, at: Point): number {
+  const across = (at.x - x) / cell;
+  const down = (at.z - z) / cell;
+  const [column, row] = [Math.floor(across), Math.floor(down)];
+  const [northern, southern] = [rows[row], rows[row + 1]];
+  if (northern?.[column + 1] === undefined || southern === undefined || column < 0) return 0;
+  const [east, south] = [across - column, down - row];
+  const north = northern[column]! + (northern[column + 1]! - northern[column]!) * east;
+  const next = southern[column]! + (southern[column + 1]! - southern[column]!) * east;
+  return (north + (next - north) * south) / 100;
+}
+
 /** Where a door sits on a model's wall: the point at the middle of the opening, the heading it opens toward, and the opening's width. */
 export interface DoorAnchor {
   id: string;
@@ -91,20 +120,43 @@ export interface SeatAnchor {
 }
 
 /**
- * The kinds of light a prop carries, which the client lights each by its own values: a flame
- * (`candle`, `hearth`, `lamp`, `torch`), or `skylight`, light falling from the ceiling over the prop,
- * which shows no flame.
+ * The kinds of light a prop carries. The client lights a flame (`candle`, `hearth`, `lamp`, `torch`) and
+ * a `skylight`, light falling from the ceiling over the prop, each by its kind's own values. A `daylight`
+ * is the hour's light through a window or a hatch, and brings its values along. Neither of the last two
+ * shows a flame.
  */
-export const LIGHT_KINDS = ['candle', 'hearth', 'lamp', 'torch', 'skylight'] as const;
+export const LIGHT_KINDS = ['candle', 'hearth', 'lamp', 'torch', 'skylight', 'daylight'] as const;
 export type LightKind = (typeof LIGHT_KINDS)[number];
 
-/** Where a prop's flame burns, or a skylight's light hangs, in model space, `y` above the model's ground. */
-export interface PropLight {
+export type FlameKind = Exclude<LightKind, 'skylight' | 'daylight'>;
+
+export type Flameholder = PropLight & { kind: FlameKind };
+
+export function isFlame(light: PropLight | undefined): light is Flameholder {
+  return light !== undefined && light.kind !== 'skylight' && light.kind !== 'daylight';
+}
+
+/** Where a prop's flame burns, or a skylight's or a daylight's light hangs, in model space, `y` above the model's ground. */
+interface LightPoint {
   x: number;
   y: number;
   z: number;
-  kind: LightKind;
 }
+
+/** The hour's light as one window or hatch lets it in: what it shines with by day, and how much of that is left at night. */
+export interface Daylight extends LightPoint {
+  kind: 'daylight';
+  /** `#rrggbb`, by day. The night cools it by itself. */
+  color: string;
+  /** In three.js units, by day. */
+  intensity: number;
+  /** How far it reaches, in meters. */
+  distance: number;
+  /** The share of its intensity it keeps through the night, from 0 to 1. */
+  night: number;
+}
+
+export type PropLight = Daylight | (LightPoint & { kind: Exclude<LightKind, 'daylight'> });
 
 export interface ObjectModelRule {
   id: string;
@@ -114,11 +166,61 @@ export interface ObjectModelRule {
   /** The rects that block movement. The registry file may leave them out, which reads as the footprint; an empty list never blocks. */
   colliders: Rect[];
   walkSurfaces: WalkSurface[];
+  /** The rise of a model that is soft ground. Colliders beside it stop a body where it stands too high to climb. */
+  mound?: Mound;
+  /** How far a plant a body walks through leans away from it, as a share of what turf does. Absent for a model that stands as it is. */
+  yields?: number;
   doors: DoorAnchor[];
   /** The places a dreamer sits on, side by side across their one facing; every placement of the model carries them. */
   seats?: SeatAnchor[];
-  /** The light the model carries, on every placement of it. A flame lights a room at any hour and the outdoors at night, and a skylight lights a room alone. */
+  /** The way a signpost's board points, from the model's own front. */
+  points?: Heading;
+  /** The light the model carries, on every placement of it. A flame lights a room at any hour and the outdoors at night, and a skylight or a daylight lights a room alone. */
   light?: PropLight;
+  /** Whether the model shows what is seen of its daylight itself, so it is drawn only while that light shines by day. Absent for any other. */
+  byDay?: true;
+}
+
+/**
+ * What a movement is turned by as it is played: the dreamer it brings something to, the way a charge ran, or
+ * the way the rock itself stands, whose fall goes another way than its own yaw.
+ */
+export const MOVEMENT_TURNS = ['toward', 'run', 'stands'] as const;
+export type MovementTurn = (typeof MOVEMENT_TURNS)[number];
+
+/** The clip every movement's model carries. */
+export const MOVEMENT_CLIP = 'Move';
+
+/** Two object models one thing stands as, before and after. */
+export interface ModelChange {
+  from: string;
+  to: string;
+}
+
+/**
+ * How a placement gets from one object model to another: a model of its own that starts as the first and
+ * ends as the second, played once. Transcribed from the asset pack's table of movements, which its gate
+ * holds this to. Every time in it but `light`'s counts from the beginning of the handling that brings the
+ * change about, and in one that comes of itself from the change.
+ */
+export interface ModelMovement extends ModelChange {
+  stem: string;
+  /** When it sets out, in seconds. */
+  start: number;
+  /** How long it runs. */
+  seconds: number;
+  /** The moments something in it visibly strikes, lands, or comes loose, in order. */
+  contacts: number[];
+  turn?: MovementTurn;
+  /**
+   * How something long drawn in swings round to trail behind, in `steps` joints that together take up `share`
+   * of the way round, lying toward `bearing` degrees before.
+   */
+  trail?: { steps: number; bearing: number; share: number };
+  /** How bright the flame of one of the two burns meanwhile, 1 its usual: `[seconds, level]` from its own start to its end. */
+  light?: (readonly [seconds: number, level: number])[];
+  /** The changes that take its times and its light but move nothing, each between two models alike but for their flame. */
+  lends?: ModelChange[];
 }
 
 /** The static model an item of the base `id` is drawn as. */
@@ -191,6 +293,8 @@ export interface ModelRegistry {
   /** The pieces only NPCs wear, by id, each worn as a piece fitted to each people, else one for every people, as a wardrobe row is. */
   npcWear: NPCWearRow[];
   objectModels: ObjectModelRule[];
+  /** How a placement gets from one object model to another, one for each such change at most. A change without one is shown at once. */
+  movements: ModelMovement[];
 }
 
 /** Empty registry: every lookup resolves `undefined`, so the loader renders placeholders. */
@@ -203,20 +307,22 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
   wardrobe: [],
   npcWear: [],
   objectModels: [],
+  movements: [],
 };
 
 /**
- * Validates the structural invariants the JSON shape cannot express: non-empty stems and ids, no
- * duplicate ids, characters expecting at least one clip, one body of a character model for every
- * people, at a positive scale on every axis, hand and ground models of known items, trophy models of
- * known nightmare kinds, a wardrobe that is absent, empty, or whole, whose every piece resolves and
- * whose tier-1 drops are the ground models, NPC-only pieces of unique ids that resolve for every people, a tool
- * held in a hand among them covering nothing and tucking no hair, idle gestures of a model expecting `Idle` between
- * two whole frames in order, positive sizes, cardinal door facings, walk surfaces of
- * one model that do not overlap, valid seats, and lights of a known kind not below the ground. A
- * model's seats are one or two places, each inside the footprint, not below the ground, open on at
- * least one side, and turning only by quarters from 1 to 3. Two places share one cardinal facing and
- * their open sides, stand side by side across that facing, and never turn toward each other.
+ * Validates the structural invariants the JSON shape cannot express: non-empty stems and ids, no duplicate ids,
+ * characters expecting at least one clip, one body of a character model for every people, at a positive scale
+ * on every axis, hand and ground models of known items, trophy models of known nightmare kinds, a wardrobe that
+ * is absent, empty, or whole, whose every piece resolves and whose tier-1 drops are the ground models, NPC-only
+ * pieces of unique ids that resolve for every people, a tool held in a hand among them covering nothing and
+ * tucking no hair, idle gestures of a model expecting `Idle` between two whole frames in order, positive sizes,
+ * cardinal door facings, walk surfaces of one model that do not overlap, valid seats, and lights of a known
+ * kind not below the ground. A model's seats are one or two places, each inside the footprint, not below the
+ * ground, open on at least one side, and turning only by quarters from 1 to 3. Two places share one cardinal
+ * facing and their open sides, stand side by side across that facing, and never turn toward each other. A
+ * movement leads from one known object model to another, no two from the same one to the same other. Its
+ * contacts lie in order within it, and its light starts and ends as the flames of the two models burn.
  */
 export function parseModelRegistry(raw: unknown): ModelRegistry {
   const root = requireRecord(raw, 'registry');
@@ -259,9 +365,13 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
           ? [{ x: -footprint.width / 2, z: -footprint.depth / 2, width: footprint.width, depth: footprint.depth }]
           : requireArray(record['colliders'], `${path}.colliders`).map((rect, rectIndex) => parseRect(rect, `${path}.colliders[${rectIndex}]`)),
       walkSurfaces: parseWalkSurfaces(record['walkSurfaces'], `${path}.walkSurfaces`),
+      ...(record['mound'] === undefined ? {} : { mound: parseMound(record, path) }),
       doors: parseDoorAnchors(record['doors'], `${path}.doors`),
       ...(record['seats'] === undefined ? {} : { seats: parseSeatAnchors(record['seats'], `${path}.seats`, footprint) }),
+      ...(record['points'] === undefined ? {} : { points: heading(requireNumber(record['points'], `${path}.points`)) }),
       ...(record['light'] === undefined ? {} : { light: parsePropLight(record['light'], `${path}.light`) }),
+      ...(requireByDay(record, path) ? { byDay: true as const } : {}),
+      ...(record['yields'] === undefined ? {} : { yields: parseYields(record, path) }),
     };
   });
   requireUniqueIds(
@@ -269,7 +379,9 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
     'registry.objectModels',
   );
 
-  return { characterModels, peoples, handModels, groundModels, trophyModels, wardrobe, npcWear, objectModels };
+  const movements = parseMovements(root['movements'], objectModels);
+
+  return { characterModels, peoples, handModels, groundModels, trophyModels, wardrobe, npcWear, objectModels, movements };
 }
 
 export function modelForCharacter(registry: ModelRegistry, id: string): ModelEntry | undefined {
@@ -304,6 +416,11 @@ export function peopleScale(registry: ModelRegistry, people: string): readonly [
 /** What an item of `baseId` rolled at `tier` in `line`, or neutral without one, draws, or `undefined` for an item that is no armor or jewelry. */
 export function wardrobeRow(registry: ModelRegistry, baseId: string, tier: number, line?: Role): WardrobeRow | undefined {
   return registry.wardrobe.find((row) => row.base === baseId && row.tier === tier && row.line === line);
+}
+
+/** The stem a drop of an item of `baseId` rolled at `tier`, in `line` or neutral, lies on the ground as: armor and jewelry its design, anything else its base's. */
+export function lyingStem(registry: ModelRegistry, baseId: string, tier: number, line?: Role): string | undefined {
+  return wardrobeRow(registry, baseId, tier, line)?.ground ?? groundModelStem(registry, baseId);
 }
 
 /** The stem the piece is worn as by a dreamer of `people` in `slot`: the wrist's for a bracelet slot, else the people's fit, else the one for every people. */
@@ -364,8 +481,13 @@ export function trophyModelStem(registry: ModelRegistry, monsterKind: string): s
 }
 
 /** Whether a model stops a body or carries one, unlike leaves and litter it walks through. */
-export function isObstacle({ colliders, walkSurfaces }: Pick<ObjectModelRule, 'colliders' | 'walkSurfaces'>): boolean {
-  return colliders.length > 0 || walkSurfaces.length > 0;
+export function isObstacle(rule: Pick<ObjectModelRule, 'colliders' | 'walkSurfaces' | 'mound'>): boolean {
+  return rule.colliders.length > 0 || carries(rule);
+}
+
+/** Whether a body stands higher on the model than on the floor beside it. */
+function carries(rule: Pick<ObjectModelRule, 'walkSurfaces' | 'mound'>): boolean {
+  return rule.walkSurfaces.length > 0 || rule.mound !== undefined;
 }
 
 export function objectModel(registry: ModelRegistry, id: string): ObjectModelRule | undefined {
@@ -373,26 +495,43 @@ export function objectModel(registry: ModelRegistry, id: string): ObjectModelRul
 }
 
 /**
- * How high a placement stands. A model with walk surfaces stands on the ground whatever its record
- * says: bodies walk on those surfaces, and collision never lifts them.
+ * How high a placement stands. A model with walk surfaces or a mound stands on the ground whatever its
+ * record says: bodies walk on it, and collision never lifts it.
  */
 export function placementElevation(placement: Placement, rule: ObjectModelRule | undefined): number {
-  return rule !== undefined && rule.walkSurfaces.length > 0 ? 0 : placement.elevation;
+  return rule !== undefined && carries(rule) ? 0 : placement.elevation;
 }
 
 export function modelForObjectId(registry: ModelRegistry, id: string): ModelEntry | undefined {
   return objectModel(registry, id)?.model;
 }
 
+/** Every stem a placement of the model can draw: its own, and those of the movements that lead away from it. */
+export function objectModelStems(registry: ModelRegistry, id: string): string[] {
+  const entry = modelForObjectId(registry, id);
+  return entry === undefined ? [] : [entry.stem, ...registry.movements.filter(({ from }) => from === id).map(({ stem }) => stem)];
+}
+
+/** How a placement gets from the object model `from` to `to`, and whether it only takes the movement's light, moving nothing. `undefined` for a change shown at once. */
+export function movementBetween(registry: ModelRegistry, from: string, to: string): { movement: ModelMovement; lent: boolean } | undefined {
+  const leads = (change: ModelChange): boolean => change.from === from && change.to === to;
+  for (const movement of registry.movements) {
+    if (leads(movement)) return { movement, lent: false };
+    if (movement.lends?.some(leads) === true) return { movement, lent: true };
+  }
+  return undefined;
+}
+
 /**
- * Every entry, character models first, then object models, then hand, ground, wardrobe ground, and
- * trophy models, dropping duplicate stems. A hand, ground, or trophy model expects no clip. A worn
+ * Every entry, character models first, then object models, then movements, then hand, ground, wardrobe
+ * ground, and trophy models, dropping duplicate stems. A hand, ground, or trophy model expects no clip. A worn
  * piece is no entry: it loads when a dreamer first wears it.
  */
 export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
   const entries = [
     ...registry.characterModels.map((rule) => rule.model),
     ...registry.objectModels.map((rule) => rule.model),
+    ...registry.movements.map(({ stem }) => ({ stem, expectedClips: [MOVEMENT_CLIP] })),
     ...[
       ...registry.handModels.map((rule) => rule.stem),
       ...registry.groundModels.map((rule) => rule.stem),
@@ -451,6 +590,48 @@ function parseWalkSurfaces(raw: unknown, path: string): WalkSurface[] {
     if (other !== -1) throw new ModelRegistryError(`${path}[${index}]: overlaps ${path}[${other}]`);
   });
   return surfaces;
+}
+
+/** Reads how far a plant leans from a body: more than nothing, at most as far as turf, and only for one no collider keeps a body out of. */
+function parseYields(record: Record<string, unknown>, modelPath: string): number {
+  const path = `${modelPath}.yields`;
+  const share = requirePositiveNumber(record['yields'], path);
+  if (share > 1) throw new ModelRegistryError(`${path}: must be at most 1`);
+  if (!Array.isArray(record['colliders']) || record['colliders'].length > 0) throw new ModelRegistryError(`${path}: its colliders keep a body out of it`);
+  return share;
+}
+
+/**
+ * Reads a model's `mound`. A mound is no staircase, so it stands alone, its rim lies on the floor, and no two
+ * corners side by side stand further apart in height than a body steps.
+ */
+function parseMound(record: Record<string, unknown>, modelPath: string): Mound {
+  const path = `${modelPath}.mound`;
+  const raw = requireRecord(record['mound'], path);
+  if (Array.isArray(record['walkSurfaces']) && record['walkSurfaces'].length > 0) throw new ModelRegistryError(`${path}: stands beside walk surfaces`);
+  const rows = requireArray(raw['rows'], `${path}.rows`).map((row, index) => {
+    const heights = requireArray(row, `${path}.rows[${index}]`).map((height, column) => requireNumber(height, `${path}.rows[${index}][${column}]`));
+    if (heights.some((height) => !Number.isInteger(height) || height < 0)) throw new ModelRegistryError(`${path}.rows[${index}]: must hold whole centimeters`);
+    return heights;
+  });
+  const columns = rows[0]?.length ?? 0;
+  if (rows.length < 3 || columns < 3 || rows.some((row) => row.length !== columns))
+    throw new ModelRegistryError(`${path}.rows: must be a grid of at least 3 by 3`);
+  rows.forEach((row, z) =>
+    row.forEach((height, x) => {
+      const rim = z === 0 || x === 0 || z === rows.length - 1 || x === columns - 1;
+      if (rim && height !== 0) throw new ModelRegistryError(`${path}.rows[${z}]: its rim must lie on the floor`);
+      const highest = SOMNIO_CONSTANTS.maxStepHeight * 100;
+      if ([row[x + 1], rows[z + 1]?.[x]].some((next) => next !== undefined && Math.abs(next - height) > highest))
+        throw new ModelRegistryError(`${path}.rows[${z}]: rises more than ${highest} cm from one corner to the next`);
+    }),
+  );
+  return {
+    x: requireNumber(raw['x'], `${path}.x`),
+    z: requireNumber(raw['z'], `${path}.z`),
+    cell: requirePositiveNumber(raw['cell'], `${path}.cell`),
+    rows,
+  };
 }
 
 /** A table of static models by known id. Absent, nothing shows there. */
@@ -708,7 +889,109 @@ function parsePropLight(raw: unknown, path: string): PropLight {
   const kind = requireOneOf(record['kind'], LIGHT_KINDS, `${path}.kind`);
   const y = requireNumber(record['y'], `${path}.y`);
   if (y < 0) throw new ModelRegistryError(`${path}.y: expected a number not below the ground`);
-  return { x: requireNumber(record['x'], `${path}.x`), y, z: requireNumber(record['z'], `${path}.z`), kind };
+  const point = { x: requireNumber(record['x'], `${path}.x`), y, z: requireNumber(record['z'], `${path}.z`) };
+  if (kind !== 'daylight') return { ...point, kind };
+  const color = requireNonEmptyString(record['color'], `${path}.color`);
+  if (!/^#[0-9a-f]{6}$/i.test(color)) throw new ModelRegistryError(`${path}.color: expected a color as #rrggbb`);
+  const night = requireNumber(record['night'], `${path}.night`);
+  if (night < 0 || night > 1) throw new ModelRegistryError(`${path}.night: expected a share from 0 to 1`);
+  return {
+    ...point,
+    kind,
+    color,
+    intensity: requirePositiveNumber(record['intensity'], `${path}.intensity`),
+    distance: requirePositiveNumber(record['distance'], `${path}.distance`),
+    night,
+  };
+}
+
+/** Whether the model shows its daylight itself, which it needs one for. */
+function requireByDay(record: Record<string, unknown>, path: string): boolean {
+  if (!requireMark(record['byDay'], `${path}.byDay`)) return false;
+  const light = record['light'];
+  if (light === undefined || requireRecord(light, `${path}.light`)['kind'] !== 'daylight') {
+    throw new ModelRegistryError(`${path}.byDay: the model carries no daylight to go by`);
+  }
+  return true;
+}
+
+/** The movements: none when absent, else no two that lead from the same model to the same other, the changes they lend to included. */
+function parseMovements(raw: unknown, objectModels: readonly ObjectModelRule[]): ModelMovement[] {
+  if (raw === undefined) return [];
+  const burns = (id: string): boolean => isFlame(objectModels.find((rule) => rule.id === id)?.light);
+  const movements = requireArray(raw, 'registry.movements').map((element, index): ModelMovement => {
+    const path = `registry.movements[${index}]`;
+    const record = requireRecord(element, path);
+    const change = parseChange(record, path, objectModels);
+    const start = requireNumber(record['start'], `${path}.start`);
+    if (start < 0) throw new ModelRegistryError(`${path}.start: expected no moment before the beginning`);
+    const seconds = requirePositiveNumber(record['seconds'], `${path}.seconds`);
+    const contacts = requireArray(record['contacts'], `${path}.contacts`).map((at, contact) => requireNumber(at, `${path}.contacts[${contact}]`));
+    if (contacts.length === 0) throw new ModelRegistryError(`${path}.contacts: expected a contact`);
+    if (contacts.some((at, contact) => at < (contacts[contact - 1] ?? start) || at > start + seconds)) {
+      throw new ModelRegistryError(`${path}.contacts: expected them in order, within the movement`);
+    }
+    const lends = record['lends'] === undefined ? undefined : requireArray(record['lends'], `${path}.lends`);
+    const light = record['light'] === undefined ? undefined : parseMovementLight(record['light'], `${path}.light`, seconds);
+    const changes = [change, ...(lends ?? []).map((lent, at) => parseChange(lent, `${path}.lends[${at}]`, objectModels))];
+    for (const { from, to } of changes) {
+      const [first, last] = [light?.[0]![1] ?? 0, light?.at(-1)![1] ?? 0];
+      if (burns(from) !== burns(to) ? first !== Number(burns(from)) || last !== Number(burns(to)) : light !== undefined) {
+        throw new ModelRegistryError(`${path}.light: expected it to go from how "${from}" burns to how "${to}" does`);
+      }
+    }
+    return {
+      stem: requireNonEmptyString(record['stem'], `${path}.stem`),
+      ...change,
+      start,
+      seconds,
+      contacts,
+      ...(record['turn'] === undefined ? {} : { turn: requireOneOf(record['turn'], MOVEMENT_TURNS, `${path}.turn`) }),
+      ...(record['trail'] === undefined ? {} : { trail: parseTrail(record['trail'], `${path}.trail`) }),
+      ...(light === undefined ? {} : { light }),
+      ...(lends === undefined ? {} : { lends: changes.slice(1) }),
+    };
+  });
+  requireUniqueIds(
+    movements.map(({ stem }) => stem),
+    'registry.movements',
+  );
+  requireUniqueIds(
+    movements.flatMap((movement) => [movement, ...(movement.lends ?? [])]).map(({ from, to }) => `${from} to ${to}`),
+    'registry.movements',
+  );
+  return movements;
+}
+
+function parseChange(raw: unknown, path: string, objectModels: readonly ObjectModelRule[]): ModelChange {
+  const record = requireRecord(raw, path);
+  const [from, to] = ['from', 'to'].map((end) => {
+    const id = requireNonEmptyString(record[end], `${path}.${end}`);
+    if (!objectModels.some((rule) => rule.id === id)) throw new ModelRegistryError(`${path}.${end}: no object model "${id}"`);
+    return id;
+  }) as [string, string];
+  if (from === to) throw new ModelRegistryError(`${path}.to: expected another model than it leads from`);
+  return { from, to };
+}
+
+function parseTrail(raw: unknown, path: string): NonNullable<ModelMovement['trail']> {
+  const record = requireRecord(raw, path);
+  const steps = requirePositiveNumber(record['steps'], `${path}.steps`);
+  if (!Number.isInteger(steps)) throw new ModelRegistryError(`${path}.steps: expected a whole number`);
+  return { steps, bearing: requireNumber(record['bearing'], `${path}.bearing`), share: requirePositiveNumber(record['share'], `${path}.share`) };
+}
+
+/** Levels not below 0, each at a later second than the one before, from the movement's start to its end. */
+function parseMovementLight(raw: unknown, path: string, seconds: number): NonNullable<ModelMovement['light']> {
+  const light = requireArray(raw, path).map((element, index) => {
+    const [at, level] = requireArray(element, `${path}[${index}]`);
+    return [requireNumber(at, `${path}[${index}][0]`), requireNumber(level, `${path}[${index}][1]`)] as const;
+  });
+  if (light[0]?.[0] !== 0 || light.at(-1)![0] !== seconds) throw new ModelRegistryError(`${path}: expected it from the movement's start to its end`);
+  if (light.some(([at, level], index) => level < 0 || (index > 0 && at <= light[index - 1]![0]))) {
+    throw new ModelRegistryError(`${path}: expected levels not below 0, each later than the one before`);
+  }
+  return light;
 }
 
 function parseIdleGesture(raw: unknown, path: string, model: ModelEntry): IdleGesture {
@@ -741,7 +1024,7 @@ export class ModelRegistryError extends Error {
   }
 }
 
-const { requireRecord, requireArray, requireNonEmptyString, requireUniqueIds, requireOneOf } = registryReaders(ModelRegistryError);
+const { requireRecord, requireArray, requireNonEmptyString, requireUniqueIds, requireOneOf, requireMark } = registryReaders(ModelRegistryError);
 
 function requireNumber(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {

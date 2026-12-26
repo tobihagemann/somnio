@@ -1,8 +1,8 @@
 /**
- * The turf on a sector's ground: short tufts of blades that take the floor's own color at the root and
- * lighten toward the tip, drawn a tile a draw from what `scatterSector` placed. The shader leaves out the
- * tufts that something lies on by the sector's contact map, so turf reaches every prop's real shape and
- * grows under what stands clear of it.
+ * The turf on a sector's ground: short tufts of blades, or clumps of wheat, that take the floor's own color
+ * at the root and lighten toward the tip, drawn a tile a draw from what `scatterSector` placed. The shader
+ * leaves out the tufts that something lies on by the sector's contact map, so turf reaches every prop's
+ * real shape and grows under what stands clear of it.
  */
 import * as THREE from 'three';
 import { rectCenter, seededSequence } from '@somnio/core';
@@ -12,7 +12,7 @@ import { glslFloat } from './glsl';
 import { FLAT_TILT } from './grassSpring';
 import { GROUND_NOISE_GLSL, GROUND_RECIPES, TURF_FLOORS, TURF_GLSL_FUNCTIONS } from './groundMaterials';
 import { noiseLattice } from './noiseLattice';
-import { TURF_BLADES } from './scatter';
+import { TURF_BLADES, WHEAT_STALKS } from './scatter';
 import type { TurfTile } from './scatter';
 
 type VertexShader = Pick<THREE.WebGLProgramParametersWithUniforms, 'uniforms' | 'vertexShader'>;
@@ -120,7 +120,7 @@ ${shader.fragmentShader
  * would measure every tuft the first time the tile is culled.
  */
 export function turfMesh(tile: TurfTile, material: THREE.Material): THREE.InstancedMesh {
-  const geometry = tuftGeometry();
+  const geometry = tile.kind === 'wheat' ? wheatGeometry() : tuftGeometry();
   geometry.setAttribute('aFloor', new THREE.InstancedBufferAttribute(tile.floors, 1));
   const mesh = new THREE.InstancedMesh(geometry, material, 0);
   mesh.instanceMatrix = new THREE.InstancedBufferAttribute(tile.matrices, 16);
@@ -190,6 +190,62 @@ function tuftGeometry(): THREE.BufferGeometry {
     along.push(1);
     index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2, first + 2, first + 3, first + 4);
   }
+  return clumpGeometry(positions, along, index);
+}
+
+/**
+ * How light a stalk of wheat is, from 0 as a blade's root to 1 as its tip: where its ear begins, then the
+ * ear at its foot, its widest, and its tip. The ears stand out pale over the stalks.
+ */
+const WHEAT_LIGHT = { stalk: 0.42, ear: [0.62, 0.96, 1] } as const;
+
+/** One clump of wheat: stalks that lean out a little, each with an ear as wide in every direction. */
+function wheatGeometry(): THREE.BufferGeometry {
+  const { count, height, out, lean, width, ear } = WHEAT_STALKS;
+  const next = seededSequence(TUFT_SEED);
+  const between = ([low, high]: readonly [number, number]): number => low + (high - low) * next();
+  const positions: number[] = [];
+  const along: number[] = [];
+  const index: number[] = [];
+  for (let stalk = 0; stalk < count; stalk += 1) {
+    const angle = ((stalk + next() * 0.8) / count) * Math.PI * 2;
+    const root = between(out);
+    const tall = between(height);
+    const leaning = between(lean);
+    const at = (up: number): [number, number] => {
+      const from = root + leaning * (up / tall) ** 2;
+      return [Math.cos(angle) * from, Math.sin(angle) * from];
+    };
+    const face = next() * Math.PI;
+    const foot = tall - ear.length;
+    const half = (turned: number, wide: number): [number, number] => [(Math.cos(turned) * wide) / 2, (Math.sin(turned) * wide) / 2];
+    // The stalk, up into the ear.
+    const first = positions.length / 3;
+    const [halfX, halfZ] = half(face, width);
+    for (const [up, light] of [
+      [0, 0],
+      [foot + 0.02, WHEAT_LIGHT.stalk],
+    ] as const) {
+      const [x, z] = at(up);
+      positions.push(x - halfX, up, z - halfZ, x + halfX, up, z + halfZ);
+      along.push(light, light);
+    }
+    index.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+    // The ear, a long leaf widest a third of the way up, twice across itself so it never turns its edge to the camera.
+    const widest = foot + ear.length * 0.35;
+    const [low, middle, tip] = [at(foot), at(widest), at(tall)];
+    for (const turned of [face, face + Math.PI / 2]) {
+      const [wideX, wideZ] = half(turned, ear.width);
+      const base = positions.length / 3;
+      positions.push(low[0], foot, low[1], middle[0] - wideX, widest, middle[1] - wideZ, middle[0] + wideX, widest, middle[1] + wideZ, tip[0], tall, tip[1]);
+      along.push(WHEAT_LIGHT.ear[0], WHEAT_LIGHT.ear[1], WHEAT_LIGHT.ear[1], WHEAT_LIGHT.ear[2]);
+      index.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+    }
+  }
+  return clumpGeometry(positions, along, index);
+}
+
+function clumpGeometry(positions: number[], along: number[], index: number[]): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   // Straight up, so the blades are lit as the ground they grow from.

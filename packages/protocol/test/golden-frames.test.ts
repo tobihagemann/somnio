@@ -94,6 +94,7 @@ describe('golden frames', () => {
     expect(sector.ground.marks.map((mark) => mark.shape.kind).sort()).toEqual(['polygon', 'stroke']);
     expect(sector['placements']![0]!['yaw']).not.toBe(0);
     expect(sector['placements']![0]!['elevation']).not.toBe(0);
+    expect(sector['blockers']!.map((blocker) => blocker['yaw'])).toEqual([0, 335]);
   });
 
   /**

@@ -423,8 +423,8 @@ export class CharacterWindow {
   }
 
   /**
-   * An item's part of the window: its icon, edged in its rarity's color, its tip, and its name for
-   * assistive tech. One worn above the reader's level is edged in red instead, its name saying it adds
+   * An item's part of the window: its icon, its slot's frame in its rarity's color, its tip, and its name for
+   * assistive tech. One worn above the reader's level has it in red instead, its name saying it adds
    * nothing until they reach it.
    */
   private itemButton(item: ItemInstance, source: ItemSource, items: Map<string, HTMLButtonElement>): HTMLButtonElement {

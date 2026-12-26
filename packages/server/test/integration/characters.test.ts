@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { SomnioMessage } from '@somnio/protocol';
+import { STARTER_SECTOR } from '@somnio/data';
 import { DEFAULT_AUTHENTICATED_SOCKETS } from '../../src/config.ts';
 import { CLOSE_TRY_AGAIN_LATER, TOO_MANY_CHOOSING } from '../../src/connection/connectionActor.ts';
 import { NO_TRANSIENT } from '../../src/world/spaceActor.ts';
@@ -124,7 +125,18 @@ describe('the character card', () => {
     expect(frames).toEqual([
       {
         tag: 'characters',
-        payload: { characters: [{ id: expect.any(String), name, people: 'umbrae', level: 1, outfit: [{ slot: 'mainHand', baseId: 'cudgel', tier: 1 }] }] },
+        payload: {
+          characters: [
+            {
+              id: expect.any(String),
+              name,
+              people: 'umbrae',
+              level: 1,
+              outfit: [{ slot: 'mainHand', baseId: 'cudgel', tier: 1 }],
+              place: { spaceId: STARTER_SECTOR, x: expect.any(Number), z: expect.any(Number) },
+            },
+          ],
+        },
       },
       { tag: 'characterResult', payload: { result: 'ok' } },
     ]);

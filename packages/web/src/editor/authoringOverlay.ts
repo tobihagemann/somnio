@@ -4,6 +4,7 @@ import {
   SOMNIO_CONSTANTS,
   distance,
   headingVector,
+  isObstacle,
   modelToWorld,
   objectModel,
   rectCenter,
@@ -12,11 +13,12 @@ import {
   sectorOrigin,
   walkSurfaceLedges,
   worldToModel,
+  namedElite,
 } from '@somnio/core';
-import type { DoorAnchor, ModelRegistry, ObjectModelRule, Point, Rect, Sector, Size, Transform, WorldIssue } from '@somnio/core';
+import type { DoorAnchor, ModelRegistry, ObjectModelRule, Point, Rect, Sector, Size, Transform, WorldIssue, MonsterSpawn } from '@somnio/core';
 import type { Placement } from '@somnio/protocol';
 import { placeholderFootprint } from '@/scene/placement';
-import { byId, centeredRect, rectCorners, squareAround } from './selection';
+import { byId, centeredRect, rectCorners, rectFootprint, squareAround } from './selection';
 import type { Footprint } from './selection';
 
 /**
@@ -130,7 +132,12 @@ export class AuthoringOverlay {
     for (const mark of sector.ground.marks)
       this.root.add(markOutline(mark.shape.kind === 'stroke' ? mark.shape.points : [...mark.shape.points, mark.shape.points[0]!]));
     if (input.groundDraft !== undefined && input.groundDraft.length > 0) this.root.add(markOutline(input.groundDraft, COLOR.selection));
-    for (const blocker of sector.blockers) this.root.add(filledRect(blocker, COLOR.blocking, 0.3, LAYER.colliders));
+    for (const blocker of sector.blockers) {
+      const { transform, rect } = rectFootprint(blocker);
+      const gizmo = turned(transform);
+      gizmo.add(filledRect(rect, COLOR.blocking, 0.3, LAYER.colliders));
+      this.root.add(gizmo);
+    }
     for (const placement of sector.placements) {
       const gizmo = placementGizmo(placement, objectModel(registry, placement.modelId), hasIssue(issues, 'placement', placement.id));
       if (gizmo !== undefined) this.root.add(gizmo);
@@ -220,8 +227,9 @@ export class AuthoringOverlay {
 
 /**
  * The text labels of the records a shape alone does not identify: a door says where it leads,
- * an NPC who it is, a monster spawn what it keeps alive. A door with nothing to draw (its
- * placement's model has no such anchor) is labeled at the placement.
+ * an NPC who it is, a monster spawn what it keeps alive, a thing its verb and group, and a sight its
+ * title, or the lands a signpost names. A door with nothing to draw (its placement's model has no such
+ * anchor) is labeled at the placement.
  */
 export function overlayLabels(sector: Sector, registry: ModelRegistry, issues: readonly WorldIssue[]): OverlayLabel[] {
   return [
@@ -239,16 +247,32 @@ export function overlayLabels(sector: Sector, registry: ModelRegistry, issues: r
     }),
     ...sector.npcs.map((npc) => ({ text: npc.name === '' ? npc.id : npc.name, at: { x: npc.x, z: npc.z }, issue: hasIssue(issues, 'npc', npc.id) })),
     ...sector.monsterSpawns.map((spawn) => ({
-      text: `${spawn.kind} x${spawn.maxAlive}`,
+      text: spawnLabel(spawn),
       at: rectCenter(spawn),
       issue: hasIssue(issues, 'monsterSpawn', spawn.id),
     })),
+    ...sector.things.flatMap((thing): OverlayLabel[] => {
+      const placement = byId(sector.placements, thing.placement);
+      if (placement === undefined) return [];
+      return [{ text: `${thing.verb ?? 'shows'} ${thing.group}`, at: { x: placement.x, z: placement.z }, issue: false }];
+    }),
+    ...sector.sights.flatMap(({ placement: placementId, title, arms }): OverlayLabel[] => {
+      const placement = byId(sector.placements, placementId);
+      const text = arms === undefined ? `says ${title}` : `-> ${arms.map(({ land }) => land).join(', ')}`;
+      return placement === undefined ? [] : [{ text, at: { x: placement.x, z: placement.z }, issue: false }];
+    }),
   ];
+}
+
+/** What a spawn keeps alive: a named elite by its name, eggs with what they hatch, and any other by its kind and count. */
+function spawnLabel({ kind, maxAlive, named, hatches }: MonsterSpawn): string {
+  if (named !== undefined) return namedElite(named).name;
+  return `${kind} x${maxAlive}${hatches === undefined ? '' : ` -> ${hatches.kind}`}`;
 }
 
 const GRID_NAME = 'authoring-grid';
 
-/** An empty group standing where a placement does, so its children are positioned in model space. */
+/** An empty group standing where a record does and turned as it is, so its children are positioned in the record's own space. */
 function turned(transform: Transform): THREE.Group {
   const group = new THREE.Group();
   group.position.set(transform.x, 0, transform.z);
@@ -268,10 +292,11 @@ function placementGizmo(placement: Placement, rule: ObjectModelRule | undefined,
     gizmo.add(filledRect(centeredRect(placeholderFootprint(rule)), COLOR.issue, 0.3, LAYER.colliders));
     return gizmo;
   }
-  if (rule.colliders.length === 0 && rule.walkSurfaces.length === 0 && rule.doors.length === 0) return undefined;
+  if (!isObstacle(rule) && rule.doors.length === 0) return undefined;
   const color = (regular: number): number => (issue ? COLOR.issue : regular);
   for (const collider of rule.colliders) gizmo.add(filledRect(collider, color(COLOR.blocking), 0.2, LAYER.colliders));
   for (const surface of rule.walkSurfaces) gizmo.add(filledRect(surface, color(COLOR.walkSurface), 0.35, LAYER.walkSurfaces, surface.height));
+  if (rule.mound !== undefined) gizmo.add(filledRect(centeredRect(rule.footprint), color(COLOR.walkSurface), 0.35, LAYER.walkSurfaces));
   for (const ledge of walkSurfaceLedges(rule.walkSurfaces)) {
     // A ledge runs along the edge of the surface it is the drop from: the highest one touching it.
     const middle = { x: (ledge.a.x + ledge.b.x) / 2, z: (ledge.a.z + ledge.b.z) / 2 };

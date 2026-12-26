@@ -174,6 +174,25 @@ describe('the written form', () => {
   });
 });
 
+it('writes an NPC lying down and the thing that wakes it, a named elite, and what an egg hatches, and reads them back', () => {
+  const sector = outdoorSector(
+    'Meadow',
+    { x: 0, z: 0 },
+    {
+      placements: [{ id: 'bell', modelId: 'wake-bell', x: 5, z: 5, yaw: 0, elevation: 0 }],
+      things: [{ id: 'bell', placement: 'bell', group: 'bells', verb: 'ring' }],
+      npcs: [npc({ pose: 'lying', wokenBy: 'bell' }), npc({ id: 'custos', pose: 'sitting' })],
+      monsterSpawns: [
+        monsterSpawn({ kind: 'scythe-cricket', maxAlive: 1, respawnSeconds: 720, named: 'old-rasp' }),
+        monsterSpawn({ id: 'spawn-2', kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'bells' } }),
+      ],
+    },
+  );
+  const text = writeSectorFile(sector);
+  expect(readSectorFile(text, 'Meadow')).toEqual(sector);
+  expect(writeSectorFile(readSectorFile(text, 'Meadow'))).toBe(text);
+});
+
 describe('reader validation', () => {
   /** The x and z of the Arena's first placement, the refuge's north-west floor tile. No other record stands at this point. */
   const FIRST_PLACEMENT_X = '"x": 8.32,\n      "z": 0.64';
@@ -226,9 +245,41 @@ describe('reader validation', () => {
     expect(() => readSectorFile(text, 'EdariaArena')).toThrow(message);
   });
 
+  it.each([
+    ['of another kind than its own', { kind: 'ghost' }, /named: "old-rasp" is a scythe-cricket, not a ghost/],
+    ['of more than one alive', { maxAlive: 2 }, /maxAlive: a named elite stands alone, got 2/],
+    ['with a chance beside its certainty', { eliteChance: 0.1 }, /eliteChance: a named elite is always one/],
+    ['back too soon', { respawnSeconds: 599 }, /respawnSeconds: a named elite comes back after 600 to 900/],
+    ["back in its kind's time", { respawnSeconds: undefined }, /respawnSeconds: a named elite comes back after 600 to 900/],
+  ])("rejects a named elite's spawn %s", (_case, overrides, message) => {
+    const spawn = { ...monsterSpawn({ kind: 'scythe-cricket', maxAlive: 1, respawnSeconds: 720, named: 'old-rasp' }), ...overrides };
+    const room = JSON.parse(writeSectorFile(interiorSector('Room'))) as Record<string, unknown>;
+    expect(() => readSectorFile(JSON.stringify({ ...room, monsterSpawns: [spawn] }), 'Room')).toThrow(message);
+  });
+
+  it.each([
+    ['a spawn of no egg that hatches', { monsterSpawns: [monsterSpawn({ hatches: { kind: 'brood-grub' } })] }, /hatches: a ghost is no egg/],
+    [
+      'an egg calmed by things the sector lacks',
+      { monsterSpawns: [monsterSpawn({ kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'pots' } })] },
+      /calmedBy: no thing of the group "pots"/,
+    ],
+    ['an NPC woken by a thing the sector lacks', { npcs: [npc({ pose: 'lying', wokenBy: 'bell' })] }, /wokenBy: no thing "bell"/],
+    ['an NPC woken who does not lie', { npcs: [npc({ pose: 'sitting', wokenBy: 'bell' })] }, /wokenBy: only one lying down is woken/],
+    ['an NPC woken who stands', { npcs: [npc({ wokenBy: 'bell' })] }, /wokenBy: only one lying down is woken/],
+  ])('rejects %s', (_case, records, message) => {
+    const room = JSON.parse(writeSectorFile(interiorSector('Room'))) as Record<string, unknown>;
+    expect(() => readSectorFile(JSON.stringify({ ...room, ...records }), 'Room')).toThrow(message);
+  });
+
   it("rejects a calling boss's spawn with a point its summons leave outside the sector, though its area lies inside", () => {
     const text = edited('QueensCell', '"width": 10.08,\n      "x": 2,', '"width": 10.08,\n      "x": 3.5,');
     expect(() => readSectorFile(text, 'QueensCell')).toThrow(/monsterSpawns\[0\]: call point 0 of its hive-queen lies outside the sector at \(14\.94, 0\.60\)/);
+  });
+
+  it("rejects a spawn of a boss that keeps a beach whose area is no beach of its lanes' size", () => {
+    const text = edited('QueensCell', '"kind": "hive-queen"', '"kind": "aestas"');
+    expect(() => readSectorFile(text, 'QueensCell')).toThrow(/monsterSpawns\[0\]: the beach of its aestas measures 10\.08 by .+, not 20 by 16/);
   });
 
   it('rejects an NPC service it does not know', () => {
@@ -295,8 +346,8 @@ describe('reader validation', () => {
     ],
     [
       'an item in a design that does not exist',
-      { outfit: [{ slot: 'head', baseId: 'cap', tier: 2, line: 'healer' }] },
-      /outfit\[0\]: no design of cap at tier 2 in the healer line/,
+      { outfit: [{ slot: 'head', baseId: 'cap', tier: 4, line: 'healer' }] },
+      /outfit\[0\]: no design of cap at tier 4 in the healer line/,
     ],
     ['an item past the tiers', { outfit: [{ slot: 'head', baseId: 'cap', tier: 6 }] }, /outfit\[0\]: no design of cap at tier 6/],
     [
@@ -388,7 +439,7 @@ describe('writer guards', () => {
   });
 
   it('rejects a coordinate that is not a finite number', () => {
-    const blockers = [{ id: 'wall', x: Number.NaN, z: 0, width: 1, depth: 1 }];
+    const blockers = [{ id: 'wall', x: Number.NaN, z: 0, width: 1, depth: 1, yaw: 0 }];
     expect(() => writeSectorFile(interiorSector('Room', { blockers }))).toThrow(SectorFileError);
   });
 

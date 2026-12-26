@@ -306,6 +306,20 @@
           }
         },
         {
+          "text": "Faenia's swarm? Without a queen they're only frightened. Let them come. I have the room.",
+          "when": {
+            "quest": "a-home-for-the-queenless",
+            "state": "held"
+          }
+        },
+        {
+          "text": "They moved in at night, $name. One of them already hums the old tune.",
+          "when": {
+            "quest": "a-home-for-the-queenless",
+            "state": "done"
+          }
+        },
+        {
           "text": "Pomaria sent you for the bees? Take as many as you like.",
           "when": {
             "quest": "the-swollen-comb",

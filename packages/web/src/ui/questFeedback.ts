@@ -2,14 +2,17 @@ import type { Rarity } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { element, setHidden } from './dom';
 
-/** How long the line over the world says a count, and the banner a quest taken on, done, or turned in, in ms, each fading in and out over its time. */
+/** How long the line over the world says a count, in ms, fading in and out over its time. */
 export const QUEST_LINE_MS = 3200;
+/** How long the line says a hint, in ms, which is read in the middle of a fight. */
+const HINT_LINE_MS = 7000;
+/** How long the banner says a quest taken on, done, or turned in, in ms, fading in and out over its time. */
 export const QUEST_BANNER_MS = 4500;
 
-/** A line of a quest held and how far it has come, as the line says it. */
+/** A line of a quest held and how far it has come, as the line says it. A hint has no count. */
 export interface QuestCount {
   text: string;
-  count: string;
+  count?: string;
 }
 
 /** A quest taken on, and what it asks for, as the banner says it: a line for each objective line. */
@@ -32,8 +35,8 @@ export interface QuestTurnIn {
 }
 
 /**
- * What moved in the quests held, said over the world under the target frame: one line as a count
- * moves, and a banner, larger and in gold, as a quest is taken on, done, or turned in, a level is
+ * What is said over the world under the target frame: one line as a count moves in a quest held, or for
+ * a hint, and a banner, larger and in gold, as a quest is taken on, done, or turned in, a level is
  * risen, a path is taken, or a master resets the talents. Each is timed on the HUD's clock and ends on
  * its tick.
  *
@@ -50,7 +53,7 @@ export class QuestFeedback {
   readonly banner: HTMLElement;
   private shown: { place: HTMLElement; said: HTMLElement; startedAtMs: number; durationMs: number } | undefined;
   private readonly waitingBanners: HTMLElement[] = [];
-  private waitingCount: HTMLElement | undefined;
+  private waitingCount: { said: HTMLElement; durationMs: number } | undefined;
   private room = Infinity;
   /** How tall each saying stands, and in how wide a column, since a narrower one wraps it. */
   private readonly heights = new WeakMap<HTMLElement, { height: number; width: number }>();
@@ -62,11 +65,20 @@ export class QuestFeedback {
 
   /** Says a count over the world, in its turn. */
   showCount({ text, count }: QuestCount, nowMs: number): void {
-    this.waitingCount = element('p', {
+    const said = element('p', {
       className: 'hud-quest-line__said',
-      children: [document.createTextNode(`${text} `), element('span', { className: 'hud-quest-line__count', text: count })],
+      children:
+        count === undefined
+          ? [document.createTextNode(text)]
+          : [document.createTextNode(`${text}: `), element('span', { className: 'hud-quest-line__count', text: count })],
     });
+    this.waitingCount = { said, durationMs: count === undefined ? HINT_LINE_MS : QUEST_LINE_MS };
     this.sayNext(nowMs);
+  }
+
+  /** Says a hint over the world, as a count is said but for longer. */
+  showHint(text: string, nowMs: number): void {
+    this.showCount({ text }, nowMs);
   }
 
   /** Says a quest taken on over the world, in its turn. */
@@ -141,9 +153,9 @@ export class QuestFeedback {
       return;
     }
     const count = this.waitingCount;
-    if (count === undefined || !this.fits(this.line, count)) return;
+    if (count === undefined || !this.fits(this.line, count.said)) return;
     this.waitingCount = undefined;
-    this.say(this.line, count, QUEST_LINE_MS, nowMs);
+    this.say(this.line, count.said, count.durationMs, nowMs);
   }
 
   /** Whether the room holds what is said. */
@@ -172,7 +184,7 @@ export class QuestFeedback {
     this.end();
     if (nowMs >= shown.startedAtMs + shown.durationMs / 2) return;
     if (shown.place === this.banner) this.waitingBanners.unshift(shown.said);
-    else this.waitingCount ??= shown.said;
+    else this.waitingCount ??= shown;
   }
 
   /** A banner, its title in gold over its lines and under a small `kicker` where it has one, said at once unless it has to wait its turn. */

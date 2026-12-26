@@ -233,6 +233,11 @@
             }
           ],
           "people": "vigils",
+          "place": {
+            "spaceId": "outdoors",
+            "x": 18.6,
+            "z": 220.4
+          },
           "role": "healer"
         },
         {
@@ -240,7 +245,12 @@
           "level": 1,
           "name": "Ida",
           "outfit": [],
-          "people": "umbrae"
+          "people": "umbrae",
+          "place": {
+            "spaceId": "EdariaInn",
+            "x": 3,
+            "z": 4.5
+          }
         }
       ]
     },
@@ -620,6 +630,25 @@
     },
     "tag": "entity"
   },
+  "entity-named-elite": {
+    "payload": {
+      "characterModelId": "scythe-cricket",
+      "condition": "hale",
+      "facing": 0,
+      "gait": "walk",
+      "id": "monster:11",
+      "kind": "monster",
+      "level": 7,
+      "name": "Scythe Cricket",
+      "named": "old-rasp",
+      "radius": 0.3,
+      "rank": "elite",
+      "trait": "stony",
+      "x": 33.4,
+      "z": 74.4
+    },
+    "tag": "entity"
+  },
   "entity-player": {
     "payload": {
       "condition": "grazed",
@@ -792,6 +821,21 @@
     },
     "tag": "followed"
   },
+  "handle": {
+    "payload": {
+      "thingId": "thing:EarlySummer/smudge-pot-1"
+    },
+    "tag": "handle"
+  },
+  "handling": {
+    "payload": {
+      "entityId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c",
+      "state": "begun",
+      "thingId": "thing:EarlySummer/smudge-pot-1",
+      "verb": "light"
+    },
+    "tag": "handling"
+  },
   "held": {
     "payload": {
       "holderId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
@@ -815,7 +859,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 44
+      "protocolVersion": 45
     },
     "tag": "hello"
   },
@@ -1168,6 +1212,14 @@
     },
     "tag": "leave"
   },
+  "leave-hatched": {
+    "payload": {
+      "entityId": "monster:8",
+      "hatched": true,
+      "leftGame": false
+    },
+    "tag": "leave"
+  },
   "leave-through-door": {
     "payload": {
       "door": {
@@ -1516,6 +1568,22 @@
     },
     "tag": "placed"
   },
+  "placements": {
+    "payload": {
+      "placements": [
+        {
+          "elevation": 0,
+          "id": "pillar-1",
+          "modelId": "rest-pillar-down",
+          "x": 3.5,
+          "yaw": 200,
+          "z": 9.5
+        }
+      ],
+      "sector": "SunmanesRest"
+    },
+    "tag": "placements"
+  },
   "poolOfLight": {
     "payload": {
       "id": "pool-2",
@@ -1732,6 +1800,17 @@
   },
   "questOffer-bounty": {
     "payload": {
+      "definition": {
+        "count": 4,
+        "day": 168000,
+        "land": "Graveyard",
+        "monsterKind": "skeleton-warrior",
+        "objective": "collect",
+        "reward": {
+          "coins": 120,
+          "gear": 3
+        }
+      },
       "fromName": "Ida",
       "offerId": 8,
       "questId": "bounty:168000:Graveyard:skeleton-warrior:collect"
@@ -1743,6 +1822,14 @@
       "name": "Mira",
       "outcome": "took",
       "questId": "follow-through-task"
+    },
+    "tag": "questShareAnswer"
+  },
+  "questShareAnswer-bounties-taken": {
+    "payload": {
+      "name": "Mira",
+      "outcome": "bountiesTaken",
+      "questId": "bounty:168000:Graveyard:skeleton-warrior:collect"
     },
     "tag": "questShareAnswer"
   },
@@ -1861,6 +1948,24 @@
     },
     "tag": "quests"
   },
+  "quests-handled": {
+    "payload": {
+      "active": [
+        {
+          "handled": [
+            "thing:EarlySummer/smudge-pot-1"
+          ],
+          "progress": [
+            1
+          ],
+          "questId": "smoke-for-the-swarm"
+        }
+      ],
+      "bounties": [],
+      "done": []
+    },
+    "tag": "quests"
+  },
   "raising": {
     "payload": {
       "healerIds": [
@@ -1936,6 +2041,13 @@
   },
   "sector": {
     "payload": {
+      "landLevels": [
+        {
+          "highest": 8,
+          "land": "Savanna",
+          "lowest": 7
+        }
+      ],
       "sector": {
         "blockers": [
           {
@@ -1943,7 +2055,16 @@
             "id": "north-cliff",
             "width": 16,
             "x": 0,
+            "yaw": 0,
             "z": 0
+          },
+          {
+            "depth": 0.64,
+            "id": "slanted-cliff",
+            "width": 4.5,
+            "x": 16,
+            "yaw": 335,
+            "z": 1.2
           }
         ],
         "doors": [
@@ -2052,10 +2173,58 @@
             "z": 18.1
           }
         ],
+        "sights": [
+          {
+            "id": "gravestone-1",
+            "line": "She only wanted to lie down for a moment.",
+            "placement": "notice-board-1",
+            "title": "Serena"
+          },
+          {
+            "arms": [
+              {
+                "land": "Savanna",
+                "placement": "tower"
+              }
+            ],
+            "id": "signpost",
+            "placement": "notice-board-1",
+            "title": "Signpost"
+          }
+        ],
         "size": {
           "depth": 40.96,
           "width": 40.96
-        }
+        },
+        "things": [
+          {
+            "doneModelId": "smudge-pot-lit",
+            "group": "smudge-pots",
+            "id": "smudge-pot-1",
+            "placement": "notice-board-1",
+            "verb": "light"
+          },
+          {
+            "also": [
+              {
+                "after": 3.1,
+                "doneModelId": "sluice-ditch-wet",
+                "placement": "tower"
+              }
+            ],
+            "doneModelId": "sluice-open",
+            "group": "sluices",
+            "id": "sluice-1",
+            "placement": "notice-board-1",
+            "verb": "open"
+          },
+          {
+            "doneModelId": "thorn-pen-gate",
+            "group": "thorn-pen",
+            "id": "pen-gate",
+            "placement": "notice-board-1"
+          }
+        ]
       }
     },
     "tag": "sector"
@@ -2096,10 +2265,12 @@
             "z": 7.36
           }
         ],
+        "sights": [],
         "size": {
           "depth": 7.68,
           "width": 10.24
-        }
+        },
+        "things": []
       }
     },
     "tag": "sector"
@@ -2264,6 +2435,40 @@
     },
     "tag": "telegraph"
   },
+  "telegraph-lanes": {
+    "payload": {
+      "casterId": "monster:3",
+      "heading": 0,
+      "id": "telegraph-7",
+      "kind": "wave",
+      "lanes": [
+        0,
+        2,
+        3
+      ],
+      "ran": 1.25,
+      "reach": 13,
+      "seconds": 0,
+      "totalSeconds": 4.2,
+      "x": 61.5,
+      "z": 218.8
+    },
+    "tag": "telegraph"
+  },
+  "telegraph-reach": {
+    "payload": {
+      "casterId": "monster:3",
+      "heading": 135,
+      "id": "telegraph-6",
+      "kind": "charge",
+      "reach": 5.25,
+      "seconds": 2.5,
+      "totalSeconds": 2.5,
+      "x": 9,
+      "z": 4.5
+    },
+    "tag": "telegraph"
+  },
   "threat": {
     "payload": {
       "monsterId": "monster:7",
@@ -2280,6 +2485,16 @@
       "targetId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f"
     },
     "tag": "threat"
+  },
+  "tide": {
+    "payload": {
+      "meters": 14.5,
+      "sector": "AestasHeart",
+      "to": 13,
+      "x": 61.5,
+      "z": 218.8
+    },
+    "tag": "tide"
   },
   "turn": {
     "payload": {

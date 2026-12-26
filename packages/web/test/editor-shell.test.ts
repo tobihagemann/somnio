@@ -74,16 +74,26 @@ describe('neighbors', () => {
   const others = (name: string): Sector[] => sectors.filter((sector) => sector.name !== name);
 
   it.each([
-    ['EdariaSquare', ['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']],
+    ['EdariaSquare', ['BlossomMeadow', 'EarlySummer', 'NorthMeadow', 'PoppyMeadow', 'WestMeadow']],
     ['NorthMeadow', ['EdariaSquare', 'NorthWood']],
     ['NorthWood', ['NorthMeadow']],
     ['WestMeadow', ['EdariaSquare', 'Graveyard']],
     ['Graveyard', ['AutumnWood', 'WestMeadow']],
-    ['SouthMeadow', ['EdariaSquare']],
-    ['BlossomMeadow', ['BeeFields', 'BlossomWood', 'EdariaSquare', 'Hive']],
-    ['BeeFields', ['BlossomMeadow', 'BlossomWood', 'Hive', 'Orchards', 'ThawRivers']],
+    ['PoppyMeadow', ['BlossomMeadow', 'EarlySummer', 'EdariaSquare', 'LionDen', 'Savanna', 'WheatFields']],
+    ['EarlySummer', ['BeeFields', 'BlossomMeadow', 'BlossomWood', 'EdariaSquare', 'LionDen', 'PoppyMeadow', 'Savanna']],
+    ['WheatFields', ['Desert', 'PoppyMeadow', 'Savanna']],
+    ['Savanna', ['Desert', 'EarlySummer', 'LionDen', 'Oasis', 'PoppyMeadow', 'WheatFields']],
+    ['LionDen', ['BlossomWood', 'Desert', 'EarlySummer', 'Oasis', 'PoppyMeadow', 'Savanna']],
+    ['Desert', ['LionDen', 'Oasis', 'Savanna', 'SunkenTemple', 'Wastes', 'WheatFields']],
+    ['Oasis', ['Desert', 'LionDen', 'Savanna', 'SunkenTemple', 'Wastes']],
+    ['SunkenTemple', ['AestasHeart', 'Desert', 'Oasis', 'PirateShore', 'Wastes']],
+    ['Wastes', ['AestasHeart', 'Desert', 'Oasis', 'PirateShore', 'SunkenTemple']],
+    ['PirateShore', ['AestasHeart', 'SunkenTemple', 'Wastes']],
+    ['AestasHeart', ['PirateShore', 'SunkenTemple', 'Wastes']],
+    ['BlossomMeadow', ['BeeFields', 'BlossomWood', 'EarlySummer', 'EdariaSquare', 'Hive', 'PoppyMeadow']],
+    ['BeeFields', ['BlossomMeadow', 'BlossomWood', 'EarlySummer', 'Hive', 'Orchards', 'ThawRivers']],
     ['Hive', ['BeeFields', 'BlossomMeadow', 'Orchards', 'ThawRivers']],
-    ['BlossomWood', ['BeeFields', 'BlossomMeadow', 'Orchards']],
+    ['BlossomWood', ['BeeFields', 'BlossomMeadow', 'EarlySummer', 'LionDen', 'Orchards']],
     ['Orchards', ['BeeFields', 'BlossomWood', 'Hive', 'OvergrownRuin', 'ThawRivers', 'TrollVillage']],
     ['ThawRivers', ['BeeFields', 'Hive', 'Orchards', 'OvergrownRuin', 'TrollVillage']],
     ['TrollVillage', ['Jungle', 'Orchards', 'OvergrownRuin', 'ThawRivers', 'VersHeart']],
@@ -438,7 +448,7 @@ describe('commands', () => {
     shell.document.mutate('Seed', (sector) => {
       sector.placements.push({ id: 'door-1', modelId: 'timber-room-threshold', x: 10, z: 19, yaw: 0, elevation: 0 });
       sector.doors.push({ id: 'to-shop', placement: 'door-1', anchor: 'main', target: { sector: 'Shop', door: 'exit' } });
-      sector.blockers.push({ id: 'blocker-1', x: 2, z: 2, width: 1, depth: 1 });
+      sector.blockers.push({ id: 'blocker-1', x: 2, z: 2, width: 1, depth: 1, yaw: 0 });
       sector.ground.marks.push({ id: 'mark-1', materialId: 'dirt-path', opacity: 1, shape: { kind: 'stroke', radius: 1, points: [{ x: 4, z: 4 }] } });
       sector.npcs.push({ id: 'npc-1', name: 'Libus', characterModelId: 'fighter-master', x: 14, z: 6, facing: 0, dialog: [] });
       sector.monsterSpawns.push({ id: 'spawn-1', kind: 'ghost', x: 13, z: 12, width: 3, depth: 3, maxAlive: 2, eliteChance: 0 });
@@ -474,7 +484,7 @@ describe('commands', () => {
     shell.copySelection();
     shell.lastHoveredGrid = { x: 12, z: 3 };
     shell.paste();
-    expect(shell.document.sector.blockers[1]).toEqual({ id: 'blocker-2', x: 12, z: 3, width: 1, depth: 1 });
+    expect(shell.document.sector.blockers[1]).toEqual({ id: 'blocker-2', x: 12, z: 3, width: 1, depth: 1, yaw: 0 });
     expect(shell.selection).toEqual([{ kind: 'blocker', id: 'blocker-2' }]);
   });
 
@@ -554,7 +564,7 @@ describe('commands', () => {
   it('leaves the selection on the record when the document refuses its new id', () => {
     const shell = withRecords();
     shell.document.mutate('Seed', (sector) => {
-      sector.blockers.push({ id: 'fence', x: 12, z: 2, width: 1, depth: 1 });
+      sector.blockers.push({ id: 'fence', x: 12, z: 2, width: 1, depth: 1, yaw: 0 });
     });
     shell.selection = [{ kind: 'blocker', id: 'blocker-1' }];
     shell.inspector.render(shell.document.sector, shell.selection, false);

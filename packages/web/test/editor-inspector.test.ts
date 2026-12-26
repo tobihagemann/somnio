@@ -32,8 +32,8 @@ function body(): Sector {
         { id: 'door-1', modelId: 'door', x: 10, z: 19, yaw: 0, elevation: 0 },
       ],
       blockers: [
-        { id: 'wall', x: 1, z: 2, width: 3, depth: 1 },
-        { id: 'fence', x: 8, z: 2, width: 3, depth: 1 },
+        { id: 'wall', x: 1, z: 2, width: 3, depth: 1, yaw: 0 },
+        { id: 'fence', x: 8, z: 2, width: 3, depth: 1, yaw: 0 },
       ],
       doors: [{ id: 'to-shop', placement: 'door-1', anchor: 'main', target: { sector: 'Shop', door: 'exit' } }],
       npcs: [{ id: 'libus', name: 'Libus', characterModelId: 'hero', x: 2, z: 12, facing: 90, greeting: 'Hallo', dialog: [{ text: 'Servus' }] }],
@@ -209,6 +209,7 @@ describe('field commit', () => {
 
   it.each([
     [{ kind: 'placement', id: 'box-1' }, 'Yaw', '-90', '270'],
+    [{ kind: 'blocker', id: 'wall' }, 'Yaw', '-90', '270'],
     [{ kind: 'npc', id: 'libus' }, 'Facing', '450', '90'],
     [{ kind: 'spawn', id: 'spawn' }, 'Facing', '-0.5', '359.5'],
   ] as const)('folds the angle of a %o into one turn', (selection, label, typed, shown) => {
@@ -310,6 +311,143 @@ describe("a monster spawn's route, hours, and respawn time", () => {
     }
     h.type('Respawn seconds', '');
     expect('respawnSeconds' in h.document.sector.monsterSpawns[0]!).toBe(false);
+  });
+
+  it('makes a placement a thing of a group with a verb and a done model, and none again once the group is emptied', () => {
+    const h = harness();
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Thing group', 'smudge-pots');
+    choose(h.picker('Thing verb'), 'dig');
+    choose(h.picker('Model once done'), 'rug');
+    expect(h.document.sector.things).toEqual([{ id: 'thing-1', placement: 'box-1', group: 'smudge-pots', verb: 'dig', doneModelId: 'rug' }]);
+    h.type('Thing group', '');
+    expect(h.document.sector.things).toEqual([]);
+  });
+
+  it('has a placement say something under a title, give it arms and take them away, and say nothing once the title is emptied', () => {
+    const h = harness();
+    h.document.mutate('Place', (sector) => {
+      sector.placements.push({ id: 'board-1', modelId: 'board', x: 6, z: 6, yaw: 0, elevation: 0 });
+    });
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Says, as', 'Signpost');
+    expect(h.document.sector.sights).toEqual([{ id: 'sight-1', placement: 'box-1', title: 'Signpost', line: 'Signpost' }]);
+    h.type('Arms', 'board-1,Savanna');
+    h.type('Says', '');
+    const signpost = { id: 'sight-1', placement: 'box-1', title: 'Signpost', arms: [{ placement: 'board-1', land: 'Savanna' }] };
+    expect(h.document.sector.sights).toEqual([signpost]);
+    for (const refused of ['board-1', 'gone, Savanna']) {
+      h.type('Arms', refused);
+      expect(h.input('Arms').value).toBe('board-1, Savanna');
+    }
+    h.document.mutate('Rename', (sector) => renameRecord({ kind: 'placement', id: 'board-1' }, 'board-2', sector));
+    expect(h.document.sector.sights[0]!.arms).toEqual([{ placement: 'board-2', land: 'Savanna' }]);
+    h.type('Says, as', '');
+    expect(h.document.sector.sights).toEqual([]);
+  });
+
+  it('refuses what a placement says beside its title, what a thing is beside its group, and what calms a spawn that hatches nothing, until each is given', () => {
+    const h = harness();
+    h.document.mutate('Place', (sector) => {
+      sector.things.push({ id: 'pot', placement: 'door-1', group: 'smudge-pots', verb: 'light' });
+    });
+    const before = structuredClone(h.document.sector);
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    for (const [label, text] of [
+      ['Says', 'A box.'],
+      ['Arms', 'door-1, Savanna'],
+      ['Also changes', 'door-1, rug, 1'],
+    ] as const) {
+      h.type(label, text);
+      expect(h.input(label).value, label).toBe('');
+    }
+    for (const [label, value] of [
+      ['Thing verb', 'dig'],
+      ['Model once done', 'rug'],
+    ] as const) {
+      choose(h.picker(label), value);
+      expect(h.picker(label).value, label).toBe('');
+    }
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    choose(h.picker('Calmed by'), 'smudge-pots');
+    expect(h.picker('Calmed by').value).toBe('');
+    expect(h.document.sector).toEqual(before);
+
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Says, as', 'Box');
+    h.type('Says', 'A box.');
+    expect(h.document.sector.sights).toEqual([{ id: 'sight-1', placement: 'box-1', title: 'Box', line: 'A box.' }]);
+  });
+
+  it('has a thing change further placements with it, and refuses what the sector file or the registry does', () => {
+    const h = harness();
+    h.document.mutate('Place', (sector) => {
+      const box = sector.placements.find(({ id }) => id === 'box-1')!;
+      sector.placements.push({ ...box, id: 'box-2' }, { ...box, id: 'box-3' });
+    });
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Thing group', 'sluices');
+    h.type('Also changes', 'box-2, rug, 1');
+    expect(h.input('Also changes').value, 'without a done model').toBe('');
+    choose(h.picker('Model once done'), 'rug');
+    h.type('Also changes', ' box-2,rug,3.1 ; box-3, rug, 3.7');
+    const also = [
+      { placement: 'box-2', doneModelId: 'rug', after: 3.1 },
+      { placement: 'box-3', doneModelId: 'rug', after: 3.7 },
+    ];
+    expect(h.document.sector.things[0]!.also).toEqual(also);
+    for (const refused of ['box-2, rug', 'box-2, rug, soon', 'box-2, none, 1', 'nowhere, rug, 1', 'box-1, rug, 1', 'box-2, rug, -1']) {
+      h.type('Also changes', refused);
+      expect(h.input('Also changes').value, refused).toBe('box-2, rug, 3.1; box-3, rug, 3.7');
+    }
+    h.type('Also changes', '');
+    expect('also' in h.document.sector.things[0]!).toBe(false);
+  });
+
+  it('gives a spawn a named elite and what its eggs hatch, each with what it needs', () => {
+    const h = harness();
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Thing group', 'smudge-pots');
+    h.select([{ kind: 'monsterSpawn', id: 'spawn-1' }]);
+    choose(h.picker('Named elite'), 'old-rasp');
+    expect(h.document.sector.monsterSpawns[0]).toMatchObject({ kind: 'scythe-cricket', named: 'old-rasp', maxAlive: 1, eliteChance: 0, respawnSeconds: 600 });
+    choose(h.picker('Hatches'), 'brood-grub');
+    choose(h.picker('Calmed by'), 'smudge-pots');
+    expect(h.document.sector.monsterSpawns[0]).toMatchObject({ kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'smudge-pots' } });
+    expect('named' in h.document.sector.monsterSpawns[0]!).toBe(false);
+  });
+
+  it('lays an NPC down, to be woken by a thing, and stands them up again', () => {
+    const h = harness();
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Thing group', 'wake-bells');
+    h.select([{ kind: 'npc', id: 'libus' }]);
+    choose(h.picker('Pose'), 'lying');
+    choose(h.picker('Woken by'), 'thing-1');
+    expect(h.document.sector.npcs[0]).toMatchObject({ pose: 'lying', wokenBy: 'thing-1' });
+    choose(h.picker('Pose'), '');
+    expect(h.document.sector.npcs[0]).not.toHaveProperty('wokenBy');
+  });
+
+  it('lets go of a sleeper and of eggs as the last thing of the group they name is none any more', () => {
+    const h = harness();
+    h.document.mutate('Place', (sector) => {
+      sector.things.push(
+        { id: 'bell-1', placement: 'box-1', group: 'bells', verb: 'light' },
+        { id: 'bell-2', placement: 'door-1', group: 'bells', verb: 'light' },
+      );
+      Object.assign(sector.npcs[0]!, { pose: 'lying', wokenBy: 'bell-1' });
+      Object.assign(sector.monsterSpawns[0]!, { kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'bells' } });
+    });
+    h.select([{ kind: 'placement', id: 'box-1' }]);
+    h.type('Thing group', '');
+    expect(h.document.sector.things.map(({ id }) => id)).toEqual(['bell-2']);
+    expect(h.document.sector.npcs[0]).not.toHaveProperty('wokenBy');
+    expect(h.document.sector.monsterSpawns[0]!.hatches).toEqual({ kind: 'brood-grub', calmedBy: 'bells' });
+    h.select([{ kind: 'placement', id: 'door-1' }]);
+    h.type('Thing group', '');
+    expect(h.document.sector.things).toEqual([]);
+    expect(h.document.sector.monsterSpawns[0]!.hatches).toEqual({ kind: 'brood-grub' });
   });
 
   it('keeps a spawn to the night when ticked, and removes the key again when not', () => {
@@ -865,6 +1003,17 @@ describe('doors', () => {
     h.document.undo();
     expect(options(h.picker('Target door'))).toEqual(['exit', 'cellar']);
     expect(h.picker('Target door').value).toBe('cellar');
+  });
+
+  it('makes a blocker deep water when ticked, and removes the key again when not', () => {
+    const h = harness();
+    h.select([{ kind: 'blocker', id: 'wall' }]);
+    const deepWater = h.input('Deep water');
+    expect(deepWater.checked).toBe(false);
+    deepWater.click();
+    expect(h.document.sector.blockers.find(({ id }) => id === 'wall')?.deepWater).toBe(true);
+    deepWater.click();
+    expect('deepWater' in h.document.sector.blockers.find(({ id }) => id === 'wall')!).toBe(false);
   });
 
   it('opens a door only at night when ticked, and removes the key again when not, each as one undo step', () => {

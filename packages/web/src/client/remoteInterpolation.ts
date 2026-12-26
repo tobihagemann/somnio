@@ -10,6 +10,14 @@ interface Motion {
   startMs: number;
 }
 
+/** A boss's run down its charge's line, from `from` at `startMs` to `to` at `endMs`. */
+interface Run {
+  from: Point;
+  to: Point;
+  startMs: number;
+  endMs: number;
+}
+
 /**
  * Where each remote entity is drawn between two reports from the server.
  *
@@ -20,6 +28,7 @@ interface Motion {
  */
 export class RemoteInterpolation {
   private readonly motions = new Map<string, Motion>();
+  private readonly runs = new Map<string, Run>();
 
   /**
    * Starts a glide to a newly reported position from where the current one has reached, or from
@@ -27,7 +36,18 @@ export class RemoteInterpolation {
    * nothing, and every report it receives would otherwise glide from where it was hidden.
    */
   retarget(id: string, placedAt: Point, to: Point, nowMs: number): void {
+    const run = this.runs.get(id);
     this.motions.set(id, { from: this.positionAt(id, nowMs) ?? placedAt, to, startMs: nowMs });
+    if (run !== undefined && nowMs >= run.endMs) this.runs.delete(id);
+  }
+
+  /**
+   * Has the entity run straight from `from` to `to` over `[startMs, endMs]`, as its charge's line says,
+   * rather than glide after the reports of it, which lag what the run strikes by a batch. It stands at
+   * the end until the first report after it.
+   */
+  run(id: string, from: Point, to: Point, startMs: number, endMs: number): void {
+    this.runs.set(id, { from, to, startMs, endMs });
   }
 
   /** Stands the entity at `at` at once, with no glide, as a move the server made of it says. */
@@ -37,20 +57,27 @@ export class RemoteInterpolation {
 
   /** `undefined` for an entity that has not moved since it was placed. */
   positionAt(id: string, nowMs: number): Point | undefined {
+    const run = this.runs.get(id);
+    if (run !== undefined && nowMs >= run.startMs)
+      return between(run.from, run.to, run.endMs === run.startMs ? 1 : (nowMs - run.startMs) / (run.endMs - run.startMs));
     const motion = this.motions.get(id);
     if (motion === undefined) return undefined;
-    const fraction = clamp((nowMs - motion.startMs) / (REMOTE_INTERPOLATION_SECONDS * 1000), 0, 1);
-    return {
-      x: motion.from.x + (motion.to.x - motion.from.x) * fraction,
-      z: motion.from.z + (motion.to.z - motion.from.z) * fraction,
-    };
+    return between(motion.from, motion.to, (nowMs - motion.startMs) / (REMOTE_INTERPOLATION_SECONDS * 1000));
   }
 
   delete(id: string): void {
     this.motions.delete(id);
+    this.runs.delete(id);
   }
 
   clear(): void {
     this.motions.clear();
+    this.runs.clear();
   }
+}
+
+/** The point the share `k` of the way from `from` to `to`, held to its ends. */
+function between(from: Point, to: Point, k: number): Point {
+  const share = clamp(k, 0, 1);
+  return { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
 }

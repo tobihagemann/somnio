@@ -5,8 +5,9 @@ import type { ModelRegistry, NPCWearRow, WardrobeRow } from '@somnio/core';
 import type { Outfit, Role } from '@somnio/protocol';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
-import { DRESSING_BUDGET_MS, SECTOR_BUDGET_MS, SECTOR_STEP_MS, WorldScene } from '@/scene/worldScene';
+import { LOADING_BUDGET_MS, SECTOR_BUDGET_MS, SECTOR_STEP_MS, WorldScene } from '@/scene/worldScene';
 import type { ModelAssets } from '@/scene/modelAssets';
+import { ModelPlan } from '@/scene/modelPlan';
 import { COMBAT_EFFECTS_NAME } from '@/scene/combatEffects';
 import { CHARACTER_SCALE } from '@/scene/placement';
 import { BAKED_OUTFIT, WARDROBE_STEP_MS } from '@/scene/wardrobe';
@@ -77,6 +78,7 @@ const WARDROBE: WardrobeRow[] = [
 const NPC_WEAR: NPCWearRow[] = [
   { id: 'apron', slot: 'chest', covers: ['Torso'], wear: { default: 'WearApron' } },
   { id: 'rolling-pin', slot: 'mainHand', covers: [], wear: { default: 'HandRollingPin' } },
+  { id: 'ladle', slot: 'mainHand', covers: [], wear: { default: 'HandLadle' } },
   { id: 'sash', slot: 'chest', covers: ['Torso'], wear: { default: 'WearStiffSash' } },
 ];
 
@@ -248,7 +250,7 @@ function dressingScene(options: { character?: boolean; ground?: ModelAssets['gro
   const scene = new WorldScene(assets, REGISTRY, 1, false, () => work.ms, { rasterize: () => {} });
   scene.spreadSectors = options.sectors === true;
   const wear = vi.spyOn(assets, 'wear');
-  const retryWear = vi.spyOn(assets, 'retryWear');
+  const retry = vi.spyOn(assets, 'retry');
   /** Lets the piece of `stem` come, then lets its arrival be handled. */
   const load = async (stem: string): Promise<void> => {
     held(stem).settle(piecePrototype(stem));
@@ -258,7 +260,7 @@ function dressingScene(options: { character?: boolean; ground?: ModelAssets['gro
     held(stem).settle(undefined);
     await settled();
   };
-  return { scene, models, wear, retryWear, load, fail };
+  return { scene, assets, models, wear, retry, load, fail };
 }
 
 /** An idle that holds the head `rise` above where the rig rests it, so the idle pose is not the bind pose. */
@@ -360,6 +362,20 @@ describe('dressing a body', () => {
       ['Mesh', true, [0, 0, 0]],
     ]);
     expect(wear.mock.calls.map(([stem]) => stem).sort()).toEqual(['HandRollingPin', 'WearApron']);
+  });
+
+  it('waits for the tool its own hand holds alone, and no longer once that failed', async () => {
+    const { scene, assets, fail } = dressingScene();
+    Object.assign(assets, { streaming: true });
+    const baker = clientEntity({ id: 'npc:Bakery/baker', kind: 'npc', name: 'Baker', people: 'sopors', outfit: [{ slot: 'mainHand', wearId: 'rolling-pin' }] });
+    scene.placeEntity(baker);
+    expect(scene.awaitsModels()).toBe(true);
+    // One whose tool is still to come, and who then leaves.
+    scene.placeEntity({ ...baker, id: 'npc:Bakery/cook', name: 'Cook', outfit: [{ slot: 'mainHand', wearId: 'ladle' }] });
+    await fail('HandRollingPin');
+    expect(scene.awaitsModels()).toBe(true);
+    scene.removeEntity('npc:Bakery/cook');
+    expect(scene.awaitsModels()).toBe(false);
   });
 
   it('wears nothing of a piece with no skinned mesh, and says so, leaving the region it would cover drawn', async () => {
@@ -648,7 +664,7 @@ describe('dressing a body', () => {
     );
     // The tunic is prepared once for all ten, which share the body's model, and each joins in a frame of its own.
     expect(spent).toEqual([WARDROBE_STEP_MS.prepare, ...Array<number>(10).fill(WARDROBE_STEP_MS.join)]);
-    expect(Math.max(...spent)).toBeLessThanOrEqual(DRESSING_BUDGET_MS);
+    expect(Math.max(...spent)).toBeLessThanOrEqual(LOADING_BUDGET_MS);
   });
 
   /** Three boxes of a meter standing at (10, 10) of a sector whose origin is `origin`. */
@@ -666,7 +682,7 @@ describe('dressing a body', () => {
 
     // The builds that fill the sectors' slice, then as many of the three preparations as the rest of the loading budget holds.
     const sectors = Math.floor(SECTOR_BUDGET_MS / SECTOR_STEP_MS.build) * SECTOR_STEP_MS.build;
-    const preparations = Math.floor((DRESSING_BUDGET_MS - sectors) / WARDROBE_STEP_MS.prepare);
+    const preparations = Math.floor((LOADING_BUDGET_MS - sectors) / WARDROBE_STEP_MS.prepare);
     expect(preparations).toBeLessThan(3);
     expect(Number((work.ms - before).toFixed(9))).toBe(Number((sectors + preparations * WARDROBE_STEP_MS.prepare).toFixed(9)));
   });
@@ -675,12 +691,12 @@ describe('dressing a body', () => {
     const { scene } = dressingScene({ sectors: true });
     scene.placeEntity(dreamer('self', []));
     scene.addSector(boxes('FarMeadow', { x: 60, z: 0 }));
-    work.slowBuild = DRESSING_BUDGET_MS;
+    work.slowBuild = LOADING_BUDGET_MS;
 
     const before = work.ms;
     scene.tick(0.01);
 
-    expect(Number((work.ms - before).toFixed(9))).toBe(Number((DRESSING_BUDGET_MS + WARDROBE_STEP_MS.prepare).toFixed(9)));
+    expect(Number((work.ms - before).toFixed(9))).toBe(Number((LOADING_BUDGET_MS + WARDROBE_STEP_MS.prepare).toFixed(9)));
   });
 
   it('holds a join back in a frame that disposed a sector', () => {
@@ -709,7 +725,7 @@ describe('dressing a body', () => {
     scene.tick(0.01);
     expect(work.joins).toBe(0);
     // Under the player, so it is built whole before the next render, and long enough to leave no room for the join.
-    work.slowBuild = DRESSING_BUDGET_MS;
+    work.slowBuild = LOADING_BUDGET_MS;
     scene.addSector(boxes('Square', { x: 0, z: 0 }));
 
     scene.tick(0.01);
@@ -736,7 +752,7 @@ describe('dressing a body', () => {
     // A copy, a preparation, and the second copy fill the first frame; the second preparation waits for the next.
     const { copy, prepare, join } = WARDROBE_STEP_MS;
     expect(spent).toEqual([Number((copy + prepare + copy).toFixed(9)), prepare, join]);
-    expect(Math.max(...spent)).toBeLessThanOrEqual(DRESSING_BUDGET_MS);
+    expect(Math.max(...spent)).toBeLessThanOrEqual(LOADING_BUDGET_MS);
     expect(vertexCount(bakeOf(models[0]!)!)).toBe(pieceVertices('WearMantle') + pieceVertices('WearTunicT3') + regionVertices(models[0]!, 'Crown', 'ThighL'));
     expect([MANTLE_IMAGE.close.mock.calls.length, TUNIC_IMAGE.close.mock.calls.length]).toEqual([1, 1]);
   });
@@ -803,11 +819,11 @@ describe('dressing a body', () => {
   });
 
   it("runs a frame's first step however long the steps before it ran", () => {
-    work.slowPrepare = 2 * DRESSING_BUDGET_MS;
+    work.slowPrepare = 2 * LOADING_BUDGET_MS;
     const { scene, models } = dressingScene();
     scene.placeEntity(dreamer('self', []));
 
-    expect(dressAll(scene)).toEqual([2 * DRESSING_BUDGET_MS, 2 * DRESSING_BUDGET_MS, 2 * DRESSING_BUDGET_MS, WARDROBE_STEP_MS.join]);
+    expect(dressAll(scene)).toEqual([2 * LOADING_BUDGET_MS, 2 * LOADING_BUDGET_MS, 2 * LOADING_BUDGET_MS, WARDROBE_STEP_MS.join]);
     expect(bakeOf(models[0]!)).toBeDefined();
   });
 
@@ -907,14 +923,34 @@ describe("the local player's dressing", () => {
     expect(scene.ownBodyDressed()).toBe(true);
   });
 
-  it("loads again only the local player's pieces still loading", async () => {
-    const { scene, load, retryWear } = dressingScene();
+  it('starts over the pieces still loading of everyone in view, and none of someone further off', async () => {
+    const { scene, load, retry } = dressingScene();
     scene.placeEntity(dreamer('self', outfit({ head: 'cap', chest: 'tunic' })));
-    scene.placeEntity(dreamer('peer-1', [{ slot: 'chest', baseId: 'tunic', tier: 3 }]));
+    scene.placeEntity(dreamer('near', [{ slot: 'chest', baseId: 'tunic', tier: 3 }]));
+    scene.placeEntity({ ...dreamer('far', outfit({ feet: 'boots' })), position: { x: 60, z: 10 } });
     await load('WearCap');
 
-    scene.retryOwnOutfit();
+    scene.retryEntry();
 
-    expect(retryWear).toHaveBeenCalledWith(['WearTunic']);
+    expect(retry).toHaveBeenCalledWith(['WearTunic', 'WearTunicT3']);
+  });
+
+  it('holds back what the reel wears while the player waits to join, not drawn undressed, and loads it once they join no more', () => {
+    const { scene, assets, wear, retry } = dressingScene();
+    Object.assign(assets, { streaming: true, awaitsFile: () => true });
+    scene.streamModels(new ModelPlan(() => [], REGISTRY));
+    const joining = { people: 'vigils', outfit: [{ slot: 'chest', baseId: 'tunic', tier: 1 }], place: { spaceId: 'outdoors', x: 10, z: 10 } } as const;
+    scene.prepareJoin({ ...joining, outfit: [...joining.outfit] }, true);
+    scene.placeEntity(dreamer('peer', outfit({ head: 'cap' })));
+    expect(wear.mock.calls).toEqual([['WearTunic']]);
+    expect(scene.awaitsModels()).toBe(true);
+    scene.retryEntry();
+    expect(retry).toHaveBeenLastCalledWith(expect.arrayContaining(['WearTunic']));
+    expect(retry.mock.lastCall![0]).not.toContain('WearCap');
+
+    // Even where every model of the pack has come meanwhile.
+    Object.assign(assets, { streaming: false });
+    scene.prepareJoin(undefined, false);
+    expect(wear.mock.calls).toEqual([['WearTunic'], ['WearCap']]);
   });
 });

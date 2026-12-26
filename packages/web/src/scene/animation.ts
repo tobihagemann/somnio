@@ -1,9 +1,9 @@
 import { EMOTE_POSES } from '@somnio/core';
 import type { AbilityId, People, RelativeDirection, WorldEntityKind } from '@somnio/core';
-import type { Emote, Gait, Pose, TelegraphKind } from '@somnio/protocol';
+import type { Emote, Gait, Pose, TelegraphKind, ThingVerb } from '@somnio/protocol';
 
 /** Pose selection and clip preference lists. */
-export type AnimationPose = 'idle' | 'combatIdle' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
+export type AnimationPose = 'idle' | 'combatIdle' | 'hidden' | 'sneaking' | 'walking' | 'running' | 'backpedal' | 'strafeLeft' | 'strafeRight';
 
 /**
  * Movement clip per gait and travel direction.
@@ -44,6 +44,7 @@ export function movementPose(kind: WorldEntityKind, gait: Gait, direction: Relat
 export const CLIP_PREFERENCES: Record<AnimationPose, readonly string[]> = {
   idle: ['Idle', 'Flying_Idle'],
   combatIdle: ['Combat_Idle', 'Idle', 'Flying_Idle'],
+  hidden: ['Buried', 'Submerged', 'Idle', 'Flying_Idle'],
   walking: ['Walking_A', 'Fly', 'Flying_Idle'],
   sneaking: ['Sneaking', 'Walking_A', 'Flying_Idle'],
   running: ['Running_A', 'Walking_A', 'Fast_Flying', 'Fly', 'Flying_Idle'],
@@ -65,13 +66,8 @@ export function isGesture(emote: Emote): emote is Gesture {
 }
 
 /**
- * Clips that play once, over whatever pose is looping: the fall, which then holds its last frame
- * for as long as the entity lies fallen, a blow given or taken, either half of a Twinblade's chop
- * among them, an item thrown to the ground, an ability used, a gesture, a reach for another dreamer
- * to swap places with and a shove of one, a boss's telegraphed move, its call to its summons, its
- * waking as a fight begins and its rousing at a phase, its slump while spent in three parts, a summon
- * feeding it, and a Shade arriving beside its owner and recalled to them, after which the entity
- * returns to its looping pose.
+ * Clips that play over whatever pose is looping, after which the entity returns to that pose. Each plays
+ * once but for `LOOPED_ONE_SHOTS`, and the fall holds its last frame for as long as the entity lies fallen.
  *
  * A table of its own rather than more poses: a pose is what an entity is doing and has to reach a
  * clip on every model, while a one-shot is an event and has no fallback. A model with none of its
@@ -84,7 +80,10 @@ export type OneShot =
   | 'offHandChop'
   | 'flinch'
   | 'throw'
-  | TelegraphKind
+  | Exclude<TelegraphKind, 'wave'>
+  | 'breaker'
+  | 'charging'
+  | 'crash'
   | 'summon'
   | 'wake'
   | 'rouse'
@@ -96,6 +95,26 @@ export type OneShot =
   | 'shove'
   | Gesture
   | AbilityId;
+
+/** What a dreamer handling a thing plays by its verb, over and over while it takes them. A verb done kneeling (`HANDLING`) is drawn by the pose alone. */
+export const HANDLING_GESTURES: Record<ThingVerb, OneShot | undefined> = {
+  light: 'reach',
+  douse: 'reach',
+  open: 'reach',
+  dig: undefined,
+  ring: 'reach',
+  pick: 'reach',
+  brush: undefined,
+  turn: 'reach',
+  cut: 'mainHandChop',
+  set: undefined,
+  search: undefined,
+};
+
+/** The one-shot a boss casts a telegraphed move by: the move's own name, but for Aestas' wave, whose name is an emote's. */
+export function castOneShot(kind: TelegraphKind): OneShot {
+  return kind === 'wave' ? 'breaker' : kind;
+}
 
 /** A spent boss's slump: down into it, held, and back up. */
 type SlumpPart = 'spentEnter' | 'spentHold' | 'spentRecover';
@@ -113,10 +132,17 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   choke: ['Choke'],
   bloom: ['Bloom'],
   bud: ['Fling'],
+  charge: ['ChargeReady'],
+  charging: ['Charge'],
+  crash: ['Crash'],
+  roar: ['Roar'],
+  breaker: ['Wave'],
+  pull: ['Pull'],
+  noon: ['Noon'],
   summon: ['Ranged_Magic_Summon', 'Call'],
   wake: ['Wake', 'Rouse'],
   rouse: ['Rouse'],
-  spentEnter: ['SpentEnter'],
+  spentEnter: ['SpentEnter', 'Crash'],
   spentHold: ['SpentHold'],
   spentRecover: ['SpentRecover'],
   feed: ['Feed'],
@@ -152,16 +178,30 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   'recall-shade': ['Recall_Shade'],
 };
 
+/** The clips a nightmare that lies in wait comes out of hiding by: out of the sand, and up through the water. */
+export const COMING_OUT_CLIPS: readonly string[] = ['Emerge', 'Surface'];
+
+/** How long a body that lies in wait takes to blend into its hidden pose where its model carries no clip for it: the Horned Viper sinks into the sand by the blend alone. */
+export const HIDE_SECONDS = 0.8;
+
 /**
- * The clip a body plays once on its way from one movement pose into another, before that pose's
- * loop, where its model carries it: the Werewolf drops from any upright pose onto all fours into its
- * gallop, and rears up out of the gallop as it stops, where it strikes from. Every other change is a
- * plain blend.
+ * The clips a body plays once on its way from one movement pose into another, before that pose's
+ * loop, the first its model carries: the Werewolf drops from any upright pose onto all fours into its
+ * gallop, and rears up again as it stops, since it strikes standing. A nightmare that lies in wait comes
+ * out of hiding, and the Reed Crocodile sinks into it. Every other change is a plain blend.
  */
-export function poseLead(from: AnimationPose | undefined, to: AnimationPose): string | undefined {
-  if (to === 'running') return from === 'running' ? undefined : 'DropToRun';
-  return from === 'running' && (to === 'idle' || to === 'combatIdle') ? 'RearToStrike' : undefined;
+export function poseLeads(from: AnimationPose | undefined, to: AnimationPose): readonly string[] {
+  if (from === 'hidden') return COMING_OUT_CLIPS;
+  if (to === 'hidden') return ['Sink'];
+  if (to === 'running') return from === 'running' ? [] : ['DropToRun'];
+  return from === 'running' && (to === 'idle' || to === 'combatIdle') ? ['RearToStrike'] : [];
 }
+
+/**
+ * The one-shots that loop until what they show is over (`CombatEffects.endLoops`) or another takes over: a
+ * charge's run, and a slump held, whose clip may be shorter than its hold.
+ */
+export const LOOPED_ONE_SHOTS: ReadonlySet<OneShot> = new Set<OneShot>(['charging', 'spentHold']);
 
 export function resolveOneShotClipName(oneShot: OneShot, available: readonly string[]): string | undefined {
   return ONE_SHOT_CLIPS[oneShot].find((name) => available.includes(name));

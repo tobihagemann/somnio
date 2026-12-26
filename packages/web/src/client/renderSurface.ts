@@ -1,6 +1,8 @@
 import { clamp, raiseWorkOver } from '@somnio/core';
-import type { AbilityId, EffectId, Heading, Point, QuestMarker } from '@somnio/core';
+import type { AbilityId, EffectId, Heading, Point, QuestMarker, ThingStanding } from '@somnio/core';
 import type {
+  HandlingMessage,
+  JoiningDreamer,
   AbilityPhase,
   BossMoment,
   BudOutcome,
@@ -15,10 +17,12 @@ import type {
   Posture,
   RaisingState,
   SeatRef,
+  Placement,
   SectorView,
   SensedBearingMessage,
   SpeechKind,
   TelegraphMessage,
+  TideMessage,
 } from '@somnio/protocol';
 import type { BlowTold, MendTold } from '@/scene/combatText';
 import type { ClientEntity, ClientWorld } from './clientWorld';
@@ -104,6 +108,18 @@ export interface WorldRenderSurface {
   enterSpace(world: ClientWorld): void;
   /** `outdoorDoorIds` names the sector's doors that open to the outdoors; a room lets the hour's light in through the first that resolves. */
   addSector(sector: SectorView, outdoorDoorIds?: readonly string[]): void;
+  /**
+   * Draws each of `placements` in place of the sector's placement of the same id: a rock a fight cracked,
+   * brought down, or stood up again.
+   */
+  changePlacements(sector: string, placements: readonly Placement[]): void;
+  /**
+   * How each thing of the held sectors stands for the player, by its id: one open to them catches the light and takes a press, and one done is drawn as its done model.
+   * `live` as their quests just changed it, rather than as they or a sector first came.
+   */
+  showThings(standings: ReadonlyMap<string, ThingStanding>, live?: boolean): void;
+  /** A dreamer begins on a thing with their hands, is done with it, or lets it go. The player's own thing moves with it. */
+  showHandling(handling: HandlingMessage): void;
   removeSector(name: string): void;
   placeEntity(entity: ClientEntity): void;
   /**
@@ -144,6 +160,22 @@ export interface WorldRenderSurface {
    */
   ownBodyDressed(): boolean;
   /**
+   * Whether everything the local player could see from where they stand, and a little further, is
+   * drawn: each placement's model, and each body there with what it wears and holds. A model that failed
+   * to load is waited for no longer. Behind a cover it also waits, for up to 0.7 s, until the GPU keeps up.
+   */
+  surroundingsDrawn(): boolean;
+  /** Whether something that stops a body stands right by the local player with its model still to come. */
+  unseenObstacleNear(): boolean;
+  /**
+   * Loads what the player will see where the dreamer they may join as stands, and what that dreamer wears,
+   * ahead of everything else, or, once they are `waited` for, alone. `undefined` takes it back, as the
+   * next space entered does.
+   */
+  prepareJoin(dreamer: JoiningDreamer | undefined, waited: boolean): void;
+  /** Whether every file the last `prepareJoin` asked for is here. Reading them goes on beside the join. */
+  joinPrepared(): boolean;
+  /**
    * One swing or strike: the attacker swings, and as the swing lands the target flinches or is
    * missed, or, with `evaded`, is evaded by the nightmare struck. `hand` `offHand` is a Twinblade's
    * off-hand swing. `edgeMends` is how many dreamers the player's own swing mends by Moonlit Edge at
@@ -173,10 +205,12 @@ export interface WorldRenderSurface {
   showHealthLow(): void;
   /** A dreamer risen a level: two rings of light run out from their feet and light rises through them. */
   showLevelUp(entityId: string): void;
+  /** The sea on the beach a boss of the sector keeps, its tide where it stands and on its way to where it is going. */
+  showTide(tide: TideMessage): void;
   /**
    * An area its caster strikes once its seconds have run: it fills over its whole warning, and ends
-   * with its caster, driven off or gone from view. A bud is flung to its point and fills until its
-   * outcome comes.
+   * with its caster, driven off or gone from view. A wave rolls up its lanes once its warning ends. A bud
+   * is flung to its point and fills until its outcome comes.
    */
   showTelegraph(telegraph: TelegraphMessage): void;
   /** A Pool of Light lying for its seconds left, drawn again in place of one told before by its id, and gone at once when none are left. */
@@ -222,7 +256,12 @@ export interface WorldRenderSurface {
   removeEntity(entityId: string): void;
   /** A nightmare whose `leave` carries `crumbled`: it crumbles into grave light where it stands, sinking out of sight, and is then removed. */
   crumbleEntity(entityId: string): void;
-  /** A nightmare whose `leave` carries no `crumbled`, its lie over, out of view, or gone from the space standing: it fades out where it is, and is then removed. */
+  /** An egg whose `leave` carries `hatched`: it breaks open where it lies and fades out, its hatchling already standing there. */
+  hatchEntity(entityId: string): void;
+  /**
+   * A nightmare or a summon whose `leave` carries none of `crumbled`, `hatched`, and `fedId`, its lie over,
+   * out of view, or gone from the space standing: it fades out where it is, and is then removed.
+   */
   fadeEntity(entityId: string): void;
   /** A summon whose `leave` names the boss it fed, `fedId`: both play their feed, and the summon then fades out and is removed. */
   feedEntity(entityId: string, fedId: string): void;
@@ -233,6 +272,7 @@ export interface WorldRenderSurface {
 export const noopRenderSurface: WorldRenderSurface = {
   enterSpace: () => {},
   addSector: () => {},
+  changePlacements: () => {},
   removeSector: () => {},
   placeEntity: () => {},
   updatePosition: () => {},
@@ -248,6 +288,10 @@ export const noopRenderSurface: WorldRenderSurface = {
   easeFromDrawn: () => {},
   // Nothing is drawn, so nothing waits to be dressed.
   ownBodyDressed: () => true,
+  surroundingsDrawn: () => true,
+  unseenObstacleNear: () => false,
+  prepareJoin: () => {},
+  joinPrepared: () => true,
   showBlow: () => {},
   showAbility: () => {},
   showOwnLeap: () => {},
@@ -258,6 +302,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showLanded: () => {},
   showHealthLow: () => {},
   showLevelUp: () => {},
+  showTide: () => {},
   showTelegraph: () => {},
   showPoolOfLight: () => {},
   showBudOutcome: () => {},
@@ -266,6 +311,8 @@ export const noopRenderSurface: WorldRenderSurface = {
   showFight: () => {},
   showSummoned: () => {},
   showQuestMarkers: () => {},
+  showThings: () => {},
+  showHandling: () => {},
   showSensed: () => {},
   showLoot: () => {},
   removeLoot: () => {},
@@ -279,6 +326,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showSpeechBubble: () => false,
   removeEntity: () => {},
   crumbleEntity: () => {},
+  hatchEntity: () => {},
   fadeEntity: () => {},
   feedEntity: () => {},
   showSplash: () => {},

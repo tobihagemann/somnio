@@ -168,12 +168,19 @@ export function resolvedSpawn(character: Character, worldRouter: WorldRouter): L
   return worldRouter.world.starterSpawn;
 }
 
-/** The account's characters, each with their level and what they wear. A failed read of that is logged and swallowed: every character is then listed with nothing on. */
-export async function sendCharacters(outbox: ConnectionOutbox, characters: readonly Character[], dependencies: ConnectionDependencies): Promise<void> {
-  const logger = dependencies.logger;
+/**
+ * The account's characters, each with their level, what they wear, and where they would join now, which the
+ * client loads the models for ahead of the join. A failed read of what they wear is logged and swallowed: every
+ * character is then listed with nothing on.
+ */
+export async function sendCharacters(
+  outbox: ConnectionOutbox,
+  characters: readonly Character[],
+  { items, worldRouter, logger }: Pick<ConnectionDependencies, 'items' | 'worldRouter' | 'logger'>,
+): Promise<void> {
   let worn = new Map<string, Inventory['equipped']>();
   try {
-    worn = await dependencies.items.loadWorn(characters.map((character) => character.id));
+    worn = await items.loadWorn(characters.map((character) => character.id));
   } catch (error) {
     logger.warn({ error: String(error) }, 'outfits read failed');
   }
@@ -181,14 +188,18 @@ export async function sendCharacters(outbox: ConnectionOutbox, characters: reado
     {
       tag: 'characters',
       payload: {
-        characters: characters.map((character) => ({
-          id: character.id,
-          name: character.name,
-          people: character.people,
-          ...(character.progression.role === undefined ? {} : { role: character.progression.role }),
-          level: character.progression.level,
-          outfit: outfitOf({ equipped: worn.get(character.id) ?? {} }),
-        })),
+        characters: characters.map((character) => {
+          const { space, position } = resolvedSpawn(character, worldRouter);
+          return {
+            id: character.id,
+            name: character.name,
+            people: character.people,
+            ...(character.progression.role === undefined ? {} : { role: character.progression.role }),
+            level: character.progression.level,
+            outfit: outfitOf({ equipped: worn.get(character.id) ?? {} }),
+            place: { spaceId: space, ...position },
+          };
+        }),
       },
     },
     logger,

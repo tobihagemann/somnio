@@ -79,7 +79,7 @@ describe('placing', () => {
     const shell = shellWithDocument();
     shell.tool = 'blocker';
     drag(shell, { x: 2, z: 2 }, { x: 5, z: 3.5 });
-    expect(shell.document.sector.blockers).toEqual([{ id: 'blocker-1', x: 2, z: 2, width: 3, depth: 1.5 }]);
+    expect(shell.document.sector.blockers).toEqual([{ id: 'blocker-1', x: 2, z: 2, width: 3, depth: 1.5, yaw: 0 }]);
   });
 
   it('places into a sector that stands away from the origin of its space', () => {
@@ -169,7 +169,7 @@ describe('painting ground', () => {
 
     click(shell, { x: 2, z: 2 });
     click(shell, { x: 8, z: 2 });
-    shell.document.mutate('Elsewhere', (sector) => sector.blockers.push({ id: 'blocker-1', x: 15, z: 15, width: 1, depth: 1 }));
+    shell.document.mutate('Elsewhere', (sector) => sector.blockers.push({ id: 'blocker-1', x: 15, z: 15, width: 1, depth: 1, yaw: 0 }));
     click(shell, { x: 8, z: 8 });
     key('Enter');
     expect(shell.document.sector.ground.marks).toHaveLength(1);
@@ -209,7 +209,7 @@ function withBarrel(): EditorShell {
   const shell = shellWithDocument();
   shell.document.mutate('Seed', (sector) => {
     sector.placements.push({ id: 'barrel-1', modelId: 'barrel', x: 5, z: 5, yaw: 0, elevation: 0 });
-    sector.blockers.push({ id: 'blocker-1', x: 3, z: 3, width: 4, depth: 4 });
+    sector.blockers.push({ id: 'blocker-1', x: 3, z: 3, width: 4, depth: 4, yaw: 0 });
   });
   return shell;
 }

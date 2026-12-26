@@ -21,6 +21,8 @@ export const SOMNIO_CONSTANTS = {
   maxSpawnRoutePoints: 32,
   /** Cap on one monster spawn's own respawn time, an hour. */
   maxSpawnRespawnSeconds: 3600,
+  /** The seconds a named elite may stay away once it is driven off, at the least and at the most. */
+  namedRespawnSeconds: { min: 600, max: 900 },
   /** The graphemes an NPC line, greeting or step, is written to, in every language, so its bubble keeps to about four lines. */
   npcDialogLineGraphemes: 100,
   /** What each `$name` in an NPC line counts toward `npcDialogLineGraphemes`. */

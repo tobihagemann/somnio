@@ -263,6 +263,11 @@ export class LootMarkers {
     for (const marker of this.markers) if (marker.loot !== undefined && marker.model === undefined) this.layModel(marker, marker.loot);
   }
 
+  /** The drops drawn as their name alone, with where each lies. */
+  bare(): Pick<ShownLoot, 'contents' | 'at'>[] {
+    return this.markers.flatMap(({ loot, model }) => (loot !== undefined && model === undefined ? [{ contents: loot.contents, at: loot.at }] : []));
+  }
+
   /** How many times its size in meters a name is drawn, as the plaques are. */
   setOverlayScale(scale: number): void {
     this.overlayScale = scale;

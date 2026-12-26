@@ -1,15 +1,14 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { ROLES } from '@somnio/protocol';
 import { BalanceMeasures, bandIssues, chainsFromTheStart } from '../scripts/balance/bands.ts';
 import type { Band } from '../scripts/balance/targets.ts';
 import { SCENARIOS, expectedRows } from './support/balance.ts';
-import { floorIssues, registerBands, registerFloor, roleFileOf } from './support/balanceChecks.ts';
+import { OWNERS, floorIssues, ownFileOf, registerBands, registerFloor } from './support/balanceChecks.ts';
 
 /**
- * What the balance is held to in spring beyond any one role: the rows the committed world calls for,
+ * What the balance is held to beyond any one role or path: the rows the committed world calls for,
  * the roles' parity, and the bosses. Each role's floor and bands have a file of their own, and so do
- * the bands of dreamers on paths, which all run beside this one.
+ * each path's floor and the bands of dreamers on paths, which all run beside this one.
  */
 
 const EXPECTED = expectedRows();
@@ -17,10 +16,10 @@ const fightsOf = chainsFromTheStart();
 const MEASURES = new BalanceMeasures(fightsOf);
 
 /**
- * Whose floor and bands this file holds: what no role owns, and any role whose file is missing, so
- * every row and check runs in some file, whichever role its name ends with.
+ * Whose floor and bands this file holds: what nobody owns, and any role or path whose file is missing,
+ * so every row and check runs in some file, whoever its name ends with.
  */
-const OWNERS = [undefined, ...ROLES.filter((role) => !existsSync(new URL(roleFileOf(role), import.meta.url)))];
+const HELD_HERE = [undefined, ...OWNERS.filter((owner) => !existsSync(new URL(ownFileOf(owner), import.meta.url)))];
 
 /** Every row is listed, and nothing else is. */
 function rowIssues(expected: readonly string[], listed: readonly string[]): string[] {
@@ -47,7 +46,7 @@ describe('the scenarios', () => {
 });
 
 describe('the playable floor', () => {
-  registerFloor(OWNERS, fightsOf);
+  registerFloor(HELD_HERE, fightsOf);
 
   it('names a row below its floor and one left out of the results', () => {
     const floor: Band = { min: 0.8, max: 1, source: 'the owner, 2026-12-17', tested: true };
@@ -65,7 +64,7 @@ describe('the playable floor', () => {
 });
 
 describe("spring's bands", () => {
-  registerBands(OWNERS, MEASURES);
+  registerBands(HELD_HERE, MEASURES);
 
   it('name a reading outside its band and one that could not be measured', () => {
     const band: Band = { min: 6, max: 10, source: 'the owner, 2026-12-17', tested: true };

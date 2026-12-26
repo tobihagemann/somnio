@@ -20,7 +20,7 @@ const OPEN_FIELD = field();
 
 /** A wall running north and south whose west face stands at `x`. */
 function wallAt(x: number): SpaceCollision {
-  return field({ blockers: [{ id: 'wall', x, z: 0, width: 0.2, depth: 20 }] });
+  return field({ blockers: [{ id: 'wall', x, z: 0, width: 0.2, depth: 20, yaw: 0 }] });
 }
 
 function npcAt(x: number, z: number): Body {
@@ -106,13 +106,13 @@ describe('moveRefusal', () => {
   });
 
   it('answers reach before wall for a target out of touch behind a corner, and wall once in touch', () => {
-    const cornered = field({ blockers: [{ id: 'block', x: 5, z: 5, width: 2, depth: 2 }] });
+    const cornered = field({ blockers: [{ id: 'block', x: 5, z: 5, width: 2, depth: 2, yaw: 0 }] });
     const clearLine = (from: Point, to: Point): boolean => isLegalMove(cornered, from, to, RADIUS, []);
     const base = { ...state('swap'), mover: { ...state('swap').mover, x: 4.6, z: 6.5 }, clearLine };
     const far = { ...base, target: { ...base.target!, x: 6.5, z: 4.6 } };
     expect(clearLine(far.mover, far.target)).toBe(false);
     expect(moveRefusal(far, 'swap')).toBe('reach');
-    const thin = field({ blockers: [{ id: 'thin', x: 5, z: 0, width: 0.05, depth: 20 }] });
+    const thin = field({ blockers: [{ id: 'thin', x: 5, z: 0, width: 0.05, depth: 20, yaw: 0 }] });
     const near = {
       ...state('swap'),
       mover: { ...state('swap').mover, x: 4.69, z: 5 },
@@ -174,7 +174,7 @@ describe('pushLanding', () => {
 describe('ropeAfter', () => {
   it('backs a cut that lies in a wall off along its leg to the first point the body stands', () => {
     // The rope grazes a wall 0.295 m off, which its samples pass and a body standing there does not.
-    const grazed = field({ blockers: [{ id: 'wall', x: 4.9, z: 0, width: 0.2, depth: 9.705 }] });
+    const grazed = field({ blockers: [{ id: 'wall', x: 4.9, z: 0, width: 0.2, depth: 9.705, yaw: 0 }] });
     const { rope, body } = ropeAfter(
       grazed,
       [],
@@ -225,7 +225,7 @@ describe('ropeAfter', () => {
 
   it('keeps a bend made while slack, and pulls the body round the corner along it', () => {
     // A block fills the north-west of the corner at (10, 10); the body lies south of it, and the dragger walks east, then north past its east face, and the body comes round into the north arm.
-    const cornered = field({ blockers: [{ id: 'block', x: 0, z: 0, width: 10, depth: 10 }] });
+    const cornered = field({ blockers: [{ id: 'block', x: 0, z: 0, width: 10, depth: 10, yaw: 0 }] });
     const start = { x: 9.9, z: 10.4 };
     let rope: Rope = [{ x: 10.5, z: 10.4 }, start];
     const walk = [{ x: 10.6, z: 10.4 }, ...Array.from({ length: 21 }, (_, step) => ({ x: 10.6, z: 10.3 - step * 0.1 }))];
@@ -258,6 +258,7 @@ describe('ropeAfter', () => {
           z: 2 + random() * 15,
           width: 0.2 + random() * 1,
           depth: 0.2 + random() * 1,
+          yaw: 0,
         }));
         const collision = field({ blockers });
         const npcs = Array.from({ length: 3 }, () => npcAt(2 + random() * 16, 2 + random() * 16));

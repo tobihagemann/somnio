@@ -1,11 +1,11 @@
-import { SPEC_LEVEL, isBossKindId, isMonsterKindId, isSpec, monsterKind } from '@somnio/core';
+import { SPEC_LEVEL, isBossKindId, isMonsterKindId, isSpec, monsterKind, specRole, specsOf } from '@somnio/core';
 import type { DropRank, MonsterKindId } from '@somnio/core';
 import { ROLES, SPECS } from '@somnio/protocol';
 import type { Role, Spec } from '@somnio/protocol';
 import { OLDER_LANDS, SCENARIOS, buildOf, committed, fullPoolsOf, simulateFight, simulateScenario, whileMoved } from '../../test/support/balance.ts';
-import type { ChainFight, Encounter, Play, Scenario } from '../../test/support/balance.ts';
-import { fightMeasure, playTime } from './playTime.ts';
-import type { FightLookup, FightMeasure, PlayTime } from './playTime.ts';
+import type { ChainFight, Encounter, Member, Play, Scenario } from '../../test/support/balance.ts';
+import { fightMeasure, playTime, summerTime } from './playTime.ts';
+import type { FightLookup, FightMeasure, PlayTime, SeasonTime } from './playTime.ts';
 import { BALANCE_TARGETS, FIGHTS_PER_ROW, TIMING_FIGHTS, UNTIMED_LANDS, isWithin, offMean } from './targets.ts';
 import type { Band } from './targets.ts';
 
@@ -95,11 +95,11 @@ export class BalanceMeasures {
   }
 
   /**
-   * The fights of a row of spring alone, as many as the play time reads. A row whose share won
-   * decides whether a land is finished alone is fought as often as a floor's; a shielded elite's,
-   * which only weighs in the time by an elite's chance, as often as a time is measured.
+   * The fights of a lone dreamer's row, as many as the play time reads. A row whose share won decides whether a
+   * land is finished alone is fought as often as a floor's; a shielded elite's, which only weighs in the time
+   * by an elite's chance, as often as a time is measured.
    */
-  springAlone(scenario: Scenario): readonly ChainFight[] {
+  loneFights(scenario: Scenario): readonly ChainFight[] {
     return this.fights(scenario, rankOf(scenario) !== 'elite' || scenario.encounter.trait === 'stony' ? FIGHTS_PER_ROW : TIMING_FIGHTS);
   }
 
@@ -112,19 +112,21 @@ export class BalanceMeasures {
     return time;
   }
 
-  /** The role's fights alone, an elite's the mean of both traits'. */
-  private soloFights(role: Role): FightLookup {
-    return (land, kindId, rank) => {
+  /** The play time alone through summer of a dreamer who takes the path at `SPEC_LEVEL`. */
+  summerTime(path: Spec): SeasonTime {
+    const role = specRole(path);
+    return summerTime({ sectors: committed(), role, fights: this.soloFights(role, [path]) });
+  }
+
+  /** The role's fights alone. An elite's are the mean over its traits, and those against a kind of `SPEC_LEVEL` or more the mean over `paths`. */
+  private soloFights(role: Role, paths: readonly Spec[] = specsOf(role)): FightLookup {
+    const alone: readonly Member[] = [role, ...paths];
+    return (kindId, rank) => {
       const rows = SCENARIOS.filter(
-        (scenario) =>
-          scenario.land === land &&
-          scenario.encounter.kindId === kindId &&
-          rankOf(scenario) === rank &&
-          scenario.party.length === 1 &&
-          scenario.party[0] === role,
+        (scenario) => scenario.encounter.kindId === kindId && rankOf(scenario) === rank && scenario.party.length === 1 && alone.includes(scenario.party[0]!),
       );
       if (rows.length === 0) return undefined;
-      return meanMeasure(rows.map((scenario) => fightMeasure(this.springAlone(scenario))));
+      return meanMeasure(rows.map((scenario) => fightMeasure(this.loneFights(scenario))));
     };
   }
 }
@@ -139,9 +141,9 @@ export function rankOf({ encounter: { kindId, trait } }: Scenario): DropRank {
   return trait === undefined ? 'nightmare' : 'elite';
 }
 
-/** The rows of a lone dreamer of the role or path, of spring or of the older lands. */
-function aloneRows(member: Role | Spec, spring: boolean): Scenario[] {
-  return SCENARIOS.filter(({ land, party }) => (land !== OLDER_LANDS) === spring && party.length === 1 && party[0] === member);
+/** The rows of a lone dreamer of the role or path, of the seasons' lands or of the older ones. */
+function aloneRows(member: Role | Spec, seasons: boolean): Scenario[] {
+  return SCENARIOS.filter(({ land, party }) => (land !== OLDER_LANDS) === seasons && party.length === 1 && party[0] === member);
 }
 
 /** The median seconds of the fights won, or `undefined` with none won. */
@@ -150,9 +152,9 @@ function medianWon(fights: readonly { outcome: string; seconds: number }[]): num
   return won.length === 0 ? undefined : median(won);
 }
 
-/** The median over spring's rows of each one's median time to win, the rows never won left out. */
+/** The median over the rows of each one's median time to win, the rows never won left out. */
 function medianTimeToWin(measures: BalanceMeasures, rows: readonly Scenario[]): number | undefined {
-  const times = rows.flatMap((scenario) => medianWon(measures.springAlone(scenario)) ?? []);
+  const times = rows.flatMap((scenario) => medianWon(measures.loneFights(scenario)) ?? []);
   return times.length === 0 ? undefined : median(times);
 }
 
@@ -236,9 +238,10 @@ function drivingOffPerSecond(measures: BalanceMeasures, row: Scenario): number {
 /**
  * The lone dreamers the time to win against a boss alone leaves out, by boss. A Moonmender heals and
  * harms by slot 1 alone, so their fight alone against the Necromancer, whose Skeletons they outlast
- * rather than outfight, is as long as their patience, which the band does not judge.
+ * rather than outfight, is as long as their patience, which the band does not judge. So is the one
+ * against Aestas, whose every move they outwalk.
  */
-const BOSS_ALONE_LEFT_OUT: Partial<Record<MonsterKindId, readonly Spec[]>> = { necromancer: ['healer-mender'] };
+const BOSS_ALONE_LEFT_OUT: Partial<Record<MonsterKindId, readonly Spec[]>> = { necromancer: ['healer-mender'], aestas: ['healer-mender'] };
 
 /**
  * The paths a perfectly played sequence's gain leaves out. A Shadecaller's harm is their Shade's,
@@ -274,17 +277,40 @@ export const BAND_CHECKS: readonly BandCheck[] = [
         label: `${role} alone, ${rank === 'nightmare' ? 'ordinary nightmares' : 'elites'} of their level, the median over spring's kinds`,
         value: medianTimeToWin(
           measures,
-          aloneRows(role, true).filter((scenario) => rankOf(scenario) === rank),
+          aloneRows(role, true).filter((scenario) => rankOf(scenario) === rank && scenario.named === undefined),
         ),
         band: BALANCE_TARGETS.timeToWin[role][rank],
         unit: 'seconds',
       },
     ]),
   ),
+  ...eachOf(ROLES, 'time to win alone against the named elites', (measures, role) => [
+    {
+      label: `${role} alone, the median over the named elites a dreamer meets before their path`,
+      value: medianTimeToWin(
+        measures,
+        aloneRows(role, true).filter((scenario) => scenario.named !== undefined),
+      ),
+      band: BALANCE_TARGETS.namedTimeToWin[role],
+      unit: 'seconds',
+    },
+  ]),
   ...eachOf(BOSSES, 'time to win against a boss alone', (measures, kindId) =>
     bossReadings(measures, kindId, 1, BALANCE_TARGETS.bossAlone, BOSS_ALONE_LEFT_OUT[kindId]),
   ),
-  ...eachOf(BOSSES, 'time to win against a boss as three', (measures, kindId) => bossReadings(measures, kindId, 3, BALANCE_TARGETS.bossTogether)),
+  ...eachOf(BOSSES, 'time to win against a boss as three', (measures, kindId) => {
+    const parties = bossReadings(measures, kindId, 3, BALANCE_TARGETS.bossParty);
+    const times = parties.flatMap(({ value }) => value ?? []);
+    return [
+      ...parties,
+      {
+        label: `three against the ${kindId}, the median over their parties`,
+        value: times.length === 0 ? undefined : median(times),
+        band: BALANCE_TARGETS.bossTogether,
+        unit: 'seconds',
+      },
+    ];
+  }),
   {
     name: "a fight and its rest alone, each role against the roles' mean",
     onPaths: false,
@@ -293,7 +319,7 @@ export const BAND_CHECKS: readonly BandCheck[] = [
         ROLES.map((role) => `${role} alone, the median over spring's ordinary nightmares`),
         ROLES.map((role) => {
           const rows = aloneRows(role, true).filter((scenario) => rankOf(scenario) === 'nightmare');
-          return median(rows.map((scenario) => fightMeasure(measures.springAlone(scenario))).map(({ seconds, restSeconds }) => seconds + restSeconds));
+          return median(rows.map((scenario) => fightMeasure(measures.loneFights(scenario))).map(({ seconds, restSeconds }) => seconds + restSeconds));
         }),
         BALANCE_TARGETS.fightAndRest,
       ),

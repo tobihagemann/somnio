@@ -314,6 +314,14 @@ button {
   display: none;
 }
 
+/* A resume's loading note stands where the status does, and its button takes presses the wordmark lets through. */
+.splash-wordmark .loading-note {
+  position: absolute;
+  top: 100%;
+  text-align: center;
+  pointer-events: auto;
+}
+
 /*
  * A panel: a frame of the kit over a dark fill, each on a layer of its own under the content.
  *

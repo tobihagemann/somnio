@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PATHS, SPEC_GRANTS, companionShare, distance, headingFromVector, monsterKind, nightmareExperience, pointAhead } from '@somnio/core';
-import type { AbilityId, Character, MonsterKindId, Point, Sector, TalentId } from '@somnio/core';
+import { NO_QUESTS, PATHS, SPEC_GRANTS, companionShare, distance, headingFromVector, monsterKind, nightmareExperience, pointAhead } from '@somnio/core';
+import type { AbilityId, ActiveQuest, Character, MonsterKindId, Point, Sector, TalentId } from '@somnio/core';
 import type { Role, SomnioMessage, Spec } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
@@ -24,13 +24,14 @@ import {
   face,
   payloads,
   progression,
+  secondsOf,
   runSwings,
   strikeAndLeave,
   walkTo,
   wearing,
   wounded,
 } from './support/combat.ts';
-import { collectMessages, recordingOutbox } from './support/frames.ts';
+import { collectMessages, entityMoves, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeMonsterSpawn, makeNPC } from './support/sectorFactory.ts';
 
 /** A Ghost's strike interval, in steps of 50 ms. */
@@ -69,11 +70,6 @@ function twoGhosts(at: Point, kind: MonsterKindId = 'ghost') {
   world.clock.ms += 60_000;
   world.space.step(0);
   return world;
-}
-
-/** The seconds left of the effect the dreamer holds, or `undefined` for one they hold not. */
-function secondsOf(space: SpaceActor, entityId: string, effectId: string): number | undefined {
-  return space.handOver(entityId, false)!.transient.effects.find((held) => held.effectId === effectId)?.seconds;
 }
 
 /** A Ghost's health now, out of its 60, as a dreamer far off who targets it is shown it: the one at `GHOST_AT` unless `ghostId` names another. */
@@ -602,6 +598,20 @@ describe('the Moonmender', () => {
     }
   });
 
+  it('leaves a longer Renewal on a dreamer as it is (Afterglow)', () => {
+    const { space, clock } = arena({}, { ghost: false });
+    const healer = attachPlayer(space, { x: 10, z: 7 }, 'healer', {
+      character: onPath('healer', 'healer-mender', { renewal: 1, afterglow: 1 }, ['renewal']),
+      inventory: wearing(MOONSTONE),
+    });
+    const bob = attachPlayer(space, { x: 10, z: 10 }, 'bob', { character: wounded(40) });
+    space.handleTarget(bob.entityId, healer.entityId);
+    space.handleUseAbility('renewal', healer.entityId);
+    clock.ms += 1000;
+    space.handleUseAbility('shared-light', healer.entityId);
+    expect(secondsOf(space, bob.entityId, 'renewing')).toBe(10 - 1);
+  });
+
   it('raises the fallen from 5 m off, and at the second rank stands them up with half their Health (Swift Return)', () => {
     // A quarter and a half of a Vigil's 103 Health, whole.
     for (const [swift, health] of [
@@ -1023,6 +1033,18 @@ describe('the Nightweaver', () => {
     expect(payloads(messages, 'effects').filter(({ entityId }) => entityId === GHOST)).toEqual([{ entityId: GHOST, effects: [] }]);
   });
 
+  it('is evaded by a boss from outside its chamber, and turns it on no one', async () => {
+    // Its chamber is the one point it stands on, so the Mystic 4 m south of it stands outside it.
+    const { space, steps } = arena({ monsterSpawns: [{ ...makeMonsterSpawn({ x: 10, z: 10 }), kind: 'necromancer' }] });
+    const alice = attachPlayer(space, { x: 10, z: 14 }, 'alice', weaver());
+    space.handleTarget(GHOST, alice.entityId);
+    space.handleUseAbility('creeping-dark', alice.entityId);
+    steps(3);
+    const messages = await collectMessages(alice.outbox);
+    expect(payloads(messages, 'ability')).toEqual([{ entityId: alice.entityId, abilityId: 'creeping-dark', targetId: GHOST, evaded: true }]);
+    expect(payloads(messages, 'effects').filter(({ entityId }) => entityId === GHOST)).toEqual([{ entityId: GHOST, effects: [] }]);
+  });
+
   it('harms a nightmare under the Dark 2.6 times as much with Dream-Bolt, and slows it to a walk (Nightfall, Cold Grasp)', async () => {
     const { space, steps, clock } = arena();
     const recorded = recordingOutbox();
@@ -1038,6 +1060,9 @@ describe('the Nightweaver', () => {
       .filter(({ entityId }) => entityId === GHOST)
       .at(-1)!;
     expect(last.effects.map(({ effectId }) => effectId).sort()).toEqual(['cold-grasp', 'creeping-dark']);
+    space.flushMoves();
+    // A jog, so its gait never reads as the walk of a nightmare at rest.
+    expect(entityMoves(recorded.sent).at(-1)).toMatchObject({ id: GHOST, gait: 'jog' });
   });
 
   it('brings down all the harm the Dark has left with Weaken (Sudden Night)', async () => {
@@ -1257,7 +1282,7 @@ describe('the Shadecaller', () => {
     ).toEqual([false, true]);
     expect(strikesAtOnce(2, { x: 10, z: 19.5 }), '9.5 m off').toBe(true);
     expect(strikesAtOnce(2, { x: 16.3, z: 18.4 }), '10.5 m off').toBe(false);
-    expect(strikesAtOnce(1, { x: 10, z: 15 }, [{ id: 'wall', x: 9, z: 11.6, width: 2, depth: 0.2 }]), 'behind a wall').toBe(false);
+    expect(strikesAtOnce(1, { x: 10, z: 15 }, [{ id: 'wall', x: 9, z: 11.6, width: 2, depth: 0.2, yaw: 0 }]), 'behind a wall').toBe(false);
   });
 
   it('Weakens every nightmare within 3 m of the Shade as it falls, for 4 s a rank (Last Farewell)', () => {
@@ -1389,5 +1414,55 @@ describe('the Shadecaller', () => {
         label,
       ).toHaveLength(2);
     }
+  });
+});
+
+describe('a quest that forbids striking', () => {
+  const SALINUS = 'npc:Wastes/salinus';
+  /** The Wastes in little: a sturdy nightmare where the Ghost would stand, and Salinus beside where the Mystic stands. */
+  const wastes = () =>
+    arena({ name: 'Wastes', npcs: [makeNPC('salinus', { x: 10, z: 17 }, {})], monsterSpawns: [{ ...makeMonsterSpawn(GHOST_AT), kind: 'skeleton-warrior' }] });
+
+  it('is kept by the server against an ability as against a swing', () => {
+    const held: ActiveQuest = { questId: 'follow-no-water', progress: [0] };
+    for (const [active, spent] of [
+      [[], 16],
+      [[held], 0],
+    ] as const) {
+      const { space } = arena();
+      const fighter = attachPlayer(space, BESIDE_GHOST, 'fighter', {
+        character: { progression: progression('fighter', { strike: 1, cleave: 1 }), quests: { ...NO_QUESTS, active: [...active] } },
+        inventory: wearing(CUDGEL),
+      });
+      space.handleUseAbility('cleave', fighter.entityId);
+      expect(100 - energyOf(space, fighter.entityId).spiritCurrent).toBe(spent);
+    }
+  });
+
+  it.each([
+    ['their Creeping Dark ends', 'mystic-shadow', 'creeping-dark'],
+    ['their Shade comes back to them and strikes no more', 'mystic-summoner', 'call-shade'],
+  ] as const)('stops what still harms for a dreamer who takes it on: %s', (_label, spec, abilityId) => {
+    const world = wastes();
+    const { sent, outbox } = recordingOutbox();
+    const { entityId } = attachPlayer(world.space, { x: 10, z: 16 }, 'mystic', {
+      character: { ...onPath('mystic', spec, { weaken: 1 }, ['weaken']), quests: { ...NO_QUESTS, done: ['the-traveler-who-is-not-there'] } },
+      inventory: wearing(WAND),
+      outbox,
+    });
+    world.space.handleTarget(GHOST, entityId);
+    for (const used of [abilityId, 'weaken'] as const) {
+      world.space.handleUseAbility(used, entityId);
+      world.clock.ms += 1000;
+    }
+    const harms = (from: number): number =>
+      sent.slice(from).filter((message) => message.tag === 'landed' || (message.tag === 'blow' && message.payload.attackerId !== GHOST)).length;
+    world.steps(80);
+    expect(harms(0)).toBeGreaterThan(0);
+    world.space.handleAcceptQuest(SALINUS, 'follow-no-water', entityId);
+    expect(characterOf(world.space, entityId).quests.active).toHaveLength(1);
+    const from = sent.length;
+    world.steps(100);
+    expect(harms(from)).toBe(0);
   });
 });

@@ -471,6 +471,27 @@
             "quest": "into-the-crypt",
             "state": "done"
           }
+        },
+        {
+          "text": "His sigil holds the names he stole. Bring it to me, and I will write them back.",
+          "when": {
+            "quest": "into-the-crypt",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "He lets the sigil fall as he goes, $name. I have kept a page free.",
+          "when": {
+            "quest": "into-the-crypt",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Eleven names were in it, $name. They are back in the book.",
+          "when": {
+            "quest": "into-the-crypt",
+            "state": "done"
+          }
         }
       ],
       "facing": 0,
@@ -2116,6 +2137,32 @@
       "x": 2.359,
       "yaw": 161,
       "z": 28.843
+    }
+  ],
+  "sights": [
+    {
+      "id": "gravestone-1",
+      "line": "She only wanted to lie down for a moment.",
+      "placement": "gravestone-1",
+      "title": "Serena"
+    },
+    {
+      "id": "gravestone-2",
+      "line": "He promised to lie still. So far, so good.",
+      "placement": "gravestone-2",
+      "title": "Constans"
+    },
+    {
+      "id": "gravestone-3",
+      "line": "He kept the gate, and never once locked it.",
+      "placement": "gravestone-3",
+      "title": "Portius"
+    },
+    {
+      "id": "gravestone-4",
+      "line": "The name is gone from the stone. Memor still has it.",
+      "placement": "gravestone-4",
+      "title": "A worn stone"
     }
   ],
   "size": {

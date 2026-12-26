@@ -2,7 +2,7 @@ import { LEVEL_CAP } from '@somnio/protocol';
 import type { Hand, NightmareRank, Role, Spec } from '@somnio/protocol';
 import { rollItem } from './affixes.ts';
 import type { AffixId } from './affixes.ts';
-import { MOVE_SUBSTEP, isClear, isLegalMove } from './collision.ts';
+import { MOVE_SUBSTEP, canStand, isClear, isLegalMove } from './collision.ts';
 import type { Body, SpaceCollision } from './collision.ts';
 import { handAllows } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
@@ -84,16 +84,32 @@ export function throwLanding(collision: SpaceCollision, from: Point, heading: He
  * Where `count` drops a nightmare leaves land, scattered from where it stood at `from`: fanned evenly
  * round it from a rolled heading, each nudged on by up to half its share of the turn, so no two lie
  * in one heap, and each `SCATTER_DISTANCE` out as `throwLanding` throws it, short of whatever stops
- * it. `random` gives rolls in `[0, 1)`.
+ * it. One driven off where no dreamer comes, as a swimmer in deep water, leaves them round the
+ * nearest point a dreamer stands at (`nearestShore`). `random` gives rolls in `[0, 1)`.
  */
 export function scatterLandings(collision: SpaceCollision, from: Point, count: number, npcs: readonly Body[], random: () => number): Point[] {
+  const shore = isClear(collision, from, DROP_RADIUS) ? from : nearestShore(collision, from, npcs);
   const start = random() * 360;
   const spacing = 360 / count;
   return Array.from({ length: count }, (_, index) => {
     const heading = start + (index + random() / 2) * spacing;
     const meters = SCATTER_DISTANCE.min + random() * (SCATTER_DISTANCE.max - SCATTER_DISTANCE.min);
-    return throwLanding(collision, from, heading, meters, npcs);
+    return throwLanding(collision, shore, heading, meters, npcs);
   });
+}
+
+/** How far from a point in deep water a shore is looked for, how far apart the rings of points tried lie, and how many each holds. */
+const SHORE_SEARCH = { meters: 6, ring: 0.25, points: 24 };
+
+/** The point nearest `from` that a dreamer stands at, or `from` itself where none lies near. */
+function nearestShore(collision: SpaceCollision, from: Point, npcs: readonly Body[]): Point {
+  for (let away = SHORE_SEARCH.ring; away <= SHORE_SEARCH.meters; away += SHORE_SEARCH.ring) {
+    for (let index = 0; index < SHORE_SEARCH.points; index += 1) {
+      const point = pointAhead(from, (index / SHORE_SEARCH.points) * 360, away);
+      if (canStand(collision, point, npcs)) return point;
+    }
+  }
+  return from;
 }
 
 /**
@@ -192,12 +208,14 @@ export type SetSlot = Exclude<EquipSlot, Hand>;
 
 /**
  * The slots of its tier's set each boss drops a piece for, so a dreamer knows whom to farm for the
- * piece they lack: the Hive Queen and Ver share spring's set between them, and the Necromancer,
- * the one boss of tier 3, drops all of its set.
+ * piece they lack: the Hive Queen and Ver share spring's set between them, the Sunmane and
+ * Aestas summer's, and the Necromancer, the one boss of tier 3, drops all of its set.
  */
 export const BOSS_SET_SLOTS = {
   'hive-queen': ['head', 'shoulders', 'hands', 'bracelet1', 'bracelet2'],
   ver: ['chest', 'legs', 'feet', 'neck'],
+  sunmane: ['head', 'shoulders', 'hands', 'feet'],
+  aestas: ['chest', 'legs', 'neck', 'bracelet1', 'bracelet2'],
   necromancer: ['head', 'shoulders', 'chest', 'hands', 'legs', 'feet', 'neck', 'bracelet1', 'bracelet2'],
 } as const satisfies Record<BossKindId, readonly SetSlot[]>;
 

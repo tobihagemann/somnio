@@ -4,6 +4,8 @@ import type { Body, SpaceCollision } from './collision.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { distance } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
+import { metersFrom, nearestOfTarget } from './reach.ts';
+import type { ReachTarget } from './reach.ts';
 import { sectorRect } from './sector.ts';
 
 /**
@@ -208,12 +210,40 @@ export interface FoundPath {
 export function findPath(grid: PathGrid, from: Point, to: Point, bodies: readonly Body[], excludedEdges: Set<string>): FoundPath {
   const near = bodies.filter((body) => distance(body, from) <= PATHFINDING.bodyRange);
   const goal = outsideBodies(to, near, from);
-  const window = searchWindow(grid.rasters, from, goal);
   const clear = tiledClearance(grid.collision);
+  return searchPath(grid, clear, from, { at: goal, standable: outsideMargins(goal, near) && clear(goal, RADIUS) }, near, excludedEdges);
+}
+
+/** How much nearer than its reach a path to a target ends, so a walker who stops an arrival's tolerance short of its end is still in reach. */
+const REACH_MARGIN = 0.05;
+
+/**
+ * A path to the spot in reach of the target (`inReach`) that is the shortest walk away, whichever side of it
+ * that is, round the static world and `bodies` as `findPath` searches. From there it steps straight up to the
+ * target until it stands within `stance` of it or something stops it. Where no spot in reach can be come to, it
+ * ends at the expanded cell nearest the target.
+ */
+export function findPathBeside(grid: PathGrid, from: Point, target: ReachTarget, bodies: readonly Body[], excludedEdges: Set<string>): FoundPath {
+  const near = bodies.filter((body) => distance(body, from) <= PATHFINDING.bodyRange);
+  return searchPath(grid, tiledClearance(grid.collision), from, { at: target.transform, beside: target }, near, excludedEdges);
+}
+
+/** Where a search ends: at one point, which a body may or may not stand on, or at any spot in reach of a target. */
+type SearchGoal = { at: Point; standable: boolean; beside?: never } | { at: Point; standable?: never; beside: ReachTarget };
+
+function searchPath(
+  grid: PathGrid,
+  clear: (point: Point, radius: number) => boolean,
+  from: Point,
+  goal: SearchGoal,
+  near: readonly Body[],
+  excludedEdges: Set<string>,
+): FoundPath {
+  const window = searchWindow(grid.rasters, from, goal.at);
   const leg = (a: Point, b: Point): boolean => walkable((point) => clear(point, RADIUS), a, b, near);
-  const standable = outsideMargins(goal, near) && clear(goal, RADIUS);
   for (let retries = 0; ; retries += 1) {
-    const search = searchCells(window, from, goal, standable, near, excludedEdges, leg);
+    const search = searchCells(window, from, goal, near, excludedEdges, leg);
+    if (search.reached && goal.beside !== undefined) search.nodes.push(...stepUp(search.nodes.at(-1)?.point ?? from, goal.beside, leg));
     const pulled = pullString(from, search.nodes, leg);
     if (pulled.unwalkable === undefined || retries === PATHFINDING.maxRetries) {
       return {
@@ -226,6 +256,22 @@ export function findPath(grid: PathGrid, from: Point, to: Point, bodies: readonl
     }
     excludedEdges.add(pulled.unwalkable);
   }
+}
+
+/** The step from a spot in reach of the target straight toward it, to within its `stance` or as near as a leg takes it: none where it has no stance or stands that near. */
+function stepUp(from: Point, target: ReachTarget, leg: (a: Point, b: Point) => boolean): PathNode[] {
+  if (target.stance === undefined) return [];
+  const to = nearestOfTarget(target, from);
+  const away = distance(from, to);
+  const steps = Math.ceil((away - target.stance) / MOVE_SUBSTEP);
+  let at = from;
+  for (let step = 1; step <= steps; step += 1) {
+    const share = Math.min(step * MOVE_SUBSTEP, away - target.stance) / away;
+    const next = { x: from.x + (to.x - from.x) * share, z: from.z + (to.z - from.z) * share };
+    if (!leg(at, next)) break;
+    at = next;
+  }
+  return at === from ? [] : [{ column: cellIndex(at.x), row: cellIndex(at.z), point: at }];
 }
 
 /** How near a goal a body can stand on an expanded cell must lie for the search to try a leg from it to the goal. */
@@ -349,14 +395,14 @@ function rasterHolds(raster: WalkRaster, { column, row }: Cell): boolean {
  * though the center of its cell lies in what blocks, as in the strip between two chairs tucked to a
  * table, or a body's disk covers its cell, or it lies in the notch where two disks meet, which a leg
  * reaches only from outside both. A goal a body cannot stand on ends the search at its own cell
- * instead, where that cell is clear. Where neither is reached, the nodes run to the expanded cell
- * nearest the goal.
+ * instead, where that cell is clear. A goal beside a target ends it at the first expanded cell in
+ * reach, or at the start where that is in reach already. Where none is reached, the nodes run to the
+ * expanded cell nearest the goal.
  */
 function searchCells(
   window: SearchWindow,
   from: Point,
-  to: Point,
-  standable: boolean,
+  { at: to, standable = false, beside }: SearchGoal,
   bodies: readonly Body[],
   excludedEdges: ReadonlySet<string>,
   leg: (a: Point, b: Point) => boolean,
@@ -375,14 +421,19 @@ function searchCells(
   };
   const goalColumn = cellIndex(to.x) - window.column;
   const goalRow = cellIndex(to.z) - window.row;
-  const goal = goalRow * columns + goalColumn;
+  let goal = goalRow * columns + goalColumn;
+  /** How far the point lies from where the search ends. */
+  const awayFrom = (point: Point): number =>
+    beside === undefined ? distance(point, to) : Math.max(0, metersFrom(beside, point) - beside.reach + REACH_MARGIN);
   const heuristic = (index: number): number => {
+    if (beside !== undefined) return awayFrom(centerOf(index));
     const across = Math.abs((index % columns) - goalColumn);
     const down = Math.abs(Math.floor(index / columns) - goalRow);
     return (Math.max(across, down) + (Math.SQRT2 - 1) * Math.min(across, down)) * PATHFINDING.cell;
   };
   const excluded = (a: number, b: number): boolean => excludedEdges.size > 0 && excludedEdges.has(edgeKey(cellAt(a), cellAt(b)));
 
+  if (beside !== undefined && awayFrom(from) === 0) return { nodes: [], reached: true, capped: false, expansions: 0 };
   const fromCell = (cellIndex(from.z) - window.row) * columns + cellIndex(from.x) - window.column;
   for (let ring = 1; ring <= (window.startHeld ? SEED_RINGS : 1) && open.size === 0; ring += 1) {
     for (let row = -ring; row <= ring; row += 1) {
@@ -407,7 +458,7 @@ function searchCells(
   if (standable && open.size > 0) approach(start, from, distance(from, to));
 
   let best = start;
-  let bestDistance = distance(from, to);
+  let bestDistance = awayFrom(from);
   let expansions = 0;
   let reached = false;
   let capped = false;
@@ -425,12 +476,13 @@ function searchCells(
     closed[index] = 1;
     expansions += 1;
     const center = centerOf(index);
-    const away = distance(center, to);
+    const away = awayFrom(center);
     if (away < bestDistance) {
       best = index;
       bestDistance = away;
     }
-    if (!standable && index === goal) {
+    if (beside === undefined ? !standable && index === goal : away === 0) {
+      goal = index;
       reached = true;
       break;
     }

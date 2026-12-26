@@ -1,124 +1,251 @@
-import type { MonsterKindId, QuestMarker, QuestObjective, QuestTerms } from '@somnio/core';
+import { isQuestId, namedElite, quest } from '@somnio/core';
+import type { MonsterKindId, QuestId, QuestObjective, QuestOrBountyId, QuestTerms } from '@somnio/core';
 import { QUEST_MARKER_PICTURES } from '@/scene/questMarkers';
+import type { QuestOwnMarker } from '@/scene/questMarkers';
+import { ABILITY_PICTURES, SLOT_ONE_PICTURES } from './abilityPictures';
 import { element, picture } from './dom';
 
 /**
- * The pictures a quest is shown with, from the asset pack's `UI/Trophies/`, `UI/Nightmares/`, and
- * `UI/Givers/`, where `Scripts/bundle-web-assets.sh` names each one: a trophy for each kind a bounty or a
- * committed quest has a dreamer gather from, a nightmare for each one has them drive off, and whoever
- * gives a quest that has neither, by carrier id.
+ * The pictures a quest is shown with, from the asset pack's `UI/`, where `Scripts/bundle-web-assets.sh`
+ * names each one. `Trophies/` has one for each kind a bounty or a committed quest has a dreamer gather
+ * from, and `Nightmares/` one for each kind to drive off or lead, a named one as its kind. `Things/` has
+ * one for each group of things to handle, and `Persons/` one for each person to visit, by carrier id.
+ * `Places/` has one for what marks the place, by the quest, for each quest that only has a dreamer reach
+ * or stay at one.
  */
 export const TROPHY_PICTURES: Partial<Record<MonsterKindId, string>> = {
+  aestas: '/assets/UI/Trophies/aestas.png',
   'bloom-mantis': '/assets/UI/Trophies/bloom-mantis.png',
   'bloom-thrall': '/assets/UI/Trophies/bloom-thrall.png',
   'blossom-stag': '/assets/UI/Trophies/blossom-stag.png',
   boar: '/assets/UI/Trophies/boar.png',
   bogey: '/assets/UI/Trophies/bogey.png',
+  'briar-fox': '/assets/UI/Trophies/briar-fox.png',
+  'bronze-sentinel': '/assets/UI/Trophies/bronze-sentinel.png',
   'bud-shaman': '/assets/UI/Trophies/bud-shaman.png',
+  'chaff-rat': '/assets/UI/Trophies/chaff-rat.png',
   'comb-drone': '/assets/UI/Trophies/comb-drone.png',
+  'den-lioness': '/assets/UI/Trophies/den-lioness.png',
+  'drowned-cantor': '/assets/UI/Trophies/drowned-cantor.png',
+  'drowned-deckhand': '/assets/UI/Trophies/drowned-deckhand.png',
+  'dusk-chafer': '/assets/UI/Trophies/dusk-chafer.png',
+  'dust-devil': '/assets/UI/Trophies/dust-devil.png',
+  'dust-rhino': '/assets/UI/Trophies/dust-rhino.png',
   'field-bee': '/assets/UI/Trophies/field-bee.png',
   ghost: '/assets/UI/Trophies/ghost.png',
+  'grass-hyena': '/assets/UI/Trophies/grass-hyena.png',
   'hive-guard': '/assets/UI/Trophies/hive-guard.png',
+  'hive-queen': '/assets/UI/Trophies/hive-queen.png',
+  'horned-viper': '/assets/UI/Trophies/horned-viper.png',
   'lantern-moth': '/assets/UI/Trophies/lantern-moth.png',
   'meadow-hare': '/assets/UI/Trophies/meadow-hare.png',
   'melt-newt': '/assets/UI/Trophies/melt-newt.png',
+  mirage: '/assets/UI/Trophies/mirage.png',
+  'moon-scorpion': '/assets/UI/Trophies/moon-scorpion.png',
   'moss-troll': '/assets/UI/Trophies/moss-troll.png',
   'mud-toad': '/assets/UI/Trophies/mud-toad.png',
+  necromancer: '/assets/UI/Trophies/necromancer.png',
   'nettle-sprite': '/assets/UI/Trophies/nettle-sprite.png',
+  'noon-witch': '/assets/UI/Trophies/noon-witch.png',
   'orchard-crow': '/assets/UI/Trophies/orchard-crow.png',
   'petal-wisp': '/assets/UI/Trophies/petal-wisp.png',
   'plume-warden': '/assets/UI/Trophies/plume-warden.png',
+  'poppy-sleeper': '/assets/UI/Trophies/poppy-sleeper.png',
+  'pride-guard': '/assets/UI/Trophies/pride-guard.png',
+  'reed-crocodile': '/assets/UI/Trophies/reed-crocodile.png',
+  'reef-crab': '/assets/UI/Trophies/reef-crab.png',
+  'salt-husk': '/assets/UI/Trophies/salt-husk.png',
+  'scythe-cricket': '/assets/UI/Trophies/scythe-cricket.png',
   'skeleton-minion': '/assets/UI/Trophies/skeleton-minion.png',
   'skeleton-warrior': '/assets/UI/Trophies/skeleton-warrior.png',
   'strangler-vine': '/assets/UI/Trophies/strangler-vine.png',
+  'sun-scarab': '/assets/UI/Trophies/sun-scarab.png',
+  sunmane: '/assets/UI/Trophies/sunmane.png',
+  'surf-stallion': '/assets/UI/Trophies/surf-stallion.png',
+  'swarm-scout': '/assets/UI/Trophies/swarm-scout.png',
   'thorn-warden': '/assets/UI/Trophies/thorn-warden.png',
   'troll-raider': '/assets/UI/Trophies/troll-raider.png',
+  ver: '/assets/UI/Trophies/ver.png',
+  'waste-vulture': '/assets/UI/Trophies/waste-vulture.png',
   'wax-golem': '/assets/UI/Trophies/wax-golem.png',
   werewolf: '/assets/UI/Trophies/werewolf.png',
   wolf: '/assets/UI/Trophies/wolf.png',
+  wrecker: '/assets/UI/Trophies/wrecker.png',
 };
 
 export const NIGHTMARE_PICTURES: Partial<Record<MonsterKindId, string>> = {
+  aestas: '/assets/UI/Nightmares/aestas.png',
   'bloom-mantis': '/assets/UI/Nightmares/bloom-mantis.png',
   'bloom-thrall': '/assets/UI/Nightmares/bloom-thrall.png',
   'blossom-stag': '/assets/UI/Nightmares/blossom-stag.png',
   boar: '/assets/UI/Nightmares/boar.png',
   bogey: '/assets/UI/Nightmares/bogey.png',
+  'briar-fox': '/assets/UI/Nightmares/briar-fox.png',
+  'bronze-sentinel': '/assets/UI/Nightmares/bronze-sentinel.png',
+  'brood-egg': '/assets/UI/Nightmares/brood-egg.png',
   'bud-shaman': '/assets/UI/Nightmares/bud-shaman.png',
+  'chaff-rat': '/assets/UI/Nightmares/chaff-rat.png',
   'comb-drone': '/assets/UI/Nightmares/comb-drone.png',
+  'den-lioness': '/assets/UI/Nightmares/den-lioness.png',
+  'drowned-cantor': '/assets/UI/Nightmares/drowned-cantor.png',
+  'drowned-deckhand': '/assets/UI/Nightmares/drowned-deckhand.png',
+  'dusk-chafer': '/assets/UI/Nightmares/dusk-chafer.png',
+  'dust-devil': '/assets/UI/Nightmares/dust-devil.png',
+  'dust-rhino': '/assets/UI/Nightmares/dust-rhino.png',
   'field-bee': '/assets/UI/Nightmares/field-bee.png',
   ghost: '/assets/UI/Nightmares/ghost.png',
+  'grass-hyena': '/assets/UI/Nightmares/grass-hyena.png',
   'hive-guard': '/assets/UI/Nightmares/hive-guard.png',
   'hive-queen': '/assets/UI/Nightmares/hive-queen.png',
+  'horned-viper': '/assets/UI/Nightmares/horned-viper.png',
   'lantern-moth': '/assets/UI/Nightmares/lantern-moth.png',
   'meadow-hare': '/assets/UI/Nightmares/meadow-hare.png',
   'melt-newt': '/assets/UI/Nightmares/melt-newt.png',
+  mirage: '/assets/UI/Nightmares/mirage.png',
+  'moon-scorpion': '/assets/UI/Nightmares/moon-scorpion.png',
   'moss-troll': '/assets/UI/Nightmares/moss-troll.png',
   'mud-toad': '/assets/UI/Nightmares/mud-toad.png',
   necromancer: '/assets/UI/Nightmares/necromancer.png',
   'nettle-sprite': '/assets/UI/Nightmares/nettle-sprite.png',
+  'noon-witch': '/assets/UI/Nightmares/noon-witch.png',
   'orchard-crow': '/assets/UI/Nightmares/orchard-crow.png',
   'petal-wisp': '/assets/UI/Nightmares/petal-wisp.png',
   'plume-warden': '/assets/UI/Nightmares/plume-warden.png',
+  'poppy-sleeper': '/assets/UI/Nightmares/poppy-sleeper.png',
+  'pride-guard': '/assets/UI/Nightmares/pride-guard.png',
+  'reed-crocodile': '/assets/UI/Nightmares/reed-crocodile.png',
+  'reef-crab': '/assets/UI/Nightmares/reef-crab.png',
+  'salt-husk': '/assets/UI/Nightmares/salt-husk.png',
+  'scythe-cricket': '/assets/UI/Nightmares/scythe-cricket.png',
   'skeleton-minion': '/assets/UI/Nightmares/skeleton-minion.png',
   'skeleton-warrior': '/assets/UI/Nightmares/skeleton-warrior.png',
   'strangler-vine': '/assets/UI/Nightmares/strangler-vine.png',
+  'sun-scarab': '/assets/UI/Nightmares/sun-scarab.png',
+  sunmane: '/assets/UI/Nightmares/sunmane.png',
+  'surf-stallion': '/assets/UI/Nightmares/surf-stallion.png',
+  'swarm-scout': '/assets/UI/Nightmares/swarm-scout.png',
   'thorn-warden': '/assets/UI/Nightmares/thorn-warden.png',
   'troll-raider': '/assets/UI/Nightmares/troll-raider.png',
   ver: '/assets/UI/Nightmares/ver.png',
+  'waste-vulture': '/assets/UI/Nightmares/waste-vulture.png',
   'wax-golem': '/assets/UI/Nightmares/wax-golem.png',
   werewolf: '/assets/UI/Nightmares/werewolf.png',
   wolf: '/assets/UI/Nightmares/wolf.png',
+  wrecker: '/assets/UI/Nightmares/wrecker.png',
 };
 
-export const GIVER_PICTURES: Readonly<Record<string, string>> = {
-  'npc:BlossomMeadow/verna': '/assets/UI/Givers/verna.png',
-  'npc:EdariaFighterHall/pugnax': '/assets/UI/Givers/pugnax.png',
-  'npc:EdariaHealerHall/sana': '/assets/UI/Givers/sana.png',
-  'npc:EdariaLibrary/libus': '/assets/UI/Givers/libus.png',
-  'npc:EdariaMysticTower/tacita': '/assets/UI/Givers/tacita.png',
-  'npc:Orchards/pomaria': '/assets/UI/Givers/pomaria.png',
+export const THING_PICTURES: Readonly<Record<string, string>> = {
+  'bone-heaps': '/assets/UI/Things/bone-heaps.png',
+  'buried-wells': '/assets/UI/Things/buried-wells.png',
+  'date-palms': '/assets/UI/Things/date-palms.png',
+  'fallen-sheaves': '/assets/UI/Things/fallen-sheaves.png',
+  'false-lanterns': '/assets/UI/Things/false-lanterns.png',
+  'lost-bales': '/assets/UI/Things/lost-bales.png',
+  'nave-lamps': '/assets/UI/Things/nave-lamps.png',
+  'old-lamps': '/assets/UI/Things/old-lamps.png',
+  'salt-graves': '/assets/UI/Things/salt-graves.png',
+  'sand-glass': '/assets/UI/Things/sand-glass.png',
+  'sea-chests': '/assets/UI/Things/sea-chests.png',
+  sluices: '/assets/UI/Things/sluices.png',
+  'smudge-pots': '/assets/UI/Things/smudge-pots.png',
+  'sun-mirrors': '/assets/UI/Things/sun-mirrors.png',
+  'tall-poppies': '/assets/UI/Things/tall-poppies.png',
+  'thorn-branches': '/assets/UI/Things/thorn-branches.png',
+  'tide-stakes': '/assets/UI/Things/tide-stakes.png',
+  'wake-bells': '/assets/UI/Things/wake-bells.png',
 };
 
-/** What a quest is shown as: a trophy to gather, on a square plate, or a nightmare to drive off or whoever gives it, in a ring. */
+export const PERSON_PICTURES: Readonly<Record<string, string>> = {
+  'npc:AestasHeart/litora': '/assets/UI/Persons/litora.png',
+  'npc:BeeFields/mellita': '/assets/UI/Persons/mellita.png',
+  'npc:BlossomMeadow/verna': '/assets/UI/Persons/verna.png',
+  'npc:EdariaFighterHall/pugnax': '/assets/UI/Persons/pugnax.png',
+  'npc:EdariaHealerHall/sana': '/assets/UI/Persons/sana.png',
+  'npc:EdariaShop/mercus': '/assets/UI/Persons/mercus.png',
+  'npc:EdariaSquare/nuntius': '/assets/UI/Persons/nuntius.png',
+  'npc:EdariaSquare/unda': '/assets/UI/Persons/unda.png',
+  'npc:Oasis/fontana': '/assets/UI/Persons/fontana.png',
+  'npc:Orchards/pomaria': '/assets/UI/Persons/pomaria.png',
+  'npc:PirateShore/nauta': '/assets/UI/Persons/nauta.png',
+  'npc:PoppyMeadow/flammea': '/assets/UI/Persons/flammea.png',
+  'npc:Savanna/venator': '/assets/UI/Persons/venator.png',
+  'npc:Wastes/salinus': '/assets/UI/Persons/salinus.png',
+};
+
+export const PLACE_PICTURES: Partial<Record<QuestId, string>> = {
+  'barefoot-past-the-pride': '/assets/UI/Places/barefoot-past-the-pride.png',
+  'do-not-lie-down': '/assets/UI/Places/do-not-lie-down.png',
+  'follow-no-water': '/assets/UI/Places/follow-no-water.png',
+  'from-well-to-well': '/assets/UI/Places/from-well-to-well.png',
+  'half-remembered': '/assets/UI/Places/half-remembered.png',
+  'healer-trial': '/assets/UI/Places/healer-trial.png',
+  'mystic-trial': '/assets/UI/Places/mystic-trial.png',
+  'rest-at-noon': '/assets/UI/Places/rest-at-noon.png',
+  'shade-by-shade': '/assets/UI/Places/shade-by-shade.png',
+  'still-as-the-tree': '/assets/UI/Places/still-as-the-tree.png',
+  'the-hay-that-hums': '/assets/UI/Places/the-hay-that-hums.png',
+  'three-cold-hearths': '/assets/UI/Places/three-cold-hearths.png',
+  'until-it-fades': '/assets/UI/Places/until-it-fades.png',
+  'where-the-water-was': '/assets/UI/Places/where-the-water-was.png',
+};
+
+/**
+ * What a quest is shown as: a thing in a square frame, be it a trophy, something to handle, a place, or
+ * what is to be done, or in a ring someone, a nightmare or a person.
+ */
 export interface QuestPicture {
-  shows: 'trophy' | 'nightmare' | 'giver';
+  frame: 'square' | 'ring';
   url: string;
 }
 
 /**
- * The picture of the first objective that has one, whatever is done toward it, so a quest keeps its
- * picture from the offer to the turn-in. One with nothing to picture, as a hand-off, shows `giver`, a
- * carrier id, if one is passed and has a picture. Otherwise it has none.
+ * The picture of what a quest is about: of its first objective that has one, whatever is done toward it,
+ * so a quest keeps its picture from the offer to the turn-in. Any quest may ask for something there is no
+ * picture of, and then has none.
  */
-export function questPicture({ objectives }: QuestTerms, giver?: string): QuestPicture | undefined {
-  for (const objective of objectives) {
-    const found = objectivePicture(objective);
+export function questPicture(questId: QuestOrBountyId, terms: QuestTerms): QuestPicture | undefined {
+  for (const objective of terms.objectives) {
+    const found = objectivePicture(objective, questId, terms);
     if (found !== undefined) return found;
   }
-  const url = giver === undefined ? undefined : GIVER_PICTURES[giver];
-  return url === undefined ? undefined : { shows: 'giver', url };
+  return undefined;
 }
 
-function objectivePicture(objective: QuestObjective): QuestPicture | undefined {
+function objectivePicture(objective: QuestObjective, questId: QuestOrBountyId, { withoutFalling }: QuestTerms): QuestPicture | undefined {
   switch (objective.kind) {
-    case 'collect': {
-      const url = TROPHY_PICTURES[objective.monsterKind];
-      return url === undefined ? undefined : { shows: 'trophy', url };
-    }
-    case 'driveOff': {
-      const url = objective.monsterKind === undefined ? undefined : NIGHTMARE_PICTURES[objective.monsterKind];
-      return url === undefined ? undefined : { shows: 'nightmare', url };
+    case 'collect':
+      return framed('square', TROPHY_PICTURES[objective.monsterKind]);
+    case 'driveOff':
+    case 'lead': {
+      const kind = objectiveKind(objective);
+      if (kind !== undefined) return framed('ring', NIGHTMARE_PICTURES[kind]);
+      // Any nightmare at all is the blow it takes, or, where a fall undoes it, the shield that keeps a dreamer standing.
+      return framed('square', withoutFalling === true ? ABILITY_PICTURES.brace : SLOT_ONE_PICTURES.attack);
     }
     case 'visit':
-    case 'reach':
+      // To take something from whoever gives the quest, or bring it back, does not say whom it is about.
+      return isQuestId(questId) && objective.carrier === quest(questId).giver ? undefined : framed('ring', PERSON_PICTURES[objective.carrier]);
     case 'mend':
-      return undefined;
+      return framed('square', SLOT_ONE_PICTURES.mend);
+    case 'handle':
+      return framed('square', THING_PICTURES[objective.things]);
+    case 'reach':
+    case 'stay':
+      return isQuestId(questId) ? framed('square', PLACE_PICTURES[questId]) : undefined;
   }
+}
+
+function framed(frame: QuestPicture['frame'], url: string | undefined): QuestPicture | undefined {
+  return url === undefined ? undefined : { frame, url };
+}
+
+/** The kind of nightmare an objective names, a named one's by its name, or none for any at all. */
+function objectiveKind(objective: Extract<QuestObjective, { kind: 'driveOff' | 'lead' }>): MonsterKindId | undefined {
+  return objective.kind === 'driveOff' && objective.named !== undefined ? namedElite(objective.named).kind : objective.monsterKind;
 }
 
 /** The mark a carrier wears for a quest, beside one with nothing to picture: a gold ! for one offered, a gold ? for one done, and a gray ? for one not done yet. */
-export function questMark(marker: QuestMarker): HTMLElement {
+export function questMark(marker: QuestOwnMarker): HTMLElement {
   const { url, colorless } = QUEST_MARKER_PICTURES[marker];
   const mark = picture(url);
   mark.classList.add('quest-mark');
@@ -126,8 +253,8 @@ export function questMark(marker: QuestMarker): HTMLElement {
   return mark;
 }
 
-/** A quest's picture (`questPicture`) on its plate or in its ring, as an element, or nothing for a quest without one. */
-export function questPlate(terms: QuestTerms, giver?: string): HTMLElement[] {
-  const found = questPicture(terms, giver);
-  return found === undefined ? [] : [element('div', { className: `quest-picture quest-picture--${found.shows}`, children: [picture(found.url)] })];
+/** A quest's picture (`questPicture`) in its frame, as an element, or nothing for a quest without one. */
+export function questPlate(questId: QuestOrBountyId, terms: QuestTerms): HTMLElement[] {
+  const found = questPicture(questId, terms);
+  return found === undefined ? [] : [element('div', { className: `quest-picture quest-picture--${found.frame}`, children: [picture(found.url)] })];
 }

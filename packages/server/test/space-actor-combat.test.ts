@@ -599,7 +599,7 @@ describe('a nightmare striking', () => {
 
   it('lays a felled dreamer back only as far as their body can go, short of a wall behind them', () => {
     // A wall south of Alice, whose body, facing the Ghost to the north, would lie back over it.
-    const { space, steps } = arena({ blockers: [{ id: 'wall', x: 9, z: 11.12, width: 2, depth: 0.4 }] });
+    const { space, steps } = arena({ blockers: [{ id: 'wall', x: 9, z: 11.12, width: 2, depth: 0.4, yaw: 0 }] });
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: { energy: energy({ healthCurrent: 9 }) } });
     face(space, alice.entityId, GHOST_AT);
     steps(1);

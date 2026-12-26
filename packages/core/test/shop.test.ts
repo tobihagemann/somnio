@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AFFIXES, affix } from '../src/affixes.ts';
 import type { AffixId } from '../src/affixes.ts';
 import type { Inventory } from '../src/domain/inventory.ts';
-import { BASE_ITEMS, baseItem, commonInstance, commonItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
+import { BASE_ITEMS, SET_TIERS, baseItem, commonInstance, commonItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
 import type { BaseItemId, ItemInstance } from '../src/items.ts';
 import { WARES, buyBackable, canBuy, isWare, itemValue, price, salePrice, sellable, sellableItem, soldToShopAfterSale } from '../src/shop.ts';
 import { bagOf } from './support/items.ts';
@@ -68,13 +68,15 @@ describe('the shop', () => {
   });
 
   it('sells every set piece above the best rare of its base at its tier', () => {
-    for (const baseId of (Object.keys(BASE_ITEMS) as BaseItemId[]).filter(isWardrobeBase)) {
-      const tops = (Object.keys(AFFIXES) as AffixId[])
-        .filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot))
-        .map((affixId) => AFFIXES[affixId].tiers[3][1] * AFFIXES[affixId].worth)
-        .sort((a, b) => b - a);
-      const bestRare = baseItem(baseId).value + tops.slice(0, 4).reduce((sum, worth) => sum + worth, 0);
-      for (const role of ROLES) expect(itemValue(setPieceItem(baseId, 3, role, 1)), `${role} ${baseId}`).toBeGreaterThan(bestRare);
+    for (const tier of SET_TIERS) {
+      for (const baseId of (Object.keys(BASE_ITEMS) as BaseItemId[]).filter(isWardrobeBase)) {
+        const tops = (Object.keys(AFFIXES) as AffixId[])
+          .filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot))
+          .map((affixId) => AFFIXES[affixId].tiers[tier][1] * AFFIXES[affixId].worth)
+          .sort((a, b) => b - a);
+        const bestRare = baseItem(baseId).value + tops.slice(0, 4).reduce((sum, worth) => sum + worth, 0);
+        for (const role of ROLES) expect(itemValue(setPieceItem(baseId, tier, role, 1)), `${role} ${baseId} at tier ${tier}`).toBeGreaterThan(bestRare);
+      }
     }
   });
 

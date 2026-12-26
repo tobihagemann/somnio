@@ -5,26 +5,19 @@ import { buildSpaceCollision, bundledModelRegistry, canStand, newItemId, commonI
 import type { Role } from '@somnio/protocol';
 import { common } from '../../../core/test/support/items.ts';
 import { loadSectorFixtures } from '../../../core/test/support/sectorFixture.ts';
-import { LegacyDatabaseError, MigrationError, migrateToLatest } from '../../src/migrate.ts';
-import { down as dreamersDown, up as dreamersUp } from '../../src/migrations/0001_dreamers.ts';
-import { down as itemsDown, up as itemsUp } from '../../src/migrations/0002_items.ts';
-import { down as questsDown, up as questsUp } from '../../src/migrations/0003_quests.ts';
-import { down as newcomerErrandDown, up as newcomerErrandUp } from '../../src/migrations/0004_newcomer_errand.ts';
-import { down as dropNPCDialogStatesDown, up as dropNPCDialogStatesUp } from '../../src/migrations/0005_drop_npc_dialog_states.ts';
-import { down as wardrobeSlotsDown, up as wardrobeSlotsUp } from '../../src/migrations/0006_wardrobe_slots.ts';
-import { down as itemLinesDown, up as itemLinesUp } from '../../src/migrations/0007_item_lines.ts';
-import { down as dropWorldClockDown, up as dropWorldClockUp } from '../../src/migrations/0008_drop_world_clock.ts';
-import { down as autumnWoodMovedDown, up as autumnWoodMovedUp } from '../../src/migrations/0009_autumn_wood_moved.ts';
-import { down as levelsDown, up as levelsUp } from '../../src/migrations/0010_levels.ts';
-import { down as talentsDown, up as talentsUp } from '../../src/migrations/0011_talents.ts';
-import { down as specsDown, up as specsUp } from '../../src/migrations/0012_specs.ts';
-import { down as luckDown, up as luckUp } from '../../src/migrations/0013_luck.ts';
-import { down as steadinessPoolDown, up as steadinessPoolUp } from '../../src/migrations/0014_steadiness_pool.ts';
+import type { SomnioDatabase } from '../../src/db.ts';
+import { LegacyDatabaseError, MIGRATIONS, MigrationError, migrateToLatest } from '../../src/migrate.ts';
 import { PostgresCharacterRepository } from '../../src/repositories/characters.ts';
 import { PostgresItemRepository } from '../../src/repositories/items.ts';
 import { PostgresQuestRepository } from '../../src/repositories/quests.ts';
 import { startDatabase } from './support/harness.ts';
 import type { DatabaseHarness } from './support/harness.ts';
+
+/** Migrates a fresh database up to and with the named migration, as a server that knew none after it left it. */
+async function migrateThrough(db: SomnioDatabase, name: string): Promise<void> {
+  const migrator = new Migrator({ db, provider: { getMigrations: () => Promise.resolve(MIGRATIONS) } });
+  expect((await migrator.migrateTo(name)).error).toBeUndefined();
+}
 
 describe('migrations', () => {
   let harness: DatabaseHarness;
@@ -46,6 +39,7 @@ describe('migrations', () => {
     expect(tables.rows.map((row) => row.table_name)).toEqual([
       'accounts',
       'character_bars',
+      'character_bounties',
       'character_luck',
       'character_quests',
       'character_talents',
@@ -133,11 +127,7 @@ describe('upgrading a database from the first schema', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const first = new Migrator({
-      db: harness.db,
-      provider: { getMigrations: () => Promise.resolve({ '0001_dreamers': { up: dreamersUp, down: dreamersDown } }) },
-    });
-    expect((await first.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0001_dreamers');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'old@example.com')`.execute(harness.db);
     for (const [name, role, coins] of [
@@ -184,7 +174,7 @@ describe('upgrading a database from the first schema', () => {
   it('keeps the role of a dreamer who held a task, and drops the task', async () => {
     const hale = await new PostgresCharacterRepository(harness.db).findByName('Hale');
     expect(hale?.progression.role).toBe('healer');
-    expect(await new PostgresQuestRepository(harness.db).load(hale!.id)).toEqual({ quests: { active: [], done: [] }, retired: 0 });
+    expect(await new PostgresQuestRepository(harness.db).load(hale!.id)).toEqual({ quests: { active: [], done: [], bounties: [] }, retired: 0 });
     const columns = await sql<{ column_name: string }>`
       SELECT column_name FROM information_schema.columns WHERE table_name = 'characters' AND column_name LIKE 'task%'
     `.execute(harness.db);
@@ -203,18 +193,7 @@ describe('upgrading a database from the first quest log', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const questLog = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-          }),
-      },
-    });
-    expect((await questLog.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0003_quests');
     const accountId = crypto.randomUUID();
     characterId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'errand@example.com')`.execute(harness.db);
@@ -225,7 +204,9 @@ describe('upgrading a database from the first quest log', () => {
       ${characterId}, ${accountId}, 'Errand', 'vigils', 'EdariaLibrary', 0, 0, 0, 100, 100, 100, 100, 100, 100, NOW(), 'errand', 0
     )`.execute(harness.db);
     await sql`INSERT INTO character_quests (character_id, quest_id, state, place, progress)
-      VALUES (${characterId}, 'newcomer-errand', 'active', 0, '[1, 1]')`.execute(harness.db);
+      VALUES (${characterId}, 'newcomer-errand', 'active', 0, '[1, 1]'),
+        (${characterId}, 'into-the-crypt', 'active', 1, '[1]'), (${characterId}, 'soothing-ver', 'active', 2, '[0]'),
+        (${characterId}, 'the-queen-in-the-comb', 'active', 3, '[1]')`.execute(harness.db);
     await migrateToLatest(harness.db);
   });
 
@@ -233,9 +214,18 @@ describe('upgrading a database from the first quest log', () => {
     await harness.stop();
   });
 
-  it("keeps a held errand's two visits and opens its new objectives", async () => {
+  it("keeps a held errand's two visits and opens its new objectives, and counts a boss's trophy as the boss driven off", async () => {
     expect(await new PostgresQuestRepository(harness.db).load(characterId)).toEqual({
-      quests: { active: [{ questId: 'newcomer-errand', progress: [1, 1, 0, 0, 0] }], done: [] },
+      quests: {
+        active: [
+          { questId: 'newcomer-errand', progress: [1, 1, 0, 0, 0] },
+          { questId: 'into-the-crypt', progress: [1, 1] },
+          { questId: 'soothing-ver', progress: [0, 0] },
+          { questId: 'the-queen-in-the-comb', progress: [1, 1] },
+        ],
+        done: [],
+        bounties: [],
+      },
       retired: 0,
     });
   });
@@ -248,20 +238,7 @@ describe('upgrading a database from the ring slots', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const ringSlots = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-          }),
-      },
-    });
-    expect((await ringSlots.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0005_drop_npc_dialog_states');
     const accountId = crypto.randomUUID();
     characterId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'rings@example.com')`.execute(harness.db);
@@ -331,21 +308,7 @@ describe('upgrading a database from the plain and magic rarities', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const oldRarities = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-          }),
-      },
-    });
-    expect((await oldRarities.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0006_wardrobe_slots');
     const accountId = crypto.randomUUID();
     characterId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'rarities@example.com')`.execute(harness.db);
@@ -408,23 +371,7 @@ describe('upgrading a database from before the Autumn Wood moved', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforeTheMove = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-          }),
-      },
-    });
-    expect((await beforeTheMove.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0008_drop_world_clock');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'wood@example.com')`.execute(harness.db);
     for (const [name, space, position] of saves) {
@@ -524,24 +471,7 @@ describe('upgrading a database from before levels', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforeLevels = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-          }),
-      },
-    });
-    expect((await beforeLevels.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0009_autumn_wood_moved');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'levels@example.com')`.execute(harness.db);
     for (const [name, role, ranks, done] of saves) {
@@ -643,25 +573,7 @@ describe('upgrading a database from before talents', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforeTalents = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-            '0010_levels': { up: levelsUp, down: levelsDown },
-          }),
-      },
-    });
-    expect((await beforeTalents.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0010_levels');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'talents@example.com')`.execute(harness.db);
     for (const [name, role, level, ranks, study] of saves) {
@@ -762,26 +674,7 @@ describe('upgrading a database from before paths', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforePaths = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-            '0010_levels': { up: levelsUp, down: levelsDown },
-            '0011_talents': { up: talentsUp, down: talentsDown },
-          }),
-      },
-    });
-    expect((await beforePaths.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0011_talents');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'paths@example.com')`.execute(harness.db);
     for (const [name, role, talents] of saves) {
@@ -844,27 +737,7 @@ describe('upgrading a database from before luck', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforeLuck = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-            '0010_levels': { up: levelsUp, down: levelsDown },
-            '0011_talents': { up: talentsUp, down: talentsDown },
-            '0012_specs': { up: specsUp, down: specsDown },
-          }),
-      },
-    });
-    expect((await beforeLuck.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0012_specs');
     const accountId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'luck@example.com')`.execute(harness.db);
     await sql`INSERT INTO characters (
@@ -898,28 +771,7 @@ describe('upgrading a database from before Steadiness became a Balance pool', ()
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforePool = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-            '0010_levels': { up: levelsUp, down: levelsDown },
-            '0011_talents': { up: talentsUp, down: talentsDown },
-            '0012_specs': { up: specsUp, down: specsDown },
-            '0013_luck': { up: luckUp, down: luckDown },
-          }),
-      },
-    });
-    expect((await beforePool.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0013_luck');
     const accountId = crypto.randomUUID();
     characterId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'steady@example.com')`.execute(harness.db);
@@ -991,29 +843,7 @@ describe('upgrading a database from before items required a level', () => {
 
   beforeAll(async () => {
     harness = await startDatabase({ migrate: false });
-    const beforeLevels = new Migrator({
-      db: harness.db,
-      provider: {
-        getMigrations: () =>
-          Promise.resolve({
-            '0001_dreamers': { up: dreamersUp, down: dreamersDown },
-            '0002_items': { up: itemsUp, down: itemsDown },
-            '0003_quests': { up: questsUp, down: questsDown },
-            '0004_newcomer_errand': { up: newcomerErrandUp, down: newcomerErrandDown },
-            '0005_drop_npc_dialog_states': { up: dropNPCDialogStatesUp, down: dropNPCDialogStatesDown },
-            '0006_wardrobe_slots': { up: wardrobeSlotsUp, down: wardrobeSlotsDown },
-            '0007_item_lines': { up: itemLinesUp, down: itemLinesDown },
-            '0008_drop_world_clock': { up: dropWorldClockUp, down: dropWorldClockDown },
-            '0009_autumn_wood_moved': { up: autumnWoodMovedUp, down: autumnWoodMovedDown },
-            '0010_levels': { up: levelsUp, down: levelsDown },
-            '0011_talents': { up: talentsUp, down: talentsDown },
-            '0012_specs': { up: specsUp, down: specsDown },
-            '0013_luck': { up: luckUp, down: luckDown },
-            '0014_steadiness_pool': { up: steadinessPoolUp, down: steadinessPoolDown },
-          }),
-      },
-    });
-    expect((await beforeLevels.migrateToLatest()).error).toBeUndefined();
+    await migrateThrough(harness.db, '0014_steadiness_pool');
     const accountId = crypto.randomUUID();
     characterId = crypto.randomUUID();
     await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'levels@example.com')`.execute(harness.db);
@@ -1060,5 +890,73 @@ describe('upgrading a database from before items required a level', () => {
     for (const level of [0, 31]) {
       await expect(sql`UPDATE items SET required_level = ${level} WHERE id = ${ids[0]}`.execute(harness.db)).rejects.toThrow(/items_required_level_check/);
     }
+  });
+});
+
+describe('upgrading a database from before the Poppy Meadow took the place of the South Meadow', () => {
+  let harness: DatabaseHarness;
+  /** On the road south, which runs through the Poppy Meadow now. */
+  const onTheRoad = { x: 20.5, z: 51 };
+  const saves = [
+    ['Drifter', 'outdoors', onTheRoad],
+    // The south gate's edge, which the old layout gave the square, loaded first, and the meadow's side of it.
+    ['Gatekeeper', 'outdoors', { x: 20.48, z: 40.96 }],
+    ['Gatecrosser', 'outdoors', { x: 20.48, z: 40.962 }],
+    ['Grazier', 'outdoors', { x: 20, z: -15 }],
+    ['Reader', 'EdariaLibrary', { x: 3, z: 4 }],
+  ] as const;
+
+  beforeAll(async () => {
+    harness = await startDatabase({ migrate: false });
+    await migrateThrough(harness.db, '0015_required_level');
+    const accountId = crypto.randomUUID();
+    await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'meadow@example.com')`.execute(harness.db);
+    for (const [name, space, position] of saves) {
+      await sql`INSERT INTO characters (
+        id, account_id, name, people, space, position_x, position_z, facing,
+        health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, coins, level, experience
+      ) VALUES (
+        ${crypto.randomUUID()}, ${accountId}, ${name}, 'vigils', ${space}, ${position.x}, ${position.z}, 90, 100, 100, 100, 100, 100, 100, NOW(), ${name.toLowerCase()}, 0, 1, 0
+      )`.execute(harness.db);
+    }
+    await sql`INSERT INTO character_quests (character_id, quest_id, state, place, progress)
+      SELECT id, 'restless-graves', 'active', 0, '[3]' FROM characters WHERE name = 'Reader'`.execute(harness.db);
+    await migrateToLatest(harness.db);
+  });
+
+  afterAll(async () => {
+    await harness.stop();
+  });
+
+  it('keeps a quest held, with nothing handled for it', async () => {
+    const reader = await sql<{ id: string }>`SELECT id FROM characters WHERE name = 'Reader'`.execute(harness.db);
+    expect(await new PostgresQuestRepository(harness.db).load(reader.rows[0]!.id)).toEqual({
+      quests: { active: [{ questId: 'restless-graves', progress: [3] }], done: [], bounties: [] },
+      retired: 0,
+    });
+  });
+
+  async function placeOf(name: string) {
+    const rows = await sql<{ space: string; x: number; z: number; facing: number }>`
+      SELECT space, position_x AS x, position_z AS z, facing FROM characters WHERE name = ${name}
+    `.execute(harness.db);
+    return rows.rows[0];
+  }
+
+  it('sends a save in the removed land home to the Library, though its spot is ground a body stands on in the land there now', async () => {
+    const outdoors = { id: 'outdoors', sectors: loadSectorFixtures().filter((sector) => sector.kind === 'outdoor') };
+    expect(sectorAt(outdoors, onTheRoad)?.name).toBe('PoppyMeadow');
+    expect(canStand(buildSpaceCollision(outdoors, bundledModelRegistry()), onTheRoad, [])).toBe(true);
+    expect(await placeOf('Drifter')).toEqual({ space: 'EdariaLibrary', x: 0, z: 0, facing: 90 });
+    expect(await placeOf('Gatecrosser')).toEqual({ space: 'EdariaLibrary', x: 0, z: 0, facing: 90 });
+  });
+
+  it.each([
+    ["on the gate's edge", 'Gatekeeper'],
+    ['in another land', 'Grazier'],
+    ['in a room', 'Reader'],
+  ])('leaves a save %s where it was', async (_label, name) => {
+    const [, space, position] = saves.find(([each]) => each === name)!;
+    expect(await placeOf(name)).toEqual({ space, ...position, facing: 90 });
   });
 });

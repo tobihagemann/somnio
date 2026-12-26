@@ -43,9 +43,21 @@
     "en": "Adds nothing until you reach level %@.",
     "de": "Wirkt erst, wenn du Stufe %@ erreichst."
   },
+  "It replaces \"%@\" today.": {
+    "en": "It replaces \"%@\" today.",
+    "de": "Es ersetzt heute „%@“."
+  },
   "Requires level %@": {
     "en": "Requires level %@",
     "de": "Erfordert Stufe %@"
+  },
+  "You have already taken your three bounties for today.": {
+    "en": "You have already taken your three bounties for today.",
+    "de": "Du hast deine drei Kopfgelder für heute schon angenommen."
+  },
+  "You hold no quests. A gold ! marks who offers one, and a blue ! who has a bounty for you.": {
+    "en": "You hold no quests. A gold ! marks who offers one, and a blue ! who has a bounty for you.",
+    "de": "Du hast keine Quests. Ein goldenes ! zeigt, wer eine vergibt, ein blaues !, wer ein Kopfgeld für dich hat."
   },
   "You need level %@ to wear this.": {
     "en": "You need level %@ to wear this.",
@@ -198,6 +210,10 @@
   "%@ h": {
     "en": "%@ h",
     "de": "%@ h"
+  },
+  "%@ has already taken three bounties today.": {
+    "en": "%@ has already taken three bounties today.",
+    "de": "%@ hat heute schon drei Kopfgelder angenommen."
   },
   "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.": {
     "en": "%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes.",
@@ -1891,6 +1907,10 @@
     "en": "Show quests (%@)",
     "de": "Quests einblenden (%@)"
   },
+  "Level %1$@ to %2$@": {
+    "en": "Level %1$@ to %2$@",
+    "de": "Stufe %1$@ bis %2$@"
+  },
   "Sign Up": {
     "en": "Sign Up",
     "de": "Registrieren"
@@ -1919,9 +1939,89 @@
     "en": "Sound",
     "de": "Ton"
   },
-  "South Meadow": {
-    "en": "South Meadow",
-    "de": "Südwiese"
+  "Early Summer": {
+    "en": "Early Summer",
+    "de": "Frühsommer"
+  },
+  "Poppy Meadow": {
+    "en": "Poppy Meadow",
+    "de": "Mohnwiese"
+  },
+  "Wheat Fields": {
+    "en": "Wheat Fields",
+    "de": "Weizenfelder"
+  },
+  "Threshing Barn": {
+    "en": "Threshing Barn",
+    "de": "Dreschscheune"
+  },
+  "Savanna": {
+    "en": "Savanna",
+    "de": "Savanne"
+  },
+  "Lion Den": {
+    "en": "Lion Den",
+    "de": "Löwenhöhle"
+  },
+  "Gnawed Hall": {
+    "en": "Gnawed Hall",
+    "de": "Zernagte Halle"
+  },
+  "Sunmane's Rest": {
+    "en": "Sunmane's Rest",
+    "de": "Ruheplatz der Sonnenmähne"
+  },
+  "Desert": {
+    "en": "Desert",
+    "de": "Wüste"
+  },
+  "Oasis": {
+    "en": "Oasis",
+    "de": "Oase"
+  },
+  "Caravanserai": {
+    "en": "Caravanserai",
+    "de": "Karawanserei"
+  },
+  "Water House": {
+    "en": "Water House",
+    "de": "Wasserhaus"
+  },
+  "Lamp Loft": {
+    "en": "Lamp Loft",
+    "de": "Lampenboden"
+  },
+  "Date Store": {
+    "en": "Date Store",
+    "de": "Dattelspeicher"
+  },
+  "Wastes": {
+    "en": "Wastes",
+    "de": "Ödland"
+  },
+  "Sunken Temple": {
+    "en": "Sunken Temple",
+    "de": "Versunkener Tempel"
+  },
+  "Drowned Nave": {
+    "en": "Drowned Nave",
+    "de": "Ertrunkene Chorhalle"
+  },
+  "Pirate Shore": {
+    "en": "Pirate Shore",
+    "de": "Piratenküste"
+  },
+  "Wreck's Hold": {
+    "en": "Wreck's Hold",
+    "de": "Laderaum des Wracks"
+  },
+  "Wreckers' Hut": {
+    "en": "Wreckers' Hut",
+    "de": "Hütte der Strandräuber"
+  },
+  "Aestas' Heart": {
+    "en": "Aestas' Heart",
+    "de": "Aestas' Herz"
   },
   "Spirit": {
     "en": "Spirit",
@@ -1982,10 +2082,6 @@
   "Take the quest": {
     "en": "Take the quest",
     "de": "Quest annehmen"
-  },
-  "Taken before the board changed": {
-    "en": "Taken before the board changed",
-    "de": "Angenommen, bevor die Tafel wechselte"
   },
   "Takes less harm.": {
     "en": "Takes less harm.",
@@ -2211,21 +2307,9 @@
     "en": "You have fallen",
     "de": "Du bist kampfunfähig"
   },
-  "You have taken three bounties today. Give up one you hold to take this one.": {
-    "en": "You have taken three bounties today. Give up one you hold to take this one.",
-    "de": "Du hast heute drei Kopfgelder angenommen. Gib eines deiner Kopfgelder auf, um dieses anzunehmen."
-  },
-  "You have taken three bounties today. New ones go up at 00:00 UTC.": {
-    "en": "You have taken three bounties today. New ones go up at 00:00 UTC.",
-    "de": "Du hast heute drei Kopfgelder angenommen. Um 00:00 UTC hängen neue aus."
-  },
   "You hold another master's trial. One trial at a time.": {
     "en": "You hold another master's trial. One trial at a time.",
     "de": "Du legst schon die Prüfung eines anderen Meisters ab. Nur eine Prüfung zur Zeit."
-  },
-  "You hold no quests. A gold ! marks who offers one.": {
-    "en": "You hold no quests. A gold ! marks who offers one.",
-    "de": "Du hast keine Quests. Ein goldenes ! zeigt, wer eine vergibt."
   },
   "You let go and wake, weakened.": {
     "en": "You let go and wake, weakened.",
@@ -2310,10 +2394,6 @@
   "Your dreamer, wearing what is equipped. Drag to turn.": {
     "en": "Your dreamer, wearing what is equipped. Drag to turn.",
     "de": "Dein Träumer mit allem, was er trägt. Ziehen zum Drehen."
-  },
-  "Your gear is still loading.": {
-    "en": "Your gear is still loading.",
-    "de": "Deine Ausrüstung wird noch geladen."
   },
   "Your health gives out. You fall.": {
     "en": "Your health gives out. You fall.",
@@ -2515,6 +2595,26 @@
     "en": "Bloom",
     "de": "Blüte"
   },
+  "Charge": {
+    "en": "Charge",
+    "de": "Sturmlauf"
+  },
+  "Roar": {
+    "en": "Roar",
+    "de": "Gebrüll"
+  },
+  "The Wave": {
+    "en": "The Wave",
+    "de": "Die Welle"
+  },
+  "The Pull": {
+    "en": "The Pull",
+    "de": "Der Sog"
+  },
+  "High Noon": {
+    "en": "High Noon",
+    "de": "Hoher Mittag"
+  },
   "Bud": {
     "en": "Bud",
     "de": "Knospe"
@@ -2563,6 +2663,10 @@
     "en": "Gorged",
     "de": "Vollgefressen"
   },
+  "Taste of Blood": {
+    "en": "Taste of Blood",
+    "de": "Blutgeschmack"
+  },
   "Overgrown": {
     "en": "Overgrown",
     "de": "Überwuchert"
@@ -2582,6 +2686,10 @@
   "Lost health to hunger.": {
     "en": "Lost health to hunger.",
     "de": "Hat durch Hunger Gesundheit verloren."
+  },
+  "Strikes harder for each dreamer caught.": {
+    "en": "Strikes harder for each dreamer caught.",
+    "de": "Schlägt mit jedem erwischten Träumer härter zu."
   },
   "Strikes harder for each feeding.": {
     "en": "Strikes harder for each feeding.",
@@ -3662,5 +3770,13 @@
   "Who drops it": {
     "en": "Who drops it",
     "de": "Wer es fallen lässt"
+  },
+  "You are too slow walking backward. Press %@ to turn round, then run.": {
+    "en": "You are too slow walking backward. Press %@ to turn round, then run.",
+    "de": "Rückwärts bist du zu langsam. Drück %@, um dich umzudrehen, und lauf."
+  },
+  "You are too slow walking backward. Tap the lock to turn round, then run.": {
+    "en": "You are too slow walking backward. Tap the lock to turn round, then run.",
+    "de": "Rückwärts bist du zu langsam. Tipp auf das Schloss, um dich umzudrehen, und lauf."
   }
 }

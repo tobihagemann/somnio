@@ -1,5 +1,6 @@
 import type { WorldEntityKind } from '@somnio/core';
 import type { PressTarget } from '@/scene/worldScene';
+import { preloadPictures } from './framePictures';
 
 /** The gauntlet's shapes, each the class `cursor-<name>` of `hud.css` but the fist, which `showFist` puts over the whole page. */
 export const CURSOR_PICTURES = {
@@ -34,6 +35,7 @@ export const HOTSPOTS: Readonly<Record<CursorShape, readonly [x: number, y: numb
 export function cursorFor(target: PressTarget | undefined, entityKind: WorldEntityKind | undefined): CursorName {
   switch (target?.kind) {
     case 'loot':
+    case 'thing':
       return 'open';
     case 'entity':
       return entityKind === 'monster' ? 'attack' : entityKind === 'npc' ? 'talk' : 'point';
@@ -43,6 +45,8 @@ export function cursorFor(target: PressTarget | undefined, entityKind: WorldEnti
       return 'stool';
     case 'door':
       return 'door';
+    // A sight's tip says all it has to, so the cursor stays the ground's.
+    case 'sight':
     case 'ground':
     case undefined:
       return 'point';
@@ -58,14 +62,7 @@ export function hideFist(): void {
   document.documentElement.classList.remove('hud-grabbing');
 }
 
-/** Held, or the browser may let go of a picture no cursor shows and load it again as one first does. */
-const preloaded: HTMLImageElement[] = [];
-
 /** Loads every shape ahead, since the browser shows its own arrow until a cursor's picture is in. */
 export function preloadCursors(): void {
-  for (const srcset of Object.values(CURSOR_PICTURES)) {
-    const picture = new Image();
-    picture.srcset = srcset;
-    preloaded.push(picture);
-  }
+  preloadPictures(Object.values(CURSOR_PICTURES));
 }

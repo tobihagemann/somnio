@@ -11,6 +11,7 @@ import { QuestLogList } from '@/ui/questLog';
 import { HttpModelAssets } from '@/scene/modelAssets';
 import { PRE_LOGIN_CARD, WORDMARK_BAND_INSET } from '@/splash/reel';
 import { committedNPCNames } from '@/splash/sectors';
+import { SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { RegistrationForm } from '@/client';
 import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, NO_PROGRESSION_MESSAGE, TAP_SLOP_PX } from '@/client';
@@ -21,7 +22,7 @@ import {
   NO_STATS,
   QUEST_IDS,
   QUEST_OFFER_SECONDS,
-  boardBounties,
+  boardDay,
   boardTurnsAt,
   bountyIdOf,
   bundledSoundRegistry,
@@ -49,6 +50,7 @@ import { interiorSector, outdoorSector } from '../../core/test/support/worldFixt
 import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, progressionFrame, sectorFrame } from './helpers/worldFixture';
 import type { ChatLine, ClientEntity, ServiceCarrier } from '@/client';
+import { WorldScene } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import type * as Lands from '../../core/src/lands.ts';
 
@@ -80,12 +82,14 @@ function overlayCallbacks(): ConstructorParameters<typeof Overlays>[0] {
     onCancelRegistration: () => {},
     onLeaveGame: () => {},
     onLogOut: () => {},
+    onChooseCharacter: () => {},
     onPlay: () => {},
     onCreateCharacter: () => {},
     onCancelNewCharacter: () => {},
     onDeleteCharacter: () => {},
     onLogOutOtherBrowsers: () => {},
     onRetryConnection: () => {},
+    onRetryLoading: () => {},
     onToggleFullscreen: () => {},
     soundSettings: () => ({ ...DEFAULT_SOUND_SETTINGS }),
     onSoundSettings: () => {},
@@ -821,6 +825,40 @@ describe('the login overlay across an authentication attempt', () => {
     }
   });
 
+  it('says a resume waits for the world, offers after 3 s to load it again, and lets the player leave from the game menu', () => {
+    localStorage.setItem('somnio.sessionToken', JSON.stringify({ token: 'tok', expiresAt: Date.now() + 60_000 }));
+    vi.spyOn(WorldScene.prototype, 'joinPrepared').mockReturnValue(false);
+    const retry = vi.spyOn(WorldScene.prototype, 'retryEntry').mockImplementation(() => {});
+    let clock = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    try {
+      const { shell } = loginShell();
+      const note = container.querySelector('.splash-wordmark .loading-note')!;
+      const again = note.querySelector('button')!;
+      const after = (ms: number): boolean[] => {
+        clock += ms;
+        (shell as unknown as { onFrame(timestamp: number): void }).onFrame(clock);
+        return [note, again].map((node) => node.closest('.hidden') === null);
+      };
+      expect([after(0), after(2999), after(1)]).toEqual([
+        [true, false],
+        [true, false],
+        [true, true],
+      ]);
+      // Over the dark, with no reel staged whose models would load ahead of the player's own.
+      expect([shell.splash!.currentShotId, container.querySelector<HTMLElement>('.splash-dip')!.style.opacity]).toEqual([undefined, '1']);
+      again.click();
+      expect(retry).toHaveBeenCalledOnce();
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+      expect(shell.controller.presentedOverlay?.kind).toBe('gameMenu');
+      shell.controller.leaveGame();
+      expect([shell.controller.awaitingModels, localStorage.getItem('somnio.sessionToken')]).toEqual([false, null]);
+    } finally {
+      localStorage.removeItem('somnio.sessionToken');
+    }
+  });
+
   it('names the login dialog without a visible title, and shows the wordmark over it', () => {
     loginShell();
     const login = container.querySelector('[aria-label="Somnio"]')!;
@@ -1348,6 +1386,7 @@ describe('the dreamer screens', () => {
     container.remove();
   });
 
+  const place = { spaceId: 'outdoors', x: 10, z: 10 };
   const saibot: CharacterSummaryMessage = {
     id: 'saibot',
     name: 'Saibot',
@@ -1355,8 +1394,9 @@ describe('the dreamer screens', () => {
     role: 'fighter',
     level: 9,
     outfit: [{ slot: 'mainHand', baseId: 'sword', tier: 1 }],
+    place,
   };
-  const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [] };
+  const ida: CharacterSummaryMessage = { id: 'ida', name: 'Ida', people: 'umbrae', level: 1, outfit: [], place };
 
   /** A login answered up to the card, listing `characters`. */
   function onCard(characters: CharacterSummaryMessage[]) {
@@ -1394,7 +1434,7 @@ describe('the dreamer screens', () => {
   }
 
   it('lists each dreamer by name, level, and role, and names the chosen one with their people, one this build does not know as sent', () => {
-    const card = onCard([saibot, ida, { id: 'odd', name: '健さん', people: 'somnambuli', level: 1, outfit: [] }]);
+    const card = onCard([saibot, ida, { id: 'odd', name: '健さん', people: 'somnambuli', level: 1, outfit: [], place }]);
 
     expect(card.shell.controller.presentedOverlay?.kind).toBe('characters');
     expect(card.rows()).toEqual(['Saibot | Level 9 · Fighter', 'Ida | Level 1 · No role yet', '健さん | Level 1 · No role yet']);
@@ -1414,6 +1454,16 @@ describe('the dreamer screens', () => {
     expect(card.sent()).toEqual([{ tag: 'selectCharacter', payload: { characterId: 'ida' } }]);
   });
 
+  it('has the world round the dreamer before the player loaded ahead, the one played last, one chosen, or one just made', () => {
+    const card = onCard([saibot, ida]);
+    const prepared = vi.spyOn(card.shell.controller, 'prepareCharacter');
+    card.choose('Ida');
+    card.deliver({ tag: 'characters', payload: { characters: [ida, saibot] } });
+    card.deliver({ tag: 'characters', payload: { characters: [ida, saibot, { ...ida, id: 'mira', name: 'Mira' }] } });
+    card.deliver({ tag: 'characters', payload: { characters: [saibot, ida] } });
+    expect(prepared.mock.calls).toEqual([['ida'], ['ida'], ['mira'], ['saibot']]);
+  });
+
   it('plays a dreamer double clicked in the list, once', () => {
     const card = onCard([saibot, ida]);
     const row = card.rowButtons()[1]!;
@@ -1426,7 +1476,8 @@ describe('the dreamer screens', () => {
     const card = onCard([saibot]);
     const [row] = card.rowButtons();
     card.shell.render();
-    const unlocked = (): string[] => [...card.presented().querySelectorAll('button')].filter((node) => !node.disabled).map((node) => node.textContent);
+    const unlocked = (): string[] =>
+      [...card.presented().querySelectorAll('button')].filter((node) => node.closest('.hidden') === null && !node.disabled).map((node) => node.textContent);
     card.press('Play');
 
     // Log Out never has to wait.
@@ -1660,11 +1711,10 @@ describe('the service panel', () => {
       inventory = NOTHING,
       tradeLocked = false,
       shop: { buyBack?: readonly ItemInstance[]; beside?: boolean; steppedAside?: boolean } = {},
-    ): void =>
-      panel.render(npc, progression, 'vigils', NO_QUESTS, [], inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
+    ): void => panel.render(npc, progression, 'vigils', NO_QUESTS, inventory, tradeLocked, shop.buyBack ?? [], shop.beside ?? true, shop.steppedAside ?? false);
     /** Renders for a dreamer holding the quest, with that much done toward each of its objectives. */
     const holding = (npc: ClientEntity, progression: ProgressionMessage, questId: QuestId, progress: number[], inventory = NOTHING): void =>
-      panel.render(npc, progression, 'vigils', { active: [{ questId, progress }], done: [] }, [], inventory, false, [], true, false);
+      panel.render(npc, progression, 'vigils', { active: [{ questId, progress }], done: [], bounties: [] }, inventory, false, [], true, false);
     const npc = (service: Service, id = 'npc:EdariaFighterHall/pugnax', name = 'Pugnax') => clientEntity({ id, kind: 'npc', name, service });
     const buttons = (): string[] =>
       [...panel.root.querySelectorAll('button')].map((node) => `${serviceButtonLabel(node)}${node.disabled ? ' (disabled)' : ''}`);
@@ -1733,6 +1783,22 @@ describe('the service panel', () => {
     expect(p.buttons()).toEqual(['Ask for the trial', 'Close']);
   });
 
+  it("opens each carrier's panel at its top, and keeps the place of one being read as what it says changes", () => {
+    const p = mount();
+    const body = p.panel.root.querySelector('.service-body')!;
+    const sana = p.npc('healerMaster', 'npc:EdariaHealerHall/sana', 'Sana');
+    p.render(p.npc('fighterMaster'), NONE);
+    body.scrollTop = 200;
+    p.holding(p.npc('fighterMaster'), NONE, 'fighter-trial', [0]);
+    expect(body.scrollTop).toBe(200);
+    p.render(sana, NONE);
+    expect(body.scrollTop).toBe(0);
+    body.scrollTop = 200;
+    p.render(undefined, NONE);
+    p.render(sana, NONE);
+    expect(body.scrollTop).toBe(0);
+  });
+
   it('shows a trial under way with its progress and a way to give it up', () => {
     const p = mount();
     p.holding(p.npc('fighterMaster'), NONE, 'fighter-trial', [0]);
@@ -1792,8 +1858,9 @@ describe('the service panel', () => {
     const full = {
       active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'drawing-back-task' as const, progress: [0] })),
       done: [],
+      bounties: [],
     };
-    p.panel.render(p.npc('fighterMaster'), NONE, 'vigils', full, [], NOTHING, false, [], true, false);
+    p.panel.render(p.npc('fighterMaster'), NONE, 'vigils', full, NOTHING, false, [], true, false);
     expect(p.text()).toContain('Your quest log is full. Give up a quest to take this one.');
     expect(p.buttons()).toEqual(['Ask for the trial (disabled)', 'Close']);
   });
@@ -1894,7 +1961,7 @@ describe('the service panel', () => {
     expect(paths()[0]).toContain('Your bag is full. A Shieldbearer cannot wear the Short Sword in your off hand. Make room for it first.');
     expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual(['Become a Shieldbearer (disabled)']);
 
-    p.panel.render(p.npc('fighterMaster'), twinblade, 'vigils', NO_QUESTS, [], swords, false, [], true, false, true);
+    p.panel.render(p.npc('fighterMaster'), twinblade, 'vigils', NO_QUESTS, swords, false, [], true, false, true);
     expect(paths()[0]).toContain('Not while a nightmare fights you.');
     expect(p.buttons().filter((label) => label.startsWith('Become') || label.startsWith('Reset'))).toEqual([
       'Become a Shieldbearer (disabled)',
@@ -1986,6 +2053,17 @@ describe('the service panel', () => {
       expect(p.calls).toEqual(['turnIn:word-for-memor-fighter']);
     });
 
+    it('puts a quest to turn in above one still under way that was taken first', () => {
+      const p = mount();
+      const active = [
+        { questId: 'the-first-green' as const, progress: questOf('the-first-green').objectives.map(() => 0) },
+        { questId: 'word-for-memor-fighter' as const, progress: [0] },
+      ];
+      p.panel.render(verna(), { ...NONE, role: 'fighter' }, 'vigils', { active, done: [], bounties: [] }, NOTHING, false, [], true, false);
+      const rows = [...p.panel.root.querySelectorAll('[data-quest]')].map((row) => row.getAttribute('data-quest'));
+      expect(rows).toEqual(['word-for-memor-fighter', 'the-first-green']);
+    });
+
     it('takes in a quest held at every carrier of the service its turn-in names', () => {
       const p = mount();
       const graves = questOf('restless-graves');
@@ -2015,8 +2093,7 @@ describe('the service panel', () => {
         memor(),
         NONE,
         'vigils',
-        { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
-        [],
+        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
         carrying({ bag: fullBag }),
         false,
         [],
@@ -2026,15 +2103,24 @@ describe('the service panel', () => {
       expect(p.quest('into-the-crypt')).toContain('Reward: 250c, 810 experience, a piece of gear');
       expect(p.text()).toContain('Your bag is full. Make room in it before you turn this in.');
       expect(p.buttons()).toEqual(['Turn in (disabled)', 'Close']);
-      p.panel.render(memor(), NONE, 'vigils', { active: [{ questId: 'into-the-crypt', progress: [1] }], done }, [], NOTHING, false, [], true, false);
+      p.panel.render(
+        memor(),
+        NONE,
+        'vigils',
+        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
+        NOTHING,
+        false,
+        [],
+        true,
+        false,
+      );
       expect(p.buttons()).toEqual(['Turn in', 'Close']);
       // To a dreamer with a role, it pays a piece of that role's set.
       p.panel.render(
         memor(),
         { ...NONE, role: 'healer' },
         'vigils',
-        { active: [{ questId: 'into-the-crypt', progress: [1] }], done },
-        [],
+        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
         NOTHING,
         false,
         [],
@@ -2049,8 +2135,9 @@ describe('the service panel', () => {
     const board = (): ServiceCarrier => ({ id: 'fixture:EdariaSquare/fixture-1', name: undefined, position: { x: 18.15, z: 18.1 }, service: 'bountyBoard' });
     const ARENA: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } };
     const GRAVES: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
-    const show = (p: ReturnType<typeof mount>, quests: QuestLog, bounties: readonly Bounty[] = [ARENA, GRAVES], inventory = NOTHING): void =>
-      p.panel.render(board(), NONE, 'vigils', quests, bounties, inventory, false, [], true, false);
+    /** The board shown to a dreamer whose bounties of the day are `bounties`. */
+    const show = (p: ReturnType<typeof mount>, quests: QuestLog, bounties: Bounty[] = [ARENA, GRAVES], inventory = NOTHING): void =>
+      p.panel.render(board(), NONE, 'vigils', { ...quests, bounties }, inventory, false, [], true, false);
     const held = (bounty: Bounty, count: number) => ({ questId: bountyIdOf(bounty), progress: [count], definition: bounty });
 
     it('opens under its service as its title, and says so when it has no bounties', () => {
@@ -2063,7 +2150,7 @@ describe('the service panel', () => {
       expect(p.text()).toContain('No bounties today.');
     });
 
-    it("lists the day's bounties by their land with what each asks and pays, and takes one", () => {
+    it("lists the dreamer's bounties of the day by their land with what each asks and pays, and takes one", () => {
       const p = mount();
       show(p, NO_QUESTS);
       expect(p.quest(bountyIdOf(ARENA))).toBe('Drive off 6 GhostsArenaReward: 72c, 173 experience, a magic itemTake');
@@ -2076,7 +2163,7 @@ describe('the service panel', () => {
 
     it('shows one taken with how far it has come, one done with its turn-in, grayed out while the bag is full, and one turned in as such', () => {
       const p = mount();
-      show(p, { active: [held(ARENA, 2)], done: [bountyIdOf(GRAVES)] });
+      show(p, { active: [held(ARENA, 2)], done: [bountyIdOf(GRAVES)], bounties: [] });
       expect(p.quest(bountyIdOf(ARENA))).toBe('Drive off 6 GhostsArena 2 of 6Reward: 72c, 173 experience, a magic itemGive up');
       expect(p.quest(bountyIdOf(GRAVES))).toBe('Gather 4 Cracked Skulls from Skeleton WarriorsGraveyardTurned in');
       expect(p.buttons()).toEqual(['Give up', 'Close']);
@@ -2086,10 +2173,10 @@ describe('the service panel', () => {
       p.calls.length = 0;
 
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-      show(p, { active: [held(ARENA, 6)], done: [] }, [ARENA, GRAVES], carrying({ bag: fullBag }));
+      show(p, { active: [held(ARENA, 6)], done: [], bounties: [] }, [ARENA, GRAVES], carrying({ bag: fullBag }));
       expect(p.quest(bountyIdOf(ARENA))).toContain('Your bag is full. Make room in it before you turn this in.');
       expect(p.buttons()).toEqual(['Turn in (disabled)', 'Give up', 'Take', 'Close']);
-      show(p, { active: [held(ARENA, 6)], done: [] });
+      show(p, { active: [held(ARENA, 6)], done: [], bounties: [] });
       expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Arena. Drive off 6 Ghosts."]')).not.toBeNull();
       p.press('Turn in');
       expect(p.calls).toEqual([`turnIn:${bountyIdOf(ARENA)}`]);
@@ -2108,29 +2195,7 @@ describe('the service panel', () => {
       expectSameElements([...p.panel.root.querySelectorAll('*')], before);
     });
 
-    it("says how many of the day's three are taken, those held and those turned in, from the board and elsewhere", () => {
-      const p = mount();
-      const says = (quests: QuestLog): string | null | undefined => {
-        show(p, quests);
-        return p.panel.root.querySelector('.service-bounties__taken')?.textContent;
-      };
-      expect(says(NO_QUESTS)).toBe('0 of 3 taken today');
-      expect(says({ active: [held(ARENA, 1), held(NORTH, 0), held({ ...CRYPT, day: 2 }, 0)], done: [] })).toBe('2 of 3 taken today');
-      expect(says({ active: [held(ARENA, 1), held(NORTH, 0)], done: [bountyIdOf(GRAVES)] })).toBe('3 of 3 taken today');
-    });
-
-    it("says a bounty held as it was taken on, though the day's offer of it asks and pays otherwise since", () => {
-      const p = mount();
-      // The spawns changed since it was taken on: the same id, a different count and reward.
-      const taken: Bounty = { ...ARENA, count: 4, reward: { coins: 48, gear: 1 } };
-      expect(bountyIdOf(taken)).toBe(bountyIdOf(ARENA));
-      show(p, { active: [held(taken, 2)], done: [] });
-      expect(p.quest(bountyIdOf(ARENA))).toBe('Drive off 4 GhostsArena 2 of 4Reward: 48c, 116 experience, a magic itemGive up');
-      show(p, { active: [held(taken, 4)], done: [] });
-      expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Arena. Drive off 4 Ghosts."]')).not.toBeNull();
-    });
-
-    it('stands on the board and in the Quest log under its own sentence, over its land, with a picture of what it asks for, or in the log of who gives it', () => {
+    it('stands on the board and in the Quest log under its own sentence, over its land, with a picture of what it asks for', () => {
       /** What a quest is headed by, and its picture. */
       const headed = (list: ParentNode, id: string): (string | null | undefined)[] => {
         const card = list.querySelector(`[data-quest="${id}"]`);
@@ -2141,80 +2206,59 @@ describe('the service panel', () => {
         () => {},
         (id) => id,
       );
-      const quests: QuestLog = { active: [held(ARENA, 2), held(GRAVES, 0)], done: [] };
-      log.render(quests, [ARENA, GRAVES], 1, undefined, 0);
+      const quests: QuestLog = { active: [held(ARENA, 2), held(GRAVES, 0)], done: [], bounties: [] };
+      log.render(quests, 1, undefined, 0);
       const p = mount();
       show(p, quests);
       for (const list of [p.panel.root, element('div', { children: log.nodes })]) {
-        expect(headed(list, bountyIdOf(ARENA))).toEqual(['Drive off 6 Ghosts', 'quest-picture quest-picture--nightmare', '/assets/UI/Nightmares/ghost.png']);
+        expect(headed(list, bountyIdOf(ARENA))).toEqual(['Drive off 6 Ghosts', 'quest-picture quest-picture--ring', '/assets/UI/Nightmares/ghost.png']);
         expect(headed(list, bountyIdOf(GRAVES))).toEqual([
           'Gather 4 Cracked Skulls from Skeleton Warriors',
-          'quest-picture quest-picture--trophy',
+          'quest-picture quest-picture--square',
           '/assets/UI/Trophies/skeleton-warrior.png',
         ]);
       }
       const errand = { questId: 'newcomer-errand' as const, progress: QUESTS['newcomer-errand'].objectives.map(() => 0) };
-      log.render({ active: [errand], done: [] }, [], 1, undefined, 0);
+      log.render({ active: [errand], done: [], bounties: [] }, 1, undefined, 0);
       expect(headed(element('div', { children: log.nodes }), errand.questId)).toEqual([
         "A Newcomer's Errand",
-        'quest-picture quest-picture--giver',
-        '/assets/UI/Givers/libus.png',
+        'quest-picture quest-picture--ring',
+        '/assets/UI/Persons/mercus.png',
       ]);
     });
 
-    // Bounties of the day that an earlier roll of its board offered, before a deploy rolled it again.
-    const NORTH: Bounty = { day: 3, land: 'NorthWood', monsterKind: 'wolf', objective: 'driveOff', count: 8, reward: { coins: 48 } };
-    const CRYPT: Bounty = { day: 3, land: 'Crypt', monsterKind: 'skeleton-minion', objective: 'driveOff', count: 8, reward: { coins: 32, gear: 3 } };
-    const MEADOW: Bounty = { day: 3, land: 'NorthMeadow', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 18 } };
-    const TODAY = [ARENA, GRAVES, { ...ARENA, land: 'WestMeadow' }];
     /** The panel's body as its headings and the bounties of its rows, in order. */
     const rows = (p: ReturnType<typeof mount>): string[] =>
       [...p.panel.root.querySelectorAll('.service-heading, [data-quest]')].map((node) => node.getAttribute('data-quest') ?? `# ${node.textContent}`);
 
-    it("lists the bounties held that are offered nowhere today after the day's, by what each was taken on as, each to turn in once done and to give up", () => {
+    it('says how many of the three are taken, those held and those turned in, and when new ones come', () => {
       const p = mount();
-      show(p, { active: [held(CRYPT, 8), held(NORTH, 3)], done: [] }, TODAY);
-      expect(rows(p)).toEqual([...TODAY.map(bountyIdOf), '# Taken before the board changed', bountyIdOf(CRYPT), bountyIdOf(NORTH)]);
-      expect(p.quest(bountyIdOf(CRYPT))).toBe('Drive off 8 SkeletonsCrypt 8 of 8Reward: 32c, 336 experience, a magic itemTurn inGive up');
-      expect(p.quest(bountyIdOf(NORTH))).toBe('Drive off 8 WolvesNorth Wood 3 of 8Reward: 48c, 336 experienceGive up');
-      p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Give up Bounty: North Wood. Drive off 8 Wolves."]')!.click();
-      p.panel.root.querySelector<HTMLButtonElement>('button[aria-label="Turn in Bounty: Crypt. Drive off 8 Skeletons."]')!.click();
-      expect(p.calls).toEqual([`abandon:${bountyIdOf(NORTH)}`, `turnIn:${bountyIdOf(CRYPT)}`]);
+      const CRYPT: Bounty = { ...GRAVES, land: 'GraveyardCrypt' };
+      const three = [ARENA, GRAVES, CRYPT];
+      const taken = (): string | null | undefined => p.panel.root.querySelector('.service-bounties__taken')?.textContent;
+      show(p, NO_QUESTS, three);
+      expect(taken()).toBe('0 of 3 taken today');
+      show(p, { active: [held(GRAVES, 1)], done: [bountyIdOf(ARENA)], bounties: [] }, three);
+      expect([taken(), p.buttons()]).toEqual(['2 of 3 taken today', ['Give up', 'Take', 'Close']]);
+      show(p, { active: [held(GRAVES, 1), held(CRYPT, 4)], done: [bountyIdOf(ARENA)], bounties: [] }, three);
+      expect(taken()).toBe('3 of 3 taken today');
+      expect(rows(p)).toEqual(three.map(bountyIdOf));
+      show(p, { active: [], done: three.map(bountyIdOf), bounties: [] }, three);
+      expect([taken(), p.buttons()]).toEqual(['3 of 3 taken today', ['Close']]);
+      expect(p.text()).toContain('New bounties in ');
     });
 
-    it('lists them under no bounties today too', () => {
+    it('grays out taking one while the quest log is full, saying so', () => {
       const p = mount();
-      show(p, { active: [held(NORTH, 3)], done: [] }, []);
-      expect(p.text()).toContain('No bounties today.Taken before the board changedDrive off 8 WolvesNorth Wood');
-      expect(rows(p)).toEqual(['# Taken before the board changed', bountyIdOf(NORTH)]);
-    });
-
-    it("grays out taking another once three of the day are taken, saying a bounty given up or the board's turn reopens it", () => {
-      const p = mount();
-      const takes = (): string[] => p.buttons().filter((label) => label.startsWith('Take'));
-      show(p, { active: [held(NORTH, 3), held(CRYPT, 0)], done: [] }, TODAY);
-      expect(takes()).toEqual(['Take', 'Take', 'Take']);
-      show(p, { active: [held(NORTH, 3), held(CRYPT, 0), held(MEADOW, 0)], done: [] }, TODAY);
-      expect(takes()).toEqual(['Take (disabled)', 'Take (disabled)', 'Take (disabled)']);
-      expect(p.quest(bountyIdOf(ARENA))).toContain('You have taken three bounties today. Give up one you hold to take this one.');
-      show(p, { active: [], done: [NORTH, CRYPT, MEADOW].map(bountyIdOf) }, TODAY);
-      expect(takes()).toEqual(['Take (disabled)', 'Take (disabled)', 'Take (disabled)']);
-      expect(p.quest(bountyIdOf(ARENA))).toContain('You have taken three bounties today. New ones go up at 00:00 UTC.');
-      expect(p.text()).not.toContain('Give up one you hold');
-    });
-
-    it('grays out taking one while the quest log is full, saying so, and says only the cap once three of the day are taken too', () => {
-      const p = mount();
-      const committed = (count: number) => QUEST_IDS.slice(0, count).map((questId) => ({ questId, progress: questOf(questId).objectives.map(() => 0) }));
-      const full = SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests;
-      show(p, { active: committed(full), done: [] }, TODAY);
+      const active = QUEST_IDS.slice(0, SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).map((questId) => ({
+        questId,
+        progress: questOf(questId).objectives.map(() => 0),
+      }));
+      show(p, { active, done: [], bounties: [] });
       expect([p.buttons().filter((label) => label.startsWith('Take')), p.quest(bountyIdOf(ARENA))]).toEqual([
-        ['Take (disabled)', 'Take (disabled)', 'Take (disabled)'],
+        ['Take (disabled)', 'Take (disabled)'],
         expect.stringContaining('Your quest log is full. Give up a quest to take this one.'),
       ]);
-      show(p, { active: [...committed(full - 3), held(NORTH, 3), held(CRYPT, 0), held(MEADOW, 0)], done: [] }, TODAY);
-      expect(p.quest(bountyIdOf(ARENA))).toContain('You have taken three bounties today. Give up one you hold to take this one.');
-      expect(p.text()).not.toContain('Your quest log is full.');
     });
 
     describe("of a land's keeper", () => {
@@ -2223,52 +2267,52 @@ describe('the service panel', () => {
       const memor = keeper(KEEPERS['Barrow']!, 'Memor');
       const libus = keeper(KEEPERS['Fen']!, 'Libus');
       const at = (p: ReturnType<typeof mount>, carrier: ServiceCarrier, quests: QuestLog): void =>
-        p.panel.render(carrier, NONE, 'vigils', quests, [ARENA, BARROW], NOTHING, false, [], true, false);
+        p.panel.render(carrier, NONE, 'vigils', { ...quests, bounties: [ARENA, BARROW] }, NOTHING, false, [], true, false);
 
       it("offers its own land's bounty among its quests, and takes it in once done", () => {
         const p = mount();
         at(p, memor, NO_QUESTS);
         expect(rows(p)).toEqual(['restless-graves', '# Bounties', bountyIdOf(BARROW)]);
-        at(p, memor, { active: [held(BARROW, 6)], done: [] });
+        at(p, memor, { active: [held(BARROW, 6)], done: [], bounties: [] });
         expect(p.panel.root.querySelector('button[aria-label="Turn in Bounty: Barrow. Drive off 6 Ghosts."]')).not.toBeNull();
       });
 
-      it("offers its own land's bounty on a day the board does not post it, which the board then neither lists nor takes in", () => {
-        const lands = ['Barrow', 'Crypt', 'Fen', 'Graveyard', 'NorthWood', 'WestMeadow'];
-        const dayOf = (day: number): Bounty[] => lands.map((land) => ({ ...ARENA, day, land }));
-        const day = Array.from({ length: 100 }, (_, index) => 3 + index).find(
-          (candidate) => !boardBounties(dayOf(candidate)).some(({ land }) => land === 'Barrow'),
-        );
-        const today = dayOf(day!);
-        const posted = boardBounties(today);
+      it('says when new ones come, and shows no bounties when none of the three is of its land', () => {
         const p = mount();
-        show(p, { active: [held(today[0]!, 0)], done: [] }, today);
-        expect(rows(p)).toEqual(today.filter((bounty) => posted.includes(bounty)).map(bountyIdOf));
-        p.panel.render(memor, NONE, 'vigils', NO_QUESTS, today, NOTHING, false, [], true, false);
-        expect(rows(p)).toEqual(['restless-graves', '# Bounties', bountyIdOf(today[0]!)]);
+        at(p, memor, NO_QUESTS);
         expect(p.text()).toContain('New bounty in ');
+        at(p, libus, NO_QUESTS);
+        expect(rows(p).some((row) => row === '# Bounties' || row.startsWith('bounty:'))).toBe(false);
+      });
+
+      it('is named on the board beside its bounty before that is taken and while it is held', () => {
+        const p = mount();
+        show(p, NO_QUESTS, [ARENA, BARROW]);
+        expect(p.quest(bountyIdOf(BARROW))).toContain('Turn the bounty in to Memor.Reward: 72c, 173 experience, a magic itemTake');
+        expect(p.quest(bountyIdOf(ARENA))).not.toContain('Turn');
+        show(p, { active: [held(BARROW, 2)], done: [], bounties: [] }, [ARENA, BARROW]);
+        expect(p.quest(bountyIdOf(BARROW))).toContain('Turn the bounty in to Memor.Reward: 72c, 173 experience, a magic itemGive up');
       });
 
       it('is where a bounty of its land done is turned in: the board and a neighboring keeper offer no turn-in for it', () => {
         const p = mount();
-        show(p, { active: [held(BARROW, 6)], done: [] }, [ARENA, BARROW]);
+        show(p, { active: [held(BARROW, 6)], done: [], bounties: [] }, [ARENA, BARROW]);
         expect(p.quest(bountyIdOf(BARROW))).toBe('Drive off 6 GhostsBarrow 6 of 6Turn the bounty in to Memor.Reward: 72c, 173 experience, a magic itemGive up');
         expect(p.buttons()).toEqual(['Take', 'Give up', 'Close']);
-        at(p, libus, { active: [held(BARROW, 6)], done: [] });
+        at(p, libus, { active: [held(BARROW, 6)], done: [], bounties: [] });
         expect(p.quest(bountyIdOf(BARROW))).toBe('');
         expect(p.buttons().filter((label) => label.startsWith('Turn in'))).toEqual([]);
       });
     });
 
-    it("keeps its elements, a held bounty's Give up among them, while the progression, the bounties, and the log are unchanged", () => {
+    it("keeps its elements, a held bounty's Give up among them, while the progression and the log are unchanged", () => {
       const p = mount();
       const progression = NONE;
-      const quests: QuestLog = { active: [held(ARENA, 1)], done: [] };
-      const bounties = [ARENA, GRAVES];
-      p.panel.render(board(), progression, 'vigils', quests, bounties, NOTHING, false, [], true, false);
+      const quests: QuestLog = { active: [held(ARENA, 1)], done: [], bounties: [ARENA, GRAVES] };
+      p.panel.render(board(), progression, 'vigils', quests, NOTHING, false, [], true, false);
       const before = [...p.panel.root.querySelectorAll('*')];
       expect(p.panel.root.querySelector(`[data-quest="${bountyIdOf(ARENA)}"] button`)?.textContent).toBe('Give up');
-      p.panel.render(board(), progression, 'vigils', quests, bounties, NOTHING, false, [], true, false);
+      p.panel.render(board(), progression, 'vigils', quests, NOTHING, false, [], true, false);
       expectSameElements([...p.panel.root.querySelectorAll('*')], before);
     });
   });
@@ -2431,23 +2475,22 @@ describe('the service panel', () => {
       ]);
     });
 
-    it("draws each ware's and each item's to buy back as its icon, edged in its rarity's color, a set piece's as its line's design", () => {
+    it("draws each ware's and each item's to buy back as its icon in a slot framed in its rarity's color, a set piece's as its line's design", () => {
       const p = mount();
       p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [rare, { ...item('tunic'), tier: 3 }, wimple] });
       const icon = (row: string) => {
-        const node = p.panel.root.querySelector<HTMLImageElement>(`${row} > img`);
+        const node = p.panel.root.querySelector<HTMLImageElement>(`${row} > .hud-item-slot > img`);
         return [
           node?.getAttribute('src'),
           node?.getAttribute('alt'),
-          node?.classList.contains('ware-icon'),
-          [...(node?.classList ?? [])].find((name) => name.startsWith('hud-rarity--')),
+          [...(node?.parentElement?.classList ?? [])].find((name) => name.startsWith('hud-rarity--')),
         ];
       };
-      expect(icon('[data-ware="sword"]')).toEqual([ITEM_ICONS.sword, '', true, 'hud-rarity--common']);
-      expect(icon('[data-ware="tunic"]')).toEqual([WARDROBE_ICONS.tunic[1], '', true, 'hud-rarity--common']);
-      expect(icon('[data-item="amulet-rare"]')).toEqual([WARDROBE_ICONS.amulet[1], '', true, 'hud-rarity--rare']);
-      expect(icon('[data-item="tunic-1"]')).toEqual(['/assets/UI/Items/tunic-t3.png', '', true, 'hud-rarity--common']);
-      expect(icon('[data-item="wimple"]')).toEqual(['/assets/UI/Items/cap-healer-t3.png', '', true, 'hud-rarity--epic']);
+      expect(icon('[data-ware="sword"]')).toEqual([ITEM_ICONS.sword, '', 'hud-rarity--common']);
+      expect(icon('[data-ware="tunic"]')).toEqual([WARDROBE_ICONS.tunic[1], '', 'hud-rarity--common']);
+      expect(icon('[data-item="amulet-rare"]')).toEqual([WARDROBE_ICONS.amulet[1], '', 'hud-rarity--rare']);
+      expect(icon('[data-item="tunic-1"]')).toEqual(['/assets/UI/Items/tunic-t3.png', '', 'hud-rarity--common']);
+      expect(icon('[data-item="wimple"]')).toEqual(['/assets/UI/Items/cap-healer-t3.png', '', 'hud-rarity--epic']);
       expect(p.panel.root.querySelector('[data-item="wimple"] .ware-name')?.textContent).toBe('Linen Wimple');
     });
 
@@ -2711,7 +2754,12 @@ describe('the sound through the shell', () => {
     const { shell, asked, logIn, prewarmed } = listening();
     expect(shell.sound.audible()).toBe(false);
     const deliver = logIn();
-    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [] }] } });
+    deliver({
+      tag: 'characters',
+      payload: {
+        characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [], place: { spaceId: 'outdoors', x: 10, z: 10 } }],
+      },
+    });
     expect(shell.controller.presentedOverlay?.kind).toBe('characters');
     expect(shell.sound.audible()).toBe(false);
     deliver(enterSpaceFrame());
@@ -2836,7 +2884,12 @@ describe('the sound through the shell', () => {
       expect(places(shell)).toEqual([['music-title', 'in']]);
     });
     const deliver = logIn();
-    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [] }] } });
+    deliver({
+      tag: 'characters',
+      payload: {
+        characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [], place: { spaceId: 'outdoors', x: 10, z: 10 } }],
+      },
+    });
     frame(shell);
     expect(places(shell).map(([clipId]) => clipId)).toEqual(['music-title']);
 
@@ -2861,7 +2914,12 @@ describe('the sound through the shell', () => {
     const { shell, logIn } = listening('running', PLACES_PACK);
     await shell.sound.clips?.prewarmEffects();
     const deliver = logIn();
-    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [] }] } });
+    deliver({
+      tag: 'characters',
+      payload: {
+        characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [], place: { spaceId: 'outdoors', x: 10, z: 10 } }],
+      },
+    });
     await vi.waitFor(() => {
       frame(shell);
       expect(places(shell)).toEqual([['music-title', 'steady']]);
@@ -2877,7 +2935,12 @@ describe('the sound through the shell', () => {
     const { shell, audio, latest, logIn } = listening('running', PLACES_PACK);
     await shell.sound.clips?.prewarmEffects();
     const deliver = logIn();
-    deliver({ tag: 'characters', payload: { characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [] }] } });
+    deliver({
+      tag: 'characters',
+      payload: {
+        characters: [{ id: 'saibot', name: 'Saibot', people: 'vigils', level: 1, outfit: [], place: { spaceId: 'outdoors', x: 10, z: 10 } }],
+      },
+    });
     await vi.waitFor(() => {
       frame(shell);
       expect(places(shell)).toEqual([['music-title', 'steady']]);
@@ -3117,6 +3180,122 @@ describe('the play field and the panels through the shell', () => {
     };
     return { pointer, under, focus, frame, rest, settle, cursor: () => p.canvas.className };
   }
+
+  describe('what of the land says something', () => {
+    const POST = 'sight:EarlySummer/signpost';
+    const POT = 'sight:EarlySummer/pot';
+    const at = (id: string, modelId: string, x: number, z: number, yaw = 0) => ({ id, modelId, x, z, yaw, elevation: 0 });
+    /** A signpost north-east of the player with a board to the north and one to the south, and a pot of the quest that has it lit, which says something once it is. */
+    const sightMeadow = outdoorSector(
+      'EarlySummer',
+      { x: 0, z: 0 },
+      {
+        placements: [at('post', 'way-post', 13, 8), at('north', 'way-arm-a', 13, 8, 90), at('south', 'way-arm-b', 13, 8, 270), at('pot', 'smudge-pot', 8, 12)],
+        things: [{ id: 'pot', placement: 'pot', group: 'smudge-pots', verb: 'light', doneModelId: 'smudge-pot-lit' }],
+        sights: [
+          {
+            id: 'signpost',
+            placement: 'post',
+            title: 'Signpost',
+            arms: [
+              { placement: 'north', land: 'EdariaSquare' },
+              { placement: 'south', land: 'Savanna' },
+            ],
+          },
+          { id: 'pot', placement: 'pot', title: 'Serena', line: 'She only wanted to lie down for a moment.' },
+        ],
+      },
+    );
+    const meadow = () => {
+      const p = playing(sightMeadow);
+      p.deliver({ ...sectorFrame(sightMeadow), payload: { sector: sightMeadow, landLevels: [{ land: 'Savanna', lowest: 7, highest: 8 }] } } as SomnioMessage);
+      return p;
+    };
+    const said = (): (string | null)[] | undefined => {
+      const tip = container.querySelector('.hud [role="tooltip"]')!;
+      return tip.classList.contains('hidden')
+        ? undefined
+        : [...tip.querySelectorAll('.hud-tip__title, .hud-tip__line, .hud-tip__way > :not(.hud-tip__arrow)')].map((node) => node.textContent);
+    };
+    const SIGNPOST = ['Signpost', 'Edaria Square', 'Savanna', 'Level 7 to 8'];
+
+    it('names under a resting mouse the land each arm of a signpost points to, its arrow the way it does on the screen, with the levels at home there in the color they read in, and leaves the cursor and a press as they are', () => {
+      const p = meadow();
+      const { rest, cursor, pointer } = resting(p);
+      expect(said()).toBeUndefined();
+      rest(p.shell.pagePointOfSight(POST)!);
+      expect([cursor(), said()]).toEqual(['cursor-point', SIGNPOST]);
+      const [north, south] = [...container.querySelectorAll<HTMLElement>('.hud-tip__arrow')].map((arrow) => Number.parseFloat(arrow.style.rotate));
+      expect(Math.abs(north! - south!)).toBe(180);
+      expect(north).toBeLessThan(0);
+      expect(container.querySelector<HTMLElement>('.hud-tip__way-level')!.dataset.con).toBe('red');
+
+      p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOfSight(POST)!, { pointerType: 'mouse', buttons: 1 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse' }));
+      expect(p.shell.session.predictor.walk?.kind).toBe('path');
+
+      rest({ x: 30, y: 60 });
+      expect(said()).toBeUndefined();
+    });
+
+    it("says it on a finger's tap, walking nowhere, until the next press or a few seconds later", () => {
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const p = meadow();
+      const { pointer, frame } = resting(p);
+      const tap = (point: { x: number; y: number }): void => {
+        const finger = { pointerType: 'touch', pointerId: 1, isPrimary: true };
+        p.canvas.dispatchEvent(pointer('pointerdown', point, { ...finger, buttons: 1 }));
+        window.dispatchEvent(pointer('pointerup', point, finger));
+        frame();
+      };
+      tap(p.shell.pagePointOfSight(POST)!);
+      expect(said()).toEqual(SIGNPOST);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+      clock += 5000;
+      frame();
+      expect(said()).toBeUndefined();
+
+      tap(p.shell.pagePointOfSight(POST)!);
+      expect(said()).toBeDefined();
+      tap({ x: 30, y: 60 });
+      expect(said()).toBeUndefined();
+    });
+
+    it('has a thing say something only to a dreamer who has done it', () => {
+      const p = meadow();
+      const { rest } = resting(p);
+      const log = (handled: string[]): SomnioMessage => ({
+        tag: 'quests',
+        payload: {
+          active: [{ questId: 'smoke-for-the-swarm', progress: [handled.length], ...(handled.length === 0 ? {} : { handled }) }],
+          done: [],
+          bounties: [],
+        },
+      });
+      p.deliver(log([]));
+      expect(p.shell.pagePointOfSight(POT)).toBeUndefined();
+      p.deliver(log(['thing:EarlySummer/pot']));
+      rest(p.shell.pagePointOfSight(POT)!);
+      expect(said()).toEqual(['Serena', 'She only wanted to lie down for a moment.']);
+    });
+
+    it('keeps quiet under a mouse while slot 1 acts, and speaks again once it does not', () => {
+      const p = meadow();
+      const { pointer, rest } = resting(p);
+      p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 12, z: 10 }));
+      p.canvas.dispatchEvent(pointer('pointerdown', p.shell.pagePointOf('monster:1')!, { pointerType: 'mouse' }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerType: 'mouse' }));
+      expect(p.shell.session.engaged).toBe(true);
+      rest(p.shell.pagePointOfSight(POST)!);
+      expect(said()).toBeUndefined();
+
+      p.deliver({ tag: 'leave', payload: { entityId: 'monster:1', leftGame: false } });
+      expect(p.shell.session.engaged).toBe(false);
+      rest(p.shell.pagePointOfSight(POST)!);
+      expect(said()).toEqual(SIGNPOST);
+    });
+  });
 
   /** Whether a cancelable Esc at the window went unprevented. Every Esc a shell hears is prevented before anything else. */
   const pressEscape = (): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
@@ -3446,11 +3625,22 @@ describe('the play field and the panels through the shell', () => {
       expect(p.shell.session.target).toBeUndefined();
     });
 
-    it('shows a notice at the cursor over the board and the pointing gauntlet over the ground', () => {
+    it("shows a notice at the cursor over the board and the pointing gauntlet over the ground, and says how many of the day's bounties are taken, or that there are none before any are known", () => {
+      const now = Date.UTC(2026, 6, 1, 12);
+      vi.spyOn(Date, 'now').mockReturnValue(now);
       const p = playing(boardMeadow);
-      const { rest, cursor } = resting(p);
+      const { rest, settle, cursor } = resting(p);
       rest(p.shell.pagePointOfFixture(BOARD)!);
       expect(cursor()).toBe('cursor-notice');
+      const tip = container.querySelector('.hud [role="tooltip"]')!;
+      const said = (): (string | null)[] => [...tip.querySelectorAll('p, .hud-tip__title')].map((node) => node.textContent);
+      expect(said()).toEqual(['Bounty board', 'No bounties today.']);
+      const day = boardDay(now);
+      const bounty = (land: string): Bounty => ({ day, land, monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } });
+      const bounties = [bounty('EdariaArena'), bounty('Graveyard')];
+      p.deliver({ tag: 'quests', payload: { active: [], done: [bountyIdOf(bounties[0]!)], bounties } });
+      settle();
+      expect(said()).toEqual(['Bounty board', '1 of 2 taken today', `New bounties in ${Math.floor((boardTurnsAt(day) - now) / 3_600_000)} h`]);
       rest({ x: 170, y: 60 });
       expect(cursor()).toBe('cursor-point');
     });
@@ -6064,22 +6254,6 @@ describe('the play field and the panels through the shell', () => {
     ]);
   });
 
-  it('offers Share in the Quest log on a bounty held only while it is offered somewhere today', () => {
-    const p = playing();
-    const bounty: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } };
-    const holding = (bounties: Bounty[]): SomnioMessage => ({
-      tag: 'quests',
-      payload: { active: [{ questId: bountyIdOf(bounty), progress: [0], definition: bounty }], done: [], bounties },
-    });
-    const share = (): HTMLButtonElement | null =>
-      container.querySelector('.hud-window--quests button[aria-label="Share Bounty: Arena with dreamers near you"]');
-    p.deliver(holding([bounty]));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', cancelable: true }));
-    expect(share()).not.toBeNull();
-    p.deliver(holding([{ ...bounty, monsterKind: 'wolf', land: 'NorthWood' }]));
-    expect(share()).toBeNull();
-  });
-
   it("sends the shopkeeper's buttons as the trades they name, and holds them from a trade until a moment after its answer", () => {
     let clock = 1000;
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
@@ -6497,24 +6671,47 @@ describe('the play field and the panels through the shell', () => {
       expect(covering()).toBe(false);
     });
 
-    it('says the gear is still loading after 3 s, and Try Again loads again what is still loading', () => {
+    it('says the world is loading once it has stood a moment, and after 3 s offers to load again what is still loading', () => {
       let clock = 1000;
       vi.spyOn(performance, 'now').mockImplementation(() => clock);
       slowWardrobe();
-      const retryWear = vi.spyOn(HttpModelAssets.prototype, 'retryWear').mockImplementation(() => {});
+      const retry = vi.spyOn(HttpModelAssets.prototype, 'retry').mockImplementation(() => {});
       const p = playing();
       door(p, { outfit: TUNIC });
-      const stalled = (): boolean => !container.querySelector('.loading-cover__card')!.classList.contains('hidden');
+      const shown = (): boolean[] =>
+        ['.loading-cover__card', '.loading-cover__card .form-actions'].map((each) => container.querySelector(each)!.closest('.hidden') === null);
+      const after = (ms: number): boolean[] => {
+        clock += ms;
+        frame(p.shell);
+        return shown();
+      };
 
-      clock += 2999;
-      frame(p.shell);
-      expect(stalled()).toBe(false);
-      clock += 1;
-      frame(p.shell);
-      expect(stalled()).toBe(true);
+      expect([after(499), after(1), after(2499), after(1)]).toEqual([
+        [false, false],
+        [true, false],
+        [true, false],
+        [true, true],
+      ]);
 
       p.press('Try Again');
-      expect(retryWear).toHaveBeenCalledWith(['WearTunicT1']);
+      expect(retry).toHaveBeenCalledWith(['WearTunicT1']);
+    });
+
+    it('says the world is loading at once on the first entry, which takes over from the loading notice', () => {
+      slowWardrobe();
+      playing(undefined, { outfit: TUNIC });
+      expect(container.querySelector('.loading-cover__card')!.closest('.hidden')).toBe(null);
+    });
+
+    it('hides an entry until what stands round the player is drawn, and plays no sound of the world before it opens', () => {
+      const drawn = vi.spyOn(WorldScene.prototype, 'surroundingsDrawn').mockReturnValue(false);
+      const setLive = vi.spyOn(SoundEngine.prototype, 'setLive');
+      const p = playing();
+      expect([covering(), setLive.mock.calls]).toEqual([true, []]);
+
+      drawn.mockReturnValue(true);
+      frame(p.shell);
+      expect([covering(), setLive.mock.calls]).toEqual([false, [[true]]]);
     });
 
     it('lets go of a press held as it rises, and a right press under it changes nothing', () => {
@@ -6741,40 +6938,40 @@ describe('the play field and the panels through the shell', () => {
       const barrow: Bounty = { ...arena, land: 'Barrow' };
       const turnIn = (): string | null | undefined => [...prompt().querySelectorAll('p')].find((node) => node.textContent.startsWith('Turn'))?.textContent;
       p.deliver({ tag: 'quests', payload: { active: [], done: [], bounties: [arena, barrow] } });
-      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(barrow) } });
+      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(barrow), definition: barrow } });
       expect(turnIn()).toBe('Turn the bounty in to Memor.');
-      p.deliver({ tag: 'questOffer', payload: { offerId: 8, fromName: 'Bren', questId: bountyIdOf(arena) } });
+      p.deliver({ tag: 'questOffer', payload: { offerId: 8, fromName: 'Bren', questId: bountyIdOf(arena), definition: arena } });
       expect(turnIn()).toBe('Turn it in at the bounty board.');
     });
 
-    it('grays out taking a shared bounty, saying why, while the player holds three of its day, and lets it be taken once one is given up', () => {
+    it("names which of the player's own bounties a shared one takes the place of, and grays out taking it, saying why, once none is left", () => {
       const p = playing();
       const shared: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } };
-      const others = (['wolf', 'boar', 'bogey'] as const).map((monsterKind): Bounty => ({ ...shared, monsterKind, land: 'NorthWood' }));
-      const holding = (count: number): SomnioMessage => ({
+      const own = ['NorthWood', 'Hive', 'Graveyard'].map((land): Bounty => ({ ...shared, monsterKind: 'wolf', land }));
+      const holding = (count: number, bounties = own): SomnioMessage => ({
         tag: 'quests',
         payload: {
-          active: others.slice(0, count).map((bounty) => ({ questId: bountyIdOf(bounty), progress: [0], definition: bounty })),
+          active: own.slice(0, count).map((bounty) => ({ questId: bountyIdOf(bounty), progress: [0], definition: bounty })),
           done: [],
-          bounties: [shared],
+          bounties,
         },
       });
       p.deliver(holding(2));
-      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(shared) } });
+      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(shared), definition: shared } });
       const shownTake = take();
-      expect(shownTake.disabled).toBe(false);
       const refusal = (): HTMLElement => prompt().querySelector('.form-error')!;
+      /** The lines that show under what the quest asks and pays, but for the seconds left. */
+      const notes = (): string[] =>
+        [...prompt().children].filter((node) => node.matches('p:not(.hidden)') && !node.textContent.includes('to answer')).map((node) => node.textContent);
+      expect([shownTake.disabled, notes()]).toEqual([false, ['It replaces "Bounty: Graveyard" today.']]);
       p.deliver(holding(3));
       expect(take()).toBe(shownTake);
-      expect([take().classList.contains('hidden'), take().disabled, refusal().classList.contains('hidden'), refusal().textContent]).toEqual([
-        false,
-        true,
-        false,
-        'You have taken three bounties today. Give up one you hold to take this one.',
-      ]);
+      expect([take().classList.contains('hidden'), take().disabled, notes()]).toEqual([false, true, ['You have already taken your three bounties for today.']]);
       p.deliver(holding(2));
       expect(take()).toBe(shownTake);
-      expect([take().classList.contains('hidden'), take().disabled, refusal().classList.contains('hidden')]).toEqual([false, false, true]);
+      expect([take().disabled, refusal().classList.contains('hidden')]).toEqual([false, true]);
+      p.deliver(holding(2, [own[0]!, own[1]!, shared]));
+      expect([take().disabled, notes()]).toEqual([false, []]);
     });
 
     it('takes away taking a shared bounty, with no line, while the player holds it or once they have turned it in, and gives it back once one held is given up', () => {
@@ -6793,7 +6990,7 @@ describe('the play field and the panels through the shell', () => {
       const notNow = (): HTMLButtonElement => [...prompt().querySelectorAll('button')].find((node) => node.textContent === 'Not now')!;
       const shown = (): boolean[] => [prompt().classList.contains('hidden'), notNow().classList.contains('hidden'), take().classList.contains('hidden')];
       p.deliver(holding([other]));
-      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(shared) } });
+      p.deliver({ tag: 'questOffer', payload: { offerId: 7, fromName: 'Bren', questId: bountyIdOf(shared), definition: shared } });
       const shownTake = take();
       expect(shown()).toEqual([false, false, false]);
       p.deliver(holding([other, shared, { ...other, monsterKind: 'boar' }]));

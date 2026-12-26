@@ -1,0 +1,2372 @@
+{
+  "blockers": [
+    {
+      "depth": 1.71,
+      "id": "south-east-corner",
+      "width": 0.91,
+      "x": 40.05,
+      "z": 39.25
+    }
+  ],
+  "doors": [
+    {
+      "anchor": "hall",
+      "id": "to-gnawedhall",
+      "placement": "cave-mouth",
+      "target": {
+        "door": "exit",
+        "sector": "GnawedHall"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "dry-grass",
+    "marks": [
+      {
+        "id": "gen-path-to-gnawedhall",
+        "materialId": "red-earth",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 9.4,
+              "z": 5.55
+            },
+            {
+              "x": 9.4,
+              "z": 6.35
+            },
+            {
+              "x": 9.68,
+              "z": 7.27
+            },
+            {
+              "x": 9.96,
+              "z": 8.19
+            },
+            {
+              "x": 10.278,
+              "z": 8.189
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-road-lion-den",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.076,
+              "z": 15.286
+            },
+            {
+              "x": 0.076,
+              "z": 15
+            },
+            {
+              "x": 0.888,
+              "z": 14.92
+            },
+            {
+              "x": 1.776,
+              "z": 14.84
+            },
+            {
+              "x": 2.664,
+              "z": 14.76
+            },
+            {
+              "x": 3.552,
+              "z": 14.68
+            },
+            {
+              "x": 4.44,
+              "z": 14.6
+            },
+            {
+              "x": 5.16,
+              "z": 14.24
+            },
+            {
+              "x": 5.88,
+              "z": 13.88
+            },
+            {
+              "x": 6.6,
+              "z": 13.52
+            },
+            {
+              "x": 7.32,
+              "z": 13.16
+            },
+            {
+              "x": 8.04,
+              "z": 12.8
+            },
+            {
+              "x": 8.665,
+              "z": 12.1
+            },
+            {
+              "x": 9.29,
+              "z": 11.4
+            },
+            {
+              "x": 9.915,
+              "z": 10.7
+            },
+            {
+              "x": 10.54,
+              "z": 10
+            },
+            {
+              "x": 10.89,
+              "z": 9.1
+            },
+            {
+              "x": 11.24,
+              "z": 8.2
+            }
+          ],
+          "radius": 0.9
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "red-earth",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 7.4,
+              "z": 17.4
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "tawny",
+        "materialId": "tawny-grass",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 3.3,
+              "z": 6.6
+            },
+            {
+              "x": 3.4,
+              "z": 9.6
+            },
+            {
+              "x": 3.1,
+              "z": 12.2
+            },
+            {
+              "x": 4.4,
+              "z": 14.4
+            },
+            {
+              "x": 3.4,
+              "z": 17.6
+            },
+            {
+              "x": 4.6,
+              "z": 20.2
+            },
+            {
+              "x": 3.4,
+              "z": 23
+            },
+            {
+              "x": 3.8,
+              "z": 27
+            },
+            {
+              "x": 3.6,
+              "z": 31
+            },
+            {
+              "x": 2.6,
+              "z": 35
+            },
+            {
+              "x": 4.4,
+              "z": 37.2
+            },
+            {
+              "x": 9,
+              "z": 36.6
+            },
+            {
+              "x": 12.4,
+              "z": 34.8
+            },
+            {
+              "x": 16,
+              "z": 33.4
+            },
+            {
+              "x": 20,
+              "z": 33
+            },
+            {
+              "x": 24,
+              "z": 33.6
+            },
+            {
+              "x": 27.6,
+              "z": 35.4
+            },
+            {
+              "x": 29.8,
+              "z": 36.4
+            },
+            {
+              "x": 30.6,
+              "z": 32
+            },
+            {
+              "x": 30.2,
+              "z": 28.6
+            },
+            {
+              "x": 32.2,
+              "z": 25.2
+            },
+            {
+              "x": 34.6,
+              "z": 22.4
+            },
+            {
+              "x": 34.8,
+              "z": 18
+            },
+            {
+              "x": 34.2,
+              "z": 14
+            },
+            {
+              "x": 34.4,
+              "z": 10.6
+            },
+            {
+              "x": 33,
+              "z": 7.2
+            },
+            {
+              "x": 30.4,
+              "z": 5
+            },
+            {
+              "x": 26.8,
+              "z": 4.8
+            },
+            {
+              "x": 23.4,
+              "z": 7
+            },
+            {
+              "x": 20.4,
+              "z": 8.8
+            },
+            {
+              "x": 17.2,
+              "z": 8.6
+            },
+            {
+              "x": 14.6,
+              "z": 6
+            },
+            {
+              "x": 9,
+              "z": 3.6
+            }
+          ]
+        }
+      },
+      {
+        "id": "way-to-the-cave",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.2,
+              "z": 15
+            },
+            {
+              "x": 4.4,
+              "z": 14.6
+            },
+            {
+              "x": 8,
+              "z": 12.8
+            },
+            {
+              "x": 10,
+              "z": 10.4
+            }
+          ],
+          "radius": 0.9
+        }
+      },
+      {
+        "id": "earth-yard",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 6,
+              "z": 6.4
+            },
+            {
+              "x": 13.6,
+              "z": 6.4
+            },
+            {
+              "x": 16.4,
+              "z": 9.8
+            },
+            {
+              "x": 17.8,
+              "z": 11.6
+            },
+            {
+              "x": 17,
+              "z": 13.8
+            },
+            {
+              "x": 15.4,
+              "z": 15
+            },
+            {
+              "x": 13.8,
+              "z": 17.4
+            },
+            {
+              "x": 11,
+              "z": 16.8
+            },
+            {
+              "x": 9.4,
+              "z": 15.4
+            },
+            {
+              "x": 7.2,
+              "z": 14.4
+            },
+            {
+              "x": 6.6,
+              "z": 11.8
+            },
+            {
+              "x": 5.4,
+              "z": 9.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-heap-west",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 5.2,
+              "z": 18.8
+            },
+            {
+              "x": 6.4,
+              "z": 18.6
+            }
+          ],
+          "radius": 1.3
+        }
+      },
+      {
+        "id": "earth-heap-north",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 23.26,
+              "z": 12.4
+            },
+            {
+              "x": 22.19,
+              "z": 13.34
+            },
+            {
+              "x": 20.83,
+              "z": 13.92
+            },
+            {
+              "x": 19.34,
+              "z": 13.54
+            },
+            {
+              "x": 17.76,
+              "z": 13
+            },
+            {
+              "x": 17.39,
+              "z": 11.71
+            },
+            {
+              "x": 19.39,
+              "z": 11.31
+            },
+            {
+              "x": 20.73,
+              "z": 11.22
+            },
+            {
+              "x": 22.68,
+              "z": 11.2
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-mother",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 29.14,
+              "z": 9
+            },
+            {
+              "x": 29.36,
+              "z": 10.26
+            },
+            {
+              "x": 28.26,
+              "z": 11.59
+            },
+            {
+              "x": 26.07,
+              "z": 11.27
+            },
+            {
+              "x": 25.11,
+              "z": 9.96
+            },
+            {
+              "x": 24.2,
+              "z": 9.11
+            },
+            {
+              "x": 23.77,
+              "z": 7.88
+            },
+            {
+              "x": 24.61,
+              "z": 6.65
+            },
+            {
+              "x": 26.5,
+              "z": 6.14
+            },
+            {
+              "x": 28.57,
+              "z": 6.51
+            },
+            {
+              "x": 29.23,
+              "z": 7.93
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-bay",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 31.16,
+              "z": 15.91
+            },
+            {
+              "x": 32.85,
+              "z": 15.69
+            },
+            {
+              "x": 33.54,
+              "z": 17.24
+            },
+            {
+              "x": 32.55,
+              "z": 18.78
+            },
+            {
+              "x": 31.6,
+              "z": 19.62
+            },
+            {
+              "x": 30.69,
+              "z": 20.46
+            },
+            {
+              "x": 29.38,
+              "z": 20.8
+            },
+            {
+              "x": 28.35,
+              "z": 19.94
+            },
+            {
+              "x": 27.86,
+              "z": 18.61
+            },
+            {
+              "x": 27.69,
+              "z": 17.01
+            },
+            {
+              "x": 28.92,
+              "z": 15.99
+            },
+            {
+              "x": 30.18,
+              "z": 16.08
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-bay-way",
+        "materialId": "red-earth",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 26.6,
+              "z": 10.4
+            },
+            {
+              "x": 27.2,
+              "z": 13.6
+            },
+            {
+              "x": 28.4,
+              "z": 16
+            },
+            {
+              "x": 29.8,
+              "z": 17.4
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "earth-south-way",
+        "materialId": "red-earth",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 9.4,
+              "z": 28.6
+            },
+            {
+              "x": 12.6,
+              "z": 28
+            },
+            {
+              "x": 16,
+              "z": 28.8
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "earth-middle-way",
+        "materialId": "red-earth",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 21,
+              "z": 22.6
+            },
+            {
+              "x": 22.4,
+              "z": 25.6
+            },
+            {
+              "x": 21.6,
+              "z": 28.4
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "earth-middle",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 22.59,
+              "z": 21.17
+            },
+            {
+              "x": 21.98,
+              "z": 22.44
+            },
+            {
+              "x": 21.14,
+              "z": 23.56
+            },
+            {
+              "x": 19.59,
+              "z": 23.87
+            },
+            {
+              "x": 18.16,
+              "z": 23.59
+            },
+            {
+              "x": 16.34,
+              "z": 23.1
+            },
+            {
+              "x": 16.24,
+              "z": 21.51
+            },
+            {
+              "x": 17.86,
+              "z": 20.58
+            },
+            {
+              "x": 19.1,
+              "z": 20.33
+            },
+            {
+              "x": 20.44,
+              "z": 19.36
+            },
+            {
+              "x": 22.26,
+              "z": 19.68
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-rocks",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 25.99,
+              "z": 29.53
+            },
+            {
+              "x": 25.48,
+              "z": 31
+            },
+            {
+              "x": 21.82,
+              "z": 30.94
+            },
+            {
+              "x": 19.19,
+              "z": 30.64
+            },
+            {
+              "x": 16.52,
+              "z": 30.15
+            },
+            {
+              "x": 14.85,
+              "z": 28.99
+            },
+            {
+              "x": 15.02,
+              "z": 27.75
+            },
+            {
+              "x": 16.21,
+              "z": 26.56
+            },
+            {
+              "x": 19.41,
+              "z": 26.35
+            },
+            {
+              "x": 21.76,
+              "z": 27.6
+            },
+            {
+              "x": 23.46,
+              "z": 28.35
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-south-west",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 9.44,
+              "z": 27.46
+            },
+            {
+              "x": 10.87,
+              "z": 27.78
+            },
+            {
+              "x": 11.66,
+              "z": 29.31
+            },
+            {
+              "x": 10.48,
+              "z": 30.92
+            },
+            {
+              "x": 9.09,
+              "z": 31.49
+            },
+            {
+              "x": 8.02,
+              "z": 31.94
+            },
+            {
+              "x": 6.61,
+              "z": 32.35
+            },
+            {
+              "x": 5.72,
+              "z": 31.29
+            },
+            {
+              "x": 5.23,
+              "z": 29.85
+            },
+            {
+              "x": 5.57,
+              "z": 28.08
+            },
+            {
+              "x": 7.01,
+              "z": 27.08
+            },
+            {
+              "x": 8.37,
+              "z": 27.3
+            }
+          ]
+        }
+      },
+      {
+        "id": "earth-trodden",
+        "materialId": "red-earth",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16.4,
+              "z": 15.6
+            },
+            {
+              "x": 18.4,
+              "z": 18.2
+            },
+            {
+              "x": 19.2,
+              "z": 20.6
+            }
+          ],
+          "radius": 0.8
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 3.6,
+      "id": "lionesses-east",
+      "kind": "den-lioness",
+      "maxAlive": 2,
+      "width": 4,
+      "x": 28.4,
+      "z": 16.2
+    },
+    {
+      "depth": 3,
+      "id": "lionesses-middle",
+      "kind": "den-lioness",
+      "maxAlive": 2,
+      "width": 3.6,
+      "x": 17.8,
+      "z": 20.2
+    },
+    {
+      "depth": 4.4,
+      "id": "lionesses-south",
+      "kind": "den-lioness",
+      "maxAlive": 2,
+      "width": 4.6,
+      "x": 6,
+      "z": 27.2
+    },
+    {
+      "depth": 4,
+      "id": "lionesses-rocks",
+      "kind": "den-lioness",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 0.5,
+          "z": 0.5
+        },
+        {
+          "x": 5.4,
+          "z": 0.6
+        },
+        {
+          "x": 10.2,
+          "z": 0.7
+        },
+        {
+          "x": 10.4,
+          "z": 3.1
+        },
+        {
+          "x": 5.4,
+          "z": 3.3
+        },
+        {
+          "x": 0.6,
+          "z": 3.4
+        }
+      ],
+      "width": 11,
+      "x": 14.6,
+      "z": 26.8
+    },
+    {
+      "depth": 1.6,
+      "id": "den-mother",
+      "kind": "den-lioness",
+      "maxAlive": 1,
+      "named": "den-mother",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 27.3,
+      "z": 9.3
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "domitor",
+      "dialog": [
+        {
+          "text": "He asked if it was evening? I used to tell him, $name, every night. Then he'd lie down.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Last night it was cool, $name. I went in and told him it was evening. He lay down at once.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "I raised him from a cub. He slept on my feet and snored."
+        },
+        {
+          "text": "Light used to fall through the roof of the cave. He lay in it every day. One day he ate it."
+        },
+        {
+          "text": "Our people share what light they have, $name. I taught him everything but that.",
+          "when": {
+            "people": "lumina"
+          }
+        },
+        {
+          "text": "Three heaps of bones lie out here. Look through them for me. I'm afraid of what I'd recognize.",
+          "when": {
+            "quest": "what-the-lions-left",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "One lies right behind me, two on the way east, $name. Just tell me whether there are shoes.",
+          "when": {
+            "quest": "what-the-lions-left",
+            "state": "held"
+          }
+        },
+        {
+          "text": "No more kings in the hall. Now the lionesses sharpen their claws on my rocks. Bring me four.",
+          "when": {
+            "quest": "claws-in-the-stone",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four claws, $name. They lie in wait in pairs. One pair walks among the rocks in the south.",
+          "when": {
+            "quest": "claws-in-the-stone",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Only animals? No shoes? Then he never took one of us. Then I dare ask for something else.",
+          "when": {
+            "quest": "barefoot-past-the-pride",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "At the back of the hall stands a stone. Each year I pressed his paw to it. Is it still there?",
+          "when": {
+            "quest": "barefoot-past-the-pride",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The ledge at the west end, $name. Run if you must, but strike nothing. He sleeps next door.",
+          "when": {
+            "quest": "barefoot-past-the-pride",
+            "state": "held"
+          }
+        },
+        {
+          "text": "He scratched everything in there, $name. The stone he left alone.",
+          "when": {
+            "quest": "barefoot-past-the-pride",
+            "state": "done"
+          }
+        },
+        {
+          "text": "You saw them in the hall? Young males, playing king. They're loud, and none of them is him.",
+          "when": {
+            "quest": "the-young-males",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Six of them, $name, in the Gnawed Hall. They stand in pairs. Take one pair at a time.",
+          "when": {
+            "quest": "the-young-males",
+            "state": "held"
+          }
+        },
+        {
+          "text": "He lies behind the hall, $name, full of light and still hungry. I can't do it. Can you?",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "When he charges, he sees only you, never the rock behind you. He was like that as a cub.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Rock at your back when he charges, $name. When he roars, turn round and run. Bring friends.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Bring me a lock of his mane, too? I have one from when he was small. It never glowed.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "One lock is enough, $name. Hold it by the end. It stays hot for days.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "held"
+          }
+        },
+        {
+          "text": "I laid the two side by side, $name. Now the old one glows a little, too.",
+          "when": {
+            "quest": "the-lion-who-ate-the-sun",
+            "state": "done"
+          }
+        },
+        {
+          "text": "His collar came off. Fontana stitched it when he still drank from her pool. Take it to her?",
+          "when": {
+            "quest": "an-old-collar",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The cliff is closed, $name. Back to the road, south into the Desert, then east to the Oasis.",
+          "when": {
+            "quest": "an-old-collar",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One won't go: the Den Mother. She carried him home by the scruff once. Today she'd carry you.",
+          "when": {
+            "quest": "the-den-mother",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The rocks in the north-east, $name. If she's out, wait. She never leaves them for long.",
+          "when": {
+            "quest": "the-den-mother",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 120,
+      "greeting": "He knew my voice once, $name. Mind the bones.",
+      "greetings": [
+        {
+          "people": "lumina",
+          "text": "Summer's own, $name. He'd have liked you. He liked all of us, once."
+        }
+      ],
+      "id": "domitor",
+      "name": "Domitor",
+      "x": 7.4,
+      "z": 17.4
+    }
+  ],
+  "origin": {
+    "x": 40.96,
+    "z": 81.92
+  },
+  "placements": [
+    {
+      "id": "cave-mouth",
+      "modelId": "lion-cave-mouth",
+      "x": 9.4,
+      "z": 4.889
+    },
+    {
+      "id": "scratch-tree-1",
+      "modelId": "scratch-tree",
+      "x": 15.4,
+      "yaw": 15,
+      "z": 13.6
+    },
+    {
+      "id": "lion-rock-a-1",
+      "modelId": "lion-rock-a",
+      "x": 15.4,
+      "yaw": 20,
+      "z": 27.6
+    },
+    {
+      "id": "lion-rock-a-2",
+      "modelId": "lion-rock-a",
+      "x": 24.5,
+      "yaw": 330,
+      "z": 29.7
+    },
+    {
+      "id": "lion-rock-b-1",
+      "modelId": "lion-rock-b",
+      "x": 5.4,
+      "yaw": 340,
+      "z": 24.2
+    },
+    {
+      "id": "lion-rock-b-2",
+      "modelId": "lion-rock-b",
+      "x": 26.6,
+      "yaw": 340,
+      "z": 8.6
+    },
+    {
+      "id": "bone-heap-1",
+      "modelId": "bone-heap",
+      "x": 5.6,
+      "yaw": 15,
+      "z": 18.8
+    },
+    {
+      "id": "bone-heap-2",
+      "modelId": "bone-heap",
+      "x": 13.2,
+      "yaw": 30,
+      "z": 16.4
+    },
+    {
+      "id": "bone-heap-3",
+      "modelId": "bone-heap",
+      "x": 21,
+      "yaw": 345,
+      "z": 12.7
+    },
+    {
+      "id": "gnawed-bones-a-1",
+      "modelId": "gnawed-bones-a",
+      "x": 12.9,
+      "yaw": 40,
+      "z": 9.6
+    },
+    {
+      "id": "gnawed-bones-b-1",
+      "modelId": "gnawed-bones-b",
+      "x": 19.4,
+      "yaw": 110,
+      "z": 24.6
+    },
+    {
+      "id": "gnawed-bones-a-2",
+      "modelId": "gnawed-bones-a",
+      "x": 30.2,
+      "yaw": 200,
+      "z": 19.4
+    },
+    {
+      "id": "gnawed-bones-b-2",
+      "modelId": "gnawed-bones-b",
+      "x": 8,
+      "yaw": 20,
+      "z": 32
+    },
+    {
+      "id": "gnawed-bones-a-3",
+      "modelId": "gnawed-bones-a",
+      "x": 26.7,
+      "yaw": 70,
+      "z": 11.4
+    },
+    {
+      "id": "gnawed-bones-b-3",
+      "modelId": "gnawed-bones-b",
+      "x": 28.8,
+      "yaw": 300,
+      "z": 11.2
+    },
+    {
+      "elevation": -0.322,
+      "id": "red-cliff-a-1",
+      "modelId": "red-cliff-a",
+      "x": 1.571,
+      "yaw": 88,
+      "z": 36.202
+    },
+    {
+      "elevation": -0.083,
+      "id": "red-cliff-b-1",
+      "modelId": "red-cliff-b",
+      "x": 2.137,
+      "yaw": 71,
+      "z": 32.695
+    },
+    {
+      "elevation": -0.548,
+      "id": "red-cliff-a-2",
+      "modelId": "red-cliff-a",
+      "x": 2.472,
+      "yaw": 109,
+      "z": 29.374
+    },
+    {
+      "elevation": -0.288,
+      "id": "red-cliff-b-2",
+      "modelId": "red-cliff-b",
+      "x": 2.214,
+      "yaw": 81,
+      "z": 25.945
+    },
+    {
+      "elevation": -0.484,
+      "id": "red-cliff-a-3",
+      "modelId": "red-cliff-a",
+      "x": 2.517,
+      "yaw": 100,
+      "z": 22.468
+    },
+    {
+      "elevation": -0.435,
+      "id": "red-cliff-end-1",
+      "modelId": "red-cliff-end",
+      "x": 1.866,
+      "yaw": 112,
+      "z": 20.789
+    },
+    {
+      "elevation": -0.31,
+      "id": "red-cliff-a-4",
+      "modelId": "red-cliff-a",
+      "x": 2.522,
+      "yaw": 81,
+      "z": 7.725
+    },
+    {
+      "elevation": -0.06,
+      "id": "red-cliff-b-3",
+      "modelId": "red-cliff-b",
+      "x": 2.275,
+      "yaw": 104,
+      "z": 5.342
+    },
+    {
+      "elevation": -0.42,
+      "id": "red-cliff-end-2",
+      "modelId": "red-cliff-end",
+      "x": 1.811,
+      "yaw": 251,
+      "z": 9.41
+    },
+    {
+      "elevation": -0.121,
+      "id": "red-cliff-b-4",
+      "modelId": "red-cliff-b",
+      "x": 3.626,
+      "yaw": 345,
+      "z": 4.011
+    },
+    {
+      "elevation": -0.238,
+      "id": "red-cliff-a-5",
+      "modelId": "red-cliff-a",
+      "x": 4.652,
+      "yaw": 348,
+      "z": 4.042
+    },
+    {
+      "elevation": -0.302,
+      "id": "red-cliff-b-5",
+      "modelId": "red-cliff-b",
+      "x": 14.106,
+      "yaw": 329,
+      "z": 5.372
+    },
+    {
+      "elevation": -0.133,
+      "id": "red-cliff-a-6",
+      "modelId": "red-cliff-a",
+      "x": 16.732,
+      "yaw": 323,
+      "z": 7.317
+    },
+    {
+      "elevation": -0.407,
+      "id": "red-cliff-b-6",
+      "modelId": "red-cliff-b",
+      "x": 19.783,
+      "yaw": 10,
+      "z": 7.995
+    },
+    {
+      "elevation": -0.091,
+      "id": "red-cliff-a-7",
+      "modelId": "red-cliff-a",
+      "x": 22.682,
+      "yaw": 39,
+      "z": 6.616
+    },
+    {
+      "elevation": -0.492,
+      "id": "red-cliff-b-7",
+      "modelId": "red-cliff-b",
+      "x": 25.295,
+      "yaw": 35,
+      "z": 4.602
+    },
+    {
+      "elevation": -0.327,
+      "id": "red-cliff-a-8",
+      "modelId": "red-cliff-a",
+      "x": 28.203,
+      "yaw": 6,
+      "z": 3.114
+    },
+    {
+      "elevation": -0.077,
+      "id": "red-cliff-b-8",
+      "modelId": "red-cliff-b",
+      "x": 31.513,
+      "yaw": 333,
+      "z": 3.708
+    },
+    {
+      "elevation": -0.861,
+      "id": "red-cliff-a-9",
+      "modelId": "red-cliff-a",
+      "x": 31.244,
+      "yaw": 83,
+      "z": 35.677
+    },
+    {
+      "elevation": -0.594,
+      "id": "red-cliff-b-9",
+      "modelId": "red-cliff-b",
+      "x": 30.961,
+      "yaw": 101,
+      "z": 32.173
+    },
+    {
+      "elevation": -0.248,
+      "id": "red-cliff-a-10",
+      "modelId": "red-cliff-a",
+      "x": 30.402,
+      "yaw": 78,
+      "z": 28.696
+    },
+    {
+      "elevation": -0.491,
+      "id": "red-cliff-b-10",
+      "modelId": "red-cliff-b",
+      "x": 32.099,
+      "yaw": 44,
+      "z": 25.524
+    },
+    {
+      "elevation": -0.683,
+      "id": "red-cliff-a-11",
+      "modelId": "red-cliff-a",
+      "x": 34.748,
+      "yaw": 57,
+      "z": 23.237
+    },
+    {
+      "elevation": -0.419,
+      "id": "red-cliff-b-11",
+      "modelId": "red-cliff-b",
+      "x": 35.379,
+      "yaw": 91,
+      "z": 19.845
+    },
+    {
+      "elevation": -0.592,
+      "id": "red-cliff-a-12",
+      "modelId": "red-cliff-a",
+      "x": 34.777,
+      "yaw": 102,
+      "z": 16.424
+    },
+    {
+      "elevation": -0.878,
+      "id": "red-cliff-b-12",
+      "modelId": "red-cliff-b",
+      "x": 35.034,
+      "yaw": 83,
+      "z": 12.954
+    },
+    {
+      "elevation": -0.427,
+      "id": "red-cliff-a-13",
+      "modelId": "red-cliff-a",
+      "x": 34.82,
+      "yaw": 107,
+      "z": 9.458
+    },
+    {
+      "elevation": -0.214,
+      "id": "red-cliff-b-13",
+      "modelId": "red-cliff-b",
+      "x": 33.547,
+      "yaw": 117,
+      "z": 6.161
+    },
+    {
+      "elevation": -0.389,
+      "id": "red-cliff-a-14",
+      "modelId": "red-cliff-a",
+      "x": 3.597,
+      "yaw": 352,
+      "z": 37.754
+    },
+    {
+      "elevation": -0.768,
+      "id": "red-cliff-b-14",
+      "modelId": "red-cliff-b",
+      "x": 7.114,
+      "yaw": 7,
+      "z": 37.673
+    },
+    {
+      "elevation": -0.302,
+      "id": "red-cliff-a-15",
+      "modelId": "red-cliff-a",
+      "x": 10.468,
+      "yaw": 32,
+      "z": 36.753
+    },
+    {
+      "elevation": -0.509,
+      "id": "red-cliff-b-15",
+      "modelId": "red-cliff-b",
+      "x": 13.587,
+      "yaw": 27,
+      "z": 35.087
+    },
+    {
+      "elevation": -0.215,
+      "id": "red-cliff-a-16",
+      "modelId": "red-cliff-a",
+      "x": 16.822,
+      "yaw": 3,
+      "z": 33.978
+    },
+    {
+      "elevation": -0.349,
+      "id": "red-cliff-b-16",
+      "modelId": "red-cliff-b",
+      "x": 20.364,
+      "yaw": 356,
+      "z": 33.651
+    },
+    {
+      "elevation": -0.916,
+      "id": "red-cliff-a-17",
+      "modelId": "red-cliff-a",
+      "x": 23.882,
+      "yaw": 338,
+      "z": 34.257
+    },
+    {
+      "elevation": -0.639,
+      "id": "red-cliff-b-17",
+      "modelId": "red-cliff-b",
+      "x": 26.969,
+      "yaw": 328,
+      "z": 36.039
+    },
+    {
+      "elevation": -0.934,
+      "id": "red-cliff-a-18",
+      "modelId": "red-cliff-a",
+      "x": 30.176,
+      "yaw": 349,
+      "z": 37.48
+    },
+    {
+      "elevation": -0.223,
+      "id": "red-cliff-b-18",
+      "modelId": "red-cliff-b",
+      "x": 33.687,
+      "yaw": 360,
+      "z": 38.016
+    },
+    {
+      "elevation": -0.688,
+      "id": "red-cliff-a-19",
+      "modelId": "red-cliff-a",
+      "x": 37.204,
+      "yaw": 3,
+      "z": 37.359
+    },
+    {
+      "elevation": -0.33,
+      "id": "red-cliff-end-3",
+      "modelId": "red-cliff-end",
+      "x": 39.002,
+      "yaw": 353,
+      "z": 37.673
+    },
+    {
+      "elevation": 0.42,
+      "id": "red-cliff-outer-1",
+      "modelId": "red-cliff-outer",
+      "x": 14.9,
+      "yaw": 192,
+      "z": 3.2
+    },
+    {
+      "elevation": 0.6,
+      "id": "red-cliff-inner-1",
+      "modelId": "red-cliff-inner",
+      "x": 4.6,
+      "yaw": 170,
+      "z": 3
+    },
+    {
+      "elevation": 0.5,
+      "id": "red-cliff-end-4",
+      "modelId": "red-cliff-end",
+      "x": 28.4,
+      "yaw": 318,
+      "z": 2.5
+    },
+    {
+      "elevation": 0.35,
+      "id": "red-cliff-outer-2",
+      "modelId": "red-cliff-outer",
+      "x": 34,
+      "yaw": 184,
+      "z": 4.6
+    },
+    {
+      "elevation": 0.4,
+      "id": "red-cliff-inner-2",
+      "modelId": "red-cliff-inner",
+      "x": 21.6,
+      "yaw": 188,
+      "z": 6.2
+    },
+    {
+      "elevation": 0.45,
+      "id": "red-cliff-end-5",
+      "modelId": "red-cliff-end",
+      "x": 1.95,
+      "yaw": 322,
+      "z": 33.4
+    },
+    {
+      "elevation": 0.42,
+      "id": "red-cliff-inner-3",
+      "modelId": "red-cliff-inner",
+      "x": 1.85,
+      "yaw": 176,
+      "z": 24.4
+    },
+    {
+      "elevation": -0.95,
+      "id": "red-cliff-end-6",
+      "modelId": "red-cliff-end",
+      "x": 4.2,
+      "yaw": 318,
+      "z": 34.6
+    },
+    {
+      "elevation": -1.2,
+      "id": "red-cliff-end-7",
+      "modelId": "red-cliff-end",
+      "x": 18.8,
+      "yaw": 305,
+      "z": 9.3
+    },
+    {
+      "elevation": -1.25,
+      "id": "red-cliff-end-8",
+      "modelId": "red-cliff-end",
+      "x": 25.6,
+      "yaw": 300,
+      "z": 5.9
+    },
+    {
+      "elevation": -1.3,
+      "id": "red-cliff-end-9",
+      "modelId": "red-cliff-end",
+      "x": 33.9,
+      "yaw": 212,
+      "z": 10.6
+    },
+    {
+      "elevation": -1.3,
+      "id": "red-cliff-end-10",
+      "modelId": "red-cliff-end",
+      "x": 33,
+      "yaw": 335,
+      "z": 30.4
+    },
+    {
+      "elevation": -1.15,
+      "id": "red-cliff-end-11",
+      "modelId": "red-cliff-end",
+      "x": 14.6,
+      "yaw": 312,
+      "z": 35.8
+    },
+    {
+      "elevation": -1.35,
+      "id": "red-cliff-end-12",
+      "modelId": "red-cliff-end",
+      "x": 24.4,
+      "yaw": 300,
+      "z": 35.6
+    },
+    {
+      "elevation": -1.2,
+      "id": "red-cliff-end-13",
+      "modelId": "red-cliff-end",
+      "x": 37,
+      "yaw": 342,
+      "z": 18
+    },
+    {
+      "elevation": -0.1,
+      "id": "red-cliff-end-14",
+      "modelId": "red-cliff-end",
+      "x": 26.52,
+      "yaw": 60,
+      "z": 20.21
+    },
+    {
+      "elevation": -0.75,
+      "id": "red-cliff-end-15",
+      "modelId": "red-cliff-end",
+      "x": 24.68,
+      "yaw": 240,
+      "z": 23.39
+    },
+    {
+      "id": "gen-den-thorn-a-1",
+      "modelId": "den-thorn-a",
+      "x": 36.953,
+      "yaw": 64,
+      "z": 4.549
+    },
+    {
+      "id": "gen-den-thorn-a-2",
+      "modelId": "den-thorn-a",
+      "x": 39.616,
+      "yaw": 46,
+      "z": 34.366
+    },
+    {
+      "id": "gen-den-thorn-b-1",
+      "modelId": "den-thorn-b",
+      "x": 6.01,
+      "yaw": 37,
+      "z": 0.592
+    },
+    {
+      "id": "gen-den-thorn-b-2",
+      "modelId": "den-thorn-b",
+      "x": 23.794,
+      "yaw": 251,
+      "z": 3.385
+    },
+    {
+      "id": "gen-den-thorn-b-3",
+      "modelId": "den-thorn-b",
+      "x": 33.91,
+      "yaw": 110,
+      "z": 40.015
+    },
+    {
+      "id": "gen-den-thorn-b-4",
+      "modelId": "den-thorn-b",
+      "x": 35.944,
+      "yaw": 209,
+      "z": 6.78
+    },
+    {
+      "id": "gen-den-thorn-b-5",
+      "modelId": "den-thorn-b",
+      "x": 23.117,
+      "yaw": 26,
+      "z": 20.946
+    },
+    {
+      "id": "gen-den-thorn-a-3",
+      "modelId": "den-thorn-a",
+      "x": 1.333,
+      "yaw": 203,
+      "z": 0.96
+    },
+    {
+      "id": "gen-den-thorn-b-6",
+      "modelId": "den-thorn-b",
+      "x": 5.878,
+      "yaw": 137,
+      "z": 33.676
+    },
+    {
+      "id": "gen-den-thorn-b-7",
+      "modelId": "den-thorn-b",
+      "x": 9.551,
+      "yaw": 339,
+      "z": 40.287
+    },
+    {
+      "id": "gen-den-thorn-b-8",
+      "modelId": "den-thorn-b",
+      "x": 17.691,
+      "yaw": 342,
+      "z": 1.079
+    },
+    {
+      "id": "gen-den-thorn-b-9",
+      "modelId": "den-thorn-b",
+      "x": 34.798,
+      "yaw": 322,
+      "z": 31.79
+    },
+    {
+      "id": "gen-den-thorn-a-4",
+      "modelId": "den-thorn-a",
+      "x": 2.197,
+      "yaw": 96,
+      "z": 40.017
+    },
+    {
+      "id": "gen-den-thorn-a-5",
+      "modelId": "den-thorn-a",
+      "x": 28.762,
+      "yaw": 37,
+      "z": 33.75
+    },
+    {
+      "id": "gen-den-thorn-b-10",
+      "modelId": "den-thorn-b",
+      "x": 34.901,
+      "yaw": 148,
+      "z": 28.699
+    },
+    {
+      "id": "gen-den-thorn-b-11",
+      "modelId": "den-thorn-b",
+      "x": 5.231,
+      "yaw": 74,
+      "z": 7.339
+    },
+    {
+      "id": "gen-den-thorn-b-12",
+      "modelId": "den-thorn-b",
+      "x": 7.744,
+      "yaw": 84,
+      "z": 35.243
+    },
+    {
+      "id": "gen-den-thorn-b-13",
+      "modelId": "den-thorn-b",
+      "x": 11.598,
+      "yaw": 115,
+      "z": 2.163
+    },
+    {
+      "id": "gen-den-thorn-b-14",
+      "modelId": "den-thorn-b",
+      "x": 23.373,
+      "yaw": 327,
+      "z": 37.045
+    },
+    {
+      "id": "gen-den-thorn-b-15",
+      "modelId": "den-thorn-b",
+      "x": 18.232,
+      "yaw": 258,
+      "z": 5.263
+    },
+    {
+      "id": "gen-den-thorn-b-16",
+      "modelId": "den-thorn-b",
+      "x": 30.396,
+      "yaw": 82,
+      "z": 11.054
+    },
+    {
+      "id": "gen-den-thorn-a-6",
+      "modelId": "den-thorn-a",
+      "x": 17.855,
+      "yaw": 111,
+      "z": 12.493
+    },
+    {
+      "id": "gen-den-thorn-a-7",
+      "modelId": "den-thorn-a",
+      "x": 39.969,
+      "yaw": 186,
+      "z": 19.011
+    },
+    {
+      "id": "gen-den-thorn-b-17",
+      "modelId": "den-thorn-b",
+      "x": 23.86,
+      "yaw": 357,
+      "z": 2.081
+    },
+    {
+      "id": "gen-den-thorn-b-18",
+      "modelId": "den-thorn-b",
+      "x": 37.624,
+      "yaw": 219,
+      "z": 23.255
+    },
+    {
+      "id": "gen-den-thorn-b-19",
+      "modelId": "den-thorn-b",
+      "x": 31.429,
+      "yaw": 352,
+      "z": 39.968
+    },
+    {
+      "id": "gen-den-thorn-b-20",
+      "modelId": "den-thorn-b",
+      "x": 0.567,
+      "yaw": 256,
+      "z": 39.485
+    },
+    {
+      "id": "gen-den-thorn-b-21",
+      "modelId": "den-thorn-b",
+      "x": 4.326,
+      "yaw": 11,
+      "z": 8.918
+    },
+    {
+      "id": "gen-den-thorn-a-8",
+      "modelId": "den-thorn-a",
+      "x": 35.85,
+      "yaw": 126,
+      "z": 35.139
+    },
+    {
+      "id": "gen-den-thorn-b-22",
+      "modelId": "den-thorn-b",
+      "x": 7.757,
+      "yaw": 278,
+      "z": 2.355
+    },
+    {
+      "id": "gen-den-thorn-a-9",
+      "modelId": "den-thorn-a",
+      "x": 29.378,
+      "yaw": 51,
+      "z": 5.982
+    },
+    {
+      "id": "gen-den-thorn-b-23",
+      "modelId": "den-thorn-b",
+      "x": 9.005,
+      "yaw": 166,
+      "z": 34.625
+    },
+    {
+      "id": "gen-den-thorn-b-24",
+      "modelId": "den-thorn-b",
+      "x": 37.888,
+      "yaw": 181,
+      "z": 35.298
+    },
+    {
+      "id": "gen-den-thorn-a-10",
+      "modelId": "den-thorn-a",
+      "x": 21.016,
+      "yaw": 171,
+      "z": 3.305
+    },
+    {
+      "id": "gen-den-thorn-a-11",
+      "modelId": "den-thorn-a",
+      "x": 5.095,
+      "yaw": 183,
+      "z": 21.74
+    },
+    {
+      "id": "gen-den-thorn-a-12",
+      "modelId": "den-thorn-a",
+      "x": 12.168,
+      "yaw": 113,
+      "z": 38.905
+    },
+    {
+      "id": "gen-den-thorn-b-25",
+      "modelId": "den-thorn-b",
+      "x": 39.824,
+      "yaw": 75,
+      "z": 39.709
+    },
+    {
+      "id": "gen-den-thorn-a-13",
+      "modelId": "den-thorn-a",
+      "x": 37.154,
+      "yaw": 96,
+      "z": 39.92
+    },
+    {
+      "id": "gen-den-thorn-b-26",
+      "modelId": "den-thorn-b",
+      "x": 32.34,
+      "yaw": 102,
+      "z": 13.319
+    },
+    {
+      "id": "gen-den-thorn-b-27",
+      "modelId": "den-thorn-b",
+      "x": 16.14,
+      "yaw": 354,
+      "z": 38.15
+    },
+    {
+      "id": "gen-den-thorn-a-14",
+      "modelId": "den-thorn-a",
+      "x": 17.527,
+      "yaw": 76,
+      "z": 36.635
+    },
+    {
+      "id": "gen-den-thorn-b-28",
+      "modelId": "den-thorn-b",
+      "x": 21.739,
+      "yaw": 128,
+      "z": 36.076
+    },
+    {
+      "id": "gen-den-thorn-a-15",
+      "modelId": "den-thorn-a",
+      "x": 25.106,
+      "yaw": 87,
+      "z": 17.525
+    },
+    {
+      "id": "gen-den-thorn-b-29",
+      "modelId": "den-thorn-b",
+      "x": 30.938,
+      "yaw": 291,
+      "z": 23.989
+    },
+    {
+      "id": "gen-den-thorn-a-16",
+      "modelId": "den-thorn-a",
+      "x": 36.837,
+      "yaw": 142,
+      "z": 7.94
+    },
+    {
+      "id": "gen-den-thorn-b-30",
+      "modelId": "den-thorn-b",
+      "x": 37.695,
+      "yaw": 90,
+      "z": 21.709
+    },
+    {
+      "id": "gen-den-thorn-a-17",
+      "modelId": "den-thorn-a",
+      "x": 26.991,
+      "yaw": 93,
+      "z": 33.595
+    },
+    {
+      "id": "gen-den-thorn-a-18",
+      "modelId": "den-thorn-a",
+      "x": 37.675,
+      "yaw": 4,
+      "z": 20.586
+    },
+    {
+      "id": "gen-den-thorn-a-19",
+      "modelId": "den-thorn-a",
+      "x": 6.264,
+      "yaw": 1,
+      "z": 40.04
+    },
+    {
+      "id": "gen-den-thorn-a-20",
+      "modelId": "den-thorn-a",
+      "x": 29.878,
+      "yaw": 171,
+      "z": 24.94
+    },
+    {
+      "id": "gen-den-thorn-b-31",
+      "modelId": "den-thorn-b",
+      "x": 27.515,
+      "yaw": 123,
+      "z": 17.896
+    },
+    {
+      "id": "gen-den-thorn-a-21",
+      "modelId": "den-thorn-a",
+      "x": 4.8,
+      "yaw": 312,
+      "z": 31.481
+    },
+    {
+      "id": "gen-den-thorn-a-22",
+      "modelId": "den-thorn-a",
+      "x": 9.248,
+      "yaw": 286,
+      "z": 23.346
+    },
+    {
+      "id": "gen-den-thorn-a-23",
+      "modelId": "den-thorn-a",
+      "x": 36.739,
+      "yaw": 348,
+      "z": 32.588
+    },
+    {
+      "id": "gen-den-thorn-a-24",
+      "modelId": "den-thorn-a",
+      "x": 20.112,
+      "yaw": 241,
+      "z": 38.637
+    },
+    {
+      "id": "gen-den-thorn-a-25",
+      "modelId": "den-thorn-a",
+      "x": 26.811,
+      "yaw": 48,
+      "z": 23.76
+    },
+    {
+      "id": "gen-den-thorn-b-32",
+      "modelId": "den-thorn-b",
+      "x": 18.995,
+      "yaw": 357,
+      "z": 37.499
+    },
+    {
+      "id": "gen-den-thorn-a-26",
+      "modelId": "den-thorn-a",
+      "x": 19.911,
+      "yaw": 295,
+      "z": 15.596
+    },
+    {
+      "id": "gen-den-thorn-a-27",
+      "modelId": "den-thorn-a",
+      "x": 33.447,
+      "yaw": 180,
+      "z": 32.574
+    },
+    {
+      "id": "gen-den-thorn-b-33",
+      "modelId": "den-thorn-b",
+      "x": 38.612,
+      "yaw": 305,
+      "z": 33.38
+    },
+    {
+      "id": "gen-den-thorn-a-28",
+      "modelId": "den-thorn-a",
+      "x": 7.964,
+      "yaw": 317,
+      "z": 24.386
+    },
+    {
+      "id": "gen-den-thorn-a-29",
+      "modelId": "den-thorn-a",
+      "x": 20.459,
+      "yaw": 335,
+      "z": 17.3
+    },
+    {
+      "id": "gen-den-thorn-b-34",
+      "modelId": "den-thorn-b",
+      "x": 37.032,
+      "yaw": 64,
+      "z": 9.434
+    },
+    {
+      "id": "gen-den-thorn-a-30",
+      "modelId": "den-thorn-a",
+      "x": 11.596,
+      "yaw": 114,
+      "z": 22.187
+    },
+    {
+      "id": "gen-den-thorn-b-35",
+      "modelId": "den-thorn-b",
+      "x": 15.651,
+      "yaw": 154,
+      "z": 40.098
+    },
+    {
+      "id": "gen-den-thorn-a-31",
+      "modelId": "den-thorn-a",
+      "x": 8.472,
+      "yaw": 181,
+      "z": 26.201
+    },
+    {
+      "id": "gen-den-thorn-a-32",
+      "modelId": "den-thorn-a",
+      "x": 38.689,
+      "yaw": 115,
+      "z": 10.546
+    },
+    {
+      "id": "gen-den-thorn-b-36",
+      "modelId": "den-thorn-b",
+      "x": 21.794,
+      "yaw": 166,
+      "z": 16.528
+    },
+    {
+      "id": "gen-den-thorn-a-33",
+      "modelId": "den-thorn-a",
+      "x": 36.011,
+      "yaw": 1,
+      "z": 31.456
+    },
+    {
+      "id": "gen-den-thorn-a-34",
+      "modelId": "den-thorn-a",
+      "x": 7.334,
+      "yaw": 241,
+      "z": 26.026
+    },
+    {
+      "id": "gen-den-thorn-a-35",
+      "modelId": "den-thorn-a",
+      "x": 21.84,
+      "yaw": 183,
+      "z": 18.723
+    },
+    {
+      "id": "gen-den-thorn-b-37",
+      "modelId": "den-thorn-b",
+      "x": 33.446,
+      "yaw": 68,
+      "z": 35.877
+    },
+    {
+      "id": "gen-den-thorn-b-38",
+      "modelId": "den-thorn-b",
+      "x": 31.376,
+      "yaw": 207,
+      "z": 22.375
+    },
+    {
+      "id": "gen-den-thorn-a-36",
+      "modelId": "den-thorn-a",
+      "x": 38.866,
+      "yaw": 328,
+      "z": 9.555
+    },
+    {
+      "id": "gen-den-thorn-b-39",
+      "modelId": "den-thorn-b",
+      "x": 21.759,
+      "yaw": 255,
+      "z": 40.082
+    },
+    {
+      "id": "gen-den-thorn-b-40",
+      "modelId": "den-thorn-b",
+      "x": 24.553,
+      "yaw": 76,
+      "z": 18.896
+    },
+    {
+      "id": "gen-den-thorn-b-41",
+      "modelId": "den-thorn-b",
+      "x": 22.109,
+      "yaw": 23,
+      "z": 19.64
+    },
+    {
+      "id": "gen-den-thorn-b-42",
+      "modelId": "den-thorn-b",
+      "x": 40.205,
+      "yaw": 38,
+      "z": 10.012
+    },
+    {
+      "id": "gen-den-thorn-b-43",
+      "modelId": "den-thorn-b",
+      "x": 19.271,
+      "yaw": 150,
+      "z": 3.719
+    },
+    {
+      "id": "gen-den-thorn-b-44",
+      "modelId": "den-thorn-b",
+      "x": 28.676,
+      "yaw": 208,
+      "z": 32.533
+    },
+    {
+      "id": "gen-den-thorn-b-45",
+      "modelId": "den-thorn-b",
+      "x": 17.056,
+      "yaw": 88,
+      "z": 21.843
+    },
+    {
+      "id": "gen-den-thorn-a-37",
+      "modelId": "den-thorn-a",
+      "x": 26.776,
+      "yaw": 267,
+      "z": 25.049
+    },
+    {
+      "id": "gen-den-thorn-b-46",
+      "modelId": "den-thorn-b",
+      "x": 10.35,
+      "yaw": 359,
+      "z": 22.767
+    },
+    {
+      "id": "gen-den-thorn-a-38",
+      "modelId": "den-thorn-a",
+      "x": 10.812,
+      "yaw": 321,
+      "z": 23.852
+    },
+    {
+      "id": "gen-den-thorn-b-47",
+      "modelId": "den-thorn-b",
+      "x": 18.285,
+      "yaw": 182,
+      "z": 11.486
+    },
+    {
+      "id": "gen-den-thorn-a-39",
+      "modelId": "den-thorn-a",
+      "x": 23.011,
+      "yaw": 175,
+      "z": 18.339
+    },
+    {
+      "id": "gen-den-thorn-b-48",
+      "modelId": "den-thorn-b",
+      "x": 40.069,
+      "yaw": 229,
+      "z": 17.428
+    },
+    {
+      "id": "gen-den-thorn-b-49",
+      "modelId": "den-thorn-b",
+      "x": 10.9,
+      "yaw": 28,
+      "z": 17.779
+    },
+    {
+      "id": "gen-den-thorn-b-50",
+      "modelId": "den-thorn-b",
+      "x": 39.932,
+      "yaw": 347,
+      "z": 8.537
+    },
+    {
+      "id": "gen-den-thorn-b-51",
+      "modelId": "den-thorn-b",
+      "x": 20.836,
+      "yaw": 227,
+      "z": 18.287
+    },
+    {
+      "id": "gen-den-thorn-b-52",
+      "modelId": "den-thorn-b",
+      "x": 26.918,
+      "yaw": 229,
+      "z": 15.896
+    },
+    {
+      "id": "gen-den-thorn-b-53",
+      "modelId": "den-thorn-b",
+      "x": 26.361,
+      "yaw": 113,
+      "z": 16.943
+    },
+    {
+      "id": "gen-den-thorn-b-54",
+      "modelId": "den-thorn-b",
+      "x": 24.398,
+      "yaw": 201,
+      "z": 20.085
+    },
+    {
+      "id": "gen-den-thorn-a-40",
+      "modelId": "den-thorn-a",
+      "x": 32.659,
+      "yaw": 255,
+      "z": 21.271
+    },
+    {
+      "id": "gen-den-thorn-b-55",
+      "modelId": "den-thorn-b",
+      "x": 39.159,
+      "yaw": 13,
+      "z": 16.563
+    },
+    {
+      "id": "gen-den-thorn-b-56",
+      "modelId": "den-thorn-b",
+      "x": 26.03,
+      "yaw": 58,
+      "z": 0.843
+    },
+    {
+      "id": "gen-den-thorn-b-57",
+      "modelId": "den-thorn-b",
+      "x": 17.417,
+      "yaw": 209,
+      "z": 13.919
+    },
+    {
+      "id": "gen-den-thorn-a-41",
+      "modelId": "den-thorn-a",
+      "x": 23.468,
+      "yaw": 124,
+      "z": 19.293
+    },
+    {
+      "id": "gen-den-thorn-b-58",
+      "modelId": "den-thorn-b",
+      "x": 38.749,
+      "yaw": 166,
+      "z": 29.504
+    },
+    {
+      "id": "gen-den-thorn-b-59",
+      "modelId": "den-thorn-b",
+      "x": 15.946,
+      "yaw": 10,
+      "z": 15.734
+    },
+    {
+      "id": "gen-den-thorn-b-60",
+      "modelId": "den-thorn-b",
+      "x": 31.587,
+      "yaw": 13,
+      "z": 21.427
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "bone-heap-searched",
+      "group": "bone-heaps",
+      "id": "bone-heap-1",
+      "placement": "bone-heap-1",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "bone-heap-searched",
+      "group": "bone-heaps",
+      "id": "bone-heap-2",
+      "placement": "bone-heap-2",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "bone-heap-searched",
+      "group": "bone-heaps",
+      "id": "bone-heap-3",
+      "placement": "bone-heap-3",
+      "verb": "search"
+    }
+  ]
+}

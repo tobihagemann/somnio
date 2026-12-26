@@ -32,6 +32,8 @@ import type {
   FollowedMessage,
   FollowMessage,
   ForcedMoveMessage,
+  HandleMessage,
+  HandlingMessage,
   HeldMessage,
   HelloMessage,
   InteractMessage,
@@ -71,6 +73,7 @@ import type {
   RevokeSessionMessage,
   SayMessage,
   SectorMessage,
+  PlacementsMessage,
   SelectCharacterMessage,
   SellMessage,
   SetBarMessage,
@@ -83,6 +86,7 @@ import type {
   TakeSeatMessage,
   TargetMessage,
   TelegraphMessage,
+  TideMessage,
   ThreatMessage,
   BudOutcomeMessage,
   BossMomentMessage,
@@ -122,6 +126,7 @@ export type SomnioMessage =
   | { tag: 'dropItem'; payload: DropItemMessage }
   | { tag: 'pickUp'; payload: PickUpMessage }
   | { tag: 'interact'; payload: InteractMessage }
+  | { tag: 'handle'; payload: HandleMessage }
   | { tag: 'target'; payload: TargetMessage }
   | { tag: 'engage'; payload: EngageMessage }
   | { tag: 'useAbility'; payload: UseAbilityMessage }
@@ -150,6 +155,7 @@ export type SomnioMessage =
   | { tag: 'characterResult'; payload: CharacterResultMessage }
   | { tag: 'enterSpace'; payload: EnterSpaceMessage }
   | { tag: 'sector'; payload: SectorMessage }
+  | { tag: 'placements'; payload: PlacementsMessage }
   | { tag: 'entity'; payload: EntityMessage }
   | { tag: 'moves'; payload: MovesMessage }
   | { tag: 'correction'; payload: CorrectionMessage }
@@ -184,10 +190,12 @@ export type SomnioMessage =
   | { tag: 'ability'; payload: AbilityMessage }
   | { tag: 'cooldowns'; payload: CooldownsMessage }
   | { tag: 'raising'; payload: RaisingMessage }
+  | { tag: 'handling'; payload: HandlingMessage }
   | { tag: 'mend'; payload: MendMessage }
   | { tag: 'landed'; payload: LandedMessage }
   | { tag: 'poolOfLight'; payload: PoolOfLightMessage }
   | { tag: 'sensed'; payload: SensedMessage }
+  | { tag: 'tide'; payload: TideMessage }
   | { tag: 'telegraph'; payload: TelegraphMessage }
   | { tag: 'budOutcome'; payload: BudOutcomeMessage }
   | { tag: 'bossMoment'; payload: BossMomentMessage }

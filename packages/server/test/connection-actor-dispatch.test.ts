@@ -251,10 +251,10 @@ describe('an attached connection', () => {
   const PUGNAX = 'npc:EdariaFighterHall/pugnax';
   const MERCUS = 'npc:EdariaFighterHall/mercus';
   const HEALER: Partial<Character> = { progression: progression('healer', { touch: 1 }), energy: energy({ healthCurrent: 50 }) };
-  const TRIAL_PASSED: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [] } };
-  const TRIAL_HELD: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [0] }], done: [] } };
-  const GRAVES_HELD: Partial<Character> = { quests: { active: [{ questId: 'restless-graves', progress: [0] }], done: [] } };
-  const ERRAND_HELD: Partial<Character> = { quests: { active: [{ questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] }], done: [] } };
+  const TRIAL_PASSED: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [], bounties: [] } };
+  const TRIAL_HELD: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [0] }], done: [], bounties: [] } };
+  const GRAVES_HELD: Partial<Character> = { quests: { active: [{ questId: 'restless-graves', progress: [0] }], done: [], bounties: [] } };
+  const ERRAND_HELD: Partial<Character> = { quests: { active: [{ questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] }], done: [], bounties: [] } };
 
   afterEach(() => vi.restoreAllMocks());
 

@@ -168,6 +168,10 @@
       "clips": ["action-drag-wood-1", "action-drag-wood-2"],
       "vary": "pitch"
     },
+    "action-drag-sand": {
+      "clips": ["action-drag-sand-1", "action-drag-sand-2"],
+      "vary": "pitch"
+    },
     "action-draw-blade": {
       "clips": ["action-draw-blade"],
       "vary": "level"
@@ -244,6 +248,38 @@
       "clips": ["body-hurt-tusk-1", "body-hurt-tusk-2", "body-hurt-tusk-3"],
       "vary": "pitch"
     },
+    "boss-aestas-noon": {
+      "clips": ["boss-aestas-noon"],
+      "vary": "level"
+    },
+    "boss-aestas-noon-cast": {
+      "clips": ["boss-aestas-noon-cast"],
+      "vary": "level"
+    },
+    "boss-aestas-pull": {
+      "clips": ["boss-aestas-pull"],
+      "vary": "level"
+    },
+    "boss-aestas-pull-cast": {
+      "clips": ["boss-aestas-pull-cast"],
+      "vary": "level"
+    },
+    "boss-aestas-spent": {
+      "clips": ["boss-aestas-spent"],
+      "vary": "level"
+    },
+    "boss-aestas-tide": {
+      "clips": ["boss-aestas-tide"],
+      "vary": "level"
+    },
+    "boss-aestas-wave": {
+      "clips": ["boss-aestas-wave"],
+      "vary": "level"
+    },
+    "boss-aestas-wave-cast": {
+      "clips": ["boss-aestas-wave-cast"],
+      "vary": "level"
+    },
     "boss-hive-queen-call": {
       "clips": ["boss-hive-queen-call"],
       "vary": "level"
@@ -296,6 +332,30 @@
       "clips": ["necromancer-wail-cast"],
       "vary": "level"
     },
+    "boss-sunmane-charge": {
+      "clips": ["boss-sunmane-charge"],
+      "vary": "level"
+    },
+    "boss-sunmane-charge-cast": {
+      "clips": ["boss-sunmane-charge-cast"],
+      "vary": "level"
+    },
+    "boss-sunmane-crash": {
+      "clips": ["boss-sunmane-crash"],
+      "vary": "level"
+    },
+    "boss-sunmane-rockfall": {
+      "clips": ["boss-sunmane-rockfall"],
+      "vary": "level"
+    },
+    "boss-sunmane-roar": {
+      "clips": ["boss-sunmane-roar"],
+      "vary": "level"
+    },
+    "boss-sunmane-roar-cast": {
+      "clips": ["boss-sunmane-roar-cast"],
+      "vary": "level"
+    },
     "boss-ver-bloom": {
       "clips": ["boss-ver-bloom"],
       "vary": "level"
@@ -339,6 +399,22 @@
     "boss-ver-spent": {
       "clips": ["boss-ver-spent"],
       "vary": "level"
+    },
+    "creature-aestas-aggro": {
+      "clips": ["creature-aestas-aggro"],
+      "vary": "level"
+    },
+    "creature-aestas-attack": {
+      "clips": ["creature-aestas-attack-1", "creature-aestas-attack-2"],
+      "vary": "level"
+    },
+    "creature-aestas-death": {
+      "clips": ["creature-aestas-death"],
+      "vary": "level"
+    },
+    "creature-aestas-hurt": {
+      "clips": ["creature-aestas-hurt-1", "creature-aestas-hurt-2"],
+      "vary": "pitch"
     },
     "creature-bloom-mantis-aggro": {
       "clips": ["creature-bloom-mantis-aggro"],
@@ -420,6 +496,46 @@
       "clips": ["creature-bogey-hurt"],
       "vary": "pitch"
     },
+    "creature-briar-fox-aggro": {
+      "clips": ["creature-briar-fox-aggro"],
+      "vary": "pitch"
+    },
+    "creature-briar-fox-attack": {
+      "clips": ["creature-briar-fox-attack-1", "creature-briar-fox-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-briar-fox-death": {
+      "clips": ["creature-briar-fox-death"],
+      "vary": "pitch"
+    },
+    "creature-briar-fox-hurt": {
+      "clips": ["creature-briar-fox-hurt-1", "creature-briar-fox-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-bronze-sentinel-aggro": {
+      "clips": ["creature-bronze-sentinel-aggro"],
+      "vary": "pitch"
+    },
+    "creature-bronze-sentinel-attack": {
+      "clips": ["creature-bronze-sentinel-attack-1", "creature-bronze-sentinel-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-bronze-sentinel-death": {
+      "clips": ["creature-bronze-sentinel-death"],
+      "vary": "pitch"
+    },
+    "creature-bronze-sentinel-hurt": {
+      "clips": ["creature-bronze-sentinel-hurt-1", "creature-bronze-sentinel-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-brood-egg-aggro": { "clips": ["brood-egg-crack-1"], "vary": "pitch" },
+    "creature-brood-egg-attack": { "clips": ["brood-egg-crack-2"], "vary": "pitch" },
+    "creature-brood-egg-death": { "clips": ["brood-egg-hatch"], "vary": "pitch" },
+    "creature-brood-egg-hurt": { "clips": ["brood-egg-crack-1", "brood-egg-crack-2"], "vary": "pitch" },
+    "creature-brood-grub-aggro": { "clips": ["creature-brood-grub-aggro"], "vary": "pitch" },
+    "creature-brood-grub-attack": { "clips": ["creature-brood-grub-attack-1", "creature-brood-grub-attack-2"], "vary": "pitch" },
+    "creature-brood-grub-death": { "clips": ["creature-brood-grub-death"], "vary": "pitch" },
+    "creature-brood-grub-hurt": { "clips": ["creature-brood-grub-hurt-1", "creature-brood-grub-hurt-2"], "vary": "pitch" },
     "creature-bud-shaman-aggro": {
       "clips": ["creature-bud-shaman-aggro"],
       "vary": "pitch"
@@ -436,6 +552,22 @@
       "clips": ["creature-bud-shaman-hurt-1", "creature-bud-shaman-hurt-2"],
       "vary": "pitch"
     },
+    "creature-chaff-rat-aggro": {
+      "clips": ["creature-chaff-rat-aggro"],
+      "vary": "pitch"
+    },
+    "creature-chaff-rat-attack": {
+      "clips": ["creature-chaff-rat-attack-1", "creature-chaff-rat-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-chaff-rat-death": {
+      "clips": ["creature-chaff-rat-death"],
+      "vary": "pitch"
+    },
+    "creature-chaff-rat-hurt": {
+      "clips": ["creature-chaff-rat-hurt-1", "creature-chaff-rat-hurt-2"],
+      "vary": "pitch"
+    },
     "creature-comb-drone-aggro": {
       "clips": ["creature-comb-drone-aggro"],
       "vary": "pitch"
@@ -450,6 +582,102 @@
     },
     "creature-comb-drone-hurt": {
       "clips": ["creature-comb-drone-hurt-1", "creature-comb-drone-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-den-lioness-aggro": {
+      "clips": ["creature-den-lioness-aggro"],
+      "vary": "pitch"
+    },
+    "creature-den-lioness-attack": {
+      "clips": ["creature-den-lioness-attack-1", "creature-den-lioness-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-den-lioness-death": {
+      "clips": ["creature-den-lioness-death"],
+      "vary": "pitch"
+    },
+    "creature-den-lioness-hurt": {
+      "clips": ["creature-den-lioness-hurt-1", "creature-den-lioness-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-drowned-cantor-aggro": {
+      "clips": ["creature-drowned-cantor-aggro"],
+      "vary": "pitch"
+    },
+    "creature-drowned-cantor-attack": {
+      "clips": ["creature-drowned-cantor-attack-1", "creature-drowned-cantor-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-drowned-cantor-death": {
+      "clips": ["creature-drowned-cantor-death"],
+      "vary": "pitch"
+    },
+    "creature-drowned-cantor-hurt": {
+      "clips": ["creature-drowned-cantor-hurt-1", "creature-drowned-cantor-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-drowned-deckhand-aggro": {
+      "clips": ["creature-drowned-deckhand-aggro"],
+      "vary": "pitch"
+    },
+    "creature-drowned-deckhand-attack": {
+      "clips": ["creature-drowned-deckhand-attack-1", "creature-drowned-deckhand-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-drowned-deckhand-death": {
+      "clips": ["creature-drowned-deckhand-death"],
+      "vary": "pitch"
+    },
+    "creature-drowned-deckhand-hurt": {
+      "clips": ["creature-drowned-deckhand-hurt-1", "creature-drowned-deckhand-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-dusk-chafer-aggro": {
+      "clips": ["creature-dusk-chafer-aggro"],
+      "vary": "pitch"
+    },
+    "creature-dusk-chafer-attack": {
+      "clips": ["creature-dusk-chafer-attack-1", "creature-dusk-chafer-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-dusk-chafer-death": {
+      "clips": ["creature-dusk-chafer-death"],
+      "vary": "pitch"
+    },
+    "creature-dusk-chafer-hurt": {
+      "clips": ["creature-dusk-chafer-hurt-1", "creature-dusk-chafer-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-dust-devil-aggro": {
+      "clips": ["creature-dust-devil-aggro"],
+      "vary": "pitch"
+    },
+    "creature-dust-devil-attack": {
+      "clips": ["creature-dust-devil-attack-1", "creature-dust-devil-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-dust-devil-death": {
+      "clips": ["creature-dust-devil-death"],
+      "vary": "pitch"
+    },
+    "creature-dust-devil-hurt": {
+      "clips": ["creature-dust-devil-hurt-1", "creature-dust-devil-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-dust-rhino-aggro": {
+      "clips": ["creature-dust-rhino-aggro"],
+      "vary": "pitch"
+    },
+    "creature-dust-rhino-attack": {
+      "clips": ["creature-dust-rhino-attack-1", "creature-dust-rhino-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-dust-rhino-death": {
+      "clips": ["creature-dust-rhino-death"],
+      "vary": "pitch"
+    },
+    "creature-dust-rhino-hurt": {
+      "clips": ["creature-dust-rhino-hurt-1", "creature-dust-rhino-hurt-2"],
       "vary": "pitch"
     },
     "creature-field-bee-aggro": {
@@ -484,6 +712,22 @@
       "clips": ["creature-ghost-hurt"],
       "vary": "pitch"
     },
+    "creature-grass-hyena-aggro": {
+      "clips": ["creature-grass-hyena-aggro"],
+      "vary": "pitch"
+    },
+    "creature-grass-hyena-attack": {
+      "clips": ["creature-grass-hyena-attack-1", "creature-grass-hyena-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-grass-hyena-death": {
+      "clips": ["creature-grass-hyena-death"],
+      "vary": "pitch"
+    },
+    "creature-grass-hyena-hurt": {
+      "clips": ["creature-grass-hyena-hurt-1", "creature-grass-hyena-hurt-2"],
+      "vary": "pitch"
+    },
     "creature-hive-guard-aggro": {
       "clips": ["creature-hive-guard-aggro"],
       "vary": "pitch"
@@ -514,6 +758,26 @@
     },
     "creature-hive-queen-hurt": {
       "clips": ["creature-hive-queen-hurt-1", "creature-hive-queen-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-horned-viper-aggro": {
+      "clips": ["creature-horned-viper-aggro"],
+      "vary": "pitch"
+    },
+    "creature-horned-viper-attack": {
+      "clips": ["creature-horned-viper-attack-1", "creature-horned-viper-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-horned-viper-death": {
+      "clips": ["creature-horned-viper-death"],
+      "vary": "pitch"
+    },
+    "creature-horned-viper-emerge": {
+      "clips": ["creature-horned-viper-emerge"],
+      "vary": "pitch"
+    },
+    "creature-horned-viper-hurt": {
+      "clips": ["creature-horned-viper-hurt-1", "creature-horned-viper-hurt-2"],
       "vary": "pitch"
     },
     "creature-lantern-moth-aggro": {
@@ -562,6 +826,38 @@
     },
     "creature-melt-newt-hurt": {
       "clips": ["creature-melt-newt-hurt-1", "creature-melt-newt-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-mirage-aggro": {
+      "clips": ["creature-mirage-aggro"],
+      "vary": "pitch"
+    },
+    "creature-mirage-attack": {
+      "clips": ["creature-mirage-attack-1", "creature-mirage-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-mirage-death": {
+      "clips": ["creature-mirage-death"],
+      "vary": "pitch"
+    },
+    "creature-mirage-hurt": {
+      "clips": ["creature-mirage-hurt-1", "creature-mirage-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-moon-scorpion-aggro": {
+      "clips": ["creature-moon-scorpion-aggro"],
+      "vary": "pitch"
+    },
+    "creature-moon-scorpion-attack": {
+      "clips": ["creature-moon-scorpion-attack-1", "creature-moon-scorpion-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-moon-scorpion-death": {
+      "clips": ["creature-moon-scorpion-death"],
+      "vary": "pitch"
+    },
+    "creature-moon-scorpion-hurt": {
+      "clips": ["creature-moon-scorpion-hurt-1", "creature-moon-scorpion-hurt-2"],
       "vary": "pitch"
     },
     "creature-moss-troll-aggro": {
@@ -628,6 +924,22 @@
       "clips": ["creature-nettle-sprite-hurt-1", "creature-nettle-sprite-hurt-2"],
       "vary": "pitch"
     },
+    "creature-noon-witch-aggro": {
+      "clips": ["creature-noon-witch-aggro"],
+      "vary": "pitch"
+    },
+    "creature-noon-witch-attack": {
+      "clips": ["creature-noon-witch-attack-1", "creature-noon-witch-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-noon-witch-death": {
+      "clips": ["creature-noon-witch-death"],
+      "vary": "pitch"
+    },
+    "creature-noon-witch-hurt": {
+      "clips": ["creature-noon-witch-hurt-1", "creature-noon-witch-hurt-2"],
+      "vary": "pitch"
+    },
     "creature-nurse-bee-aggro": {
       "clips": ["creature-field-bee-aggro"],
       "vary": "pitch"
@@ -692,6 +1004,106 @@
       "clips": ["creature-plume-warden-hurt-1", "creature-plume-warden-hurt-2"],
       "vary": "pitch"
     },
+    "creature-poppy-sleeper-aggro": {
+      "clips": ["creature-poppy-sleeper-aggro"],
+      "vary": "pitch"
+    },
+    "creature-poppy-sleeper-attack": {
+      "clips": ["creature-poppy-sleeper-attack-1", "creature-poppy-sleeper-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-poppy-sleeper-death": {
+      "clips": ["creature-poppy-sleeper-death"],
+      "vary": "pitch"
+    },
+    "creature-poppy-sleeper-hurt": {
+      "clips": ["creature-poppy-sleeper-hurt-1", "creature-poppy-sleeper-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-pride-guard-aggro": {
+      "clips": ["creature-pride-guard-aggro"],
+      "vary": "pitch"
+    },
+    "creature-pride-guard-attack": {
+      "clips": ["creature-pride-guard-attack-1", "creature-pride-guard-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-pride-guard-death": {
+      "clips": ["creature-pride-guard-death"],
+      "vary": "pitch"
+    },
+    "creature-pride-guard-hurt": {
+      "clips": ["creature-pride-guard-hurt-1", "creature-pride-guard-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-reed-crocodile-aggro": {
+      "clips": ["creature-reed-crocodile-aggro"],
+      "vary": "pitch"
+    },
+    "creature-reed-crocodile-attack": {
+      "clips": ["creature-reed-crocodile-attack-1", "creature-reed-crocodile-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-reed-crocodile-death": {
+      "clips": ["creature-reed-crocodile-death"],
+      "vary": "pitch"
+    },
+    "creature-reed-crocodile-hurt": {
+      "clips": ["creature-reed-crocodile-hurt-1", "creature-reed-crocodile-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-reed-crocodile-surface": {
+      "clips": ["creature-reed-crocodile-surface"],
+      "vary": "pitch"
+    },
+    "creature-reef-crab-aggro": {
+      "clips": ["creature-reef-crab-aggro"],
+      "vary": "pitch"
+    },
+    "creature-reef-crab-attack": {
+      "clips": ["creature-reef-crab-attack-1", "creature-reef-crab-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-reef-crab-death": {
+      "clips": ["creature-reef-crab-death"],
+      "vary": "pitch"
+    },
+    "creature-reef-crab-hurt": {
+      "clips": ["creature-reef-crab-hurt-1", "creature-reef-crab-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-salt-husk-aggro": {
+      "clips": ["creature-salt-husk-aggro"],
+      "vary": "pitch"
+    },
+    "creature-salt-husk-attack": {
+      "clips": ["creature-salt-husk-attack-1", "creature-salt-husk-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-salt-husk-death": {
+      "clips": ["creature-salt-husk-death"],
+      "vary": "pitch"
+    },
+    "creature-salt-husk-hurt": {
+      "clips": ["creature-salt-husk-hurt-1", "creature-salt-husk-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-scythe-cricket-aggro": {
+      "clips": ["creature-scythe-cricket-aggro"],
+      "vary": "pitch"
+    },
+    "creature-scythe-cricket-attack": {
+      "clips": ["creature-scythe-cricket-attack-1", "creature-scythe-cricket-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-scythe-cricket-death": {
+      "clips": ["creature-scythe-cricket-death"],
+      "vary": "pitch"
+    },
+    "creature-scythe-cricket-hurt": {
+      "clips": ["creature-scythe-cricket-hurt-1", "creature-scythe-cricket-hurt-2"],
+      "vary": "pitch"
+    },
     "creature-shade-attack": {
       "clips": ["creature-shade-attack-1", "creature-shade-attack-2"],
       "vary": "pitch"
@@ -750,6 +1162,70 @@
     },
     "creature-strangler-vine-hurt": {
       "clips": ["creature-strangler-vine-hurt-1", "creature-strangler-vine-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-sun-scarab-aggro": {
+      "clips": ["creature-sun-scarab-aggro"],
+      "vary": "pitch"
+    },
+    "creature-sun-scarab-attack": {
+      "clips": ["creature-sun-scarab-attack-1", "creature-sun-scarab-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-sun-scarab-death": {
+      "clips": ["creature-sun-scarab-death"],
+      "vary": "pitch"
+    },
+    "creature-sun-scarab-hurt": {
+      "clips": ["creature-sun-scarab-hurt-1", "creature-sun-scarab-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-sunmane-aggro": {
+      "clips": ["creature-sunmane-aggro"],
+      "vary": "pitch"
+    },
+    "creature-sunmane-attack": {
+      "clips": ["creature-sunmane-attack-1", "creature-sunmane-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-sunmane-death": {
+      "clips": ["creature-sunmane-death"],
+      "vary": "pitch"
+    },
+    "creature-sunmane-hurt": {
+      "clips": ["creature-sunmane-hurt-1", "creature-sunmane-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-surf-stallion-aggro": {
+      "clips": ["creature-surf-stallion-aggro"],
+      "vary": "pitch"
+    },
+    "creature-surf-stallion-attack": {
+      "clips": ["creature-surf-stallion-attack-1", "creature-surf-stallion-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-surf-stallion-death": {
+      "clips": ["creature-surf-stallion-death"],
+      "vary": "pitch"
+    },
+    "creature-surf-stallion-hurt": {
+      "clips": ["creature-surf-stallion-hurt-1", "creature-surf-stallion-hurt-2"],
+      "vary": "pitch"
+    },
+    "creature-swarm-scout-aggro": {
+      "clips": ["creature-swarm-scout-aggro"],
+      "vary": "pitch"
+    },
+    "creature-swarm-scout-attack": {
+      "clips": ["creature-swarm-scout-attack-1", "creature-swarm-scout-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-swarm-scout-death": {
+      "clips": ["creature-swarm-scout-death"],
+      "vary": "pitch"
+    },
+    "creature-swarm-scout-hurt": {
+      "clips": ["creature-swarm-scout-hurt-1", "creature-swarm-scout-hurt-2"],
       "vary": "pitch"
     },
     "creature-thorn-warden-aggro": {
@@ -816,6 +1292,22 @@
       "clips": ["creature-ver-hurt-1", "creature-ver-hurt-2"],
       "vary": "pitch"
     },
+    "creature-waste-vulture-aggro": {
+      "clips": ["creature-waste-vulture-aggro"],
+      "vary": "pitch"
+    },
+    "creature-waste-vulture-attack": {
+      "clips": ["creature-waste-vulture-attack-1", "creature-waste-vulture-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-waste-vulture-death": {
+      "clips": ["creature-waste-vulture-death"],
+      "vary": "pitch"
+    },
+    "creature-waste-vulture-hurt": {
+      "clips": ["creature-waste-vulture-hurt-1", "creature-waste-vulture-hurt-2"],
+      "vary": "pitch"
+    },
     "creature-wax-golem-aggro": {
       "clips": ["creature-wax-golem-aggro"],
       "vary": "pitch"
@@ -864,6 +1356,22 @@
       "clips": ["creature-wolf-hurt"],
       "vary": "pitch"
     },
+    "creature-wrecker-aggro": {
+      "clips": ["creature-wrecker-aggro"],
+      "vary": "pitch"
+    },
+    "creature-wrecker-attack": {
+      "clips": ["creature-wrecker-attack-1", "creature-wrecker-attack-2"],
+      "vary": "pitch"
+    },
+    "creature-wrecker-death": {
+      "clips": ["creature-wrecker-death"],
+      "vary": "pitch"
+    },
+    "creature-wrecker-hurt": {
+      "clips": ["creature-wrecker-hurt-1", "creature-wrecker-hurt-2"],
+      "vary": "pitch"
+    },
     "drop-plume-sword": {
       "clips": ["drop-plume-sword"],
       "vary": "level"
@@ -887,6 +1395,134 @@
     "footstep-wood": {
       "clips": ["footstep-wood-1", "footstep-wood-2", "footstep-wood-3", "footstep-wood-4", "footstep-wood-5"],
       "vary": "pitch"
+    },
+    "footstep-sand": {
+      "clips": ["footstep-sand-1", "footstep-sand-2", "footstep-sand-3", "footstep-sand-4", "footstep-sand-5"],
+      "vary": "pitch"
+    },
+    "step-rhino": {
+      "clips": ["step-rhino-1", "step-rhino-2", "step-rhino-3", "step-rhino-4", "step-rhino-5"],
+      "vary": "level"
+    },
+    "step-boar": {
+      "clips": ["step-boar-1", "step-boar-2", "step-boar-3", "step-boar-4", "step-boar-5"],
+      "vary": "level"
+    },
+    "step-paw": {
+      "clips": ["step-paw-1", "step-paw-2", "step-paw-3", "step-paw-4", "step-paw-5"],
+      "vary": "level"
+    },
+    "step-hoof": {
+      "clips": ["step-hoof-1", "step-hoof-2", "step-hoof-3", "step-hoof-4", "step-hoof-5"],
+      "vary": "level"
+    },
+    "step-crocodile": {
+      "clips": ["step-crocodile-1", "step-crocodile-2", "step-crocodile-3", "step-crocodile-4", "step-crocodile-5"],
+      "vary": "level"
+    },
+    "step-troll": {
+      "clips": ["step-troll-1", "step-troll-2", "step-troll-3", "step-troll-4", "step-troll-5"],
+      "vary": "level"
+    },
+    "step-golem": {
+      "clips": ["step-golem-1", "step-golem-2", "step-golem-3", "step-golem-4", "step-golem-5"],
+      "vary": "level"
+    },
+    "step-bronze": {
+      "clips": ["step-bronze-1", "step-bronze-2", "step-bronze-3", "step-bronze-4", "step-bronze-5"],
+      "vary": "level"
+    },
+    "step-ground-grass": {
+      "clips": ["step-ground-grass-1", "step-ground-grass-2", "step-ground-grass-3", "step-ground-grass-4", "step-ground-grass-5"],
+      "vary": "level"
+    },
+    "step-ground-sand": {
+      "clips": ["step-ground-sand-1", "step-ground-sand-2", "step-ground-sand-3", "step-ground-sand-4", "step-ground-sand-5"],
+      "vary": "level"
+    },
+    "step-ground-water": {
+      "clips": ["step-ground-water-1", "step-ground-water-2", "step-ground-water-3", "step-ground-water-4", "step-ground-water-5"],
+      "vary": "level"
+    },
+    "handle-bale": {
+      "clips": ["handle-bale"],
+      "vary": "level"
+    },
+    "handle-bell": {
+      "clips": ["handle-bell"],
+      "vary": "level"
+    },
+    "handle-bones": {
+      "clips": ["handle-bones"],
+      "vary": "level"
+    },
+    "handle-branch": {
+      "clips": ["handle-branch"],
+      "vary": "level"
+    },
+    "handle-brush": {
+      "clips": ["handle-brush"],
+      "vary": "level"
+    },
+    "handle-bucket": {
+      "clips": ["handle-bucket"],
+      "vary": "level"
+    },
+    "handle-chest": {
+      "clips": ["handle-chest"],
+      "vary": "level"
+    },
+    "handle-cut": {
+      "clips": ["handle-cut"],
+      "vary": "level"
+    },
+    "handle-dig": {
+      "clips": ["handle-dig"],
+      "vary": "level"
+    },
+    "handle-douse": {
+      "clips": ["handle-douse"],
+      "vary": "level"
+    },
+    "handle-light": {
+      "clips": ["handle-light"],
+      "vary": "level"
+    },
+    "handle-mirror": {
+      "clips": ["handle-mirror"],
+      "vary": "level"
+    },
+    "handle-nave-lamp": {
+      "clips": ["handle-nave-lamp"],
+      "vary": "level"
+    },
+    "handle-pen-gate": {
+      "clips": ["handle-pen-gate"],
+      "vary": "level"
+    },
+    "handle-poppy": {
+      "clips": ["handle-poppy"],
+      "vary": "level"
+    },
+    "handle-sheaf": {
+      "clips": ["handle-sheaf"],
+      "vary": "level"
+    },
+    "handle-sluice": {
+      "clips": ["handle-sluice"],
+      "vary": "level"
+    },
+    "handle-sluice-water": {
+      "clips": ["handle-sluice-water"],
+      "vary": "level"
+    },
+    "handle-stake": {
+      "clips": ["handle-stake"],
+      "vary": "level"
+    },
+    "handle-sun-lamp": {
+      "clips": ["handle-sun-lamp"],
+      "vary": "level"
     },
     "hit-blade-bone": {
       "clips": ["hit-blade-bone-1", "hit-blade-bone-2", "hit-blade-bone-3"],
@@ -1139,6 +1775,116 @@
       "material": "wood",
       "blow": "branch"
     },
+    "swarm-scout": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "briar-fox": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "brood-egg": { "material": "flesh", "blow": "tusk" },
+    "brood-grub": { "material": "flesh", "blow": "tusk" },
+    "dusk-chafer": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "scythe-cricket": {
+      "material": "flesh",
+      "blow": "blade"
+    },
+    "poppy-sleeper": {
+      "material": "flesh",
+      "blow": "branch"
+    },
+    "grass-hyena": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "dust-rhino": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "chaff-rat": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "noon-witch": {
+      "material": "flesh",
+      "blow": "blade"
+    },
+    "den-lioness": {
+      "material": "flesh",
+      "blow": "blade"
+    },
+    "pride-guard": {
+      "material": "flesh",
+      "blow": "branch"
+    },
+    "sunmane": {
+      "material": "flesh",
+      "blow": "blade"
+    },
+    "horned-viper": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "dust-devil": {
+      "material": "ethereal",
+      "blow": "branch"
+    },
+    "moon-scorpion": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "reed-crocodile": {
+      "material": "flesh",
+      "blow": "bite"
+    },
+    "waste-vulture": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "mirage": {
+      "material": "ethereal",
+      "blow": "spectral"
+    },
+    "salt-husk": {
+      "material": "bone",
+      "blow": "branch"
+    },
+    "sun-scarab": {
+      "material": "flesh",
+      "blow": "blade"
+    },
+    "bronze-sentinel": {
+      "material": "bone",
+      "blow": "tusk"
+    },
+    "drowned-cantor": {
+      "material": "flesh",
+      "blow": "spectral"
+    },
+    "wrecker": {
+      "material": "flesh",
+      "blow": "tusk"
+    },
+    "reef-crab": {
+      "material": "bone",
+      "blow": "branch"
+    },
+    "drowned-deckhand": {
+      "material": "flesh",
+      "blow": "branch"
+    },
+    "surf-stallion": {
+      "material": "flesh",
+      "blow": "branch"
+    },
+    "aestas": {
+      "material": "ethereal",
+      "blow": "spectral"
+    },
     "wolf": {
       "material": "flesh",
       "blow": "bite"
@@ -1193,6 +1939,15 @@
       "hover": "flight-hive-queen",
       "travel": "flight-hive-queen-travel",
       "stop": 0.1944
+    },
+    "swarm-scout": {
+      "hover": "flight-swarm-scout",
+      "travel": "flight-swarm-scout-travel",
+      "stop": 0.2368
+    },
+    "dusk-chafer": {
+      "hover": "flight-dusk-chafer",
+      "stop": 0.1458
     }
   },
   "falls": {
@@ -1281,6 +2036,36 @@
       }
     ]
   },
+  "movements": {
+    "MoveSmudgePot": [{ "cue": "handle-light", "at": 1.2, "atThing": true, "own": true }],
+    "MoveWakeBell": [{ "cue": "handle-bell", "at": 1.0, "atThing": true }],
+    "MoveTallPoppy": [{ "cue": "handle-poppy", "at": 0.48 }],
+    "MoveSunLamp": [{ "cue": "handle-sun-lamp", "at": 1.2, "atThing": true, "own": true }],
+    "MoveThornBush": [
+      { "cue": "handle-cut", "at": 0.5 },
+      { "cue": "handle-branch", "at": 1.6, "own": true }
+    ],
+    "MoveThornPenGate": [{ "cue": "handle-pen-gate", "at": 0.62, "atThing": true, "own": true }],
+    "MoveSheaf": [{ "cue": "handle-sheaf", "at": 1.0 }],
+    "MoveBoneHeap": [{ "cue": "handle-bones", "at": 1.1 }],
+    "MoveSandWell": [
+      { "cue": "handle-dig", "at": 1.0 },
+      { "cue": "handle-bucket", "at": 3.04 }
+    ],
+    "MoveSandGlass": [{ "cue": "ui-pickup", "at": 1.2, "own": true }],
+    "MoveLostBale": [{ "cue": "handle-bale", "at": 0.3 }],
+    "MoveSluice": [
+      { "cue": "handle-sluice", "at": 0.3 },
+      { "cue": "handle-sluice-water", "at": 2.4, "atThing": true, "own": true }
+    ],
+    "MoveDatePalmLow": [{ "cue": "ui-pickup", "at": 1.2, "own": true }],
+    "MoveSaltGrave": [{ "cue": "handle-brush", "at": 1.08 }],
+    "MoveSunMirror": [{ "cue": "handle-mirror", "at": 0.42 }],
+    "MoveNaveLamp": [{ "cue": "handle-nave-lamp", "at": 1.2, "atThing": true, "own": true }],
+    "MoveFalseLantern": [{ "cue": "handle-douse", "at": 0.58 }],
+    "MoveSeaChest": [{ "cue": "handle-chest", "at": 1.1 }],
+    "MoveTideStake": [{ "cue": "handle-stake", "at": 1.42 }]
+  },
   "footsteps": {
     "models": [
       "dreamer-vigils",
@@ -1306,7 +2091,144 @@
       "Walking_Backwards": [0.08, 0.56],
       "Running_Strafe_Left": [0.11, 0.63],
       "Running_Strafe_Right": [0.13, 0.61]
-    }
+    },
+    "grounds": { "grass": "step-ground-grass", "sand": "step-ground-sand", "water": "step-ground-water" },
+    "bodies": {
+      "blossom-stag": {
+        "cue": "step-hoof",
+        "gain": -2,
+        "contacts": { "Walking_A": [0.242, 0.742], "Running_A": [0, 0.333] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, -4] }
+      },
+      "boar": {
+        "cue": "step-boar",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.2, 0.468, 0.7, 0.968], "Running_A": [0.475, 0.975] },
+        "gains": { "Walking_A": [-6, -10, -6, -10], "Running_A": [0, 0] }
+      },
+      "bronze-sentinel": {
+        "cue": "step-bronze",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.495, 0.995], "Running_A": [0, 0.5] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, 0] }
+      },
+      "den-lioness": {
+        "cue": "step-paw",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.003, 0.134, 0.253, 0.384, 0.503, 0.634, 0.753, 0.884], "Running_A": [0, 0.546] },
+        "gains": { "Walking_A": [-10, -6, -10, -6, -10, -6, -10, -6], "Running_A": [-4, 0] }
+      },
+      "drowned-deckhand": {
+        "cue": "footstep",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.5, 0.991], "Running_A": [0.479, 0.986] },
+        "gains": { "Walking_A": [0, 0], "Running_A": [0, 0] }
+      },
+      "dust-rhino": {
+        "cue": "step-rhino",
+        "gain": 0,
+        "contacts": { "Walking_A": [0, 0.111, 0.25, 0.361, 0.5, 0.611, 0.75, 0.861], "Running_A": [0.333, 0.583, 0.992] },
+        "gains": { "Walking_A": [-10, -6, -10, -6, -10, -6, -10, -6], "Running_A": [-2, 0, -5] }
+      },
+      "moss-troll": {
+        "cue": "step-troll",
+        "gain": 1,
+        "contacts": { "Walking_A": [0.495, 0.995], "Running_A": [0, 0.5] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, 0] }
+      },
+      "pride-guard": {
+        "cue": "step-paw",
+        "gain": 1,
+        "contacts": { "Walking_A": [0, 0.113, 0.25, 0.362, 0.5, 0.613, 0.75, 0.863], "Running_A": [0, 0.492] },
+        "gains": { "Walking_A": [-10, -6, -10, -6, -10, -6, -10, -6], "Running_A": [-4, 0] }
+      },
+      "reed-crocodile": {
+        "cue": "step-crocodile",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.433, 0.933], "Running_A": [0.39, 0.89] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, 0] },
+        "whole": true
+      },
+      "sunmane": {
+        "cue": "step-paw",
+        "gain": 3,
+        "contacts": { "Walking_A": [0.021, 0.136, 0.271, 0.362, 0.521, 0.636, 0.771, 0.863], "Running_A": [0, 0.176, 0.494, 0.688] },
+        "gains": { "Walking_A": [-10, -6, -10, -6, -10, -6, -10, -6], "Running_A": [-6, -4, 0, 0] }
+      },
+      "surf-stallion": {
+        "cue": "step-hoof",
+        "gain": 0,
+        "contacts": { "Walking_A": [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875], "Running_A": [0, 0.167, 0.333, 0.583] },
+        "gains": { "Walking_A": [-10, -6, -10, -6, -10, -6, -10, -6], "Running_A": [-7, -5, -3, 0] }
+      },
+      "troll-raider": {
+        "cue": "step-troll",
+        "gain": -1,
+        "contacts": { "Walking_A": [0.494, 0.994], "Running_A": [0, 0.5] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, 0] }
+      },
+      "wax-golem": {
+        "cue": "step-golem",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.496, 0.996], "Running_A": [0.494, 0.994] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, 0] }
+      },
+      "werewolf": {
+        "cue": "step-paw",
+        "gain": -3,
+        "contacts": { "Walking_A": [0.479, 0.979], "Running_A": [0, 0.4] },
+        "gains": { "Walking_A": [-6, -6], "Running_A": [0, -3] }
+      },
+      "wrecker": {
+        "cue": "footstep",
+        "gain": 0,
+        "contacts": { "Walking_A": [0.483, 0.983], "Running_A": [0.068, 0.579] },
+        "gains": { "Walking_A": [0, 0], "Running_A": [0, 0] }
+      }
+    },
+    "silent": [
+      "ghost",
+      "petal-wisp",
+      "meadow-hare",
+      "field-bee",
+      "bloom-mantis",
+      "nettle-sprite",
+      "hive-guard",
+      "comb-drone",
+      "nurse-bee",
+      "hive-queen",
+      "orchard-crow",
+      "melt-newt",
+      "mud-toad",
+      "lantern-moth",
+      "bloom-thrall",
+      "strangler-vine",
+      "thornling",
+      "ver",
+      "swarm-scout",
+      "briar-fox",
+      "brood-egg",
+      "brood-grub",
+      "dusk-chafer",
+      "scythe-cricket",
+      "poppy-sleeper",
+      "grass-hyena",
+      "chaff-rat",
+      "noon-witch",
+      "horned-viper",
+      "dust-devil",
+      "moon-scorpion",
+      "waste-vulture",
+      "mirage",
+      "salt-husk",
+      "sun-scarab",
+      "drowned-cantor",
+      "reef-crab",
+      "aestas",
+      "wolf",
+      "bogey",
+      "shade"
+    ]
   },
   "title": "music-title",
   "places": {
@@ -1449,6 +2371,86 @@
         "day": "music-woods-night",
         "night": "music-woods-night"
       }
+    },
+    "savanna": {
+      "ambience": {
+        "day": "ambience-savanna",
+        "night": "ambience-meadows-night"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "desert": {
+      "ambience": {
+        "day": "ambience-desert",
+        "night": "ambience-desert"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "oasis": {
+      "ambience": {
+        "day": "ambience-oasis",
+        "night": "ambience-oasis-night"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "wastes": {
+      "ambience": {
+        "day": "ambience-wastes",
+        "night": "ambience-wastes"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "sunken-temple": {
+      "ambience": {
+        "day": "ambience-sunken-temple",
+        "night": "ambience-sunken-temple"
+      },
+      "music": {
+        "day": "music-graveyard-night",
+        "night": "music-graveyard-night"
+      }
+    },
+    "shore": {
+      "ambience": {
+        "day": "ambience-shore",
+        "night": "ambience-shore"
+      },
+      "music": {
+        "day": "music-meadows-day",
+        "night": "music-meadows-night"
+      }
+    },
+    "lion-cave": {
+      "ambience": {
+        "day": "ambience-lion-cave",
+        "night": "ambience-lion-cave"
+      },
+      "music": {
+        "day": "music-graveyard-night",
+        "night": "music-graveyard-night"
+      }
+    },
+    "wrecks-hold": {
+      "ambience": {
+        "day": "ambience-wrecks-hold",
+        "night": "ambience-wrecks-hold"
+      },
+      "music": {
+        "day": "music-interiors-day",
+        "night": "music-interiors-night"
+      }
     }
   },
   "sectors": {
@@ -1463,7 +2465,27 @@
     "BlossomMeadow": "meadows",
     "NorthWood": "woods",
     "NorthMeadow": "meadows",
-    "SouthMeadow": "meadows",
+    "EarlySummer": "meadows",
+    "PoppyMeadow": "meadows",
+    "WheatFields": "savanna",
+    "ThreshingBarn": "rooms",
+    "Savanna": "savanna",
+    "LionDen": "savanna",
+    "GnawedHall": "lion-cave",
+    "SunmanesRest": "lion-cave",
+    "Desert": "desert",
+    "Oasis": "oasis",
+    "Caravanserai": "rooms",
+    "WaterHouse": "rooms",
+    "LampLoft": "rooms",
+    "DateStore": "rooms",
+    "Wastes": "wastes",
+    "SunkenTemple": "sunken-temple",
+    "DrownedNave": "sunken-temple",
+    "PirateShore": "shore",
+    "WrecksHold": "wrecks-hold",
+    "WreckersHut": "rooms",
+    "AestasHeart": "shore",
     "WestMeadow": "meadows",
     "Graveyard": "graveyard",
     "GraveyardCrypt": "crypt",

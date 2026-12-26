@@ -94,12 +94,31 @@ const outdoorSector: SectorView = {
     { id: 'tower', modelId: 'building-tower', x: 3.6, z: 28.5, yaw: 0, elevation: 0 },
     { id: 'notice-board-1', modelId: 'notice-board', x: 18.15, z: 18.1, yaw: 35, elevation: 0 },
   ],
-  blockers: [{ id: 'north-cliff', x: 0, z: 0, width: 16, depth: 0.64 }],
+  blockers: [
+    { id: 'north-cliff', x: 0, z: 0, width: 16, depth: 0.64, yaw: 0 },
+    { id: 'slanted-cliff', x: 16, z: 1.2, width: 4.5, depth: 0.64, yaw: 335 },
+  ],
   doors: [
     { id: 'to-edarialibrary', placement: 'townhall', anchor: 'main', target: { sector: 'EdariaLibrary', door: 'exit' } },
     { id: 'to-edariamystictower', placement: 'tower', anchor: 'main', target: { sector: 'EdariaMysticTower', door: 'exit' }, nightOnly: true },
   ],
   fixtures: [{ id: 'fixture-1', placement: 'notice-board-1', service: 'bountyBoard' }],
+  things: [
+    { id: 'smudge-pot-1', placement: 'notice-board-1', group: 'smudge-pots', verb: 'light', doneModelId: 'smudge-pot-lit' },
+    {
+      id: 'sluice-1',
+      placement: 'notice-board-1',
+      group: 'sluices',
+      verb: 'open',
+      doneModelId: 'sluice-open',
+      also: [{ placement: 'tower', doneModelId: 'sluice-ditch-wet', after: 3.1 }],
+    },
+    { id: 'pen-gate', placement: 'notice-board-1', group: 'thorn-pen', doneModelId: 'thorn-pen-gate' },
+  ],
+  sights: [
+    { id: 'gravestone-1', placement: 'notice-board-1', title: 'Serena', line: 'She only wanted to lie down for a moment.' },
+    { id: 'signpost', placement: 'notice-board-1', title: 'Signpost', arms: [{ placement: 'tower', land: 'Savanna' }] },
+  ],
 };
 
 const interiorSector: SectorView = {
@@ -112,6 +131,8 @@ const interiorSector: SectorView = {
   blockers: [],
   doors: [{ id: 'exit', placement: 'door-1', anchor: 'main', target: { sector: 'EdariaSquare', door: 'to-edarialibrary' } }],
   fixtures: [],
+  things: [],
+  sights: [],
 };
 
 /** Every tag must appear, so a new message cannot ship without a fixture. */
@@ -162,6 +183,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'pickUp', message: { tag: 'pickUp', payload: { lootId: LOOT_ID } } },
   { name: 'interact', message: { tag: 'interact', payload: { carrierId: NPC_ID } } },
   { name: 'interact-fixture', message: { tag: 'interact', payload: { carrierId: BOARD_ID } } },
+  { name: 'handle', message: { tag: 'handle', payload: { thingId: 'thing:EarlySummer/smudge-pot-1' } } },
   { name: 'target', message: { tag: 'target', payload: { targetId: 'monster:7' } } },
   { name: 'target-none', message: { tag: 'target', payload: {} } },
   { name: 'engage-on', message: { tag: 'engage', payload: { on: true } } },
@@ -211,8 +233,9 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
               { slot: 'mainHand', baseId: 'mace', tier: 1 },
               { slot: 'head', baseId: 'cap', tier: 3, line: 'healer' },
             ],
+            place: { spaceId: 'outdoors', x: 18.6, z: 220.4 },
           },
-          { id: OTHER_PLAYER_ID, name: 'Ida', people: 'umbrae', level: 1, outfit: [] },
+          { id: OTHER_PLAYER_ID, name: 'Ida', people: 'umbrae', level: 1, outfit: [], place: { spaceId: 'EdariaInn', x: 3, z: 4.5 } },
         ],
       },
     },
@@ -222,7 +245,14 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     name: 'enterSpace',
     message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: PLAYER_ID, people: 'umbrae', worldSeconds: 14_515_243_200.5, placementRevision: 3 } },
   },
-  { name: 'sector', message: { tag: 'sector', payload: { sector: outdoorSector } } },
+  { name: 'sector', message: { tag: 'sector', payload: { sector: outdoorSector, landLevels: [{ land: 'Savanna', lowest: 7, highest: 8 }] } } },
+  {
+    name: 'placements',
+    message: {
+      tag: 'placements',
+      payload: { sector: 'SunmanesRest', placements: [{ id: 'pillar-1', modelId: 'rest-pillar-down', x: 3.5, z: 9.5, yaw: 200, elevation: 0 }] },
+    },
+  },
   { name: 'sector-interior', message: { tag: 'sector', payload: { sector: interiorSector, outdoorDoorIds: ['exit'] } } },
   {
     name: 'entity',
@@ -368,6 +398,28 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
         level: 2,
         rank: 'elite',
         trait: 'shielded',
+      },
+    },
+  },
+  {
+    name: 'entity-named-elite',
+    message: {
+      tag: 'entity',
+      payload: {
+        id: 'monster:11',
+        kind: 'monster',
+        characterModelId: 'scythe-cricket',
+        name: 'Scythe Cricket',
+        radius: 0.3,
+        x: 33.4,
+        z: 74.4,
+        facing: 0,
+        gait: 'walk',
+        condition: 'hale',
+        level: 7,
+        rank: 'elite',
+        trait: 'stony',
+        named: 'old-rasp',
       },
     },
   },
@@ -636,6 +688,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'lootGone-taken', message: { tag: 'lootGone', payload: { lootId: LOOT_ID, taken: true } } },
   { name: 'leave', message: { tag: 'leave', payload: { entityId: PLAYER_ID, leftGame: true } } },
   { name: 'leave-crumbled', message: { tag: 'leave', payload: { entityId: 'monster:8', leftGame: false, crumbled: true } } },
+  { name: 'leave-hatched', message: { tag: 'leave', payload: { entityId: 'monster:8', leftGame: false, hatched: true } } },
   { name: 'leave-fed', message: { tag: 'leave', payload: { entityId: 'monster:9', leftGame: false, fedId: 'monster:3' } } },
   {
     name: 'leave-through-door',
@@ -696,6 +749,13 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
       },
     },
   },
+  {
+    name: 'quests-handled',
+    message: {
+      tag: 'quests',
+      payload: { active: [{ questId: 'smoke-for-the-swarm', progress: [1], handled: ['thing:EarlySummer/smudge-pot-1'] }], done: [], bounties: [] },
+    },
+  },
   { name: 'quests-empty', message: { tag: 'quests', payload: { active: [], done: [], bounties: [] } } },
   {
     name: 'quests-coin-only-bounty',
@@ -709,11 +769,15 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   { name: 'questOffer', message: { tag: 'questOffer', payload: { offerId: 7, fromName: 'Ida', questId: 'follow-through-task' } } },
-  { name: 'questOffer-bounty', message: { tag: 'questOffer', payload: { offerId: 8, fromName: 'Ida', questId: BOUNTY_ID } } },
+  { name: 'questOffer-bounty', message: { tag: 'questOffer', payload: { offerId: 8, fromName: 'Ida', questId: BOUNTY_ID, definition: BOUNTY } } },
   { name: 'questShared', message: { tag: 'questShared', payload: { reached: 2 } } },
   { name: 'questShared-none', message: { tag: 'questShared', payload: { reached: 0 } } },
   { name: 'questShareAnswer', message: { tag: 'questShareAnswer', payload: { questId: 'follow-through-task', name: 'Mira', outcome: 'took' } } },
   { name: 'questShareAnswer-log-full', message: { tag: 'questShareAnswer', payload: { questId: BOUNTY_ID, name: 'Mira', outcome: 'logFull' } } },
+  {
+    name: 'questShareAnswer-bounties-taken',
+    message: { tag: 'questShareAnswer', payload: { questId: BOUNTY_ID, name: 'Mira', outcome: 'bountiesTaken' } },
+  },
   { name: 'bountiesRanOut', message: { tag: 'bountiesRanOut', payload: { count: 2 } } },
   { name: 'condition', message: { tag: 'condition', payload: { entityId: 'monster:7', condition: 'hurt' } } },
   {
@@ -874,6 +938,10 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   {
+    name: 'handling',
+    message: { tag: 'handling', payload: { entityId: PLAYER_ID, thingId: 'thing:EarlySummer/smudge-pot-1', verb: 'light', state: 'begun' } },
+  },
+  {
     name: 'raising-paused',
     message: {
       tag: 'raising',
@@ -899,11 +967,38 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   { name: 'sensed-none', message: { tag: 'sensed', payload: { bearings: [] } } },
+  { name: 'tide', message: { tag: 'tide', payload: { sector: 'AestasHeart', x: 61.5, z: 218.8, meters: 14.5, to: 13 } } },
   {
     name: 'telegraph',
     message: {
       tag: 'telegraph',
       payload: { id: 'telegraph-4', casterId: 'monster:3', kind: 'wail', x: 9, z: 4.5, heading: 135, seconds: 1.25, totalSeconds: 2.5 },
+    },
+  },
+  {
+    name: 'telegraph-reach',
+    message: {
+      tag: 'telegraph',
+      payload: { id: 'telegraph-6', casterId: 'monster:3', kind: 'charge', x: 9, z: 4.5, heading: 135, reach: 5.25, seconds: 2.5, totalSeconds: 2.5 },
+    },
+  },
+  {
+    name: 'telegraph-lanes',
+    message: {
+      tag: 'telegraph',
+      payload: {
+        id: 'telegraph-7',
+        casterId: 'monster:3',
+        kind: 'wave',
+        x: 61.5,
+        z: 218.8,
+        heading: 0,
+        reach: 13,
+        lanes: [0, 2, 3],
+        seconds: 0,
+        totalSeconds: 4.2,
+        ran: 1.25,
+      },
     },
   },
   { name: 'budOutcome', message: { tag: 'budOutcome', payload: { id: 'telegraph-5', outcome: 'opened' } } },

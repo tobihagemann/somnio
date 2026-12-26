@@ -367,6 +367,7 @@ describe('renderChatLine', () => {
       "Bren's quest log is full.",
       'Bren already holds Restless Graves.',
       'Bren turned in Restless Graves before.',
+      'Bren has already taken three bounties today.',
       "Bren can't take Restless Graves yet.",
     ]);
     expect(answer('took', BOUNTY)).toBe('Bren took on Bounty: Autumn Wood.');

@@ -1,0 +1,1680 @@
+{
+  "blockers": [
+    {
+      "depth": 15,
+      "id": "sea-1",
+      "width": 40.96,
+      "x": 0,
+      "z": 25.96
+    },
+    {
+      "depth": 5.35,
+      "id": "north-2",
+      "width": 21.2,
+      "x": 9.35,
+      "z": 3.3
+    },
+    {
+      "depth": 22.66,
+      "id": "headland-3",
+      "width": 10.36,
+      "x": 30.6,
+      "z": 3.3
+    },
+    {
+      "depth": 10.96,
+      "id": "ledge-4",
+      "width": 2,
+      "x": 8.4,
+      "z": 15
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "white-sand",
+    "marks": [
+      {
+        "id": "gen-road-coast",
+        "materialId": "desert-sand",
+        "opacity": 0.55,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.276,
+              "z": 9.15
+            },
+            {
+              "x": 0.276,
+              "z": 8.8
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "gen-road-heart",
+        "materialId": "pale-sand",
+        "opacity": 0.6,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0,
+              "z": 8.8
+            },
+            {
+              "x": 0.867,
+              "z": 8.833
+            },
+            {
+              "x": 1.733,
+              "z": 8.867
+            },
+            {
+              "x": 2.6,
+              "z": 8.9
+            },
+            {
+              "x": 3.533,
+              "z": 9.1
+            },
+            {
+              "x": 4.467,
+              "z": 9.3
+            },
+            {
+              "x": 5.4,
+              "z": 9.5
+            },
+            {
+              "x": 6.2,
+              "z": 9.867
+            },
+            {
+              "x": 7,
+              "z": 10.233
+            },
+            {
+              "x": 7.8,
+              "z": 10.6
+            },
+            {
+              "x": 8.467,
+              "z": 11
+            },
+            {
+              "x": 9.133,
+              "z": 11.4
+            },
+            {
+              "x": 9.8,
+              "z": 11.8
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "pale-sand",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 6.3,
+              "z": 7.1
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "tide-frame",
+        "materialId": "wet-sand",
+        "opacity": 0.42,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 18.28,
+              "z": 26.4
+            },
+            {
+              "x": 17.48,
+              "z": 19.51
+            },
+            {
+              "x": 17.48,
+              "z": 14.37
+            },
+            {
+              "x": 17.93,
+              "z": 10.59
+            },
+            {
+              "x": 19.28,
+              "z": 8.69
+            },
+            {
+              "x": 20.88,
+              "z": 8.16
+            },
+            {
+              "x": 22.48,
+              "z": 8.69
+            },
+            {
+              "x": 23.78,
+              "z": 10.59
+            },
+            {
+              "x": 24.08,
+              "z": 14.37
+            },
+            {
+              "x": 24.08,
+              "z": 19.82
+            },
+            {
+              "x": 23.48,
+              "z": 26.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "tide-far",
+        "materialId": "wet-sand",
+        "opacity": 0.55,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 10.08,
+              "z": 26.4
+            },
+            {
+              "x": 10.88,
+              "z": 20.12
+            },
+            {
+              "x": 11.88,
+              "z": 16.79
+            },
+            {
+              "x": 13.48,
+              "z": 15.12
+            },
+            {
+              "x": 15.28,
+              "z": 15.73
+            },
+            {
+              "x": 16.88,
+              "z": 17.7
+            },
+            {
+              "x": 18.98,
+              "z": 18.45
+            },
+            {
+              "x": 21.28,
+              "z": 17.85
+            },
+            {
+              "x": 23.48,
+              "z": 16.18
+            },
+            {
+              "x": 25.08,
+              "z": 14.22
+            },
+            {
+              "x": 26.48,
+              "z": 13.84
+            },
+            {
+              "x": 28.08,
+              "z": 14.67
+            },
+            {
+              "x": 29.18,
+              "z": 16.64
+            },
+            {
+              "x": 30.08,
+              "z": 20.12
+            },
+            {
+              "x": 30.68,
+              "z": 26.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "tide-near",
+        "materialId": "wet-sand",
+        "opacity": 0.8,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 6.48,
+              "z": 26.4
+            },
+            {
+              "x": 8.48,
+              "z": 21.93
+            },
+            {
+              "x": 11.08,
+              "z": 20.42
+            },
+            {
+              "x": 13.08,
+              "z": 19.36
+            },
+            {
+              "x": 14.88,
+              "z": 19.97
+            },
+            {
+              "x": 16.88,
+              "z": 21.33
+            },
+            {
+              "x": 19.08,
+              "z": 20.12
+            },
+            {
+              "x": 21.28,
+              "z": 19.66
+            },
+            {
+              "x": 23.48,
+              "z": 20.87
+            },
+            {
+              "x": 25.88,
+              "z": 19.51
+            },
+            {
+              "x": 28.08,
+              "z": 19.06
+            },
+            {
+              "x": 30.08,
+              "z": 20.72
+            },
+            {
+              "x": 32.48,
+              "z": 22.54
+            },
+            {
+              "x": 34.48,
+              "z": 26.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "tide-bay",
+        "materialId": "wet-sand",
+        "opacity": 0.55,
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.8,
+              "z": 18.6
+            },
+            {
+              "x": 1.6,
+              "z": 17.6
+            },
+            {
+              "x": 3.8,
+              "z": 17
+            },
+            {
+              "x": 6.2,
+              "z": 17.6
+            },
+            {
+              "x": 8.2,
+              "z": 19.2
+            },
+            {
+              "x": 9.8,
+              "z": 20.6
+            },
+            {
+              "x": 11.2,
+              "z": 22.4
+            },
+            {
+              "x": 12,
+              "z": 26.4
+            },
+            {
+              "x": -0.8,
+              "z": 26.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "wet",
+        "materialId": "wet-sand",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.8,
+              "z": 23.63
+            },
+            {
+              "x": -0.65,
+              "z": 23.64
+            },
+            {
+              "x": -0.47,
+              "z": 23.66
+            },
+            {
+              "x": -0.26,
+              "z": 23.66
+            },
+            {
+              "x": 0,
+              "z": 23.64
+            },
+            {
+              "x": 0.32,
+              "z": 23.62
+            },
+            {
+              "x": 0.69,
+              "z": 23.6
+            },
+            {
+              "x": 1.1,
+              "z": 23.61
+            },
+            {
+              "x": 1.53,
+              "z": 23.66
+            },
+            {
+              "x": 1.97,
+              "z": 23.69
+            },
+            {
+              "x": 2.4,
+              "z": 23.66
+            },
+            {
+              "x": 2.82,
+              "z": 23.56
+            },
+            {
+              "x": 3.24,
+              "z": 23.39
+            },
+            {
+              "x": 3.66,
+              "z": 23.25
+            },
+            {
+              "x": 4.1,
+              "z": 23.18
+            },
+            {
+              "x": 4.54,
+              "z": 23.2
+            },
+            {
+              "x": 5,
+              "z": 23.29
+            },
+            {
+              "x": 5.13,
+              "z": 23.32
+            },
+            {
+              "x": 4.86,
+              "z": 23.28
+            },
+            {
+              "x": 4.6,
+              "z": 23.24
+            },
+            {
+              "x": 4.76,
+              "z": 23.33
+            },
+            {
+              "x": 5.76,
+              "z": 23.54
+            },
+            {
+              "x": 8,
+              "z": 23.63
+            },
+            {
+              "x": 12.13,
+              "z": 23.43
+            },
+            {
+              "x": 17.96,
+              "z": 23.34
+            },
+            {
+              "x": 24.62,
+              "z": 23.24
+            },
+            {
+              "x": 31.26,
+              "z": 23.26
+            },
+            {
+              "x": 37,
+              "z": 23.36
+            },
+            {
+              "x": 41,
+              "z": 23.61
+            },
+            {
+              "x": 41.76,
+              "z": 23.61
+            },
+            {
+              "x": 41.76,
+              "z": 41.76
+            },
+            {
+              "x": -0.8,
+              "z": 41.76
+            }
+          ]
+        }
+      },
+      {
+        "id": "sea",
+        "materialId": "sea",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.8,
+              "z": 24.96
+            },
+            {
+              "x": -0.65,
+              "z": 24.95
+            },
+            {
+              "x": -0.47,
+              "z": 24.95
+            },
+            {
+              "x": -0.26,
+              "z": 24.95
+            },
+            {
+              "x": 0,
+              "z": 24.96
+            },
+            {
+              "x": 0.32,
+              "z": 24.99
+            },
+            {
+              "x": 0.69,
+              "z": 25.03
+            },
+            {
+              "x": 1.1,
+              "z": 25.08
+            },
+            {
+              "x": 1.53,
+              "z": 25.12
+            },
+            {
+              "x": 1.97,
+              "z": 25.15
+            },
+            {
+              "x": 2.4,
+              "z": 25.15
+            },
+            {
+              "x": 2.82,
+              "z": 25.12
+            },
+            {
+              "x": 3.24,
+              "z": 25.05
+            },
+            {
+              "x": 3.66,
+              "z": 24.98
+            },
+            {
+              "x": 4.1,
+              "z": 24.9
+            },
+            {
+              "x": 4.54,
+              "z": 24.84
+            },
+            {
+              "x": 5,
+              "z": 24.8
+            },
+            {
+              "x": 5.13,
+              "z": 24.8
+            },
+            {
+              "x": 4.86,
+              "z": 24.82
+            },
+            {
+              "x": 4.6,
+              "z": 24.86
+            },
+            {
+              "x": 4.76,
+              "z": 24.9
+            },
+            {
+              "x": 5.76,
+              "z": 24.94
+            },
+            {
+              "x": 8,
+              "z": 24.96
+            },
+            {
+              "x": 12.13,
+              "z": 24.97
+            },
+            {
+              "x": 17.96,
+              "z": 24.97
+            },
+            {
+              "x": 24.62,
+              "z": 24.97
+            },
+            {
+              "x": 31.26,
+              "z": 24.97
+            },
+            {
+              "x": 37,
+              "z": 24.96
+            },
+            {
+              "x": 41,
+              "z": 24.96
+            },
+            {
+              "x": 41.76,
+              "z": 24.96
+            },
+            {
+              "x": 41.76,
+              "z": 41.76
+            },
+            {
+              "x": -0.8,
+              "z": 41.76
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 1.6,
+      "eliteChance": 0.15,
+      "id": "stallions-surf",
+      "kind": "surf-stallion",
+      "maxAlive": 2,
+      "width": 3.2,
+      "x": 0.7,
+      "z": 23.1
+    },
+    {
+      "depth": 1.1,
+      "eliteChance": 0.15,
+      "id": "stallions-shore",
+      "kind": "surf-stallion",
+      "maxAlive": 2,
+      "width": 3,
+      "x": 0.7,
+      "z": 17.6
+    },
+    {
+      "depth": 16,
+      "id": "aestas",
+      "kind": "aestas",
+      "maxAlive": 1,
+      "width": 20,
+      "x": 10.48,
+      "z": 8.96
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "litora",
+      "dialog": [
+        {
+          "text": "Nauta sent you? I can't stop now. Four thousand and eleven. Four thousand and twelve.",
+          "when": {
+            "quest": "the-last-dry-path",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One wave didn't come, $name. I waited for it. And while I was waiting, it was evening.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "I ran and told everyone. Then I ran back, so that somebody would say good night to her.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "I'm the youngest, so I do the waiting. The others all have work."
+        },
+        {
+          "text": "That's Aestas. She isn't angry. It's only that nobody looks at her for long."
+        },
+        {
+          "text": "They say our light comes from her, $name. So why did nobody ask her how she is?",
+          "when": {
+            "people": "lumina"
+          }
+        },
+        {
+          "text": "There are horses in the big waves. They run over my numbers. Drive off four? I'm not allowed to.",
+          "when": {
+            "quest": "white-horses",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Down in the south-west, $name, where it foams. Don't stand in front. They think you're sand.",
+          "when": {
+            "quest": "white-horses",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The horses knocked three stakes over. They show how far the sea has come. They're too heavy for me.",
+          "when": {
+            "quest": "stakes-against-the-sea",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three, $name, in a row with the one that still stands. Push hard. The sea pushes back.",
+          "when": {
+            "quest": "stakes-against-the-sea",
+            "state": "held"
+          }
+        },
+        {
+          "text": "She won't let go of the day. I think she's afraid it's the last one. Tell her there's another?",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Look where the wave leaves the sand dry. That's where you stand. And then don't stay there.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "When it's evening, I run and tell everyone. I've practiced. I'm fast.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "If nobody gets wet, the wave falls on her, $name, and she cools down. Every time. I counted.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "held"
+          }
+        },
+        {
+          "text": "When she makes it noon, turn round and run. And bring friends. I'll count them, too.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Sometimes something gold falls from her into the sand. May I have one? For when it gets dark.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "It falls when she lets go of the day, $name. Be quick. The sea likes gold, too.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "held"
+          }
+        },
+        {
+          "text": "It lies beside my numbers, $name. Now I can count in the dark.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "The evening didn't stop here, $name. It went on along the beach, west. I can't run that far.",
+          "when": {
+            "quest": "the-evening-goes-west",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Tell somebody from autumn, $name. There's one by Edaria's board. He reads everything first.",
+          "when": {
+            "quest": "the-evening-goes-west",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 20,
+      "greeting": "I count the waves, $name. She has not missed one.",
+      "greetings": [
+        {
+          "people": "lumina",
+          "text": "You're one of us, $name! Did they send you to wait, too?"
+        }
+      ],
+      "id": "litora",
+      "name": "Litora",
+      "x": 6.3,
+      "z": 7.2
+    }
+  ],
+  "origin": {
+    "x": 40.96,
+    "z": 204.8
+  },
+  "placements": [
+    {
+      "id": "sun-frame",
+      "modelId": "sun-frame",
+      "x": 20.48,
+      "z": 7.093
+    },
+    {
+      "elevation": -0.1,
+      "id": "pale-cliff-b-1",
+      "modelId": "pale-cliff-b",
+      "x": 3.414,
+      "yaw": 357,
+      "z": 1.894
+    },
+    {
+      "elevation": -0.1,
+      "id": "pale-cliff-end-1",
+      "modelId": "pale-cliff-end",
+      "x": 7.469,
+      "yaw": 4,
+      "z": 1.788
+    },
+    {
+      "elevation": 0.25,
+      "id": "pale-cliff-end-2",
+      "modelId": "pale-cliff-end",
+      "x": 7.307,
+      "yaw": 187,
+      "z": 1.863
+    },
+    {
+      "elevation": 0.25,
+      "id": "pale-cliff-b-2",
+      "modelId": "pale-cliff-b",
+      "x": 11.43,
+      "yaw": 356,
+      "z": 2.098
+    },
+    {
+      "elevation": 0.25,
+      "id": "pale-cliff-a-1",
+      "modelId": "pale-cliff-a",
+      "x": 15.464,
+      "yaw": 4,
+      "z": 2.143
+    },
+    {
+      "elevation": 0.25,
+      "id": "pale-cliff-end-3",
+      "modelId": "pale-cliff-end",
+      "x": 19.457,
+      "yaw": 356,
+      "z": 2.038
+    },
+    {
+      "id": "pale-cliff-end-4",
+      "modelId": "pale-cliff-end",
+      "x": 20.529,
+      "yaw": 175,
+      "z": 1.626
+    },
+    {
+      "id": "pale-cliff-a-2",
+      "modelId": "pale-cliff-a",
+      "x": 24.676,
+      "yaw": 5,
+      "z": 2.027
+    },
+    {
+      "id": "pale-cliff-b-3",
+      "modelId": "pale-cliff-b",
+      "x": 28.615,
+      "yaw": 356,
+      "z": 1.949
+    },
+    {
+      "id": "pale-cliff-end-5",
+      "modelId": "pale-cliff-end",
+      "x": 32.67,
+      "yaw": 2,
+      "z": 1.95
+    },
+    {
+      "elevation": 0.3,
+      "id": "pale-cliff-end-6",
+      "modelId": "pale-cliff-end",
+      "x": 33.529,
+      "yaw": 175,
+      "z": 1.426
+    },
+    {
+      "elevation": 0.3,
+      "id": "pale-cliff-end-7",
+      "modelId": "pale-cliff-end",
+      "x": 37.692,
+      "z": 1.893
+    },
+    {
+      "elevation": -0.45,
+      "id": "pale-cliff-end-8",
+      "modelId": "pale-cliff-end",
+      "x": 11.341,
+      "yaw": 173,
+      "z": 3.804
+    },
+    {
+      "elevation": -0.45,
+      "id": "pale-cliff-b-4",
+      "modelId": "pale-cliff-b",
+      "x": 15.409,
+      "yaw": 353,
+      "z": 4.654
+    },
+    {
+      "elevation": -0.45,
+      "id": "pale-cliff-a-3",
+      "modelId": "pale-cliff-a",
+      "x": 19.442,
+      "yaw": 3,
+      "z": 4.837
+    },
+    {
+      "elevation": -0.45,
+      "id": "pale-cliff-end-9",
+      "modelId": "pale-cliff-end",
+      "x": 23.436,
+      "yaw": 355,
+      "z": 4.802
+    },
+    {
+      "elevation": -0.3,
+      "id": "pale-cliff-end-10",
+      "modelId": "pale-cliff-end",
+      "x": 25.709,
+      "yaw": 188,
+      "z": 4.15
+    },
+    {
+      "elevation": -0.3,
+      "id": "pale-cliff-a-4",
+      "modelId": "pale-cliff-a",
+      "x": 29.877,
+      "yaw": 6,
+      "z": 4.041
+    },
+    {
+      "elevation": -0.3,
+      "id": "pale-cliff-end-11",
+      "modelId": "pale-cliff-end",
+      "x": 33.848,
+      "yaw": 13,
+      "z": 3.25
+    },
+    {
+      "elevation": -1,
+      "id": "pale-cliff-end-12",
+      "modelId": "pale-cliff-end",
+      "x": 11.36,
+      "yaw": 182,
+      "z": 7.247
+    },
+    {
+      "elevation": -1,
+      "id": "pale-cliff-end-13",
+      "modelId": "pale-cliff-end",
+      "x": 15.38,
+      "yaw": 357,
+      "z": 7.286
+    },
+    {
+      "elevation": -0.9,
+      "id": "pale-cliff-end-14",
+      "modelId": "pale-cliff-end",
+      "x": 25.85,
+      "yaw": 184,
+      "z": 7.245
+    },
+    {
+      "elevation": -0.9,
+      "id": "pale-cliff-a-5",
+      "modelId": "pale-cliff-a",
+      "x": 29.9,
+      "yaw": 358,
+      "z": 7.383
+    },
+    {
+      "elevation": -0.9,
+      "id": "pale-cliff-end-15",
+      "modelId": "pale-cliff-end",
+      "x": 33.954,
+      "yaw": 349,
+      "z": 7.657
+    },
+    {
+      "elevation": -0.8,
+      "id": "pale-cliff-end-16",
+      "modelId": "pale-cliff-end",
+      "x": 34.377,
+      "yaw": 100,
+      "z": 9.515
+    },
+    {
+      "elevation": -0.8,
+      "id": "pale-cliff-a-6",
+      "modelId": "pale-cliff-a",
+      "x": 34.667,
+      "yaw": 279,
+      "z": 13.676
+    },
+    {
+      "elevation": -0.8,
+      "id": "pale-cliff-end-17",
+      "modelId": "pale-cliff-end",
+      "x": 35.083,
+      "yaw": 270,
+      "z": 17.642
+    },
+    {
+      "elevation": -1.05,
+      "id": "pale-cliff-end-18",
+      "modelId": "pale-cliff-end",
+      "x": 34.632,
+      "yaw": 82,
+      "z": 19.949
+    },
+    {
+      "elevation": -1.05,
+      "id": "pale-cliff-b-5",
+      "modelId": "pale-cliff-b",
+      "x": 33.746,
+      "yaw": 263,
+      "z": 24.009
+    },
+    {
+      "elevation": -1.05,
+      "id": "pale-cliff-end-19",
+      "modelId": "pale-cliff-end",
+      "x": 32.965,
+      "yaw": 253,
+      "z": 27.929
+    },
+    {
+      "elevation": -0.4,
+      "id": "pale-cliff-end-20",
+      "modelId": "pale-cliff-end",
+      "x": 36.787,
+      "yaw": 97,
+      "z": 6.507
+    },
+    {
+      "elevation": -0.4,
+      "id": "pale-cliff-b-6",
+      "modelId": "pale-cliff-b",
+      "x": 36.446,
+      "yaw": 263,
+      "z": 10.609
+    },
+    {
+      "elevation": -0.4,
+      "id": "pale-cliff-a-7",
+      "modelId": "pale-cliff-a",
+      "x": 36.299,
+      "yaw": 274,
+      "z": 14.644
+    },
+    {
+      "elevation": -0.4,
+      "id": "pale-cliff-end-21",
+      "modelId": "pale-cliff-end",
+      "x": 36.987,
+      "yaw": 282,
+      "z": 18.636
+    },
+    {
+      "elevation": -0.2,
+      "id": "pale-cliff-end-22",
+      "modelId": "pale-cliff-end",
+      "x": 37.014,
+      "yaw": 99,
+      "z": 20.912
+    },
+    {
+      "elevation": -0.2,
+      "id": "pale-cliff-a-8",
+      "modelId": "pale-cliff-a",
+      "x": 37.267,
+      "yaw": 279,
+      "z": 25.076
+    },
+    {
+      "elevation": -0.2,
+      "id": "pale-cliff-end-23",
+      "modelId": "pale-cliff-end",
+      "x": 37.683,
+      "yaw": 270,
+      "z": 29.042
+    },
+    {
+      "elevation": 0.15,
+      "id": "pale-cliff-end-24",
+      "modelId": "pale-cliff-end",
+      "x": 39.996,
+      "yaw": 83,
+      "z": 5.541
+    },
+    {
+      "elevation": 0.15,
+      "id": "pale-cliff-a-9",
+      "modelId": "pale-cliff-a",
+      "x": 39.559,
+      "yaw": 276,
+      "z": 9.677
+    },
+    {
+      "elevation": 0.15,
+      "id": "pale-cliff-b-7",
+      "modelId": "pale-cliff-b",
+      "x": 39.67,
+      "yaw": 266,
+      "z": 13.608
+    },
+    {
+      "elevation": 0.15,
+      "id": "pale-cliff-end-25",
+      "modelId": "pale-cliff-end",
+      "x": 39.779,
+      "yaw": 275,
+      "z": 17.665
+    },
+    {
+      "elevation": -0.05,
+      "id": "pale-cliff-end-26",
+      "modelId": "pale-cliff-end",
+      "x": 39.55,
+      "yaw": 98,
+      "z": 19.709
+    },
+    {
+      "elevation": -0.05,
+      "id": "pale-cliff-b-8",
+      "modelId": "pale-cliff-b",
+      "x": 39.246,
+      "yaw": 263,
+      "z": 23.809
+    },
+    {
+      "elevation": -0.05,
+      "id": "pale-cliff-a-10",
+      "modelId": "pale-cliff-a",
+      "x": 39.063,
+      "yaw": 273,
+      "z": 27.842
+    },
+    {
+      "elevation": -0.05,
+      "id": "pale-cliff-end-27",
+      "modelId": "pale-cliff-end",
+      "x": 39.681,
+      "yaw": 281,
+      "z": 31.845
+    },
+    {
+      "elevation": -0.55,
+      "id": "pale-cliff-end-28",
+      "modelId": "pale-cliff-end",
+      "x": 33.455,
+      "yaw": 162,
+      "z": 7.618
+    },
+    {
+      "elevation": -0.55,
+      "id": "pale-cliff-end-29",
+      "modelId": "pale-cliff-end",
+      "x": 36.911,
+      "yaw": 320,
+      "z": 9.854
+    },
+    {
+      "elevation": 0.6,
+      "id": "pale-cliff-end-30",
+      "modelId": "pale-cliff-end",
+      "x": 34.505,
+      "yaw": 186,
+      "z": 16.777
+    },
+    {
+      "elevation": 0.5,
+      "id": "pale-cliff-end-31",
+      "modelId": "pale-cliff-end",
+      "x": 34.965,
+      "yaw": 170,
+      "z": 25.096
+    },
+    {
+      "elevation": -1.4,
+      "id": "pale-cliff-end-32",
+      "modelId": "pale-cliff-end",
+      "x": 32.003,
+      "yaw": 92,
+      "z": 12.78
+    },
+    {
+      "elevation": -1.4,
+      "id": "pale-cliff-a-11",
+      "modelId": "pale-cliff-a",
+      "x": 32.229,
+      "yaw": 88,
+      "z": 16.92
+    },
+    {
+      "elevation": -1.4,
+      "id": "pale-cliff-end-33",
+      "modelId": "pale-cliff-end",
+      "x": 31.994,
+      "yaw": 270,
+      "z": 24.95
+    },
+    {
+      "elevation": -1.1,
+      "id": "pale-cliff-end-34",
+      "modelId": "pale-cliff-end",
+      "x": 8.78,
+      "yaw": 91,
+      "z": 17.1
+    },
+    {
+      "elevation": -1.1,
+      "id": "pale-cliff-b-9",
+      "modelId": "pale-cliff-b",
+      "x": 8.738,
+      "yaw": 268,
+      "z": 21.15
+    },
+    {
+      "elevation": -1.1,
+      "id": "pale-cliff-end-35",
+      "modelId": "pale-cliff-end",
+      "x": 9.003,
+      "yaw": 271,
+      "z": 25.2
+    },
+    {
+      "id": "driftwood-a-1",
+      "modelId": "driftwood-a",
+      "x": 6.7,
+      "yaw": 68,
+      "z": 20.4
+    },
+    {
+      "id": "dead-coral-b-1",
+      "modelId": "dead-coral-b",
+      "x": 7,
+      "yaw": 20,
+      "z": 17.4
+    },
+    {
+      "id": "dead-coral-a-1",
+      "modelId": "dead-coral-a",
+      "x": 6.9,
+      "yaw": 350,
+      "z": 22.6
+    },
+    {
+      "id": "driftwood-b-1",
+      "modelId": "driftwood-b",
+      "x": 31.327,
+      "yaw": 80,
+      "z": 9.5
+    },
+    {
+      "id": "dead-coral-a-2",
+      "modelId": "dead-coral-a",
+      "x": 31.6,
+      "yaw": 40,
+      "z": 26.6
+    },
+    {
+      "id": "great-scallop-1",
+      "modelId": "great-scallop",
+      "x": 33,
+      "yaw": 340,
+      "z": 9.1
+    },
+    {
+      "id": "wave-count-1",
+      "modelId": "wave-count",
+      "x": 4.6,
+      "z": 5.6
+    },
+    {
+      "id": "cold-fire-bowl-1",
+      "modelId": "cold-fire-bowl",
+      "x": 4.2,
+      "yaw": 20,
+      "z": 7.4
+    },
+    {
+      "id": "tide-stake-set-1",
+      "modelId": "tide-stake-set",
+      "x": 9,
+      "z": 14.4
+    },
+    {
+      "id": "tide-stake-east",
+      "modelId": "tide-stake",
+      "x": 7,
+      "z": 13.5
+    },
+    {
+      "id": "tide-stake-middle",
+      "modelId": "tide-stake",
+      "x": 4.9,
+      "z": 12.7
+    },
+    {
+      "id": "tide-stake-west",
+      "modelId": "tide-stake",
+      "x": 2.8,
+      "z": 12
+    },
+    {
+      "id": "sea-stone-1",
+      "modelId": "sea-stone",
+      "x": 1.9,
+      "yaw": 350,
+      "z": 5.2
+    },
+    {
+      "id": "great-whelk-1",
+      "modelId": "great-whelk",
+      "x": 9.52,
+      "yaw": 10,
+      "z": 5.7
+    },
+    {
+      "id": "foam-line-a-1",
+      "modelId": "foam-line-a",
+      "x": 10.88,
+      "yaw": 170,
+      "z": 22.388
+    },
+    {
+      "id": "foam-line-b-1",
+      "modelId": "foam-line-b",
+      "x": 15.08,
+      "yaw": 176,
+      "z": 22.69
+    },
+    {
+      "id": "foam-line-a-2",
+      "modelId": "foam-line-a",
+      "x": 18.58,
+      "yaw": 184,
+      "z": 22.388
+    },
+    {
+      "id": "foam-line-a-3",
+      "modelId": "foam-line-a",
+      "x": 22.78,
+      "yaw": 178,
+      "z": 22.842
+    },
+    {
+      "id": "foam-line-b-2",
+      "modelId": "foam-line-b",
+      "x": 26.48,
+      "yaw": 187,
+      "z": 22.539
+    },
+    {
+      "id": "foam-line-b-3",
+      "modelId": "foam-line-b",
+      "x": 30.08,
+      "yaw": 172,
+      "z": 22.993
+    },
+    {
+      "id": "foam-line-c-1",
+      "modelId": "foam-line-c",
+      "x": 13.08,
+      "yaw": 4,
+      "z": 20.042
+    },
+    {
+      "id": "tide-wrack-b-1",
+      "modelId": "tide-wrack-b",
+      "x": 17.18,
+      "yaw": 12,
+      "z": 20.648
+    },
+    {
+      "id": "foam-line-b-4",
+      "modelId": "foam-line-b",
+      "x": 20.38,
+      "yaw": 180,
+      "z": 19.588
+    },
+    {
+      "id": "tide-wrack-a-1",
+      "modelId": "tide-wrack-a",
+      "x": 24.08,
+      "yaw": 8,
+      "z": 20.269
+    },
+    {
+      "id": "foam-line-c-2",
+      "modelId": "foam-line-c",
+      "x": 27.88,
+      "yaw": 356,
+      "z": 19.815
+    },
+    {
+      "id": "tide-wrack-a-2",
+      "modelId": "tide-wrack-a",
+      "x": 13.48,
+      "yaw": 4,
+      "z": 15.806
+    },
+    {
+      "id": "foam-line-b-5",
+      "modelId": "foam-line-b",
+      "x": 16.18,
+      "yaw": 146,
+      "z": 17.243
+    },
+    {
+      "id": "foam-line-c-3",
+      "modelId": "foam-line-c",
+      "x": 26.38,
+      "yaw": 357,
+      "z": 14.898
+    },
+    {
+      "id": "tide-wrack-b-2",
+      "modelId": "tide-wrack-b",
+      "x": 29.78,
+      "yaw": 308,
+      "z": 18.605
+    },
+    {
+      "id": "tide-wrack-b-3",
+      "modelId": "tide-wrack-b",
+      "x": 17.98,
+      "yaw": 70,
+      "z": 13.46
+    },
+    {
+      "id": "foam-line-c-4",
+      "modelId": "foam-line-c",
+      "x": 20.88,
+      "yaw": 1,
+      "z": 9.224
+    },
+    {
+      "id": "tide-wrack-a-3",
+      "modelId": "tide-wrack-a",
+      "x": 20.98,
+      "yaw": 2,
+      "z": 9.829
+    },
+    {
+      "id": "foam-line-b-6",
+      "modelId": "foam-line-b",
+      "x": 23.48,
+      "yaw": 100,
+      "z": 14.217
+    },
+    {
+      "id": "foam-line-b-7",
+      "modelId": "foam-line-b",
+      "x": 3,
+      "yaw": 176,
+      "z": 23.6
+    },
+    {
+      "id": "foam-line-a-4",
+      "modelId": "foam-line-a",
+      "x": 6.4,
+      "yaw": 186,
+      "z": 23.3
+    },
+    {
+      "id": "foam-line-c-5",
+      "modelId": "foam-line-c",
+      "x": 4.4,
+      "yaw": 354,
+      "z": 20.6
+    },
+    {
+      "id": "pale-cliff-b-10",
+      "modelId": "pale-cliff-b",
+      "x": 32.238,
+      "yaw": 92,
+      "z": 20.92
+    },
+    {
+      "id": "sea-stone-2",
+      "modelId": "sea-stone",
+      "x": 16.6,
+      "yaw": 172,
+      "z": 8.162
+    },
+    {
+      "id": "dead-coral-b-2",
+      "modelId": "dead-coral-b",
+      "x": 18.3,
+      "yaw": 15,
+      "z": 7.885
+    },
+    {
+      "id": "driftwood-a-2",
+      "modelId": "driftwood-a",
+      "x": 20.4,
+      "yaw": 4,
+      "z": 8.068
+    },
+    {
+      "id": "sea-stone-3",
+      "modelId": "sea-stone",
+      "x": 9.821,
+      "yaw": 84,
+      "z": 16
+    },
+    {
+      "id": "sea-stone-4",
+      "modelId": "sea-stone",
+      "x": 31.067,
+      "yaw": 97,
+      "z": 11.05
+    },
+    {
+      "id": "dead-coral-a-3",
+      "modelId": "dead-coral-a",
+      "x": 24.25,
+      "yaw": 40,
+      "z": 7.911
+    },
+    {
+      "id": "gen-dune-grass-a-1",
+      "modelId": "dune-grass-a",
+      "x": 6.212,
+      "yaw": 299,
+      "z": 14.735
+    },
+    {
+      "id": "gen-dune-grass-a-2",
+      "modelId": "dune-grass-a",
+      "x": 8.566,
+      "yaw": 170,
+      "z": 3.976
+    },
+    {
+      "id": "gen-dune-grass-a-3",
+      "modelId": "dune-grass-a",
+      "x": 3.303,
+      "yaw": 126,
+      "z": 4.026
+    },
+    {
+      "id": "gen-dune-grass-c-1",
+      "modelId": "dune-grass-c",
+      "x": 6.355,
+      "yaw": 284,
+      "z": 15.835
+    },
+    {
+      "id": "gen-dune-grass-a-4",
+      "modelId": "dune-grass-a",
+      "x": 7.372,
+      "yaw": 252,
+      "z": 3.92
+    },
+    {
+      "id": "gen-dune-grass-a-5",
+      "modelId": "dune-grass-a",
+      "x": 33.817,
+      "yaw": 25,
+      "z": 5.235
+    },
+    {
+      "id": "gen-dune-grass-b-1",
+      "modelId": "dune-grass-b",
+      "x": 3.858,
+      "yaw": 150,
+      "z": 16.476
+    },
+    {
+      "id": "gen-dune-grass-c-2",
+      "modelId": "dune-grass-c",
+      "x": 2.561,
+      "yaw": 331,
+      "z": 14.327
+    },
+    {
+      "id": "gen-dune-grass-b-2",
+      "modelId": "dune-grass-b",
+      "x": 5.837,
+      "yaw": 56,
+      "z": 19.195
+    },
+    {
+      "id": "gen-dune-grass-c-3",
+      "modelId": "dune-grass-c",
+      "x": 3.635,
+      "yaw": 18,
+      "z": 15.079
+    },
+    {
+      "id": "gen-dune-grass-c-4",
+      "modelId": "dune-grass-c",
+      "x": 4.483,
+      "yaw": 322,
+      "z": 18.087
+    },
+    {
+      "id": "gen-dune-grass-c-5",
+      "modelId": "dune-grass-c",
+      "x": 5.122,
+      "yaw": 23,
+      "z": 15.437
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "tide-stake-set",
+      "group": "tide-stakes",
+      "id": "tide-stake-1",
+      "placement": "tide-stake-east",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "tide-stake-set",
+      "group": "tide-stakes",
+      "id": "tide-stake-2",
+      "placement": "tide-stake-middle",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "tide-stake-set",
+      "group": "tide-stakes",
+      "id": "tide-stake-3",
+      "placement": "tide-stake-west",
+      "verb": "set"
+    }
+  ]
+}

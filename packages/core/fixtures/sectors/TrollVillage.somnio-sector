@@ -2015,17 +2015,17 @@
         {
           "baseId": "trousers",
           "slot": "legs",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "boots",
           "slot": "feet",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "gloves",
           "slot": "hands",
-          "tier": 2
+          "tier": 5
         },
         {
           "slot": "chest",

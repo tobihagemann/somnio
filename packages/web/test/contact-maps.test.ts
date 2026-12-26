@@ -4,13 +4,15 @@ import { objectModel } from '@somnio/core';
 import type { SectorView } from '@somnio/protocol';
 import { ClientWorld } from '@/client';
 import type { ClientEntity } from '@/client';
+import { HIDE_SECONDS } from '@/scene/animation';
 import { BODY_SHADES_NAME, BODY_SHADE_POOL_SIZE } from '@/scene/bodyShades';
 import { TURF_GLSL_FUNCTIONS } from '@/scene/groundMaterials';
 import { prototypeMeshesOf } from '@/scene/modelAssets';
 import type { ModelAssets } from '@/scene/modelAssets';
 import { TURF_REACH } from '@/scene/scatter';
-import { CONTACT_MAP_MS, DRESSING_BUDGET_MS, WorldScene } from '@/scene/worldScene';
-import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
+import { CONTACT_MAP_MS, LOADING_BUDGET_MS, WorldScene } from '@/scene/worldScene';
+import { STATIC_SHADOW_LAYERS } from '@/scene/sunSnapshots';
+import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { lyingBody } from './helpers/lyingBody';
 import { stubModelAssets } from './helpers/modelAssets';
 import { patchedShader } from './helpers/patchedShader';
@@ -220,8 +222,8 @@ describe('when a contact map is drawn', () => {
   });
 
   it.each([
-    ['waits while the loading work of the tick before it left no room', DRESSING_BUDGET_MS - CONTACT_MAP_MS + 0.1, 0],
-    ['is drawn where its worst case still fits', DRESSING_BUDGET_MS - CONTACT_MAP_MS, 1],
+    ['waits while the loading work of the tick before it left no room', LOADING_BUDGET_MS - CONTACT_MAP_MS + 0.1, 0],
+    ['is drawn where its worst case still fits', LOADING_BUDGET_MS - CONTACT_MAP_MS, 1],
   ])('%s', (_what, buildMs, maps) => {
     const clock = { ms: 0, buildMs: 0 };
     const scene = makeScene(
@@ -251,7 +253,7 @@ describe('when a contact map is drawn', () => {
   it('waits while a ground rasterized in the frame, where there is no worker, left no room', () => {
     const clock = { ms: 0 };
     const rasterize = (): void => {
-      clock.ms += DRESSING_BUDGET_MS;
+      clock.ms += LOADING_BUDGET_MS;
     };
     const scene = new WorldScene(
       stubModelAssets(MODEL_ASSETS),
@@ -290,7 +292,7 @@ describe('when a contact map is drawn', () => {
     settle(scene);
     const redrawn = (change: () => void): Set<THREE.Texture> => {
       change();
-      return new Set(Array.from({ length: 10 }, () => frame(scene)).flatMap(({ maps }) => maps));
+      return new Set(Array.from({ length: 3 * STATIC_SHADOW_LAYERS.length }, () => frame(scene)).flatMap(({ maps }) => maps));
     };
     const maps = (...xs: number[]): Set<THREE.Texture> => new Set(xs.map((x) => contactsAt(scene, x).map));
     expect(redrawn(() => scene.addSector(land('Land20', 20)))).toEqual(maps(0, 20, 40));
@@ -343,6 +345,37 @@ describe('when a contact map is drawn', () => {
     loaded.yet = true;
     await scene.prewarm();
     expect(drawsOf(scene)).toEqual([[[10, 10]]]);
+  });
+
+  it('leaves out what is drawn by day alone while it is not, and is due again as it comes and goes', () => {
+    const light = { x: 0, y: 1, z: 0, kind: 'daylight', color: '#fff0d2', intensity: 9, distance: 4, night: 0 } as const;
+    const objectModels = TEST_REGISTRY.objectModels.map((rule) => (rule.id === 'dais' ? { ...rule, light, byDay: true as const } : rule));
+    const beam = boxOf(0.6);
+    const scene = new WorldScene(
+      stubModelAssets({ ...MODEL_ASSETS, object: (id) => (id === 'dais' ? beam.clone() : MODELS[id]?.clone()) }),
+      { ...TEST_REGISTRY, objectModels },
+      1,
+      false,
+      () => 0,
+      { rasterize: () => {} },
+      undefined,
+      () => 0,
+    );
+    scene.addSector(interiorSector('Loft', { placements: [...placed('box', [2, 2]).placements, ...placed('dais', [6, 6]).placements] }));
+    const standingAt = (hour: number): number[][] => {
+      settle(scene);
+      scene.setClock(hour * 3600);
+      scene.tick(1 / 60);
+      return drawsOf(scene).flat();
+    };
+    expect([standingAt(23), standingAt(12), standingAt(23)]).toEqual([
+      [[2, 2]],
+      [
+        [2, 2],
+        [6, 6],
+      ],
+      [[2, 2]],
+    ]);
   });
 
   it('is due again for every sector once a lost context is back', () => {
@@ -515,6 +548,25 @@ describe('the shade under a body', () => {
     expect(seen).toEqual(seen.toSorted((a, b) => b - a));
     expect(new Set(seen).size).toBe(4);
     expect(seen.at(-1)).toBeLessThan(0.9);
+  });
+
+  it('goes out as a nightmare that lies in wait hides, and comes back as it comes out', () => {
+    const clips = ['Idle', 'Buried', 'Emerge'].map((name) => new THREE.AnimationClip(name, 1, []));
+    const scene = makeScene({ ...bodyAssets(0), clipsFor: () => clips });
+    scene.setClock(SUNRISE);
+    scene.placeEntity(body('monster:1', { kind: 'monster', characterModelId: 'horned-viper', gait: 'run' }));
+    const after = (seconds: number): number => {
+      for (let elapsed = 0; elapsed < seconds; elapsed += 0.05) scene.tick(0.05);
+      return shades(scene)[0]!.strength;
+    };
+    expect(after(0.1)).toBe(1);
+    scene.updateGait('monster:1', 'walk');
+    const hiding = after(HIDE_SECONDS / 2);
+    expect(hiding).toBeGreaterThan(0.1);
+    expect(hiding).toBeLessThan(0.9);
+    expect(after(HIDE_SECONDS)).toBe(0);
+    scene.updateGait('monster:1', 'run');
+    expect(after(0.5)).toBe(1);
   });
 
   it('stays under the bodies of a space held on screen until the next is revealed', () => {

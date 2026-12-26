@@ -58,11 +58,9 @@ function healthTimes(kindIds: readonly MonsterKindId[], times: number): Move[] {
   return kindIds.map((kindId) => [monsterKind(kindId), { health: monsterKind(kindId).health * times }]);
 }
 
-/** A boss whose health is set by the dreamers it fights, at `times` that. */
-function bossHealthTimes(kindId: MonsterKindId, times: number): Move {
-  const moves = bossMoves(kindId);
-  if (moves?.schedule !== 'rotation') throw new Error(`${kindId}'s health is not set by the dreamers it fights`);
-  return [moves, { healthByDreamers: moves.healthByDreamers.map((health) => health * times) }];
+/** A boss to which every dreamer after the first adds `share` of its health for one. */
+function healthPerDreamer(kindId: MonsterKindId, share: number): Move {
+  return [bossMoves(kindId)!.perDreamer, { health: share }];
 }
 
 function harmTimes(abilityId: AbilityId, times: number): Move {
@@ -87,23 +85,33 @@ describe('each band, with a number moved', () => {
   });
 
   it(`fails "time to win against a boss alone: ver" with Ver at a quarter of her health`, () => {
-    expect(namedMoved('time to win against a boss alone: ver', [bossHealthTimes('ver', 0.25)])).toMatchObject({
+    expect(namedMoved('time to win against a boss alone: ver', healthTimes(['ver'], 0.25))).toMatchObject({
       'fighter against the ver': 'below',
       'healer against the ver': 'below',
       'mystic against the ver': 'below',
     });
   });
 
-  it(`fails "time to win against a boss as three: hive-queen" with the Hive Queen at twice her health`, () => {
-    expect(namedMoved('time to win against a boss as three: hive-queen', [bossHealthTimes('hive-queen', 2)])).toMatchObject({
-      'fighter + healer + mystic against the hive-queen': 'above',
-    });
-  });
+  it.each([
+    ['nothing', 0, 'below'],
+    ['twice her health for one', 2, 'above'],
+  ] as const)(
+    'fails "time to win against a boss as three: hive-queen" with every dreamer after the first adding %s to the Hive Queen',
+    (_adding, share, side) => {
+      expect(namedMoved('time to win against a boss as three: hive-queen', [healthPerDreamer('hive-queen', share)])).toEqual({
+        'fighter + healer + mystic against the hive-queen': side,
+        'three against the hive-queen, the median over their parties': side,
+      });
+    },
+  );
 
   it(`fails "time to win against a boss as three: hive-queen" with its row taken out of the results`, () => {
     const fights = fewest(3);
     const measures = new BalanceMeasures((scenario, count) => (scenario.encounter.kindId === 'hive-queen' ? [] : fights(scenario, count)));
-    expect(named('time to win against a boss as three: hive-queen', measures)).toEqual({ 'fighter + healer + mystic against the hive-queen': 'unmeasured' });
+    expect(named('time to win against a boss as three: hive-queen', measures)).toEqual({
+      'fighter + healer + mystic against the hive-queen': 'unmeasured',
+      'three against the hive-queen, the median over their parties': 'unmeasured',
+    });
   });
 
   it(`fails "a fight and its rest alone, each role against the roles' mean" with Dream-Bolt three times as harmful`, () => {

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   NO_QUESTS,
   OUTDOOR_SPACE_ID,
-  boardBounties,
   boardTurnsAt,
   bountyIdOf,
   dayBounties,
@@ -160,8 +159,13 @@ function progressionOf(space: Town['space'], entityId: string): Progression {
   return characterOf(space, entityId).progression;
 }
 
+/** The quests the dreamer holds and turned in, without their bounties of the day (`bountiesOf`). */
 function questsOf(space: Town['space'], entityId: string): QuestLog {
-  return characterOf(space, entityId).quests;
+  return { ...characterOf(space, entityId).quests, bounties: [] };
+}
+
+function bountiesOf(space: Town['space'], entityId: string): Bounty[] {
+  return characterOf(space, entityId).quests.bounties;
 }
 
 /** What the dreamer has done toward each objective of the quest they hold. */
@@ -171,7 +175,7 @@ function progressOf(space: Town['space'], entityId: string, questId: string): nu
 
 /** A log holding the quest, with that much done toward each of its objectives. */
 function holding(questId: QuestId, progress: number[], done: QuestId[] = []): QuestLog {
-  return { active: [{ questId, progress }], done };
+  return { active: [{ questId, progress }], done, bounties: [] };
 }
 
 /** A `quests` frame of the log, with whatever bounties the day offers. */
@@ -240,7 +244,7 @@ describe("a trial's reward", () => {
     world.space.handleEquip(caps[0]!.id, undefined, alice.entityId);
     world.space.handleTurnInQuest(master, `${role}-trial`, alice.entityId);
     expect(progressionOf(world.space, alice.entityId).role).toBe(role);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [`${role}-trial`] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [`${role}-trial`], bounties: [] });
     const { equipped, bag } = inventoryOf(world, alice.entityId);
     expect([equipped.offHand, bag.length, bag[0]?.item.baseId]).toEqual([BUCKLER, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, baseId]);
     // The refusal sent nothing: past the join's, the equip sent an `inventory` frame, and the reward a `progression` frame for the
@@ -283,7 +287,7 @@ describe('a trial', () => {
     world.space.handleTurnInQuest(PUGNAX, 'fighter-trial', alice.entityId);
     const grown = { role: 'fighter', talents: [{ talentId: 'strike', rank: 1 }] };
     expect(progressionOf(world.space, alice.entityId)).toMatchObject(grown);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['fighter-trial'] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['fighter-trial'], bounties: [] });
     expect(payloads(await collectMessages(alice.outbox), 'progression').at(-1)).toMatchObject(grown);
   });
 
@@ -368,13 +372,14 @@ describe('a trial', () => {
     const character = { progression: progression('healer', { touch: 1 }), quests: holding('fighter-trial', [1]) };
     const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character });
     world.space.handleTurnInQuest(PUGNAX, 'fighter-trial', alice.entityId);
-    expect(characterOf(world.space, alice.entityId)).toMatchObject(character);
+    expect(progressionOf(world.space, alice.entityId)).toEqual(character.progression);
+    expect(questsOf(world.space, alice.entityId)).toEqual(character.quests);
   });
 
   it.each<[string, Partial<Character>, string, QuestId]>([
     ['a dreamer of the other role', { progression: progression('fighter', { strike: 1 }) }, SANA, 'healer-trial'],
     ['a dreamer who already has the role', { progression: progression('fighter', { strike: 1 }) }, PUGNAX, 'fighter-trial'],
-    ['a dreamer who turned it in before', { quests: { active: [], done: ['fighter-trial'] } }, PUGNAX, 'fighter-trial'],
+    ['a dreamer who turned it in before', { quests: { active: [], done: ['fighter-trial'], bounties: [] } }, PUGNAX, 'fighter-trial'],
     ['a fallen dreamer', { energy: energy({ healthCurrent: 0 }) }, PUGNAX, 'fighter-trial'],
     ['a master who gives another', {}, PUGNAX, 'healer-trial'],
     ['a quest nobody gives', {}, PUGNAX, 'fireball' as QuestId],
@@ -403,7 +408,7 @@ describe('the quests frame', () => {
 
   it('goes to the dreamer on joining, after their progression, with what they hold and turned in', async () => {
     const world = town();
-    const quests: QuestLog = { active: [{ questId: 'follow-through-task', progress: [2] }], done: ['fighter-trial'] };
+    const quests: QuestLog = { active: [{ questId: 'follow-through-task', progress: [2] }], done: ['fighter-trial'], bounties: [] };
     const alice = attachPlayer(world.space, AT_PUGNAX, 'alice', { character: { progression: progression('fighter', { strike: 2 }), quests } });
     const messages = await collectMessages(alice.outbox);
     const tags = messages.map((message) => message.tag);
@@ -428,7 +433,7 @@ describe('the quests frame', () => {
     expect(questsSent(alice)).toEqual([]);
     walk(world, aliceId, AT_SANA);
     world.space.handleTurnInQuest(SANA, 'healer-trial', aliceId);
-    expect(questsSent(alice)).toEqual([framed({ active: [], done: ['healer-trial'] })]);
+    expect(questsSent(alice)).toEqual([framed({ active: [], done: ['healer-trial'], bounties: [] })]);
     // A refused quest, and giving up one not held, send nothing.
     world.space.handleAcceptQuest(SANA, 'follow-through-task', aliceId);
     world.space.handleAbandonQuest('follow-through-task', aliceId);
@@ -449,6 +454,7 @@ describe("a master's task", () => {
         { questId: 'restless-graves', progress: [3] },
       ],
       done: [],
+      bounties: [],
     };
     const character = { progression: progression('fighter', { strike: 5 }), quests, energy: energy({ healthCurrent: 9 }) };
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', { character });
@@ -488,7 +494,7 @@ describe("a master's task", () => {
     walk(world, alice.entityId, AT_PUGNAX);
     world.space.handleTurnInQuest(PUGNAX, 'follow-through-task', alice.entityId);
     expect(progressionOf(world.space, alice.entityId).talents).toEqual([{ talentId: 'strike', rank: 5 }]);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['follow-through-task'] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['follow-through-task'], bounties: [] });
   });
 
   it("is Sana's task to any Healer, counted by mending others, and teaches nothing, so no touch raises without Drawing Back", async () => {
@@ -523,7 +529,7 @@ describe("a master's task", () => {
 
     world.space.handleTurnInQuest(SANA, 'drawing-back-task', healer.entityId);
     expect(progressionOf(world.space, healer.entityId).talents).toEqual(hurt.progression.talents);
-    expect(questsOf(world.space, healer.entityId)).toEqual({ active: [], done: ['drawing-back-task'] });
+    expect(questsOf(world.space, healer.entityId)).toEqual({ active: [], done: ['drawing-back-task'], bounties: [] });
     world.clock.ms += 1000;
     engage(world.space, fallen.entityId, healer.entityId);
     world.steps(1);
@@ -622,7 +628,7 @@ describe('a quest', () => {
     world.space.handleInteract(PUGNAX, alice.entityId);
     walk(world, alice.entityId, AT_LIBUS, { x: 28, z: 17 });
     world.space.handleTurnInQuest(LIBUS, 'newcomer-errand', alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['newcomer-errand'] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['newcomer-errand'], bounties: [] });
     expect(inventoryOf(world, alice.entityId).coins).toBe(COINS + 15);
     // It pays no item, so its frame names none.
     expect(payloads(await collectMessages(alice.outbox), 'inventory').at(-1)).toEqual({ coins: COINS + 15, equipped: [], bag: [] });
@@ -649,14 +655,14 @@ describe('a quest', () => {
     space.handleInteract(VERNA, bob.entityId);
     expect(progressOf(space, bob.entityId, 'east-of-the-gate')).toEqual([1]);
     space.handleTurnInQuest(VERNA, 'east-of-the-gate', bob.entityId);
-    expect(questsOf(space, bob.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] });
+    expect(questsOf(space, bob.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'], bounties: [] });
     expect(coinsOf(space, bob.entityId)).toBe(COINS + 10);
     // Asking her to take it in is itself the visit, as at any carrier.
     const carol = attachPlayer(space, sectorPointInSpace(meadow, { x: verna.x + 1, z: verna.z - 1 }), 'carol', {
       character: { quests: holding('east-of-the-gate', [0], ['newcomer-errand']) },
     });
     space.handleTurnInQuest(VERNA, 'east-of-the-gate', carol.entityId);
-    expect(questsOf(space, carol.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] });
+    expect(questsOf(space, carol.entityId)).toEqual({ active: [], done: ['newcomer-errand', 'east-of-the-gate'], bounties: [] });
   });
 
   it("chains Memor's quests, each offered only once the one before it is turned in", () => {
@@ -679,7 +685,7 @@ describe('a quest', () => {
     world.space.handleAcceptQuest(MEMOR, 'into-the-crypt', carol.entityId);
     world.space.handleTurnInQuest(MEMOR, 'cracked-skulls', carol.entityId);
     world.space.handleAcceptQuest(MEMOR, 'into-the-crypt', carol.entityId);
-    expect(questsOf(world.space, carol.entityId)).toEqual(holding('into-the-crypt', [0], ['restless-graves', 'cracked-skulls']));
+    expect(questsOf(world.space, carol.entityId)).toEqual(holding('into-the-crypt', [0, 0], ['restless-graves', 'cracked-skulls']));
   });
 
   it("pays its coins, its experience, and a piece of the dreamer's role's set on its turn-in, and with a full bag waits, granting nothing, until there is room", async () => {
@@ -687,16 +693,17 @@ describe('a quest', () => {
     const caps = fullBag();
     const character = {
       progression: progression('fighter', { strike: 3 }),
-      quests: holding('into-the-crypt', [1], ['restless-graves', 'cracked-skulls']),
+      quests: holding('into-the-crypt', [1, 1], ['restless-graves', 'cracked-skulls']),
     };
     const alice = attachPlayer(world.space, AT_MEMOR, 'alice', { character, inventory: carrying({ coins: COINS, bag: caps }) });
     world.space.handleTurnInQuest(MEMOR, 'into-the-crypt', alice.entityId);
-    expect(characterOf(world.space, alice.entityId)).toMatchObject(character);
+    expect(progressionOf(world.space, alice.entityId)).toEqual(character.progression);
+    expect(questsOf(world.space, alice.entityId)).toEqual(character.quests);
     expect(inventoryOf(world, alice.entityId)).toEqual(carrying({ coins: COINS, bag: caps }));
 
     world.space.handleEquip(caps[0]!.id, undefined, alice.entityId);
     world.space.handleTurnInQuest(MEMOR, 'into-the-crypt', alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'], bounties: [] });
     expect(progressionOf(world.space, alice.entityId)).toMatchObject(gained(1, 0, turnInExperience('into-the-crypt', 1)));
     const { coins, bag } = inventoryOf(world, alice.entityId);
     expect(coins).toBe(COINS + 250);
@@ -713,7 +720,7 @@ describe('a quest', () => {
 
   it('pays a bracelet of the set to a dreamer who owns its neck piece, and ordinary gear to one with no role', () => {
     const world = graveyard();
-    const quests = holding('into-the-crypt', [1], ['restless-graves', 'cracked-skulls']);
+    const quests = holding('into-the-crypt', [1, 1], ['restless-graves', 'cracked-skulls']);
     const neck: ItemInstance = { id: '00000000-0000-7000-8000-000000000070', ...setPieceItem('amulet', 3, 'fighter', 1) };
     const alice = attachPlayer(world.space, AT_MEMOR, 'alice', {
       character: { progression: progression('fighter'), quests },
@@ -793,7 +800,7 @@ describe('the bounty board', () => {
   /** Runs the simulation until the Skeleton driven off is back, which gives the striker their balance back too. */
   const awaitNextSkeleton = (world: Town): void => world.steps(Math.ceil(monsterKind('skeleton-minion').respawnSeconds / 0.05) + 1);
 
-  it("offers every dreamer the same bounties on one board day, and each the next day's once, in the step that finds 00:00 UTC passed", () => {
+  it("tells a dreamer their bounties of the day as they join, and the next day's once, in the step that finds 00:00 UTC passed", () => {
     const world = graveyardOn(DAY);
     const alice = recordingOutbox();
     const bob = recordingOutbox();
@@ -837,8 +844,8 @@ describe('the bounty board', () => {
   it('changes nothing in a step whose clock went back to a day before the one the board turned to', () => {
     const world = graveyardOn(DAY + 1);
     const todays = offered(DAY + 1)[0]!;
-    const held: QuestLog = { active: [{ questId: bountyIdOf(todays), progress: [1], definition: todays }], done: [] };
-    const turnedIn: QuestLog = { active: [], done: [bountyIdOf(todays)] };
+    const held: QuestLog = { active: [{ questId: bountyIdOf(todays), progress: [1], definition: todays }], done: [], bounties: [] };
+    const turnedIn: QuestLog = { active: [], done: [bountyIdOf(todays)], bounties: [] };
     const alice = recordingOutbox();
     const bob = recordingOutbox();
     const aliceId = attachPlayer(world.space, AT_BOARD, 'alice', { outbox: alice.outbox, character: { quests: held } }).entityId;
@@ -864,9 +871,9 @@ describe('the bounty board', () => {
     const bob = recordingOutbox();
     attachPlayer(world.space, AT_BOARD, 'alice', {
       outbox: alice.outbox,
-      character: { quests: { active: [{ questId: bountyIdOf(yesterdays), progress: [1], definition: yesterdays }], done: [] } },
+      character: { quests: { active: [{ questId: bountyIdOf(yesterdays), progress: [1], definition: yesterdays }], done: [], bounties: [] } },
     });
-    const kept: QuestLog = { active: [{ questId: bountyIdOf(todays), progress: [1], definition: todays }], done: [] };
+    const kept: QuestLog = { active: [{ questId: bountyIdOf(todays), progress: [1], definition: todays }], done: [], bounties: [] };
     attachPlayer(world.space, AT_MEMOR, 'bob', { outbox: bob.outbox, character: { quests: kept } });
     expect(questsAndNext(alice.sent)).toEqual([
       { tag: 'quests', payload: { ...NO_QUESTS, bounties: [todays] } },
@@ -887,45 +894,51 @@ describe('the bounty board', () => {
     world.space.handleAcceptQuest(BOARD, 'restless-graves', alice.entityId);
     expect(questsOf(world.space, alice.entityId)).toEqual(NO_QUESTS);
     world.space.handleAcceptQuest(BOARD, questId, alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [], bounties: [] });
 
     const bob = attachPlayer(world.space, AT_MEMOR, 'bob');
     world.space.handleAcceptQuest(MEMOR, questId, bob.entityId);
     expect(questsOf(world.space, bob.entityId)).toEqual(NO_QUESTS);
-    const carol = attachPlayer(world.space, AT_BOARD, 'carol', { character: { quests: { active: [], done: [questId] } } });
+    const carol = attachPlayer(world.space, AT_BOARD, 'carol', { character: { quests: { active: [], done: [questId], bounties: [] } } });
     world.space.handleAcceptQuest(BOARD, questId, carol.entityId);
-    expect(questsOf(world.space, carol.entityId)).toEqual({ active: [], done: [questId] });
+    expect(questsOf(world.space, carol.entityId)).toEqual({ active: [], done: [questId], bounties: [] });
     world.wall.ms = noon(DAY + 1);
     world.space.step(0);
     expect(questsOf(world.space, carol.entityId)).toEqual(NO_QUESTS);
   });
 
-  it("gives at the board only the three it posts, and at a land's keeper its own land's, posted or not, three a day from both together", () => {
-    // Five lands: the Graveyard, and the Library, the shop, and both halls, each keeping a Ghost in a far corner.
+  /** Five lands, the Graveyard, and the Library, the shop, and both halls, each keeping a Ghost in a far corner, on the day with its bounties. */
+  const fiveLands = () => {
     const world = graveyardAmong([{ ...makeMonsterSpawn({ x: 18, z: 2 }), id: 'hall-ghost' }]);
-    const day = Array.from({ length: 100 }, (_, index) => DAY + index).find(
-      (candidate) => !boardBounties(dayBounties(candidate, world.space.bountyLands)).some(({ land }) => land === 'EdariaLibrary'),
-    )!;
-    world.wall.ms = noon(day);
-    const today = dayBounties(day, world.space.bountyLands);
-    const posted = boardBounties(today);
-    const library = today.find(({ land }) => land === 'EdariaLibrary')!;
-    const unposted = today.filter((bounty) => !posted.includes(bounty));
-    expect([today.length, posted.length, unposted.includes(library)]).toEqual([5, 3, true]);
+    world.wall.ms = noon(DAY);
+    const today = dayBounties(DAY, world.space.bountyLands);
+    expect(today).toHaveLength(5);
+    return { world, today, ofLand: (name: string): Bounty => today.find(({ land }) => land === name)! };
+  };
+
+  it("gives at the board the dreamer's three of the day alone, and at a land's keeper its own land's while it is one of them", () => {
+    const { world, today, ofLand } = fiveLands();
+    const library = ofLand('EdariaLibrary');
+    const bounties = [library, ofLand('EdariaShop'), ofLand('EdariaFighterHall')];
     const taken = (entityId: string) => questsOf(world.space, entityId).active.map(({ questId }) => questId);
 
-    const alice = attachPlayer(world.space, AT_BOARD, 'alice');
-    for (const bounty of unposted) world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual(NO_QUESTS);
+    const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: { quests: { ...NO_QUESTS, bounties } } });
+    for (const bounty of today) world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), alice.entityId);
+    expect(taken(alice.entityId)).toEqual(today.filter(({ land }) => bounties.some((own) => own.land === land)).map(bountyIdOf));
 
-    const bob = attachPlayer(world.space, AT_LIBUS, 'bob');
-    for (const bounty of [...posted, library]) world.space.handleAcceptQuest(LIBUS, bountyIdOf(bounty), bob.entityId);
+    const bob = attachPlayer(world.space, AT_LIBUS, 'bob', { character: { quests: { ...NO_QUESTS, bounties } } });
+    for (const bounty of today) world.space.handleAcceptQuest(LIBUS, bountyIdOf(bounty), bob.entityId);
     expect(taken(bob.entityId)).toEqual([bountyIdOf(library)]);
-    walk(world, bob.entityId, AT_BOARD);
-    for (const bounty of posted) world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), bob.entityId);
-    expect(taken(bob.entityId)).toEqual([library, posted[0]!, posted[1]!].map(bountyIdOf));
+    const others = [ofLand('EdariaHealerHall'), ...bounties.slice(1)];
+    const eve = attachPlayer(world.space, AT_LIBUS, 'eve', { character: { quests: { ...NO_QUESTS, bounties: others } } });
+    world.space.handleAcceptQuest(LIBUS, bountyIdOf(library), eve.entityId);
+    expect(taken(eve.entityId)).toEqual([]);
+  });
 
-    const finished: QuestLog = { active: [{ questId: bountyIdOf(library), progress: [library.count], definition: library }], done: [] };
+  it("pays a finished bounty at its land's keeper alone, once", () => {
+    const { world, ofLand } = fiveLands();
+    const library = ofLand('EdariaLibrary');
+    const finished: QuestLog = { ...NO_QUESTS, active: [{ questId: bountyIdOf(library), progress: [library.count], definition: library }] };
     const carol = attachPlayer(world.space, AT_BOARD, 'carol', { character: { quests: finished } });
     const purse = inventoryOf(world, carol.entityId).coins;
     world.space.handleTurnInQuest(BOARD, bountyIdOf(library), carol.entityId);
@@ -933,32 +946,42 @@ describe('the bounty board', () => {
     walk(world, carol.entityId, AT_LIBUS);
     for (let turn = 0; turn < 2; turn += 1) world.space.handleTurnInQuest(LIBUS, bountyIdOf(library), carol.entityId);
     expect([questsOf(world.space, carol.entityId), inventoryOf(world, carol.entityId).coins]).toEqual([
-      { active: [], done: [bountyIdOf(library)] },
+      { ...NO_QUESTS, done: [bountyIdOf(library)] },
       purse + library.reward.coins,
     ]);
   });
 
-  it('gives no bounty of the day to a dreamer holding three of it from an earlier roll of the board, until they give one up', () => {
-    const world = graveyardOn(DAY);
-    const bounty = offered(DAY)[0]!;
-    const strays = (['ghost', 'wolf', 'boar'] as const).map((monsterKind) => ({ ...bounty, monsterKind, land: 'NorthWood' }));
-    const held: QuestLog = { active: strays.map((stray) => ({ questId: bountyIdOf(stray), progress: [0], definition: stray })), done: [] };
-    const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: { quests: held } });
-    world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual(held);
-    world.space.handleAbandonQuest(bountyIdOf(strays[0]!), alice.entityId);
-    world.space.handleAcceptQuest(BOARD, bountyIdOf(bounty), alice.entityId);
-    expect(questsOf(world.space, alice.entityId).active.map(({ questId }) => questId)).toEqual([...strays.slice(1), bounty].map(bountyIdOf));
+  it('keeps the three of the day through a level risen, one given up, a rejoin, and a restart, and chooses anew the next day', () => {
+    const { world } = fiveLands();
+    const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: { progression: { ...progression('fighter'), experience: 1500 } } });
+    const three = bountiesOf(world.space, alice.entityId);
+    expect(three).toHaveLength(3);
+    const [first, second] = three.map(bountyIdOf) as [`bounty:${string}`, `bounty:${string}`, `bounty:${string}`];
+    world.space.handleAcceptQuest(BOARD, first, alice.entityId);
+    world.space.handleAcceptQuest(BOARD, second, alice.entityId);
+    world.space.handleAbandonQuest(first, alice.entityId);
+    const { checkpoint } = world.space.handOver(alice.entityId, true)!;
+    expect(checkpoint.character.quests.bounties).toEqual(three);
+
+    const restarted = fiveLands().world;
+    const risen = { quests: checkpoint.character.quests, progression: { ...checkpoint.character.progression, level: 12 } };
+    const back = attachPlayer(restarted.space, AT_BOARD, 'alice', { character: risen });
+    expect(bountiesOf(restarted.space, back.entityId)).toEqual(three);
+    restarted.space.handleAcceptQuest(BOARD, first, back.entityId);
+    expect(questsOf(restarted.space, back.entityId).active.map(({ questId }) => questId)).toEqual([second, first]);
+    restarted.wall.ms = noon(DAY + 1);
+    restarted.space.step(0);
+    expect(bountiesOf(restarted.space, back.entityId).map(({ day }) => day)).toEqual([DAY + 1, DAY + 1, DAY + 1]);
   });
 
-  it('pays a bounty held from an earlier roll of the board, finished, at the board by its saved terms', () => {
+  it('pays a bounty whose terms the world no longer sets, finished, at the board by its saved terms', () => {
     const world = graveyardOn(DAY);
     const stray: Bounty = { ...offered(DAY)[0]!, monsterKind: 'wolf', land: 'NorthWood', reward: { coins: 40 } };
     const questId = bountyIdOf(stray);
-    const quests: QuestLog = { active: [{ questId, progress: [stray.count], definition: stray }], done: [] };
+    const quests: QuestLog = { active: [{ questId, progress: [stray.count], definition: stray }], done: [], bounties: [] };
     const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: { quests }, inventory: carrying({ coins: COINS }) });
     world.space.handleTurnInQuest(BOARD, questId, alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId], bounties: [] });
     expect(inventoryOf(world, alice.entityId).coins).toBe(COINS + 40);
   });
 
@@ -983,7 +1006,7 @@ describe('the bounty board', () => {
     const before = inventoryOf(world, alice.entityId);
     world.space.handleTurnInQuest(BOARD, questId, alice.entityId);
     world.space.handleTurnInQuest(BOARD, questId, alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId], bounties: [] });
     const { coins, bag } = inventoryOf(world, alice.entityId);
     expect(coins).toBe(before.coins + bounty.reward.coins);
     // The space's loot rolls land at the top of every range, which a quest's own odds make rare.
@@ -996,7 +1019,7 @@ describe('the bounty board', () => {
     const bounty = offered(day)[0]!;
     const questId = bountyIdOf(bounty);
     const caps = fullBag();
-    const quests: QuestLog = { active: [{ questId, progress: [bounty.count], definition: bounty }], done: [] };
+    const quests: QuestLog = { active: [{ questId, progress: [bounty.count], definition: bounty }], done: [], bounties: [] };
     const alice = attachPlayer(world.space, AT_BOARD, 'alice', { character: { quests }, inventory: carrying({ coins: COINS, bag: caps }) });
     world.space.handleTurnInQuest(BOARD, questId, alice.entityId);
     expect(questsOf(world.space, alice.entityId)).toEqual(quests);
@@ -1004,7 +1027,7 @@ describe('the bounty board', () => {
 
     world.space.handleEquip(caps[0]!.id, undefined, alice.entityId);
     world.space.handleTurnInQuest(BOARD, questId, alice.entityId);
-    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId] });
+    expect(questsOf(world.space, alice.entityId)).toEqual({ active: [], done: [questId], bounties: [] });
     expect(inventoryOf(world, alice.entityId).coins).toBe(COINS + bounty.reward.coins);
     expect(inventoryOf(world, alice.entityId).bag).toHaveLength(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems);
   });
@@ -1017,7 +1040,7 @@ describe('the bounty board', () => {
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', {
       outbox,
-      character: { ...striker, quests: { active: [{ questId, progress: [0], definition: bounty }], done: [] } },
+      character: { ...striker, quests: { active: [{ questId, progress: [0], definition: bounty }], done: [], bounties: [] } },
       inventory: wearing(CUDGEL),
     });
     strike(world, GHOST, 4, alice.entityId);

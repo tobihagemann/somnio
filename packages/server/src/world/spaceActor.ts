@@ -1,5 +1,6 @@
 import { HANDS, SOMNIO_PROTOCOL_CONSTANTS, encodeSomnioMessage, sameOutfit } from '@somnio/protocol';
 import type {
+  LandLevels,
   AbilityPhase,
   BarPlaceMessage,
   BlowMessage,
@@ -15,6 +16,7 @@ import type {
   EquipSlot,
   Gait,
   Hand,
+  HandlingState,
   ItemPiece,
   LandedMessage,
   LeaveMessage,
@@ -22,6 +24,7 @@ import type {
   LootContentsMessage,
   MoveMessage,
   NightmareRank,
+  Placement,
   PointMessage,
   Pose,
   Posture,
@@ -39,12 +42,15 @@ import type {
 } from '@somnio/protocol';
 import {
   COMBAT,
+  COMING_OUT_SECONDS,
   EDGE_TOLERANCE,
   ELITE_TRAIT_IDS,
   EMOTE_POSES,
   FIRST_CAST,
   FOLLOW_COOLDOWN_SECONDS,
   GLOBAL_COOLDOWN_SECONDS,
+  HANDLING,
+  HATCHING,
   MAX_SHARED_DROPS,
   MOONSTRIKE_AROUND_METERS,
   MOVE_ALLOWANCE_SECONDS,
@@ -64,8 +70,12 @@ import {
   abilityAt,
   abilityCost,
   abilityCostFor,
+  afterMoonstrike,
   freeAbilityUses,
   advancedQuests,
+  bossHarm,
+  bossHealth,
+  bossParty,
   byDreamers,
   abilityChannelSeconds,
   abilityCooldownSeconds,
@@ -76,6 +86,7 @@ import {
   areaRecipients,
   bagHasRoom,
   isBossKindId,
+  isBroodKindId,
   missesFor,
   ownedItems,
   withMisses,
@@ -97,13 +108,13 @@ import {
   conditionOf,
   crumble,
   darkHarm,
-  dayBounties,
   designOf,
   dialogStepFits,
   distance,
   draggedFacing,
   drivesOff,
   droppableItem,
+  dryLanes,
   effect,
   effectAbsorb,
   effectHarmPerSecond,
@@ -116,11 +127,14 @@ import {
   entryNearest,
   equipItem,
   fallenLanding,
+  forSwimmers,
+  floodedLanes,
   fullPools,
   gained,
   gaitAllowed,
   gaitMetersPerSecond,
   grantItem,
+  groupDone,
   avoidanceOf,
   facesStrike,
   criticalAmount,
@@ -133,6 +147,15 @@ import {
   facingToward,
   headingFromVector,
   pointAhead,
+  beachSpot,
+  chargeRun,
+  clamp,
+  fallenRock,
+  laidArea,
+  laneAt,
+  rockStands,
+  rotationMoves,
+  runReaches,
   inventoryMessage,
   isAbilityId,
   isBountyId,
@@ -143,6 +166,7 @@ import {
   isTalentId,
   leapEnd,
   learnTalent,
+  ledTo,
   listeningRank,
   localizedDialogLine,
   masterRole,
@@ -156,6 +180,7 @@ import {
   countingSetBonuses,
   countingStats,
   footingAfterBlow,
+  forbidsStriking,
   FRESH_FOOTING,
   mendAmount,
   mendExperience,
@@ -169,6 +194,7 @@ import {
   offHandTakesWeapons,
   PATHS,
   monsterKind,
+  namedElite,
   nightmareExperience,
   nightmareHealth,
   spawnRespawnSeconds,
@@ -181,9 +207,10 @@ import {
   npcEntityId,
   npcReadSeconds,
   noticeRadius,
-  offeredBounty,
+  landLevels,
   outdoorDoorIds,
   placedFixtures,
+  placedThings,
   placedSeats,
   commonInstance,
   poolShare,
@@ -198,6 +225,7 @@ import {
   reachDistance,
   reachedAt,
   reachedFrom,
+  inReach,
   reaches,
   rectCenter,
   rectContains,
@@ -228,6 +256,7 @@ import {
   speechClarity,
   healthPerSecond,
   spiritPerSecond,
+  staysAt,
   warms,
   specRefusal,
   stowedFor,
@@ -235,6 +264,8 @@ import {
   sunIsUp,
   nightmareCritChance,
   strikeChance,
+  thingId,
+  thingStanding,
   threatStanding,
   sureStepped,
   swingAllowed,
@@ -244,7 +275,13 @@ import {
   swingGivenBack,
   swingMeets,
   takenRank,
+  shoreMeters,
+  telegraph,
   telegraphCovers,
+  tideAt,
+  waveFront,
+  waveReaches,
+  waveSeconds,
   threatRaised,
   turnInFor,
   turnInGrant,
@@ -260,6 +297,8 @@ import {
   withAccepted,
   withAcceptedBounty,
   withBoardDay,
+  withFall,
+  withHandled,
   withTurnedIn,
   withoutItem,
   withoutQuest,
@@ -278,12 +317,15 @@ import type {
   BossBeat,
   BossBuds,
   BossCall,
+  BossCharge,
   BossMove,
   BossMoves,
-  Bounty,
+  BossRocks,
+  BossTide,
   BountyLand,
   Build,
   Character,
+  ChargeRun,
   DialogStep,
   DueBossMoves,
   EffectId,
@@ -293,6 +335,8 @@ import type {
   EngageTarget,
   Equipment,
   SwingFooting,
+  FreeUseFacts,
+  Hatches,
   Heading,
   Inventory,
   InventoryChange,
@@ -300,16 +344,18 @@ import type {
   ItemInstance,
   MonsterKind,
   MonsterKindId,
+  ModelRegistry,
   MonsterSpawn,
   MoveState,
   PlacedFixture,
+  PlacedModel,
   PlacedSeat,
+  PlacedThing,
   Point,
   Progression,
   QuestCarrier,
   QuestLog,
   QuestObjective,
-  QuestOrBountyId,
   QuestTerms,
   Rect,
   Rope,
@@ -318,6 +364,7 @@ import type {
   Sector,
   SectorNPC,
   SetBonuses,
+  SharedQuest,
   Space,
   TalentId,
   SpaceCollision,
@@ -336,9 +383,25 @@ import { PersonalDrops } from './personalDrops.ts';
 import { randomInRange, randomUnit, systemRandom } from './random.ts';
 import type { RandomSource } from './random.ts';
 
+/**
+ * What the rules read of a dreamer's progression, people, and gear, which every step asks for and only a
+ * change of one of the three moves (`readingsOf`).
+ */
+interface Readings {
+  progression: Character['progression'];
+  people: Character['people'];
+  equipped: Equipment;
+  build: Build;
+  counting: Equipment;
+  stats: Stats;
+  setBonuses: SetBonuses;
+}
+
 interface PlayerSlot {
   character: Character;
   inventory: Inventory;
+  /** The last `readingsOf`, `undefined` until the first. */
+  readings: Readings | undefined;
   /** What the dreamer sold the shopkeeper here, newest first, to buy back until they leave the space. It is never saved. */
   soldToShop: ItemInstance[];
   outbox: ConnectionOutbox;
@@ -377,8 +440,12 @@ interface PlayerSlot {
   landedInRow: number;
   /** The strikes at the dreamer still to miss after their Lunge (Sidestep). */
   sidesteps: number;
+  /** The Moonstrikes the dreamer used, which a set's `freeMoonstrikeEvery` counts. */
+  moonstrikes: number;
   /** The swings of slot 1 of the dreamer's that landed, which a set's `doubledEvery` counts. */
   landedSwings: number;
+  /** Whether the dreamer has used Lunge and not swung slot 1 since, which a set's `lungeSwing` reads. */
+  lunged: boolean;
   /** The hands that have swung in the dreamer's Flurry under way, whose first swing a set's `flurryFirstSwingsLand` lands. */
   flurryHands: Set<Hand>;
   /** The touches of slot 1's mend the dreamer made, which a set's `freeTouchEvery` counts. */
@@ -431,6 +498,13 @@ interface PlayerSlot {
   raise: Raise | undefined;
   /** The hold another dreamer drags this fallen one by: who holds them, and the rope, from the holder to this body, through the bends it wraps round. */
   held: { holderId: string; rope: Rope } | undefined;
+  /**
+   * The thing of the land the dreamer handles for a quest, and when it is done, unless a step, a strike at
+   * them, or the like breaks it off first (`breakHandling`).
+   */
+  handling: { placed: PlacedThing; endsAt: number } | undefined;
+  /** Since when the dreamer has held each place a quest they hold asks them to stay in, by its objective, while they stand in it. */
+  stays: Map<QuestObjective, number>;
   /** The quest another dreamer here shared with this one, awaiting their answer. */
   questOffer: QuestOffer | undefined;
   /** The entity the dreamer chose to act on. It is let go once it is out of their view. */
@@ -523,7 +597,7 @@ interface Raise {
 /** A quest shared with a dreamer: by whom, and until when they may take it on. */
 interface QuestOffer {
   offerId: number;
-  questId: QuestOrBountyId;
+  shared: SharedQuest;
   fromId: string;
   endsAt: number;
 }
@@ -581,8 +655,17 @@ interface MonsterRuntime {
    */
   area: Rect;
   phase: MonsterPhase;
-  /** The gait of the last step it took, a walk before its first: a walk on a wander, a run otherwise. */
-  gait: MonsterGait;
+  /**
+   * The gait of the last step it took, a walk before its first. It walks on a wander, into its pen, and back to
+   * its rest after a charge, jogs when slowed in a chase, and runs otherwise. One that lies in wait is at a
+   * walk as long as it lies hidden, and no longer from when it starts to come out. A stirred egg is at a run,
+   * which shows that it stirred.
+   */
+  gait: Gait;
+  /** Set on an egg once something stirred it: when it hatches, at the earliest. */
+  hatchesAt: number | undefined;
+  /** Until when it is coming out of hiding, doing nothing else. */
+  outAt: number;
   /** When it may next pick a point of its area to wander to. */
   wanderAt: number;
   /** Set on a roamer: the route it walks in a loop in place of wandering, and the index of the point it walks to next. */
@@ -633,9 +716,6 @@ interface MonsterRuntime {
   firsts: Set<string>;
 }
 
-/** The gaits a nightmare moves at: a walk at its stroll speed, a run at its chase speed. */
-type MonsterGait = Extract<Gait, 'walk' | 'run'>;
-
 /**
  * A dreamer's summon, the Shadecaller's Shade. It is kept apart from the nightmares (`summons`), so
  * nothing that runs, wakes, targets, strikes, taxes, or pays a nightmare ever meets one, and no
@@ -648,7 +728,7 @@ interface SummonRuntime {
   sector: string;
   position: Point;
   facing: Heading;
-  gait: MonsterGait;
+  gait: Gait;
   health: number;
   healthMax: number;
   condition: Condition;
@@ -688,22 +768,30 @@ interface Struck {
  * `from` and then following it, and `alerted` once it has stirred its own neighbors. In a `fight`
  * it chases, leashed to `from`, where the fight began, unless confined. On a `return` it walks back
  * to its `home`, `evading` everything after a give-up until stalled outside its area, and nothing
- * after a lead it lost.
+ * after a lead it lost. `penned`, led where a quest asked, it walks to the middle, `in`, and stands
+ * there evading everything until `until`, and then returns.
  */
 type MonsterPhase =
   | { at: 'rest' }
   | { at: 'wander'; to: Point }
   | { at: 'follow'; leaderId: string; from: number; alerted: boolean }
   | { at: 'fight'; from: Point }
-  | { at: 'return'; evading: boolean };
+  | { at: 'return'; evading: boolean }
+  | { at: 'penned'; until: number; in: Point };
 
 /**
- * A boss's moves, and how they stand: the telegraphs under way, when a boss on the `due` schedule may
- * next cast each move and call its summons up, how a rotation boss's fight stands, and when it gives
- * its fight up.
+ * A boss's moves, and how they stand: whom its fight is with, the telegraphs under way, when a boss
+ * on the `due` schedule may next cast each move and call its summons up, how a rotation boss's fight
+ * stands, and when it gives its fight up.
  */
 interface Boss {
   moves: BossMoves;
+  /**
+   * The level of every dreamer who takes part in this fight, by their entity id: each who stood in its
+   * chamber as it began, and each who fought it since or helped one who did (`joinBossFight`). It keeps
+   * whoever leaves or falls, so nobody counts twice and the boss never shrinks.
+   */
+  dreamers: Map<string, number>;
   /**
    * When it gives its fight up, `giveUpSeconds` after it last had someone to chase in a fight. None
    * while it has someone to chase, and none outside a fight, so it gives up once per fight.
@@ -722,7 +810,9 @@ interface Boss {
  * A boss's telegraph under way: its id and kind, where it was cast, when it strikes, and its whole
  * warning. A move strikes for `harmShare` of its kind's harm. `caughtAtCast` says whether a dreamer
  * stood in its area as it was cast. `from` says what laid it: a `due` boss's move, by its place among
- * the moves, a rotation boss's beat, or a bud of a flight.
+ * the moves, a rotation boss's beat, or a bud of a flight. A charge has its `run`, which begins as its
+ * warning ends and lasts until the boss has run its line (`runCharge`), and a wave the `beach` it rolls
+ * up from then on (`runWave`). Either has a `sweep`.
  */
 interface BossCast extends TelegraphCast {
   id: string;
@@ -732,6 +822,20 @@ interface BossCast extends TelegraphCast {
   harmShare: number;
   caughtAtCast: boolean;
   from: { act: 'due'; index: number; move: BossMove } | { act: 'beat' } | { act: 'bud'; flight: BudFlight };
+  sweep?: Sweep;
+  run?: ChargeRun;
+  beach?: Beach;
+}
+
+/**
+ * How a move that sweeps over its area, rather than striking all of it at once, stands: how far it had
+ * come `at` the last step, in meters, a charge's down its line and a wave's front down the beach, whom
+ * it `struck`, and how many dreamers it `caught`.
+ */
+interface Sweep {
+  at: number;
+  struck: Set<string>;
+  caught: number;
 }
 
 /** The buds one fling laid, by the boss's `buds`: how many it laid, and how many of them opened. */
@@ -742,19 +846,25 @@ interface BudFlight {
 }
 
 /**
- * A rotation boss's fight: the dreamers in its chamber as it began, when the next cycle starts, the
- * beats due and not yet done, the phases entered, the moves cast once already, until when a call or
- * a fling holds it, a call's release still to come, and whether its first call is still to come.
+ * A rotation boss's fight: when the next cycle starts, the beats due and not yet done, the phases entered, and
+ * the moves cast once already. `stillUntil` is until when a call, a fling, or lying spent holds it. `release`
+ * is a call's release still to come, `firstCall` whether its first call is, and `walksBack` whether it walks
+ * back to where it rests after a charge that met nothing. `dry` are the lanes its last wave left dry, and
+ * `turns` how many moves it cast by turns. `wading` holds for how long each dreamer past the tide line has
+ * stood there since the sea last harmed them.
  */
 interface RotationFight {
-  dreamers: number;
   nextCycleAt: number;
   pending: { at: number; beat: BossBeat }[];
   phases: number;
-  cast: Set<TelegraphKind>;
+  cast: Set<string>;
   stillUntil: number;
+  dry: number[];
+  turns: number;
+  wading: Map<string, number>;
   release: { at: number; count: number; call: BossCall } | undefined;
   firstCall: boolean;
+  walksBack: boolean;
 }
 
 /** One call's summons, by the boss's `call`: how many came, how many fed the boss or were driven off, and who drove them off. */
@@ -828,6 +938,20 @@ interface MonsterSpawnTimer {
   definition: MonsterSpawn;
   alive: number;
   spawnAt: number;
+  /** Set for the spawn of a boss that keeps a beach. */
+  beach: Beach | undefined;
+}
+
+/**
+ * A boss's beach, laid round the `spot` it rests on, and its tide: on its way since `turnedAt` from
+ * where it left `from` meters of sand to where it leaves `to`. It outlasts the boss, so it is there
+ * while none stands.
+ */
+interface Beach {
+  sector: string;
+  moves: BossTide;
+  spot: Point;
+  tide: { from: number; to: number; turnedAt: number };
 }
 
 /** A yell's way into another space, through one door: it comes out at `source` already `baseMeters` along. */
@@ -956,11 +1080,20 @@ const PLACEMENT_ATTEMPTS = 64;
  * back only after it is driven off, not after every restart.
  */
 const FIRST_FILL_SECONDS = 60;
+/** How long a nightmare led where a quest asked stands there before it walks home. */
+const PENNED_SECONDS = 60;
 /** The nearest a minion is called up to its boss, center to center. */
 const MINION_NEAREST_METERS = 1;
 
 /** The `gorged` stacks a rotation boss's call lays, one more for each summon that feeds it. */
 const GORGED_STACKS: readonly EffectId[] = ['gorged-1', 'gorged-2', 'gorged-3', 'gorged-4'];
+/** The `blood` stacks a boss with a `bloodShare` holds, one more for each dreamer a move of its catches (`tasteBlood`). */
+const BLOOD_STACKS: readonly EffectId[] = ['blood-1', 'blood-2', 'blood-3', 'blood-4'];
+/**
+ * How far every body has to be from a fallen rock for it to stand again outside a fight, so none is caught in
+ * it, even one whose client has yet to hear of it.
+ */
+const ROCK_CLEAR_METERS = 2;
 
 /** The turns off its bearing a bud may land at, nearest first, where nothing on the bearing is. */
 const BUD_TURNS = [0, 10, -10, 20, -20, 30, -30, 45, -45, 60, -60];
@@ -1129,9 +1262,28 @@ function woundsWithin(wounds: Wounds | undefined, { healthCurrent, healthMax }: 
   return wounds.health <= missing ? wounds : { ...wounds, health: missing };
 }
 
+/** The dreamer's `Readings`, worked out again only once their progression, people, or gear has changed: each is replaced whole, never written to. */
+function readingsOf(slot: PlayerSlot): Readings {
+  const { progression, people } = slot.character;
+  const { equipped } = slot.inventory;
+  const { readings } = slot;
+  if (readings !== undefined && readings.progression === progression && readings.equipped === equipped && readings.people === people) return readings;
+  const build = activeBuild(progression);
+  slot.readings = {
+    progression,
+    people,
+    equipped,
+    build,
+    counting: countingEquipment(equipped, progression.level),
+    stats: countingStats(equipped, { ...build, people }),
+    setBonuses: countingSetBonuses(equipped, progression),
+  };
+  return slot.readings;
+}
+
 /** The build the dreamer's progression puts in use (`activeBuild`), the one reader of their talents and their bar. */
 function buildOf(slot: PlayerSlot): Build {
-  return activeBuild(slot.character.progression);
+  return readingsOf(slot).build;
 }
 
 /** The rank the dreamer holds of the talent in the build in use. */
@@ -1141,7 +1293,7 @@ function rankOf(slot: PlayerSlot, talentId: TalentId): number {
 
 /** What the dreamer wears that counts at their level (`countingEquipment`): what their swings read. */
 function countingEquipped(slot: PlayerSlot): Equipment {
-  return countingEquipment(slot.inventory.equipped, slot.character.progression.level);
+  return readingsOf(slot).counting;
 }
 
 function isFallen(slot: PlayerSlot): boolean {
@@ -1190,14 +1342,28 @@ function rooted(monster: MonsterRuntime): boolean {
   return monster.effects.some((held) => effect(held.effectId).movement === 'rooted');
 }
 
-/** Whether the nightmare holds where it rests and never chases: a rotation boss. */
-function stationary(monster: MonsterRuntime): boolean {
-  return holdsWhereItRests(monster.boss?.moves);
+/** A sector's placement by a key of its own in the space. */
+function placementKey(sector: string, id: string): string {
+  return `${sector}/${id}`;
 }
 
-/** Whether a boss of these moves holds where it rests: one on a rotation. */
-function holdsWhereItRests(moves: BossMoves | undefined): boolean {
-  return moves?.schedule === 'rotation';
+/** Whether the nightmare holds where it rests and never chases: a rotation boss, but for one that `chases`. */
+function stationary(monster: MonsterRuntime): boolean {
+  const moves = rotationMoves(monster.kindId);
+  return moves !== undefined && moves.chases !== true;
+}
+
+/** The beach the spawn's boss keeps, its tide out as far as it goes, or `undefined` for a spawn of any other kind. */
+function beachOf(sector: Sector, spawn: MonsterSpawn): Beach | undefined {
+  const tide = rotationMoves(spawn.kind)?.tide;
+  if (tide === undefined) return undefined;
+  const { beach } = tide;
+  return {
+    sector: sector.name,
+    moves: tide,
+    spot: beachSpot(beach, spawnArea(sector, spawn)),
+    tide: { from: beach.depth, to: beach.depth, turnedAt: 0 },
+  };
 }
 
 /** Whether the nightmare keeps to its area: a boss and its summons chase only inside their chamber, and never leave it. */
@@ -1205,9 +1371,23 @@ function confined(monster: MonsterRuntime): boolean {
   return monster.boss !== undefined || monster.summoner !== undefined;
 }
 
-/** Whether the nightmare evades everything a dreamer sends at it: on a return after giving up, until it is stalled outside its area. */
+/** Whether the nightmare evades everything a dreamer sends at it: penned, and on a return after giving up, until it is stalled outside its area. */
 function evadesAll({ phase }: MonsterRuntime): boolean {
-  return phase.at === 'return' && phase.evading;
+  return phase.at === 'penned' || (phase.at === 'return' && phase.evading);
+}
+
+/** What the nightmare hatches while it is an egg of a hatching spawn, or `undefined` for any other, what hatched of one included. */
+function hatchesOf({ kindId, timer }: MonsterRuntime): Hatches | undefined {
+  return timer?.definition.kind === kindId ? timer.definition.hatches : undefined;
+}
+
+/** How an NPC's body lies or sits as the dreamer with the log sees it: one a thing of the land wakes sits up for whoever did it. */
+function npcPosture({ sector, definition }: NPCRuntime, log: QuestLog, things: ReadonlyMap<string, PlacedThing>): Posture | undefined {
+  const { pose, wokenBy, facing } = definition;
+  if (pose === undefined) return undefined;
+  const waker = wokenBy === undefined ? undefined : things.get(thingId(sector, wokenBy))?.thing;
+  const awake = waker !== undefined && thingStanding(log, sector, waker) === 'done';
+  return pose === 'sitting' || awake ? { pose: 'sitting', facing } : { pose };
 }
 
 /** Whether the dreamer senses the fallen in the space, a passive of the Mystic's. */
@@ -1270,6 +1450,12 @@ function nightmareRankOf({ boss, trait }: Pick<MonsterRuntime, 'boss' | 'trait'>
   return boss !== undefined ? 'boss' : trait !== undefined ? 'elite' : undefined;
 }
 
+/** What an elite's `entity`, and a line aimed at it, say of it: its trait, and its own name's id where it has one. */
+function eliteOf({ trait, timer }: MonsterRuntime): Pick<EntityMessage, 'trait' | 'named'> {
+  const named = timer?.definition.named;
+  return { ...(trait === undefined ? {} : { trait }), ...(named === undefined ? {} : { named }) };
+}
+
 /** The effect an elite's trait puts on it, held as long as it stands. */
 function traitEffect(trait: EliteTraitId, monsterId: string, now: number): HeldEffect {
   return heldEffect(eliteTrait(trait).effectId, Number.POSITIVE_INFINITY, monsterId, 1, now);
@@ -1310,7 +1496,12 @@ function standsFast(slot: PlayerSlot): boolean {
   return buildOf(slot).spec === 'fighter-tank' && handAllows('shield', slot.inventory.equipped);
 }
 
-/** Whether the nightmare holds an effect that keeps it to a walk, as Cold Grasp does. */
+/** Whether the nightmare lies hidden, at rest and of a kind that lies in wait. */
+function hidden(monster: MonsterRuntime): boolean {
+  return monster.kind.hidesIn !== undefined && monster.gait === 'walk';
+}
+
+/** Whether the nightmare holds an effect that keeps it to its stroll speed, as Cold Grasp does. */
 function slowed(monster: MonsterRuntime): boolean {
   return monster.effects.some((held) => effect(held.effectId).movement === 'slowed');
 }
@@ -1324,6 +1515,18 @@ function darkThreatShare(caster: PlayerSlot): number {
 /** The harm over time the dreamer laid on the nightmare that holds now, if any: their Creeping Dark. */
 function darkOf(monster: MonsterRuntime, casterId: string): HeldEffect | undefined {
   return monster.effects.find((held) => held.harm !== undefined && held.sourceId === casterId);
+}
+
+/** How many dreamers the boss's fight counts as (`bossParty`). */
+function partyOf({ kind }: MonsterRuntime, { dreamers }: Boss): number {
+  return bossParty(kind.level, dreamers.values());
+}
+
+/** How many times its kind's harm a nightmare's strikes, or its telegraphed `move`, deal: more for a boss, by its party. */
+function harmGrowth(monster: MonsterRuntime, move?: TelegraphKind): number {
+  if (monster.boss === undefined) return 1;
+  const { moves, strikes } = monster.boss.moves.perDreamer;
+  return bossHarm(move === undefined ? strikes : (moves[move] ?? 0), partyOf(monster, monster.boss));
 }
 
 /** Counts the dreamer among those who fought the nightmare, and a summon's fighters among those who fought its boss. */
@@ -1366,23 +1569,32 @@ function healthOf(entity: Holder): [current: number, max: number] {
  * router outside the space.
  */
 export class SpaceActor {
-  private readonly space: Space<Sector>;
-  private readonly collision: SpaceCollision;
+  /** Its sectors as they stand now: a boss's fight brings rocks of its chamber down (`changePlacements`). */
+  private space: Space<Sector>;
+  private collision: SpaceCollision;
+  /** `collision` as a kind that swims meets it, built with it. */
+  private swimmersCollision: SpaceCollision;
+  private readonly registry: ModelRegistry;
+  /** Each placement a fight changed as its sector's file has it, by sector and id, in the order they were first changed. */
+  private readonly changedPlacements = new Map<string, Placement>();
   /** Per sector, the names of the sectors a player standing in it is sent: itself, then its neighbors. */
   private readonly interest = new Map<string, ReadonlySet<string>>();
   /** Per sector, the ids of its doors that open to the outdoors, which its `sector` frame names. */
   private readonly outdoorDoorIds = new Map<string, string[]>();
+  /** The levels at home in the lands each sector's signposts name, where it has any. */
+  private readonly landLevels = new Map<string, LandLevels[]>();
   private readonly players = new Map<string, PlayerSlot>();
   private readonly npcs = new Map<string, NPCRuntime>();
   /** The fixtures of the space's sectors, by carrier id. */
   private readonly fixtures = new Map<string, PlacedFixture>();
+  /** The things of the space's sectors a quest may ask for, by id. */
+  private readonly things = new Map<string, PlacedThing>();
   /** Every place to sit in the space's sectors. */
   private readonly seats: PlacedSeat[] = [];
   /** The lands of the whole world, which the day's bounties are set in and a join holds the bounties held to. */
   readonly bountyLands: BountyLand[];
-  /** The board's day the space last reached, and its bounties, one in each land, which the board and the keepers offer from. */
+  /** The board's day the space last reached. */
   private bountyDay: number | undefined;
-  private bounties: Bounty[] = [];
   private readonly npcBodies: Body[];
   private readonly monsters = new Map<string, MonsterRuntime>();
   /** The dreamers' summons, by entity id, each standing beside its owner while they are in the space. */
@@ -1418,7 +1630,9 @@ export class SpaceActor {
 
   constructor(world: LoadedWorld, spaceId: string, options: SpaceActorOptions) {
     this.space = world.spaces.get(spaceId)!;
-    this.collision = buildSpaceCollision(this.space, world.registry);
+    this.registry = world.registry;
+    this.collision = buildSpaceCollision(this.space, this.registry);
+    this.swimmersCollision = forSwimmers(this.collision);
     this.logger = options.logger;
     this.random = options.random ?? systemRandom;
     this.speechRandom = options.speechRandom ?? systemRandom;
@@ -1434,10 +1648,12 @@ export class SpaceActor {
     this.newOfferId = options.newOfferId ?? offerIds();
     for (const sector of this.space.sectors) {
       this.interest.set(sector.name, new Set([sector.name, ...neighborSectors(this.space, sector.name).map((neighbor) => neighbor.name)]));
-      this.outdoorDoorIds.set(sector.name, outdoorDoorIds(sector, world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? []));
+      const outdoors = world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? [];
+      this.outdoorDoorIds.set(sector.name, outdoorDoorIds(sector, outdoors));
+      this.landLevels.set(sector.name, landLevels(sector, outdoors));
       for (const definition of sector.monsterSpawns) {
         const firstFill = Math.min(spawnRespawnSeconds(definition), FIRST_FILL_SECONDS);
-        this.spawnTimers.push({ sector, definition, alive: 0, spawnAt: this.now() + firstFill * 1000 });
+        this.spawnTimers.push({ sector, definition, alive: 0, spawnAt: this.now() + firstFill * 1000, beach: beachOf(sector, definition) });
       }
       for (const npc of sector.npcs) {
         const id = npcEntityId(sector.name, npc.id);
@@ -1457,6 +1673,7 @@ export class SpaceActor {
         });
       }
       for (const fixture of placedFixtures(sector)) this.fixtures.set(fixture.id, fixture);
+      for (const placed of placedThings(sector, world.registry)) this.things.set(placed.id, placed);
       for (const seat of placedSeats(sector, world.registry)) this.seats.push(seat);
     }
     this.npcBodies = npcBodies(this.space);
@@ -1465,18 +1682,19 @@ export class SpaceActor {
   }
 
   /**
-   * Creates the player's slot, streams the join sequence to the newcomer's outbox with
-   * `enterSpace` first, and broadcasts one `entity` for the newcomer to the players who can see
-   * them. The player's entity id is the character's. Throws when no sector holds the position
-   * or the join sequence cannot be encoded; a throw leaves no slot and no frame behind.
+   * Creates the player's slot, streams the join sequence to the newcomer's outbox with `enterSpace` first, and
+   * broadcasts one `entity` for the newcomer to the players who can see them. The player's entity id is the
+   * character's. Throws when no sector holds the position or the join sequence cannot be encoded; a throw
+   * leaves no slot and no frame behind.
    *
-   * The pools' maxima are what the character's level, people, talents, and the worn gear that counts
-   * at their level give, whatever the row held. NPCs speak to the player in `locale`. The effects, cooldowns, and timers a transfer or a
-   * reconnect carries run on from `transient`, and its allowance refills by the time away. Its
-   * wounds come too, held to the health the player misses, and the level of the nightmare that felled them.
-   * The player is sent their cooldowns, and their effects when they hold any. A bounty of another
-   * board day goes from their log, and they are told right after their quests how many they held
-   * ran out, those counted with the `retired` ones a join gave up already.
+   * The pools' maxima are what the character's level, people, talents, and the worn gear that counts at their
+   * level give, whatever the row held. NPCs speak to the player in `locale`. The effects, cooldowns, and timers
+   * a transfer or a reconnect carries run on from `transient`, and its allowance refills by the time away. Its
+   * wounds come too, held to the health the player misses, and the level of the nightmare that felled them. The
+   * player is sent their cooldowns, and their effects when they hold any. A bounty of another board day goes
+   * from their log, and any of the day's they still lack are chosen for them (`withBoardDay`). Right after
+   * their quests they are told how many they held ran out, counted with the `retired` ones the join gave up
+   * already.
    */
   attach(
     character: Character,
@@ -1495,10 +1713,11 @@ export class SpaceActor {
       character.energy,
       maxPools(countingStats(inventory.equipped, { ...activeBuild(character.progression), people: character.people })),
     );
-    const { log: quests, ranOut } = withBoardDay(character.quests, this.bountyDay!);
+    const { log: quests, ranOut } = this.onBoardDay(character);
     const slot: PlayerSlot = {
       character: { ...character, energy, quests },
       inventory,
+      readings: undefined,
       soldToShop: [],
       outbox,
       locale,
@@ -1516,7 +1735,9 @@ export class SpaceActor {
       streak: undefined,
       landedInRow: 0,
       sidesteps: 0,
+      moonstrikes: 0,
       landedSwings: 0,
+      lunged: false,
       flurryHands: new Set(),
       touches: 0,
       touchedLow: new Set(),
@@ -1538,6 +1759,8 @@ export class SpaceActor {
       felledLevel: transient.felledLevel,
       raise: undefined,
       held: undefined,
+      handling: undefined,
+      stays: new Map(),
       questOffer: undefined,
       target: undefined,
       engaged: false,
@@ -1566,13 +1789,13 @@ export class SpaceActor {
       { tag: 'inventory', payload: inventoryMessage(inventory) },
       { tag: 'energy', payload: energy },
       { tag: 'progression', payload: progressionMessage(character.progression) },
-      { tag: 'quests', payload: questsMessage(quests, this.bounties) },
+      { tag: 'quests', payload: questsMessage(quests) },
       ...(ranOut + retired > 0 ? [{ tag: 'bountiesRanOut' as const, payload: { count: ranOut + retired } }] : []),
       { tag: 'cooldowns', payload: this.cooldownsLeft(slot) },
     ];
     if (slot.effects.length > 0) messages.push({ tag: 'effects', payload: this.effectsMessage(slot) });
     if (sensesFallen(slot)) messages.push(this.sensedMessage(slot));
-    for (const other of this.entities()) {
+    for (const other of this.entities(quests)) {
       if (!interest.has(other.sector)) continue;
       messages.push({ tag: 'entity', payload: other.entity });
       const effects = this.effectsReplay(other.entity.id);
@@ -1584,6 +1807,7 @@ export class SpaceActor {
     for (const [held, holder] of this.holds()) {
       if (interest.has(held.sector) || interest.has(holder.sector)) messages.push(heldMessage(held));
     }
+    for (const { beach } of this.spawnTimers) if (beach !== undefined && interest.has(beach.sector)) messages.push(this.tideMessage(beach));
     for (const monster of this.monsters.values()) {
       if (!interest.has(monster.sector)) continue;
       for (const cast of monster.boss?.casts ?? []) messages.push(this.telegraphMessage(monster, cast));
@@ -1624,6 +1848,7 @@ export class SpaceActor {
     this.settleEffects([slot]);
     this.breakChannelsOn(slot);
     this.breakChannel(slot);
+    this.breakHandling(slot);
     this.endOffer(slot, 'didNotTake');
     // A leaver's raises are charged and, once full, completed now, since no step charges one who is gone.
     for (const [target, raise] of [...this.raisesHeldBy(entityId)]) this.advanceRaise(target, raise);
@@ -1632,7 +1857,7 @@ export class SpaceActor {
     this.dismissSummon(slot);
     this.players.delete(entityId);
     // The dreamer's harms over time on nightmares and their Pools of Light end as they leave the space.
-    for (const monster of this.monsters.values()) this.endEffects(monster, (other) => other.harm !== undefined && other.sourceId === entityId);
+    this.endHarmsOf(entityId);
     for (const pool of this.pools) if (pool.casterId === entityId) this.broadcast(poolOfLightMessage(pool, 0), pool.sector);
     this.pools = this.pools.filter((pool) => pool.casterId !== entityId);
     this.moved.delete(entityId);
@@ -1733,6 +1958,7 @@ export class SpaceActor {
     const length = distance(from, to);
     if (length > 0) {
       slot.stillSince = now;
+      this.breakHandling(slot);
       if (slot.channel !== undefined && moveBreaksChannel(slot.channel.abilityId, buildOf(slot).talents)) this.breakChannel(slot);
     }
     const { leapt, charged } = this.leapCarried(slot, from, to);
@@ -1824,6 +2050,7 @@ export class SpaceActor {
     const previous = slot.sector;
     const sector = sectorAt(this.space, to)!;
     slot.sector = sector.name;
+    this.leaveStays(slot, sector);
     this.moved.set(id, { sector: slot.sector, move: { id, x: to.x, z: to.z, facing, gait: slot.gait } });
     if (slot.sector !== previous) this.playerChangedSector(slot, previous);
     return sector;
@@ -1848,7 +2075,7 @@ export class SpaceActor {
     for (const name of current) {
       if (!previous.has(name)) slot.outbox.sendEncoded(this.sectorMessage(name), this.logger);
     }
-    for (const other of this.entities(slot.character.id)) {
+    for (const other of this.entities(slot.character.quests, slot.character.id)) {
       if (current.has(other.sector) && !previous.has(other.sector)) {
         slot.outbox.sendEncoded({ tag: 'entity', payload: other.entity }, this.logger);
         const effects = this.effectsReplay(other.entity.id);
@@ -1864,6 +2091,9 @@ export class SpaceActor {
     for (const [held, holder] of this.holds()) {
       const ends = [held.sector, holder.sector];
       if (ends.some((name) => current.has(name)) && !ends.some((name) => previous.has(name))) slot.outbox.sendEncoded(heldMessage(held), this.logger);
+    }
+    for (const { beach } of this.spawnTimers) {
+      if (beach !== undefined && current.has(beach.sector) && !previous.has(beach.sector)) slot.outbox.sendEncoded(this.tideMessage(beach), this.logger);
     }
     for (const monster of this.monsters.values()) {
       if (!current.has(monster.sector) || previous.has(monster.sector)) continue;
@@ -1976,6 +2206,7 @@ export class SpaceActor {
     const player = this.players.get(entityId);
     if (player === undefined || isFallen(player) || this.drags(player)) return;
     const pose = EMOTE_POSES[emoteId];
+    this.breakHandling(player);
     this.setPosture(player, { pose, seat: undefined, sheathed: player.sheathed });
     const target = this.emoteTarget(player);
     const line = { name: player.character.name, ...(target === undefined ? {} : { target }) };
@@ -1998,7 +2229,7 @@ export class SpaceActor {
     if (npc !== undefined) return { id: targetId, kind: 'npc', name: npc.definition.name };
     const monster = this.monsters.get(targetId);
     if (monster === undefined) return undefined;
-    return { id: targetId, kind: 'monster', name: monster.kind.name, ...(monster.trait === undefined ? {} : { trait: monster.trait }) };
+    return { id: targetId, kind: 'monster', name: monster.kind.name, ...eliteOf(monster) };
   }
 
   /**
@@ -2007,7 +2238,8 @@ export class SpaceActor {
    */
   handleStand(entry: number | undefined, entityId: string): void {
     const player = this.players.get(entityId);
-    if (player !== undefined) this.endPose(player, entry === undefined ? undefined : this.exitOnto(player, entry));
+    if (player === undefined) return;
+    this.endPose(player, entry === undefined ? undefined : this.exitOnto(player, entry));
   }
 
   /**
@@ -2035,6 +2267,7 @@ export class SpaceActor {
     const slides = player.seat !== undefined && samePlacement(player.seat, seat.ref);
     const entry = slides ? player.seatEntry : this.entryFrom(seat, player.character.position);
     if (entry === undefined) return;
+    this.breakHandling(player);
     this.placeBySeat(player, seat.point, seat.facing);
     player.seatEntry = entry;
     this.setPosture(player, { pose: 'seated', seat: seat.ref, sheathed: player.sheathed });
@@ -2454,6 +2687,115 @@ export class SpaceActor {
   }
 
   /**
+   * Begins handling a thing a quest the dreamer holds still asks for (`thingStanding`), standing within reach
+   * of it and dragging no body: they turn to it, kneel down to it where its verb says so, and everyone who sees
+   * them is shown it. It is done once its verb's time is up (`runHandling`). As many dreamers as like handle
+   * one thing at once, since each does it for themselves alone. Asked for another thing meanwhile, they let go
+   * of the first. Anything else, a channel under way and the thing they handle already included, is dropped
+   * silently.
+   */
+  handleHandle(id: string, entityId: string): void {
+    const player = this.players.get(entityId);
+    const placed = this.things.get(id);
+    const verb = placed?.thing.verb;
+    if (player === undefined || placed === undefined || verb === undefined || isFallen(player) || this.drags(player) || player.channel !== undefined) return;
+    if (player.handling?.placed === placed || !this.asksToHandle(player, placed) || !inReach(placed, this.standingPoint(player))) return;
+    this.endPose(player);
+    const { position, facing } = player.character;
+    this.placePlayer(player, position, facingToward(position, placed.position, facing));
+    const { seconds, kneels } = HANDLING[verb];
+    if (kneels === true) this.setPosture(player, { pose: 'kneeling', seat: undefined, sheathed: player.sheathed });
+    player.handling = { placed, endsAt: this.now() + seconds * 1000 };
+    this.showHandling(player, placed, 'begun');
+  }
+
+  /** Whether a quest the dreamer holds still asks them to handle the thing. */
+  private asksToHandle({ character }: PlayerSlot, { sector, thing }: PlacedThing): boolean {
+    return thingStanding(character.quests, sector, thing) === 'open';
+  }
+
+  private showHandling(slot: PlayerSlot, { id, thing }: PlacedThing, state: HandlingState): void {
+    this.broadcast({ tag: 'handling', payload: { entityId: slot.character.id, thingId: id, verb: thing.verb!, state } }, slot.sector);
+  }
+
+  /** The dreamer lets go of the thing they handle, with it left as it was, and gets up from kneeling to it. */
+  private breakHandling(slot: PlayerSlot): void {
+    if (slot.handling !== undefined) this.endHandling(slot, slot.handling.placed, 'broken');
+  }
+
+  private endHandling(slot: PlayerSlot, placed: PlacedThing, state: HandlingState): void {
+    slot.handling = undefined;
+    this.showHandling(slot, placed, state);
+    if (HANDLING[placed.thing.verb!].kneels === true) this.endPose(slot);
+  }
+
+  /** Each thing whose handling time is up is done for its dreamer, who counts it toward their quests. One whose quest was given up meanwhile is let go of. */
+  private runHandling(): void {
+    for (const slot of this.players.values()) {
+      if (slot.handling === undefined) continue;
+      const { placed, endsAt } = slot.handling;
+      if (!this.asksToHandle(slot, placed)) this.breakHandling(slot);
+      else if (this.now() >= endsAt) {
+        this.updateQuests(slot, withHandled(slot.character.quests, placed.sector, placed.thing));
+        this.endHandling(slot, placed, 'done');
+      }
+    }
+  }
+
+  /** A dreamer placed outside a place they have been staying in starts it over, though they come back in before the next step. */
+  private leaveStays({ stays, character }: PlayerSlot, sector: Sector): void {
+    const hour = hourOfDay(this.worldSeconds());
+    for (const objective of stays.keys()) if (!staysAt(objective, sector, character.position, hour)) stays.delete(objective);
+  }
+
+  /** Counts the whole seconds each dreamer has held a place a quest asks them to stay in, and starts over whoever left it, fell, or stood on past its hours. */
+  private runStays(): void {
+    const now = this.now();
+    const hour = hourOfDay(this.worldSeconds());
+    for (const slot of this.players.values()) {
+      const sector = this.sectorNamed(slot.sector);
+      const stays = new Map<QuestObjective, number>();
+      this.advanceQuests(slot, (objective, progress) => {
+        if (objective.kind !== 'stay' || progress >= objective.seconds) return progress;
+        if (isFallen(slot) || !staysAt(objective, sector, slot.character.position, hour)) return 0;
+        const since = slot.stays.get(objective) ?? now;
+        stays.set(objective, since);
+        return Math.floor((now - since) / 1000);
+      });
+      slot.stays = stays;
+    }
+  }
+
+  /**
+   * A nightmare chasing a dreamer who has led it where a quest asks (`ledTo`) counts for every such
+   * dreamer it holds in its mind, and stands penned there (`PENNED_SECONDS`), its fight forgotten.
+   */
+  private runLeads(): void {
+    for (const monster of this.monsters.values()) {
+      if (monster.phase.at !== 'fight' || confined(monster)) continue;
+      let pen: Point | undefined;
+      for (const id of [...monster.threat.keys()]) {
+        const slot = this.players.get(id);
+        if (slot === undefined || isFallen(slot)) continue;
+        const sector = this.sectorNamed(monster.sector);
+        this.advanceQuests(slot, (objective, progress) => {
+          if (objective.kind !== 'lead' || progress >= 1) return progress;
+          if (!ledTo(objective, monster.kindId, sector, monster.position, slot.character.position)) return progress;
+          pen = sectorPointInSpace(sector, objective.place);
+          return 1;
+        });
+      }
+      if (pen === undefined) continue;
+      this.forgetFight(monster);
+      monster.phase = { at: 'penned', until: this.now() + PENNED_SECONDS * 1000, in: pen };
+    }
+  }
+
+  private sectorNamed(name: string): Sector {
+    return this.space.sectors.find((sector) => sector.name === name)!;
+  }
+
+  /**
    * Chooses the entity a dreamer acts on, themselves included, or none. Choosing does nothing to
    * the entity. One out of their view is refused, and the refusal leaves them with no target, which
    * switches slot 1 off.
@@ -2500,23 +2842,25 @@ export class SpaceActor {
     const bonuses = this.setBonusesFor(player);
     const target = player.target === undefined ? undefined : this.monsters.get(player.target);
     const casterId = player.character.id;
-    const freeUses = freeAbilityUses({
+    const freeUseFacts: FreeUseFacts = {
       talents: build.talents,
       landedInRow: player.landedInRow,
+      moonstrikes: player.moonstrikes,
       bonuses,
       boltedTarget: target === undefined || target.firsts.has(`bolt:${casterId}`),
       darkHolds: [...this.monsters.values()].some((monster) => monster.lyingUntil === undefined && darkOf(monster, casterId) !== undefined),
-    });
+    };
     const state = {
       caster: this.abilityBody(player, entityId)!,
       build,
       hands: player.inventory.equipped,
+      quests: player.character.quests.active,
       energy: player.character.energy,
       now,
       globalReadyAt: player.globalReadyAt,
       readyAt: player.readyAt,
       bonuses,
-      freeUses,
+      freeUses: freeAbilityUses(freeUseFacts),
       channeling: player.channel !== undefined,
       dragging: this.drags(player),
       summoned: this.summons.has(summonEntityId(entityId)),
@@ -2531,11 +2875,12 @@ export class SpaceActor {
     const rank = abilityRank(build, abilityId);
     const energy = player.character.energy;
     const cost = abilityCostFor(state, abilityId);
-    if (abilityId === 'moonstrike' && freeUses.includes(abilityId)) player.landedInRow = 0;
+    if (abilityId === 'moonstrike') Object.assign(player, afterMoonstrike(freeUseFacts));
     this.setEnergy(player, { ...energy, spiritCurrent: energy.spiritCurrent - cost });
     player.globalReadyAt = now + GLOBAL_COOLDOWN_SECONDS * 1000;
     player.readyAt = { ...player.readyAt, [abilityId]: now + abilityCooldownSeconds(abilityId, rank, bonuses) * 1000 };
     if (abilityId === 'dream-bolt') this.monsters.get(recipient.id)?.firsts.add(`bolt:${casterId}`);
+    if (abilityId === 'lunge') player.lunged = true;
     if (abilityId === 'lunge' && bonuses.lungeReadiesFlurry > 0) this.readySooner(player, 'flurry', bonuses.lungeReadiesFlurry);
     // The client reports a leap's moves toward where it draws the target, and the leap's progress
     // toward the target is exempt from the allowance (`leapCarried`). The leap is set here, never
@@ -2690,11 +3035,11 @@ export class SpaceActor {
   }
 
   /**
-   * A Dream-Bolt landing on its nightmare. Under its caster's Creeping Dark, a Nightweaver's bolt
-   * harms more by `PATHS.nightfallHarm` (Nightfall). The bolt also starts that Dark over (Long Night)
-   * and slows the nightmare to a walk (Cold Grasp). It harms for half the nearest other nightmare
-   * under the caster's Dark that does not evade it (Split Bolt). A hit gives Shared Secret's Spirit
-   * as a blow does.
+   * A Dream-Bolt landing on its nightmare. Under its caster's Creeping Dark, a Nightweaver's bolt harms more by
+   * `PATHS.nightfallHarm` (Nightfall). The bolt also starts that Dark over (Long Night), holds it longer by the
+   * caster's set (`boltDarkSeconds`), and slows the nightmare to its stroll speed (Cold Grasp). It harms for
+   * half the nearest other nightmare under the caster's Dark that does not evade it (Split Bolt). A hit gives
+   * Shared Secret's Spirit as a blow does.
    */
   private boltLands(caster: PlayerSlot, monster: MonsterRuntime, damage: number): void {
     const casterId = caster.character.id;
@@ -2708,8 +3053,11 @@ export class SpaceActor {
     if (shade?.foeId === monster.id && takenRank(talents, 'one-mind') >= 1) shade.strikeReadyAt = Math.min(shade.strikeReadyAt, this.now());
     if (dark === undefined) return;
     const now = this.now();
-    if (takenRank(talents, 'long-night') >= 1 && monster.lyingUntil === undefined) {
-      dark.endsAt = now + effectSecondsFor(dark.effectId, dark.rank, this.setBonusesFor(caster)) * 1000;
+    const bonuses = this.setBonusesFor(caster);
+    const longNight = takenRank(talents, 'long-night') >= 1;
+    if ((longNight || bonuses.boltDarkSeconds > 0) && monster.lyingUntil === undefined) {
+      if (longNight) dark.endsAt = now + effectSecondsFor(dark.effectId, dark.rank, bonuses) * 1000;
+      dark.endsAt += bonuses.boltDarkSeconds * 1000;
       this.sendEffects(monster);
     }
     if (takenRank(talents, 'cold-grasp') >= 1 && monster.lyingUntil === undefined) this.applyEffect(monster, 'cold-grasp', 1, caster);
@@ -2758,7 +3106,7 @@ export class SpaceActor {
    * caster by what it landed, shown as a `mend` once that gave Health. Harm flies at each nightmare among them as a
    * bolt and lands as it arrives, unless `evaded`. An effect goes on each of them, and on a nightmare
    * it also puts the caster on its table, so it turns on them unless it holds more against another.
-   * A nightmare that evades everything (`evadesAll`) takes no effect and no threat.
+   * A nightmare that evades the use, or everything (`evadesAll`), takes no effect and no threat.
    * A steadying gives each standing dreamer back some Balance and puts its effect on them, and a
    * heal gives each one health. An effect or a steadying on a dreamer, as a heal does, counts the
    * caster among those who fought each nightmare that dreamer fought (`joinFightsOf`). A calm cuts
@@ -2816,7 +3164,7 @@ export class SpaceActor {
         const target = this.players.get(bodies[0]!.id)!;
         const talents = buildOf(caster).talents;
         const fullMoon = takenRank(talents, 'full-moon') >= 1;
-        const others = fullMoon ? this.players.size : does.others;
+        const others = fullMoon ? this.players.size : does.others + bonuses.sharedLightMore;
         const mended = [target, ...this.mostHurt(target.character.position, fullMoon ? PATHS.fullMoonMeters : does.meters, others, target)];
         const low = mended.filter(({ character: { energy } }) => energy.healthCurrent < energy.healthMax / 2).length;
         // The recipient is shown it by the `ability` frame.
@@ -2856,8 +3204,9 @@ export class SpaceActor {
           const monster = this.monsters.get(body.id);
           const dreamer = this.players.get(body.id);
           if (monster !== undefined) {
-            if (evadesAll(monster)) continue;
+            if (evaded || evadesAll(monster)) continue;
             addThreat(monster, caster, 0);
+            this.joinBossFight(monster, caster);
           }
           if (dreamer !== undefined) this.joinFightsOf(caster, dreamer);
           this.applyEffect(dreamer ?? monster!, does.effectId, rank, caster);
@@ -2866,10 +3215,8 @@ export class SpaceActor {
             this.applyEffect(monster, 'weakened', rank, caster);
           }
           if (monster !== undefined && abilityId === 'weaken') this.suddenNight(caster, monster);
-          if (dreamer !== undefined && abilityId === 'shield-wall' && rankOf(caster, 'rousing-wall') >= 1) {
-            const energy = dreamer.character.energy;
-            this.setEnergy(dreamer, { ...energy, balanceCurrent: Math.min(energy.balanceMax, energy.balanceCurrent + PATHS.rousingWallBalance) });
-          }
+          if (monster !== undefined && abilityId === 'challenge') this.giveBalance(caster, bonuses.challengeBalance);
+          if (dreamer !== undefined && abilityId === 'shield-wall' && rankOf(caster, 'rousing-wall') >= 1) this.giveBalance(dreamer, PATHS.rousingWallBalance);
         }
         if (abilityId === 'challenge' && bonuses.challengeWallSeconds > 0) {
           for (const body of this.bodiesRound(caster, abilityAt('shield-wall', buildOf(caster).talents))) {
@@ -2892,8 +3239,7 @@ export class SpaceActor {
           const dreamer = this.players.get(body.id);
           if (dreamer === undefined) continue;
           this.joinFightsOf(caster, dreamer);
-          const energy = dreamer.character.energy;
-          this.setEnergy(dreamer, { ...energy, balanceCurrent: Math.min(energy.balanceMax, energy.balanceCurrent + amount) });
+          this.giveBalance(dreamer, amount);
           this.applyEffect(dreamer, does.effectId, rank, caster);
         }
         return;
@@ -2905,6 +3251,7 @@ export class SpaceActor {
           this.heal(caster.character.id, dreamer, amount * (abilityId === 'deep-mend' ? this.mercyShare(caster, dreamer) : 1), {
             crit: this.healCrits(caster),
           });
+          if (abilityId === 'radiance' && bonuses.radianceRenewSeconds > 0) this.renew(caster, dreamer, bonuses.radianceRenewSeconds);
         }
         if (abilityId === 'deep-mend') this.afterglow(caster, mended);
         return;
@@ -2923,11 +3270,13 @@ export class SpaceActor {
 
   /**
    * A Renewal of the Healer's on the dreamer, at the Healer's Renewal rank or the first, for its own
-   * seconds or `seconds`, as a set's step starts one. A dreamer who has fallen meanwhile is given none.
+   * seconds or `seconds`, as a set's step or Afterglow starts one. A dreamer who has fallen meanwhile,
+   * or holds one that lasts longer, is given none.
    */
   private renew(caster: PlayerSlot, dreamer: PlayerSlot, seconds?: number): void {
-    if (isFallen(dreamer)) return;
-    this.applyEffect(dreamer, 'renewing', Math.max(1, rankOf(caster, 'renewal')), caster, seconds === undefined ? {} : { seconds });
+    const rank = Math.max(1, rankOf(caster, 'renewal'));
+    if (isFallen(dreamer) || this.holdsUntilPast(dreamer, 'renewing', rank, caster, seconds)) return;
+    this.applyEffect(dreamer, 'renewing', rank, caster, seconds === undefined ? {} : { seconds });
   }
 
   /** Afterglow: a Moonmender's Shared Light and Deep Mend leave a short Renewal on each dreamer they mended, at their Renewal's rank. */
@@ -2950,13 +3299,15 @@ export class SpaceActor {
   }
 
   /**
-   * Puts the effect on its holder for its seconds at the rank given, or starts those seconds over on
-   * a holder who has it. A shield is as strong as its source's stats and set make their wards, and
-   * their set may hold the effect longer (`longerSeconds`). Both are read now, so a piece taken off
-   * later changes neither. `override` sets the seconds, the shield, or a heal's health a second in
-   * their place, as Afterglow's short Renewal, Overflow's shield, and a set's lingering mend do. A
-   * harm over time runs on its own for each source, so two casters' never take each other's place,
-   * and it grows with its source's level (`darkHarm`). A Flurry put on starts its first swings over.
+   * Puts the effect on its holder for its seconds at the rank given, or starts those seconds over on a
+   * holder who has it. A shield is as strong as its source's stats and set make their wards, more by
+   * their set while their Shade stands (`shadeStandsWard`), and their set may hold the effect longer
+   * (`longerSeconds`). Both are read now, so a piece taken off later changes neither. `override` sets
+   * the seconds, the shield, or a heal's health a second in their place, as Afterglow's short Renewal,
+   * Overflow's shield, and a set's lingering mend do. A harm over time runs on its own for each source,
+   * so two casters' never take each other's place, and it grows with its source's level (`darkHarm`). A
+   * Flurry put on starts its first swings over and gives its dreamer Balance by their set
+   * (`flurryBalance`).
    */
   private applyEffect(
     holder: Holder,
@@ -2967,12 +3318,16 @@ export class SpaceActor {
   ): void {
     const now = this.now();
     const bonuses = this.setBonusesFor(source);
-    const shield = override.shield ?? effectAbsorb(effectId, rank) * wardShare(this.statsFor(source), bonuses);
-    const seconds = override.seconds ?? effectSecondsFor(effectId, rank, bonuses);
     const sourceId = source.character.id;
+    const shadeStands = this.summons.has(summonEntityId(sourceId));
+    const shield = override.shield ?? effectAbsorb(effectId, rank) * wardShare(this.statsFor(source), bonuses) * (shadeStands ? bonuses.shadeStandsWard : 1);
+    const seconds = override.seconds ?? effectSecondsFor(effectId, rank, bonuses);
     const heal = override.healthPerSecond === undefined ? undefined : { seconds: 1, owed: 0, perSecond: override.healthPerSecond };
     const held = heldEffect(effectId, now + seconds * 1000, sourceId, rank, now, { shield, ...(heal === undefined ? {} : { heal }) });
-    if (effectId === 'flurrying' && 'flurryHands' in holder) holder.flurryHands.clear();
+    if (effectId === 'flurrying' && 'flurryHands' in holder) {
+      holder.flurryHands.clear();
+      this.giveBalance(holder, bonuses.flurryBalance);
+    }
     if (held.harm !== undefined) held.harm.perSecond *= darkHarm(source.character.progression.level);
     const replaced = (other: HeldEffect): boolean => other.effectId === effectId && (held.harm === undefined || other.sourceId === sourceId);
     holder.effects = [...holder.effects.filter((other) => !replaced(other)), held];
@@ -2981,8 +3336,8 @@ export class SpaceActor {
 
   /**
    * Whether the holder already holds the effect past when one the source put on now at the rank
-   * given would end, its set's extra seconds included, or after `seconds` where given. A set's extra
-   * effect asks first, so it never cuts a longer one short.
+   * given would end, its set's extra seconds included, or after `seconds` where given. An extra
+   * effect of a set or a talent asks first, so it never cuts a longer one short.
    */
   private holdsUntilPast(holder: Holder, effectId: EffectId, rank: number, source: PlayerSlot, seconds?: number): boolean {
     const endsAt = this.now() + (seconds ?? effectSecondsFor(effectId, rank, this.setBonusesFor(source))) * 1000;
@@ -2995,6 +3350,11 @@ export class SpaceActor {
     if (kept.length === holder.effects.length) return;
     holder.effects = kept;
     this.sendEffects(holder);
+  }
+
+  /** Ends the harms over time the dreamer has on nightmares. */
+  private endHarmsOf(casterId: string): void {
+    for (const monster of this.monsters.values()) this.endEffects(monster, (held) => held.harm !== undefined && held.sourceId === casterId);
   }
 
   /**
@@ -3024,6 +3384,7 @@ export class SpaceActor {
     }
     for (const holder of holders) {
       if ('character' in holder) this.wallEnds(holder, now);
+      else if (!isSummon(holder)) this.bindEnds(holder, now);
       const flurryEnds = 'character' in holder && holder.effects.some((held) => held.effectId === 'flurrying' && held.endsAt <= now);
       this.endEffects(holder, (held) => held.endsAt <= now);
       // Borrowed Time: the Flurry's free swings are paid for as it ends, with no Balance coming back for a while.
@@ -3036,6 +3397,17 @@ export class SpaceActor {
     for (const held of holder.effects) {
       const shieldbearer = held.effectId === 'shield-walled' && held.endsAt <= now ? this.players.get(held.sourceId) : undefined;
       if (shieldbearer !== undefined) this.giveSpirit(holder, this.setBonusesFor(shieldbearer).wallEndSpirit);
+    }
+  }
+
+  /** As a Bind on a standing nightmare runs out, its Mystic gets its Spirit back by their set (`bindRefund`). */
+  private bindEnds(monster: MonsterRuntime, now: number): void {
+    if (monster.lyingUntil !== undefined) return;
+    for (const held of monster.effects) {
+      const mystic = held.effectId === 'bound' && held.endsAt <= now ? this.players.get(held.sourceId) : undefined;
+      if (mystic === undefined) continue;
+      const bonuses = this.setBonusesFor(mystic);
+      if (bonuses.bindRefund) this.giveSpirit(mystic, abilityCost('bind', bonuses));
     }
   }
 
@@ -3164,6 +3536,7 @@ export class SpaceActor {
     this.runPlayers(elapsedSeconds);
     this.runSummons(elapsedSeconds);
     this.runMonsters(elapsedSeconds);
+    this.runLeads();
     this.expireLoot();
     this.expireOffers();
     this.dropUnseenTargets();
@@ -3229,10 +3602,10 @@ export class SpaceActor {
   }
 
   /**
-   * A nightmare of the spawn's kind: a boss of a boss's kind, else an elite by the spawn's chance. A
-   * roamer stands on the first free point of its route. A rotation boss, which holds where it rests,
-   * rests at its chamber's center while that is free. Any other, and a rotation boss whose center is
-   * taken, stands at a free point of its area.
+   * A nightmare of the spawn's kind: a boss of a boss's kind, else the named elite the spawn keeps, else an
+   * elite by the spawn's chance. A roamer stands on the first free point of its route. A rotation boss rests at
+   * its chamber's center, or on its beach's spot, while that is free. Any other, and a rotation boss whose
+   * place is taken, stands at a free point of its area, clear of where a rock is still to stand again.
    */
   private spawnMonster(timer: MonsterSpawnTimer): boolean {
     const kind = monsterKind(timer.definition.kind);
@@ -3243,26 +3616,35 @@ export class SpaceActor {
     let position: Point | undefined;
     let route: MonsterRuntime['route'];
     if (points === undefined) {
-      const center = rectCenter(area);
-      const atCenter = holdsWhereItRests(moves) && isClear(this.collision, center, kind.radius) && !this.overlapsEntity(center, kind.radius);
-      position = atCenter ? center : this.randomFreePoint(area, kind.radius, this.random);
+      const place = timer.beach?.spot ?? rectCenter(area);
+      const inPlace =
+        rotationMoves(definition.kind) !== undefined && isClear(this.collisionFor(kind), place, kind.radius) && !this.overlapsEntity(place, kind.radius);
+      // A fallen rock stands again only once every body is clear of it, and a boss at rest never moves off,
+      // so it is kept from spawning on one.
+      const downed = this.changedRocks(sector.name).map(({ at }) => at);
+      position = inPlace ? place : this.randomFreePoint(area, kind, this.random, { clearOf: downed });
     } else {
-      const start = points.findIndex((point) => isClear(this.collision, point, kind.radius) && !this.overlapsEntity(point, kind.radius));
+      const start = points.findIndex((point) => isClear(this.collisionFor(kind), point, kind.radius) && !this.overlapsEntity(point, kind.radius));
       if (start === -1) return false;
       position = points[start]!;
       route = { points, next: (start + 1) % points.length };
     }
     if (position === undefined) return false;
-    const elite = moves === undefined && randomUnit(this.eliteRandom) < definition.eliteChance;
     const monster = this.addMonster(definition.kind, position, area, {
       timer,
       summoner: undefined,
-      trait: elite ? ELITE_TRAIT_IDS[Math.floor(randomUnit(this.eliteRandom) * ELITE_TRAIT_IDS.length)] : undefined,
+      trait: moves === undefined ? this.traitFor(definition) : undefined,
       moves,
       route,
     });
     this.broadcast({ tag: 'entity', payload: this.monsterEntity(monster) }, monster.sector);
     return true;
+  }
+
+  /** The trait of the next nightmare the spawn brings: its named elite's own, else one rolled by its chance, or none. */
+  private traitFor({ named, eliteChance }: MonsterSpawn): EliteTraitId | undefined {
+    if (named !== undefined) return namedElite(named).trait;
+    return randomUnit(this.eliteRandom) < eliteChance ? ELITE_TRAIT_IDS[Math.floor(randomUnit(this.eliteRandom) * ELITE_TRAIT_IDS.length)] : undefined;
   }
 
   /** A nightmare of the kind standing at rest at `position` from now, at home in `area`, as a spawn or a boss brings it. Its arrival is for the caller to show. */
@@ -3277,7 +3659,9 @@ export class SpaceActor {
     const now = this.now();
     const kind = monsterKind(kindId);
     const boss: Boss | undefined =
-      origin.moves === undefined ? undefined : { moves: origin.moves, givesUpAt: undefined, casts: [], readyAt: [], callReadyAt: 0, rotation: undefined };
+      origin.moves === undefined
+        ? undefined
+        : { moves: origin.moves, dreamers: new Map(), givesUpAt: undefined, casts: [], readyAt: [], callReadyAt: 0, rotation: undefined };
     const health = nightmareHealth(kind, nightmareRankOf({ boss, trait: origin.trait }));
     const monster: MonsterRuntime = {
       id,
@@ -3300,6 +3684,8 @@ export class SpaceActor {
       area,
       phase: { at: 'rest' },
       gait: 'walk',
+      hatchesAt: undefined,
+      outAt: 0,
       wanderAt: this.nextWanderAt(),
       route: origin.route,
       home: origin.route === undefined ? position : origin.route.points[origin.route.next]!,
@@ -3318,18 +3704,32 @@ export class SpaceActor {
     return monster;
   }
 
+  /** The static world as a kind meets it: one that swims crosses water too deep to wade. */
+  private collisionFor(kind: MonsterKind): SpaceCollision {
+    return kind.swims === true ? this.swimmersCollision : this.collision;
+  }
+
   /**
-   * Centimeter-grid sampling inside an area of the space, validated against the world and live
-   * entities but `except`, up to the retry cap. Rounding can carry a size with a fraction of a
-   * centimeter past itself, so the offset is held to the size, which keeps the point inside the area.
+   * Centimeter-grid sampling inside an area of the space, validated against the world and live entities but
+   * `except`, and as far from each point of `clearOf` as a rock needs to stand again, up to the retry cap.
+   * Rounding can carry a size with a fraction of a centimeter past itself, so the offset is held to the size,
+   * which keeps the point inside the area.
    */
-  private randomFreePoint(area: Rect, radius: number, random: RandomSource, except?: MonsterRuntime): Point | undefined {
+  private randomFreePoint(
+    area: Rect,
+    kind: MonsterKind,
+    random: RandomSource,
+    { except, clearOf = [] }: { except?: MonsterRuntime; clearOf?: readonly Point[] } = {},
+  ): Point | undefined {
+    const { radius } = kind;
+    const collision = this.collisionFor(kind);
     for (let attempt = 0; attempt < PLACEMENT_ATTEMPTS; attempt += 1) {
       const candidate = {
         x: area.x + Math.min(area.width, randomInRange(random, 0, Math.round(area.width * 100)) / 100),
         z: area.z + Math.min(area.depth, randomInRange(random, 0, Math.round(area.depth * 100)) / 100),
       };
-      if (isClear(this.collision, candidate, radius) && !this.overlapsEntity(candidate, radius, except)) return candidate;
+      if (clearOf.some((point) => distance(candidate, point) <= ROCK_CLEAR_METERS)) continue;
+      if (isClear(collision, candidate, radius) && !this.overlapsEntity(candidate, radius, except)) return candidate;
     }
     return undefined;
   }
@@ -3471,9 +3871,9 @@ export class SpaceActor {
    */
   private runMonsters(elapsedSeconds: number): void {
     for (const monster of this.monsters.values()) {
-      const { position, facing } = monster;
+      const { position, facing, gait } = monster;
       this.runMonster(monster, elapsedSeconds);
-      if (this.monsters.get(monster.id) !== monster || (monster.position === position && monster.facing === facing)) continue;
+      if (this.monsters.get(monster.id) !== monster || (monster.position === position && monster.facing === facing && monster.gait === gait)) continue;
       this.moved.set(monster.id, {
         sector: monster.sector,
         move: { id: monster.id, x: monster.position.x, z: monster.position.z, facing: monster.facing, gait: monster.gait },
@@ -3482,38 +3882,37 @@ export class SpaceActor {
   }
 
   /**
-   * One nightmare's step. One driven off lies, doing nothing, and is gone once its lie is over. One
-   * walking home evading (`evadesAll`) notices and strikes no one (`returnStep`).
+   * One nightmare's step. One driven off lies, doing nothing, and is gone once its lie is over. One that evades
+   * everything (`evadesAll`), penned or walking home, notices and strikes no one.
    *
-   * Any other forgets from its table every dreamer who left the space, fell, or is unseen, and a
-   * confined one also those outside its area. It chases the foremost dreamer it notices (`notices`):
-   * the challenger, else the one it holds the most threat against, else the nearest. Chasing puts the
-   * dreamer on its table, so stepping out of its aggro radius ends nothing. The step a fight begins,
-   * where it stands becomes the leash's anchor, and its neighbors at rest or wandering become aware
-   * of it (`alertNeighbors`). Everyone who sees its sector is told it noticed (`notice`), unless a
-   * boss called it up or it was already told of as it set off after its pack. One that is not
-   * confined gives up once its table is empty or it stands farther from that anchor than its kind's
-   * leash. A boss gives up as `runBoss` says, and a summon
-   * never does on its own: with no one to chase it holds where it stands. A bound one stays where it
-   * stands, turning toward whom it chases.
+   * Any other forgets from its table every dreamer who left the space, fell, or is unseen, and a confined one
+   * also those outside its area. It chases the foremost dreamer it notices (`notices`): the challenger, else
+   * the one it holds the most threat against, else the nearest. Chasing puts the dreamer on its table, so
+   * stepping out of its aggro radius ends nothing. The step a fight begins, where it stands becomes the leash's
+   * anchor, and its neighbors at rest or wandering become aware of it (`alertNeighbors`). Everyone who sees its
+   * sector is told it noticed (`notice`), unless a boss called it up or it was already told of as it set off
+   * after its pack. One that is not confined gives up once its table is empty or it stands farther from that
+   * anchor than its kind's leash. A boss gives up as `runBoss` says, and a summon never does on its own: with
+   * no one to chase it holds where it stands. A bound one stays where it stands, turning toward whom it chases.
    *
-   * A follower stays still until its awareness comes. Then, while its chain of leaders leads to a
-   * fight (`leadsToFight`), everyone who sees its sector is told of it as it sets off (`notice`) and
-   * it follows its leader. Otherwise it walks back to its home. At rest, one that is not confined now
-   * and then wanders to a point of its area at its stroll speed while some dreamer sees its sector. A
-   * roamer walks to its route's next point instead, and on to the one after as it arrives at each.
-   * With no one seeing it, it stands still.
+   * A follower stays still until its awareness comes. Then, while its chain of leaders leads to a fight
+   * (`leadsToFight`), everyone who sees its sector is told of it as it sets off (`notice`) and it follows its
+   * leader. Otherwise it walks back to its home. At rest, one that is not confined now and then wanders to a
+   * point of its area at its stroll speed while some dreamer sees its sector. A roamer walks to its route's
+   * next point instead, and on to the one after as it arrives at each. With no one seeing it, it stands still.
+   * One that lies in wait never wanders. It lies hidden, and whoever it notices, or a neighbor that stirs,
+   * first brings it out (`comeOut`): it does nothing else until it is out, and only then begins a fight, with
+   * whom it notices by then.
    *
-   * In a fight, on its own rhythm it strikes the dreamer it chases once it has reached them.
-   * Otherwise it strikes the foremost dreamer in its reach, wherever they stand. Failing them, it
-   * strikes the foremost who struck it from within its reach since its last turn, so a step in, a
-   * blow, and a step out between two turns is still answered. A blow it cannot answer this turn it
-   * forgets. A confined one at rest strikes the same way across its chamber's edge, without entering
-   * a fight. No other strikes. It heals only on a return, but for a rotation boss, which its own fight
-   * heals too (`healBoss`). A boss also casts its moves and calls up its summons (`runBoss`), holds
-   * still while a move is under way, and says its line as a fight begins, and a rotation boss turns
-   * toward whom it chases rather than chasing them. A summon that flies to feed its boss does nothing
-   * else (`flyToFeed`).
+   * In a fight, on its own rhythm it strikes the dreamer it chases once it has reached them. Otherwise it
+   * strikes the foremost dreamer in its reach, wherever they stand. Failing them, it strikes the foremost who
+   * struck it from within its reach since its last turn, so a step in, a blow, and a step out between two turns
+   * is still answered. A blow it cannot answer this turn it forgets. A confined one at rest strikes the same
+   * way across its chamber's edge, without entering a fight. No other strikes. It heals only on a return, but
+   * for a rotation boss, which its own fight heals too (`healBoss`). A boss also casts its moves and calls up
+   * its summons (`runBoss`), and says its line as a fight begins. It holds still while a move that harms is
+   * under way, but for a charge it runs. A rotation boss turns toward whom it chases rather than chasing them,
+   * unless it `chases`. A summon that flies to feed its boss does nothing else (`flyToFeed`).
    */
   private runMonster(monster: MonsterRuntime, elapsedSeconds: number): void {
     const now = this.now();
@@ -3528,12 +3927,29 @@ export class SpaceActor {
       this.flyToFeed(monster, monster.call, elapsedSeconds);
       return;
     }
+    if (monster.boss !== undefined && monster.phase.at !== 'fight') this.restoreChamber(monster);
     if (monster.phase.at === 'return' && monster.phase.evading) {
       this.returnStep(monster, monster.phase, elapsedSeconds);
       return;
     }
+    if (monster.phase.at === 'penned') {
+      if (now >= monster.phase.until) this.enterReturn(monster, true);
+      else this.stepToward(monster, monster.phase.in, elapsedSeconds, 0, false, 'walk');
+      return;
+    }
+    const hatches = hatchesOf(monster);
+    if (hatches !== undefined) {
+      this.runEgg(monster, hatches);
+      return;
+    }
+    if (now < monster.outAt) return;
+    this.wade(monster, elapsedSeconds);
     this.forgetThreat(monster);
     const chased = this.foremostFoe(monster, (foe, away) => notices(monster, foe, away));
+    if (chased !== undefined && hidden(monster)) {
+      this.comeOut(monster);
+      return;
+    }
     if (chased !== undefined) {
       monster.aimedAt = idOf(chased);
       addThreat(monster, chased, 0);
@@ -3548,7 +3964,7 @@ export class SpaceActor {
       }
     }
     // A boss holding still neither moves, turns, nor strikes.
-    if (monster.boss !== undefined && this.runBoss(monster, monster.boss, chased)) return;
+    if (monster.boss !== undefined && this.runBoss(monster, monster.boss, chased, elapsedSeconds)) return;
     if (
       monster.phase.at === 'fight' &&
       !confined(monster) &&
@@ -3562,7 +3978,7 @@ export class SpaceActor {
       case 'fight':
         if (chased === undefined) break;
         if (rooted(monster) || stationary(monster)) monster.facing = facingToward(monster.position, foePoint(chased), monster.facing);
-        else this.stepToward(monster, foePoint(chased), elapsedSeconds, reachDistance(monster.kind.radius), false, slowed(monster) ? 'walk' : 'run');
+        else this.stepToward(monster, foePoint(chased), elapsedSeconds, reachDistance(monster.kind.radius), false, slowed(monster) ? 'jog' : 'run');
         break;
       case 'follow': {
         if (now < phase.from) break;
@@ -3589,10 +4005,14 @@ export class SpaceActor {
         break;
       }
       case 'rest': {
+        if (monster.kind.hidesIn !== undefined) {
+          monster.gait = 'walk';
+          break;
+        }
         if (confined(monster) || now < monster.wanderAt || !this.inView(monster.sector)) break;
         const to =
           monster.route === undefined
-            ? this.randomFreePoint(monster.area, monster.kind.radius, this.wanderRandom, monster)
+            ? this.randomFreePoint(monster.area, monster.kind, this.wanderRandom, { except: monster })
             : monster.route.points[monster.route.next];
         if (to === undefined) this.settle(monster);
         else monster.phase = { at: 'wander', to };
@@ -3666,7 +4086,11 @@ export class SpaceActor {
       let best: Point | undefined;
       for (let index = 0; index < REHOME_RING_POINTS; index += 1) {
         const point = pointAhead(home, (index / REHOME_RING_POINTS) * 360, ring * REHOME_RING_METERS);
-        if (!rectContains(monster.area, point, EDGE_TOLERANCE) || !isClear(this.collision, point, radius) || this.overlapsEntity(point, radius, monster))
+        if (
+          !rectContains(monster.area, point, EDGE_TOLERANCE) ||
+          !isClear(this.collisionFor(monster.kind), point, radius) ||
+          this.overlapsEntity(point, radius, monster)
+        )
           continue;
         if (best === undefined || distance(point, position) < distance(best, position)) best = point;
       }
@@ -3702,13 +4126,69 @@ export class SpaceActor {
     monster.homeNearedAt = monster.homeBestAt;
   }
 
+  /**
+   * An egg lies still until a dreamer it is not calmed for (`calmedFor`) comes near, or a neighbor sets off to
+   * fight one (`alertNeighbors`). Stirred, it hatches once its time is up and fewer than `HATCHING.maxStanding`
+   * of what its sector's eggs hatched stand there. It fights no one, so whoever strikes it is in no fight for
+   * it.
+   */
+  private runEgg(egg: MonsterRuntime, hatches: Hatches): void {
+    const now = this.now();
+    egg.threat.clear();
+    if (egg.hatchesAt === undefined) {
+      const near = [...this.players.values()].some(
+        (slot) =>
+          !leftAlone(slot, now) &&
+          distance(slot.character.position, egg.position) <= noticeRadius(HATCHING.withinMeters, slot.character.people) &&
+          !this.calmedFor(slot, egg, hatches),
+      );
+      if (near) this.stirEgg(egg);
+      return;
+    }
+    const standing = [...this.monsters.values()].filter(
+      (other) =>
+        other.kindId === hatches.kind && other.sector === egg.sector && other.lyingUntil === undefined && other.timer?.definition.hatches !== undefined,
+    );
+    if (now >= egg.hatchesAt && standing.length < HATCHING.maxStanding) this.hatch(egg, hatches);
+  }
+
+  /** Whether the dreamer did all the things whose doing calms the egg's comb. */
+  private calmedFor({ character }: PlayerSlot, egg: MonsterRuntime, { calmedBy }: Hatches): boolean {
+    return calmedBy !== undefined && groupDone(character.quests, egg.timer!.sector, calmedBy);
+  }
+
+  /** The egg stirs, which everyone who sees it is told and its gait shows from then on, and hatches in `HATCHING.seconds` unless broken first. */
+  private stirEgg(egg: MonsterRuntime): void {
+    if (egg.hatchesAt !== undefined) return;
+    egg.hatchesAt = this.now() + HATCHING.seconds * 1000;
+    egg.gait = 'run';
+    this.tellNotice(egg);
+  }
+
+  /** The egg breaks open: what it hatches stands in its place, in its spawn's slot, and everyone who sees it is shown the hatchling and then the egg gone. */
+  private hatch(egg: MonsterRuntime, { kind }: Hatches): void {
+    const hatchling = this.addMonster(kind, egg.position, egg.area, {
+      timer: egg.timer,
+      summoner: undefined,
+      trait: undefined,
+      moves: undefined,
+      route: undefined,
+    });
+    this.broadcast({ tag: 'entity', payload: this.monsterEntity(hatchling) }, hatchling.sector);
+    this.removeMonster(egg, { hatched: true });
+  }
+
   /** The nightmare gives its fight up: it forgets everyone and walks home evading. */
   private giveUp(monster: MonsterRuntime): void {
+    this.forgetFight(monster);
+    this.enterReturn(monster, true);
+  }
+
+  private forgetFight(monster: MonsterRuntime): void {
     this.endEffects(monster, (held) => held.harm !== undefined);
     monster.threat.clear();
     monster.fought.clear();
     monster.answerDue.clear();
-    this.enterReturn(monster, true);
   }
 
   /** The nightmare rests, and may wander again once a fresh while has passed. */
@@ -3717,21 +4197,36 @@ export class SpaceActor {
     monster.wanderAt = this.nextWanderAt();
   }
 
+  /** A hidden nightmare starts to come out where it lies. Out, it does what it would have, or hides again with no one left to notice. */
+  private comeOut(monster: MonsterRuntime): void {
+    monster.gait = 'run';
+    monster.outAt = this.now() + COMING_OUT_SECONDS * 1000;
+  }
+
   /** Tells everyone who sees the nightmare's sector that it stirred. */
   private tellNotice(monster: MonsterRuntime): void {
     this.broadcast({ tag: 'notice', payload: { monsterId: monster.id } }, monster.sector);
   }
 
   /**
-   * Every other nightmare at rest or wandering within `NIGHTMARE_AWARENESS.radiusMeters` of the one
-   * setting off, and not confined, becomes aware of it, and follows it once `delaySeconds` have passed.
+   * Every other nightmare at rest or wandering within `NIGHTMARE_AWARENESS.radiusMeters` of the one setting
+   * off, and not confined, becomes aware of it, and follows it once `delaySeconds` have passed. One lying
+   * hidden starts to come out at once. An egg stirs in place of following, unless every dreamer the leader
+   * fights calmed it.
    */
   private alertNeighbors(leader: MonsterRuntime): void {
     const from = this.now() + NIGHTMARE_AWARENESS.delaySeconds * 1000;
     for (const other of this.monsters.values()) {
       if (other === leader || confined(other) || other.lyingUntil !== undefined || (other.phase.at !== 'rest' && other.phase.at !== 'wander')) continue;
       if (distance(other.position, leader.position) > NIGHTMARE_AWARENESS.radiusMeters) continue;
+      const hatches = hatchesOf(other);
+      if (hatches !== undefined) {
+        const fought = [...leader.fought].flatMap((id) => this.players.get(id) ?? []);
+        if (!fought.every((slot) => this.calmedFor(slot, other, hatches))) this.stirEgg(other);
+        continue;
+      }
       this.leaveHome(other);
+      if (hidden(other)) this.comeOut(other);
       other.phase = { at: 'follow', leaderId: leader.id, from, alerted: false };
     }
   }
@@ -3757,41 +4252,61 @@ export class SpaceActor {
     return [...this.players.values()].some((viewer) => this.sees(viewer, sector));
   }
 
-  /** The standing dreamers inside the area, a boss's chamber: whom a rotation boss's health is taken for and its buds are flung toward. */
+  /** The standing dreamers inside the area, such as a boss's chamber. */
   private standingIn(area: Rect): PlayerSlot[] {
     return [...this.players.values()].filter((slot) => !isFallen(slot) && rectContains(area, slot.character.position, EDGE_TOLERANCE));
   }
 
   /**
-   * A boss's fight begins. One on the `due` schedule arms its moves and its call from now. A rotation
-   * boss takes its health for the dreamers standing in its chamber now, less the harm it took before
-   * its fight began, such as a Dream-Bolt from beyond its notice, and arms its first cycle. Either
-   * says its `lines.begin`.
+   * A boss's fight begins, with the dreamers standing in its chamber now. It takes its health for
+   * them, less the harm it took before its fight began, such as a Dream-Bolt from beyond its notice.
+   * One on the `due` schedule arms its moves and its call from now, and a rotation boss its first
+   * cycle. Either says its `lines.begin`.
    */
   private beginBossFight(monster: MonsterRuntime, boss: Boss): void {
     const now = this.now();
     const { moves } = boss;
+    boss.dreamers = new Map(this.standingIn(monster.area).map(({ character }) => [character.id, character.progression.level]));
+    const taken = monster.healthMax - monster.health;
+    monster.healthMax = bossHealth(monster.kind, moves.perDreamer, partyOf(monster, boss));
+    monster.health = Math.max(1, monster.healthMax - taken);
+    this.setCondition(monster);
     if (moves.schedule === 'due') {
       boss.readyAt = moves.moves.map((move) => now + move.firstSeconds * 1000);
       boss.callReadyAt = now;
     } else {
-      const dreamers = this.standingIn(monster.area).length;
-      const taken = monster.healthMax - monster.health;
-      monster.healthMax = byDreamers(moves.healthByDreamers, dreamers);
-      monster.health = Math.max(1, monster.healthMax - taken);
-      this.setCondition(monster);
       boss.rotation = {
-        dreamers,
         nextCycleAt: now + moves.firstCycleSeconds * 1000,
         pending: [],
         phases: 0,
         cast: new Set(),
         stillUntil: 0,
+        dry: [],
+        turns: 0,
+        wading: new Map(),
         release: undefined,
         firstCall: true,
+        walksBack: false,
       };
     }
     this.bossSays(monster, moves.lines.begin);
+  }
+
+  /**
+   * Counts a dreamer who fights a boss, or a summon of its, or helps one who does, among those its
+   * fight is with, once a fight, and grows the boss by them. It keeps its share of health, rounded up,
+   * so that none who joins brings on a phase.
+   */
+  private joinBossFight(fought: MonsterRuntime, { character }: PlayerSlot): void {
+    const monster = fought.summoner ?? fought;
+    const { boss } = monster;
+    if (boss === undefined || monster.phase.at !== 'fight' || boss.dreamers.has(character.id)) return;
+    boss.dreamers.set(character.id, character.progression.level);
+    const grown = bossHealth(monster.kind, boss.moves.perDreamer, partyOf(monster, boss));
+    if (grown === monster.healthMax) return;
+    monster.health = Math.ceil((monster.health * grown) / monster.healthMax);
+    monster.healthMax = grown;
+    this.setCondition(monster);
   }
 
   /**
@@ -3805,15 +4320,15 @@ export class SpaceActor {
    * its summons and its timers as they were. Otherwise it acts by its schedule (`runDueBoss`,
    * `runRotation`).
    */
-  private runBoss(monster: MonsterRuntime, boss: Boss, chased: Foe | undefined): boolean {
+  private runBoss(monster: MonsterRuntime, boss: Boss, chased: Foe | undefined, elapsedSeconds: number): boolean {
     if (monster.phase.at !== 'fight') return false;
     const now = this.now();
     if (chased === undefined) boss.givesUpAt ??= now + boss.moves.giveUpSeconds * 1000;
     else boss.givesUpAt = undefined;
     // The strike is the step's deed: the dreamer it chose to chase may have fallen to it.
-    if (this.endCasts(monster, boss)) return true;
+    if (this.runCharge(monster, boss) || this.runWave(monster, boss) || this.endCasts(monster, boss)) return true;
     if (monster.lyingUntil !== undefined) return true;
-    if (boss.moves.schedule === 'rotation') this.settleRotation(monster, boss.moves, boss.rotation!);
+    if (boss.moves.schedule === 'rotation') this.settleRotation(monster, boss, boss.moves, boss.rotation!);
     if (this.holdsStill(boss)) return true;
     if (chased === undefined) {
       if (boss.casts.length === 0 && boss.givesUpAt !== undefined && now >= boss.givesUpAt) {
@@ -3823,7 +4338,9 @@ export class SpaceActor {
       }
       return false;
     }
-    return boss.moves.schedule === 'due' ? this.runDueBoss(monster, boss, boss.moves, chased) : this.runRotation(monster, boss, boss.moves, chased);
+    return boss.moves.schedule === 'due'
+      ? this.runDueBoss(monster, boss, boss.moves, chased)
+      : this.runRotation(monster, boss, boss.moves, chased, elapsedSeconds);
   }
 
   /** Whether the boss holds still and strikes no one: a move of its that harms is under way, or a call or a fling of its winds up. */
@@ -3841,7 +4358,7 @@ export class SpaceActor {
     const now = this.now();
     if (now >= boss.callReadyAt) {
       boss.callReadyAt = now + moves.minions.callEverySeconds * 1000;
-      this.callMinions(monster, moves.minions);
+      this.callMinions(monster, moves.minions, partyOf(monster, boss));
     }
     const laid = { x: monster.position.x, z: monster.position.z, heading: facingToward(monster.position, foePoint(chased), monster.facing) };
     const due = moves.moves.findIndex((move, index) => now >= boss.readyAt[index]! && this.caughtBy({ ...laid, kind: move.telegraph }).length > 0);
@@ -3861,17 +4378,23 @@ export class SpaceActor {
 
   /**
    * What a rotation boss's fight brings whatever it is doing: each phase its health has fallen into,
-   * which it says and shows (`rouse`), and the summons of a call whose release has come.
+   * which it says and shows (`rouse`), some of its chamber's rocks coming down with it, and the
+   * summons of a call whose release has come. One that brings the tide in shows by that alone. A phase
+   * waits for a charge or a wave under way to end, which was laid to the rock, or to the tide line,
+   * that stood then.
    */
-  private settleRotation(monster: MonsterRuntime, moves: RotationBossMoves, fight: RotationFight): void {
+  private settleRotation(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, fight: RotationFight): void {
+    const running = boss.casts.some((cast) => cast.sweep !== undefined);
     for (
-      let phase = moves.phases[fight.phases];
+      let phase = running ? undefined : moves.phases[fight.phases];
       phase !== undefined && monster.health <= phase.belowShare * monster.healthMax;
       phase = moves.phases[fight.phases]
     ) {
       fight.phases += 1;
-      this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'rouse' } }, monster.sector);
+      if (phase.tideMeters === undefined) this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'rouse' } }, monster.sector);
+      else this.takeBeach(monster.timer!.beach!, phase.tideMeters);
       if (phase.line !== undefined) this.bossSays(monster, phase.line);
+      if (phase.rocksDown !== undefined) this.bringRocksDown(monster, moves.charge!.rocks, phase.rocksDown);
     }
     if (fight.release !== undefined && this.now() >= fight.release.at) {
       this.releaseCall(monster, fight.release.call, fight, fight.release.count);
@@ -3880,11 +4403,12 @@ export class SpaceActor {
   }
 
   /**
-   * A rotation boss with a dreamer to chase: each cycle that has started puts its beats among those
-   * due, and the earliest beat due is done, one a step, since a move cast holds back the rest.
-   * It reports whether it holds still for what it did.
+   * A rotation boss with a dreamer to chase: each cycle that has started puts its beats among those due, and
+   * the earliest beat due is done, one a step, since a move cast holds back the rest. With none due, one whose
+   * charge met nothing walks on back to where it rests, until it is there, it is bound, or something stands in
+   * its way. It reports whether it holds still for what it did or walks back, so it strikes no one meanwhile.
    */
-  private runRotation(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, chased: Foe): boolean {
+  private runRotation(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, chased: Foe, elapsedSeconds: number): boolean {
     const now = this.now();
     const fight = boss.rotation!;
     while (now >= fight.nextCycleAt) {
@@ -3894,8 +4418,12 @@ export class SpaceActor {
       fight.nextCycleAt += moves.cycleSeconds * 1000;
     }
     fight.pending.sort((one, other) => one.at - other.at);
-    if (fight.pending.length === 0 || now < fight.pending[0]!.at) return false;
+    if (fight.pending.length === 0 || now < fight.pending[0]!.at) {
+      fight.walksBack &&= !rooted(monster) && this.stepToward(monster, monster.home, elapsedSeconds, 0, false, 'walk');
+      return fight.walksBack;
+    }
     const { beat } = fight.pending.shift()!;
+    fight.walksBack = false;
     switch (beat.act) {
       case 'call':
         this.startCall(monster, moves.call!, fight);
@@ -3904,7 +4432,7 @@ export class SpaceActor {
         this.fling(monster, boss, moves, moves.buds!, fight);
         break;
       case 'cast':
-        this.castBeat(monster, boss, fight, beat.telegraph, chased);
+        this.castBeat(monster, boss, moves, fight, beat, chased);
         break;
     }
     this.bossSays(monster, beat.line);
@@ -3913,21 +4441,304 @@ export class SpaceActor {
 
   /**
    * A rotation boss casts a move on its beat, laid where it stands along the heading toward the
-   * dreamer it chases, whoever stands in it. Its first cast of the move in a fight warns
-   * `FIRST_CAST.extraSeconds` longer and strikes for `FIRST_CAST.harmShare` of its harm.
+   * dreamer it chases, or the one of its chamber farthest from it where the beat says so, whoever
+   * stands in it. Its first cast of the move in a fight warns `FIRST_CAST.extraSeconds` longer and
+   * strikes for `FIRST_CAST.harmShare` of its harm. A charge's line is laid as far as it will run. A
+   * move that lands by turns is laid round the dreamer farthest from the boss and round the boss in
+   * turn, round the farthest again where no one stands round the boss, each of the two with a first
+   * cast of its own. A beach's lanes are laid as far as the tide leaves sand, the wave's those it floods
+   * and its Pull's those it left dry.
    */
-  private castBeat(monster: MonsterRuntime, boss: Boss, fight: RotationFight, kind: TelegraphKind, chased: Foe): void {
-    const first = !fight.cast.has(kind);
-    fight.cast.add(kind);
-    const laid = { x: monster.position.x, z: monster.position.z, heading: facingToward(monster.position, foePoint(chased), monster.facing) };
+  private castBeat(
+    monster: MonsterRuntime,
+    boss: Boss,
+    moves: RotationBossMoves,
+    fight: RotationFight,
+    beat: Extract<BossBeat, { act: 'cast' }>,
+    chased: Foe,
+  ): void {
+    const kind = beat.telegraph;
+    const round = { x: monster.position.x, z: monster.position.z, heading: monster.facing, kind };
+    const thrown = beat.lands === 'byTurns' && (fight.turns % 2 === 0 || this.caughtBy(round).length === 0);
+    if (beat.lands === 'byTurns') fight.turns += 1;
+    const cast = thrown ? `${kind}/thrown` : kind;
+    const first = !fight.cast.has(cast);
+    fight.cast.add(cast);
+    const toward = (beat.toward === 'farthest' || thrown ? this.farthestIn(monster) : undefined) ?? chased;
+    const { area, seconds, runs, rolls } = telegraph(kind);
+    const beach = area.shape === 'lanes' ? monster.timer!.beach! : undefined;
+    const { x, z } = beach?.spot ?? (thrown ? foePoint(toward) : monster.position);
+    const laid = { x, z, heading: facingToward(monster.position, foePoint(toward), monster.facing) };
     monster.facing = laid.heading;
+    if (rolls !== undefined) fight.dry = this.lanesLeftDry(monster, moves, fight, beach!);
+    const run =
+      runs === undefined || area.shape !== 'line'
+        ? undefined
+        : chargeRun(this.collision, monster.area, laid, monster.kind.radius, area.length, runs.frontMeters, moves.charge!.rocks);
+    const warning = fight.phases > 0 && beat.rousedSeconds !== undefined ? beat.rousedSeconds : seconds;
     this.layCast(monster, boss, {
       ...laid,
+      ...(run === undefined ? {} : { reach: run.reach, run, sweep: { at: Number.NEGATIVE_INFINITY, struck: new Set(), caught: 0 } }),
+      ...(beach === undefined ? {} : { reach: beach.tide.to, lanes: rolls === undefined ? fight.dry : floodedLanes(beach.moves.beach, fight.dry) }),
+      ...(rolls === undefined ? {} : { beach: beach!, sweep: { at: Number.POSITIVE_INFINITY, struck: new Set(), caught: 0 } }),
       kind,
-      totalSeconds: TELEGRAPHS[kind].seconds + (first ? FIRST_CAST.extraSeconds : 0),
+      totalSeconds: warning + (first ? FIRST_CAST.extraSeconds : 0),
       harmShare: first ? FIRST_CAST.harmShare : 1,
       from: { act: 'beat' },
     });
+  }
+
+  /** The dreamer standing in the boss's chamber farthest from it, of those nightmares do not leave alone. */
+  private farthestIn(monster: MonsterRuntime): PlayerSlot | undefined {
+    const now = this.now();
+    const away = (slot: PlayerSlot): number => distance(slot.character.position, monster.position);
+    return this.standingIn(monster.area)
+      .filter((slot) => !leftAlone(slot, now))
+      .reduce<PlayerSlot | undefined>((farthest, slot) => (farthest === undefined || away(slot) > away(farthest) ? slot : farthest), undefined);
+  }
+
+  /**
+   * A boss runs its charge once its warning has run, and reports whether it does: down its line at the
+   * telegraph's pace, through every body, striking each dreamer in the line as it reaches them, once
+   * (`runReaches`). At the line's end one that struck a dreamer fights on, one that struck no one and
+   * stands at a rock crashes into it, and any other walks back to where it rests (`BossCharge`).
+   */
+  private runCharge(monster: MonsterRuntime, boss: Boss): boolean {
+    const now = this.now();
+    const cast = boss.casts.find((under) => under.run !== undefined && now >= under.endsAt);
+    if (cast?.run === undefined) return false;
+    const { run } = cast;
+    const { metersPerSecond, frontMeters } = telegraph(cast.kind).runs!;
+    const ran = Math.min(run.meters, (metersPerSecond * (now - cast.endsAt)) / 1000);
+    this.moveMonster(monster, pointAhead(cast, cast.heading, ran), 'run');
+    const caught = this.sweepTo(monster, cast, ran, (point, before) => runReaches(cast, ran, monster.kind.radius, frontMeters, point, before));
+    if (ran < run.meters) return true;
+    boss.casts = boss.casts.filter((other) => other !== cast);
+    if (caught > 0) return true;
+    if (run.rock !== undefined) this.crash(monster, boss.rotation!, rotationMoves(monster.kindId)!.charge!, run.rock);
+    else boss.rotation!.walksBack = true;
+    return true;
+  }
+
+  /**
+   * A move that sweeps has come to `at` meters, and strikes each dreamer in its area it has `reached`
+   * since it stood at `before`, once. Answers how many it has caught in all.
+   */
+  private sweepTo(monster: MonsterRuntime, cast: BossCast, at: number, reached: (point: Point, before: number) => boolean): number {
+    const sweep = cast.sweep!;
+    const before = sweep.at;
+    sweep.at = at;
+    const { caught, dreamers } = this.strikeArea(monster, cast, (id, point) => !sweep.struck.has(id) && reached(point, before));
+    for (const id of caught) sweep.struck.add(id);
+    sweep.caught += dreamers;
+    return sweep.caught;
+  }
+
+  /** The lanes of the beach the boss's next wave leaves dry, by where the dreamers stand on it, as many as the phases entered leave. */
+  private lanesLeftDry(monster: MonsterRuntime, moves: RotationBossMoves, fight: RotationFight, { moves: tide, spot }: Beach): number[] {
+    const standing = Array.from({ length: tide.beach.lanes }, () => 0);
+    for (const slot of this.standingIn(monster.area)) {
+      const lane = laneAt(tide.beach, spot, slot.character.position);
+      if (lane !== undefined) standing[lane]! += 1;
+    }
+    const count = moves.phases.slice(0, fight.phases).findLast((phase) => phase.dryLanes !== undefined)?.dryLanes ?? tide.dryLanes;
+    return dryLanes(standing, count, () => randomUnit(this.random));
+  }
+
+  /**
+   * A boss's wave rolls once its warning has run, and reports whether it does: up its lanes from the
+   * tide line at the telegraph's pace, striking each dreamer in them as its water reaches them, once
+   * (`waveReaches`). Run out past the beach's north end, it breaks (`breakWave`).
+   */
+  private runWave(monster: MonsterRuntime, boss: Boss): boolean {
+    const now = this.now();
+    const cast = boss.casts.find((under) => under.beach !== undefined && now >= under.endsAt);
+    if (cast?.beach === undefined) return false;
+    const { beach } = cast;
+    const { metersPerSecond } = telegraph(cast.kind).rolls!;
+    const rolled = (now - cast.endsAt) / 1000;
+    const front = waveFront(cast.reach!, metersPerSecond, rolled);
+    const caught = this.sweepTo(monster, cast, front, (point, before) => waveReaches(front, before, shoreMeters(beach.moves.beach, cast, point)));
+    if (rolled < waveSeconds(cast.reach!, metersPerSecond)) return true;
+    boss.casts = boss.casts.filter((other) => other !== cast);
+    this.breakWave(monster, boss.rotation!, beach, caught);
+    return true;
+  }
+
+  /**
+   * A wave has run up the whole beach. One that caught a dreamer feeds the boss (`feedByTide`), and the sea
+   * keeps `fedMeters` more of the sand. One that caught none breaks on the boss, which it leaves down and
+   * `spent`, costing it the `breakShare` of its health, credited to the dreamers standing on the beach, each of
+   * whom its cool water gives `health`. With no dreamer on the beach nothing comes of it.
+   */
+  private breakWave(monster: MonsterRuntime, fight: RotationFight, beach: Beach, caught: number): void {
+    const { fedMeters, breakShare, health } = beach.moves;
+    if (caught > 0) {
+      this.feedByTide(monster, 'wave', caught);
+      this.takeBeach(beach, fedMeters);
+      return;
+    }
+    const dreamers = this.standingIn(monster.area);
+    if (dreamers.length === 0) return;
+    for (const slot of dreamers) this.heal(undefined, slot, health, { shown: 'mend' });
+    this.layDown(monster, fight);
+    this.harmWithoutBlow(monster, breakShare * monster.healthMax, dreamers);
+  }
+
+  /** A rotation boss lies `spent` for `seconds`, holding still and striking no one, and a beat due by then waits. */
+  private layDown(monster: MonsterRuntime, fight: RotationFight, seconds = effectSeconds('spent', 1)): void {
+    this.layWorldEffect(monster, 'spent', monster.id, seconds);
+    fight.stillUntil = this.now() + seconds * 1000;
+  }
+
+  /** A move of a boss with a tide caught someone: for each it gets the move's `fedShares` of its health for one back, and of its maximum at the most. */
+  private feedByTide(monster: MonsterRuntime, kind: TelegraphKind, caught: number): void {
+    const share = monster.timer?.beach?.moves.fedShares[kind];
+    if (share !== undefined) this.healBoss(monster, share * Math.min(caught * monster.kind.health, monster.healthMax));
+  }
+
+  /** The tide takes `meters` more of the beach's sand than it was to, down to the least it leaves. */
+  private takeBeach(beach: Beach, meters: number): void {
+    this.turnTide(beach, Math.max(beach.moves.leastMeters, beach.tide.to - meters));
+  }
+
+  /** The tide goes back out as far as it goes. */
+  private letTideOut(beach: Beach): void {
+    this.turnTide(beach, beach.moves.beach.depth);
+  }
+
+  /** Turns the beach's tide from where it stands toward leaving `to` meters of sand, and tells everyone who sees it. The space's collision knows no tide, so this touches none of it. */
+  private turnTide(beach: Beach, to: number): void {
+    if (to === beach.tide.to) return;
+    beach.tide = { from: this.tideOn(beach), to, turnedAt: this.now() };
+    this.broadcast(this.tideMessage(beach), beach.sector);
+  }
+
+  /** How many meters of the beach's sand lie dry now. */
+  private tideOn({ moves, tide }: Beach): number {
+    return tideAt(tide.from, tide.to, moves.metersPerSecond, (this.now() - tide.turnedAt) / 1000);
+  }
+
+  private tideMessage(beach: Beach): SomnioMessage {
+    const { sector, spot, tide } = beach;
+    return { tag: 'tide', payload: { sector, ...spot, meters: this.tideOn(beach), to: tide.to } };
+  }
+
+  /**
+   * While the boss of a beach fights, the sea harms each dreamer nightmares do not leave alone who
+   * stands past the tide line, `seaHarm` for every second they stand there without a break.
+   */
+  private wade(monster: MonsterRuntime, elapsedSeconds: number): void {
+    const beach = monster.timer?.beach;
+    const wading = monster.boss?.rotation?.wading;
+    if (beach === undefined || wading === undefined) return;
+    const now = this.now();
+    const line = this.tideOn(beach) + beach.moves.wadeMeters;
+    for (const slot of this.players.values()) {
+      const { id, position } = slot.character;
+      const lane = laneAt(beach.moves.beach, beach.spot, position);
+      if (leftAlone(slot, now) || lane === undefined || shoreMeters(beach.moves.beach, beach.spot, position) <= line) {
+        wading.delete(id);
+        continue;
+      }
+      const seconds = (wading.get(id) ?? 0) + elapsedSeconds;
+      wading.set(id, seconds >= 1 ? seconds - 1 : seconds);
+      if (seconds >= 1) this.harmDreamer(slot, beach.moves.seaHarm, 0, monster);
+    }
+  }
+
+  /** A boss that tastes blood (`RotationBossMoves.bloodShare`) has caught `dreamers` with one: for each it takes that share of its health for one back, and the next of the `blood` stacks. */
+  private tasteBlood(monster: MonsterRuntime, dreamers: number): void {
+    const bloodShare = rotationMoves(monster.kindId)?.bloodShare;
+    if (dreamers === 0 || bloodShare === undefined) return;
+    this.healBoss(monster, dreamers * bloodShare * monster.kind.health);
+    this.setStacks(monster, BLOOD_STACKS, this.stacksOf(monster, BLOOD_STACKS) + dreamers);
+  }
+
+  /**
+   * A charging boss runs into a rock, which cracks: everyone who sees it is shown the crash, it lies
+   * `spent` for the charge's `crashSeconds`, and it loses its `crashShare` of its health, credited to
+   * the dreamers standing in its chamber.
+   */
+  private crash(monster: MonsterRuntime, fight: RotationFight, charge: BossCharge, { sector, placement: id }: PlacedModel): void {
+    this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'crash' } }, monster.sector);
+    this.layDown(monster, fight, charge.crashSeconds);
+    const rock = this.placementsOf(sector).find((placement) => placement.id === id)!;
+    if (rock.modelId === charge.rocks.whole) this.changePlacements(sector, [{ ...rock, modelId: charge.rocks.cracked }]);
+    this.harmWithoutBlow(monster, charge.crashShare * monster.healthMax, this.standingIn(monster.area));
+  }
+
+  /** Brings `count` of the standing rocks of the boss's chamber down, each falling away from it: those it cracked first, in the order it did, then the rest as the sector lists them. */
+  private bringRocksDown(monster: MonsterRuntime, rocks: BossRocks, count: number): void {
+    const cracked = [...this.changedPlacements.keys()];
+    const order = ({ id }: Placement): number => {
+      const index = cracked.indexOf(placementKey(monster.sector, id));
+      return index === -1 ? cracked.length : index;
+    };
+    const falling = this.placementsOf(monster.sector)
+      .filter((rock) => rockStands(rocks, rock.modelId) && rectContains(monster.area, this.pointOf(monster.sector, rock)))
+      .sort((one, other) => order(one) - order(other))
+      .slice(0, count);
+    this.changePlacements(
+      monster.sector,
+      falling.map((rock) => fallenRock(rocks, rock, facingToward(monster.position, this.pointOf(monster.sector, rock), monster.facing))),
+    );
+  }
+
+  /** A boss outside a fight has what its last one changed back as it was: each rock of its chamber, and its beach's tide out, once no dreamer stands on the sand. */
+  private restoreChamber(monster: MonsterRuntime): void {
+    this.standRocksAgain(monster);
+    const beach = monster.timer?.beach;
+    if (beach !== undefined && this.standingIn(monster.area).length === 0) this.letTideOut(beach);
+  }
+
+  /** Each rock of the boss's chamber that its last fight changed stands whole again, once no body is near it, its own and a summon's included. */
+  private standRocksAgain(monster: MonsterRuntime): void {
+    if (this.changedPlacements.size === 0) return;
+    const standing: Point[] = [...this.bodiesAround(), ...[...this.summons.values()].map(({ position }) => position)];
+    const whole = this.changedRocks(monster.sector)
+      .filter(({ at }) => rectContains(monster.area, at) && standing.every((point) => distance(point, at) > ROCK_CLEAR_METERS))
+      .map(({ rock }) => rock);
+    this.changePlacements(monster.sector, whole);
+    for (const { id } of whole) this.changedPlacements.delete(placementKey(monster.sector, id));
+  }
+
+  /** Each rock of the sector that a fight changed, as it stood first and where. */
+  private changedRocks(sector: string): { rock: Placement; at: Point }[] {
+    return this.placementsOf(sector).flatMap(({ id }) => {
+      const rock = this.changedPlacements.get(placementKey(sector, id));
+      return rock === undefined ? [] : [{ rock, at: this.pointOf(sector, rock) }];
+    });
+  }
+
+  private placementsOf(sector: string): readonly Placement[] {
+    return this.sectorNamed(sector).placements;
+  }
+
+  private pointOf(sector: string, placement: Placement): Point {
+    return sectorPointInSpace(this.sectorNamed(sector), placement);
+  }
+
+  /**
+   * Puts each of `placements` in the place of the sector's of its id, for the space's collision and
+   * for whoever is sent the sector from now on, and tells everyone who sees it. How each stood first
+   * is kept in `changedPlacements`. It builds the space's collision anew, so it is meant for a room.
+   */
+  private changePlacements(name: string, placements: readonly Placement[]): void {
+    if (placements.length === 0) return;
+    const changed = new Map(placements.map((placement) => [placement.id, placement]));
+    const sectors = this.space.sectors.map((sector) => {
+      if (sector.name !== name) return sector;
+      for (const placement of sector.placements) {
+        const key = placementKey(name, placement.id);
+        if (changed.has(placement.id) && !this.changedPlacements.has(key)) this.changedPlacements.set(key, placement);
+      }
+      return { ...sector, placements: sector.placements.map((placement) => changed.get(placement.id) ?? placement) };
+    });
+    this.space = { ...this.space, sectors };
+    this.collision = buildSpaceCollision(this.space, this.registry);
+    this.swimmersCollision = forSwimmers(this.collision);
+    this.broadcast({ tag: 'placements', payload: { sector: name, placements: [...placements] } }, name);
   }
 
   /**
@@ -3951,11 +4762,13 @@ export class SpaceActor {
    * one that harms struck. A bud fills (`fillBud`). A move strikes every dreamer in its area for its
    * share of its harm, ending each one's pose. A `due` boss's move then falls due again
    * `everySeconds` later. A rotation boss's move that had a dreamer in its area as it was cast and
-   * catches no one leaves the boss `spent`. Once the boss is driven off nothing more ends.
+   * catches no one leaves the boss `spent`, one that chases lying still for as long, but for a boss
+   * with a tide, which its wave alone leaves so. A charge ends by its run instead (`runCharge`), and a
+   * wave as it breaks (`runWave`). Once the boss is driven off nothing more ends.
    */
   private endCasts(monster: MonsterRuntime, boss: Boss): boolean {
     const now = this.now();
-    const ending = boss.casts.filter((cast) => now >= cast.endsAt).sort((one, other) => one.endsAt - other.endsAt);
+    const ending = boss.casts.filter((cast) => cast.sweep === undefined && now >= cast.endsAt).sort((one, other) => one.endsAt - other.endsAt);
     if (ending.length === 0) return false;
     boss.casts = boss.casts.filter((cast) => !ending.includes(cast));
     let struck = false;
@@ -3966,34 +4779,54 @@ export class SpaceActor {
         continue;
       }
       struck = true;
-      const { damage, balanceDamage } = TELEGRAPHS[cast.kind];
-      const caught = this.caughtBy(cast);
-      for (const slot of caught) {
-        this.harmDreamer(slot, damage * cast.harmShare, wholeAmount(balanceDamage * cast.harmShare), monster);
-        this.endPose(slot);
-      }
-      // A summon does not step out of a marked area, so it takes only a share of its harm, and none by its owner's set.
-      for (const summon of [...this.summons.values()]) {
-        if (this.setBonusesFor(this.players.get(summon.ownerId)!).shadeIgnoresMarks) continue;
-        if (telegraphCovers(TELEGRAPHS[cast.kind].area, cast, summon.position)) {
-          this.harmSummon(summon, damage * cast.harmShare * PATHS.shade.markedAreaShare, monster);
-        }
-      }
+      const { dreamers } = this.strikeArea(monster, cast);
+      if (dreamers > 0) this.feedByTide(monster, cast.kind, dreamers);
       if (cast.from.act === 'due') boss.readyAt[cast.from.index] = now + cast.from.move.everySeconds * 1000;
-      else if (cast.caughtAtCast && caught.length === 0) this.layWorldEffect(monster, 'spent', monster.id);
+      else if (cast.caughtAtCast && dreamers === 0 && monster.timer?.beach === undefined) {
+        if (stationary(monster)) this.layWorldEffect(monster, 'spent', monster.id);
+        else this.layDown(monster, boss.rotation!);
+      }
     }
     return struck;
+  }
+
+  /**
+   * Strikes everyone in the cast's area whom `is` accepts: each dreamer nightmares do not leave alone, ending
+   * their pose, and each summon. They take the cast's share of its harm, grown for the boss's party. Answers
+   * who was caught, by their entity id, and how many of them are dreamers.
+   */
+  private strikeArea(monster: MonsterRuntime, cast: BossCast, is: (id: string, point: Point) => boolean = () => true): { caught: string[]; dreamers: number } {
+    const { damage, balanceDamage } = TELEGRAPHS[cast.kind];
+    const harm = damage * cast.harmShare * harmGrowth(monster, cast.kind);
+    const dreamers = this.caughtBy(cast).filter((slot) => is(slot.character.id, slot.character.position));
+    for (const slot of dreamers) {
+      this.harmDreamer(slot, harm, wholeAmount(balanceDamage * cast.harmShare), monster);
+      this.endPose(slot);
+    }
+    const caught = dreamers.map((slot) => slot.character.id);
+    // A summon does not step out of a marked area, so it takes only a share of its harm, or none by its
+    // owner's set (`shadeIgnoresMarks`).
+    for (const summon of [...this.summons.values()]) {
+      if (this.setBonusesFor(this.players.get(summon.ownerId)!).shadeIgnoresMarks) continue;
+      if (is(summon.id, summon.position) && telegraphCovers(laidArea(cast.kind, cast.reach), cast, summon.position)) {
+        caught.push(summon.id);
+        this.harmSummon(summon, harm * PATHS.shade.markedAreaShare, monster);
+      }
+    }
+    this.tasteBlood(monster, dreamers.length);
+    return { caught, dreamers: dreamers.length };
   }
 
   /** The dreamers a move cast at `cast` strikes: each standing in its area whom nightmares do not leave alone. */
   private caughtBy(cast: TelegraphCast & { kind: TelegraphKind }): PlayerSlot[] {
     const now = this.now();
-    const { area } = TELEGRAPHS[cast.kind];
+    const area = laidArea(cast.kind, cast.reach);
     return [...this.players.values()].filter((slot) => !leftAlone(slot, now) && telegraphCovers(area, cast, slot.character.position));
   }
 
   /** The boss's telegraph as it stands, with the seconds left before it strikes and its whole warning. */
   private telegraphMessage(monster: MonsterRuntime, cast: BossCast): SomnioMessage {
+    const now = this.now();
     return {
       tag: 'telegraph',
       payload: {
@@ -4003,8 +4836,11 @@ export class SpaceActor {
         x: cast.x,
         z: cast.z,
         heading: cast.heading,
-        seconds: Math.min(cast.totalSeconds, secondsLeft(cast.endsAt, this.now())),
+        ...(cast.reach === undefined ? {} : { reach: cast.reach }),
+        ...(cast.lanes === undefined ? {} : { lanes: [...cast.lanes] }),
+        seconds: Math.min(cast.totalSeconds, secondsLeft(cast.endsAt, now)),
         totalSeconds: cast.totalSeconds,
+        ...(cast.beach === undefined || now < cast.endsAt ? {} : { ran: (now - cast.endsAt) / 1000 }),
       },
     };
   }
@@ -4023,13 +4859,13 @@ export class SpaceActor {
   }
 
   /**
-   * Calls up minions round the boss, as many as `perCall` while fewer than `maxAlive` of its own
-   * stand, each at a free point of its area near it, clear of the others called. A call that brings
+   * Calls up minions round the boss, as many as `perCall` gives for its party while fewer than `maxAlive` gives
+   * of its own stand, each at a free point of its area near it, clear of the others called. A call that brings
    * any begins with its moment (`call`), and its minions come in the same step.
    */
-  private callMinions(boss: MonsterRuntime, minions: DueBossMoves['minions']): void {
+  private callMinions(boss: MonsterRuntime, minions: DueBossMoves['minions'], party: number): void {
     const kind = monsterKind(minions.kind);
-    const room = Math.min(minions.perCall, minions.maxAlive - this.summonsOf(boss, minions.kind));
+    const room = Math.min(byDreamers(minions.perCall, party), byDreamers(minions.maxAlive, party) - this.summonsOf(boss, minions.kind));
     const points: Point[] = [];
     for (let called = 0; called < room; called += 1) {
       const position = this.freePointNear(boss.position, boss.area, minions.withinMeters, kind.radius, MINION_NEAREST_METERS, points);
@@ -4081,22 +4917,22 @@ export class SpaceActor {
   /**
    * A rotation boss begins a call: it holds still for the call's `releaseSeconds`, everyone who sees
    * it is shown the call begin, and its summons come at the release, as many as `perCall` gives for
-   * the dreamers its fight began with, and one more for each phase entered by the call's start.
+   * its party then, and one more for each phase entered by the call's start.
    */
   private startCall(monster: MonsterRuntime, call: BossCall, fight: RotationFight): void {
     const at = this.now() + call.releaseSeconds * 1000;
     fight.stillUntil = Math.max(fight.stillUntil, at);
-    fight.release = { at, count: byDreamers(call.perCall, fight.dreamers) + fight.phases, call };
+    fight.release = { at, count: byDreamers(call.perCall, partyOf(monster, monster.boss!)) + fight.phases, call };
     this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'call' } }, monster.sector);
   }
 
   /**
-   * A call's summons leave their points, each set to fly to the boss and feed it. The points are
-   * laid round the chamber's center, wherever the boss stands (`callPoints`). None needs checking
-   * for ground, since the sector reader refuses a spawn with a point off its sector. A point may lie
-   * in a wall, since a summon flies through every body. The first of a fight's first call leaves the point farthest from the boss, any other first a point at
-   * random. In a fight begun by one dreamer each further summon leaves the free point nearest the
-   * one before, so one dreamer can take them all, and otherwise a free point at random.
+   * A call's summons leave their points, each set to fly to the boss and feed it. The points are laid round the
+   * chamber's center, wherever the boss stands (`callPoints`). None needs checking for ground, since the sector
+   * reader refuses a spawn with a point off its sector. A point may lie in a wall, since a summon flies through
+   * every body. The first of a fight's first call leaves the point farthest from the boss, any other first a
+   * point at random. Against a party of one each further summon leaves the free point nearest the one before,
+   * so one dreamer can take them all, and otherwise a free point at random.
    */
   private releaseCall(monster: MonsterRuntime, call: BossCall, fight: RotationFight, count: number): void {
     const free = callPoints(call, monster.area);
@@ -4106,7 +4942,7 @@ export class SpaceActor {
       let index: number;
       if (previous === undefined && fight.firstCall)
         index = free.reduce((best, point, at) => (distance(point, monster.position) > distance(free[best]!, monster.position) ? at : best), 0);
-      else if (previous !== undefined && fight.dreamers === 1)
+      else if (previous !== undefined && partyOf(monster, monster.boss!) < 2)
         index = free.reduce((best, point, at) => (distance(point, previous) < distance(free[best]!, previous) ? at : best), 0);
       else index = Math.floor(randomUnit(this.random) * free.length);
       chosen.push(free.splice(index, 1)[0]!);
@@ -4131,27 +4967,25 @@ export class SpaceActor {
       monster.facing = headingFromVector(boss.position.x - monster.position.x, boss.position.z - monster.position.z);
       monster.gait = 'run';
       if (stride > 0) {
-        const previous = monster.sector;
-        monster.position = {
+        const to = {
           x: monster.position.x + ((boss.position.x - monster.position.x) * stride) / away,
           z: monster.position.z + ((boss.position.z - monster.position.z) * stride) / away,
         };
-        monster.sector = sectorAt(this.space, monster.position)!.name;
-        if (monster.sector !== previous) this.entityChangedSector(this.monsterEntity(monster), previous, monster.sector);
+        this.moveMonster(monster, to, 'run');
       }
     }
     if (distance(monster.position, boss.position) <= feedWithin + EDGE_TOLERANCE) this.feed(monster, boss, call);
   }
 
   /**
-   * A summon reaches its boss and feeds it: the boss gains the call's `healShare` of its health and
+   * A summon reaches its boss and feeds it: the boss gains the call's `healShare` of its health for one and
    * the next `gorged` stack, and the summon leaves the space, its viewers shown whom it fed.
    */
   private feed(monster: MonsterRuntime, boss: MonsterRuntime, call: SummonCall): void {
     call.fed += 1;
     call.ended += 1;
-    this.healBoss(boss, call.moves.healShare * boss.healthMax);
-    this.setGorged(boss, Math.min(GORGED_STACKS.length, this.gorgedOf(boss) + 1));
+    this.healBoss(boss, call.moves.healShare * boss.kind.health);
+    this.setStacks(boss, GORGED_STACKS, this.stacksOf(boss, GORGED_STACKS) + 1);
     this.removeMonster(monster, { fedId: boss.id });
   }
 
@@ -4170,24 +5004,25 @@ export class SpaceActor {
       if (!isFallen(slot) && distance(slot.character.position, breaker.character.position) <= call.moves.jellyMeters)
         this.layWorldEffect(slot, 'royal-jelly', boss.id);
     }
-    this.setGorged(boss, Math.max(0, this.gorgedOf(boss) - 1));
+    this.setStacks(boss, GORGED_STACKS, this.stacksOf(boss, GORGED_STACKS) - 1);
     if (call.ended < call.summons || call.fed > 0 || boss.lyingUntil !== undefined) return;
     this.layWorldEffect(boss, 'hungry', boss.id);
     const breakers = [...call.breakers].flatMap((id) => this.players.get(id) ?? []);
     this.harmWithoutBlow(boss, call.moves.hungerShare * boss.healthMax, breakers);
   }
 
-  /** The `gorged` stacks the boss holds. */
-  private gorgedOf(boss: MonsterRuntime): number {
-    return GORGED_STACKS.findIndex((effectId) => boss.effects.some((held) => held.effectId === effectId)) + 1;
+  /** How many of `stacks` the boss holds, by the one effect that stands for that number (`setStacks`). */
+  private stacksOf(boss: MonsterRuntime, stacks: readonly EffectId[]): number {
+    return stacks.findIndex((effectId) => boss.effects.some((held) => held.effectId === effectId)) + 1;
   }
 
-  /** Gives the boss `stacks` of the `gorged` stacks, each an effect held until taken off, and none at none. */
-  private setGorged(boss: MonsterRuntime, stacks: number): void {
-    if (stacks === this.gorgedOf(boss)) return;
-    boss.effects = boss.effects.filter((held) => !GORGED_STACKS.includes(held.effectId));
-    if (stacks === 0) this.sendEffects(boss);
-    else this.layWorldEffect(boss, GORGED_STACKS[stacks - 1]!, boss.id);
+  /** Gives the boss `count` of `stacks`, at most all of them, drawn and held as the one effect of that number until taken off, and none at none. */
+  private setStacks(boss: MonsterRuntime, stacks: readonly EffectId[], count: number): void {
+    const next = clamp(count, 0, stacks.length);
+    if (next === this.stacksOf(boss, stacks)) return;
+    boss.effects = boss.effects.filter((held) => !stacks.includes(held.effectId));
+    if (next === 0) this.sendEffects(boss);
+    else this.layWorldEffect(boss, stacks[next - 1]!, boss.id);
   }
 
   /**
@@ -4204,7 +5039,7 @@ export class SpaceActor {
       (one, other) => Number(one.character.progression.role === 'fighter') - Number(other.character.progression.role === 'fighter'),
     );
     const flight: BudFlight = { moves: buds, buds: 0, opened: 0 };
-    const count = byDreamers(buds.perFling, fight.dreamers) + fight.phases;
+    const count = byDreamers(buds.perFling, partyOf(monster, boss)) + fight.phases;
     for (let index = 0; index < count && dreamers.length > 0; index += 1) {
       const toward = dreamers[index % dreamers.length]!.character.position;
       const round = Math.floor(index / dreamers.length);
@@ -4239,19 +5074,19 @@ export class SpaceActor {
   }
 
   /**
-   * A bud fills. With a dreamer standing inside it opens: it soothes the boss by `sootheShare` of
-   * its health, credited to those inside (`harmWithoutBlow`), and gives each of them `health` and
-   * `balance` from the world, raising no threat. Every bud of its flight opened puts `spent` on the
-   * boss for `fullBloomSeconds`. With no one inside it bursts: the boss gains `burstShare` of its
-   * health back, and a `burstKind` rises at its point, or the nearest free point within the bud, while
-   * fewer than `maxStanding` stand. Everyone who sees the boss is shown how it ended.
+   * A bud fills. With a dreamer standing inside it opens: it soothes the boss by `sootheShare` of its health
+   * for one, credited to those inside (`harmWithoutBlow`), and gives each of them `health` and `balance` from
+   * the world, raising no threat. Every bud of its flight opened puts `spent` on the boss for
+   * `fullBloomSeconds`. With no one inside it bursts: the boss gains `burstShare` of its health for one back,
+   * and a `burstKind` rises at its point, or the nearest free point within the bud, while fewer than
+   * `maxStanding` stand. Everyone who sees the boss is shown how it ended.
    */
   private fillBud(monster: MonsterRuntime, cast: BossCast, flight: BudFlight): void {
     const buds = flight.moves;
     const tenders = [...this.players.values()].filter((slot) => !isFallen(slot) && telegraphCovers(TELEGRAPHS.bud.area, cast, slot.character.position));
     this.broadcast({ tag: 'budOutcome', payload: { id: cast.id, outcome: tenders.length > 0 ? 'opened' : 'burst' } }, monster.sector);
     if (tenders.length === 0) {
-      this.healBoss(monster, buds.burstShare * monster.healthMax);
+      this.healBoss(monster, buds.burstShare * monster.kind.health);
       if (this.summonsOf(monster, buds.burstKind) >= buds.maxStanding) return;
       const radius = monsterKind(buds.burstKind).radius;
       const clear = isClear(this.collision, cast, radius) && !this.overlapsEntity(cast, radius);
@@ -4262,11 +5097,11 @@ export class SpaceActor {
     }
     flight.opened += 1;
     for (const slot of tenders) {
+      this.joinBossFight(monster, slot);
       this.heal(undefined, slot, buds.health);
-      const energy = slot.character.energy;
-      this.setEnergy(slot, { ...energy, balanceCurrent: Math.min(energy.balanceMax, energy.balanceCurrent + buds.balance) });
+      this.giveBalance(slot, buds.balance);
     }
-    this.harmWithoutBlow(monster, buds.sootheShare * monster.healthMax, tenders);
+    this.harmWithoutBlow(monster, buds.sootheShare * monster.kind.health, tenders);
     if (monster.lyingUntil !== undefined || flight.opened < flight.buds) return;
     this.layWorldEffect(monster, 'spent', monster.id, buds.fullBloomSeconds);
     this.broadcast({ tag: 'bossMoment', payload: { bossId: monster.id, moment: 'fullBloom' } }, monster.sector);
@@ -4341,7 +5176,7 @@ export class SpaceActor {
   }
 
   /** Takes the nightmare out of the space, and out of the step's moves, and tells everyone who sees it that it left, how it left with it. */
-  private removeMonster(monster: MonsterRuntime, ending: Pick<LeaveMessage, 'crumbled' | 'fedId'> = {}): void {
+  private removeMonster(monster: MonsterRuntime, ending: Pick<LeaveMessage, 'crumbled' | 'hatched' | 'fedId'> = {}): void {
     this.monsters.delete(monster.id);
     this.moved.delete(monster.id);
     this.broadcast({ tag: 'leave', payload: { entityId: monster.id, leftGame: false, ...ending } }, monster.sector);
@@ -4440,34 +5275,41 @@ export class SpaceActor {
    * one, and one wandering, keeps to its area. It steps round every body, the fallen too. A step that
    * leaves its overlap with the bodies no deeper is never refused for them. At its area's edge or
    * corner, though, every candidate can still deepen it, and then it stays. It faces its bearing to
-   * `goal` even when blocked, except within `stopWithin` of it, where it does not turn. It walks at
-   * its kind's stroll speed and runs at its chase speed, and a step it takes records its `gait`.
+   * `goal` even when blocked, except within `stopWithin` of it, where it does not turn. It runs at
+   * its kind's chase speed and walks or jogs at its stroll speed, and a step it takes records its `gait`.
    */
-  private stepToward(
-    monster: MonsterRuntime,
-    goal: Point,
-    elapsedSeconds: number,
-    stopWithin: number,
-    straightOnly: boolean,
-    gait: MonsterGait = 'run',
-  ): boolean {
+  private stepToward(monster: MonsterRuntime, goal: Point, elapsedSeconds: number, stopWithin: number, straightOnly: boolean, gait: Gait = 'run'): boolean {
     const from = monster.position;
     const away = distance(from, goal);
     if (away <= stopWithin) return false;
     const bearing = headingFromVector(goal.x - from.x, goal.z - from.z);
     monster.facing = bearing;
-    const metersPerSecond = gait === 'walk' ? monster.kind.strollMetersPerSecond : monster.kind.chaseMetersPerSecond;
+    const metersPerSecond = gait === 'run' ? monster.kind.chaseMetersPerSecond : monster.kind.strollMetersPerSecond;
     const stride = Math.min(metersPerSecond * elapsedSeconds, away - Math.max(0, stopWithin - STOP_SLACK));
     if (stride <= 0) return false;
     const keepsToArea = confined(monster) || monster.phase.at === 'wander';
-    const end = this.stepEnd(monster, goal, stride, monster.kind.radius, this.bodiesAround(monster), keepsToArea ? monster.area : undefined, straightOnly);
+    const end = this.stepEnd(
+      this.collisionFor(monster.kind),
+      monster,
+      goal,
+      stride,
+      monster.kind.radius,
+      this.bodiesAround(monster),
+      keepsToArea ? monster.area : undefined,
+      straightOnly,
+    );
     if (end === undefined) return false;
-    const previous = monster.sector;
-    monster.position = end;
-    monster.gait = gait;
-    monster.sector = sectorAt(this.space, end)!.name;
-    if (monster.sector !== previous) this.entityChangedSector(this.monsterEntity(monster), previous, monster.sector);
+    this.moveMonster(monster, end, gait);
     return true;
+  }
+
+  /** Stands the nightmare at `to` at the gait it came by, in the sector that holds it. */
+  private moveMonster(monster: MonsterRuntime, to: Point, gait: Gait): void {
+    const previous = monster.sector;
+    monster.position = to;
+    monster.gait = gait;
+    monster.sector = sectorAt(this.space, to)!.name;
+    if (monster.sector !== previous) this.entityChangedSector(this.monsterEntity(monster), previous, monster.sector);
   }
 
   /**
@@ -4477,6 +5319,7 @@ export class SpaceActor {
    * the world, the NPCs, and `bodies`, and, with an `area`, keeps inside it. `undefined` where none is.
    */
   private stepEnd(
+    collision: SpaceCollision,
     walker: { position: Point; steerSide: 1 | -1 },
     goal: Point,
     stride: number,
@@ -4490,7 +5333,7 @@ export class SpaceActor {
     const bearing = headingFromVector(goal.x - from.x, goal.z - from.z);
     const legal = (end: Point): boolean =>
       (area === undefined || rectContains(area, end, EDGE_TOLERANCE)) &&
-      isLegalMove(this.collision, from, end, radius, this.npcBodies) &&
+      isLegalMove(collision, from, end, radius, this.npcBodies) &&
       !bodiesBlock(from, end, radius, bodies);
     const straight = stride === away ? goal : { x: from.x + ((goal.x - from.x) * stride) / away, z: from.z + ((goal.z - from.z) * stride) / away };
     if (legal(straight)) return straight;
@@ -4629,7 +5472,7 @@ export class SpaceActor {
     summon.facing = facingToward(summon.position, goal, summon.facing);
     const stride = Math.min(gaitMetersPerSecond('run') * elapsedSeconds, away - Math.max(0, stopWithin - STOP_SLACK));
     if (stride <= 0) return;
-    const end = this.stepEnd(summon, goal, stride, SOMNIO_CONSTANTS.playerRadius, this.bodiesAround(), undefined, false);
+    const end = this.stepEnd(this.collision, summon, goal, stride, SOMNIO_CONSTANTS.playerRadius, this.bodiesAround(), undefined, false);
     if (end === undefined) return;
     summon.gait = 'run';
     this.placeSummon(summon, end);
@@ -4790,7 +5633,7 @@ export class SpaceActor {
     if (!('character' in target)) {
       const hit = randomUnit(this.random) < monster.kind.hitChance;
       this.broadcast({ tag: 'blow', payload: { attackerId: monster.id, targetId: target.id, hit } }, target.sector);
-      if (hit) this.harmSummon(target, monster.kind.damage, monster);
+      if (hit) this.harmSummon(target, monster.kind.damage * harmGrowth(monster), monster);
       return;
     }
     const sidestepped = target.sidesteps > 0;
@@ -4802,7 +5645,7 @@ export class SpaceActor {
     const talents = buildOf(target).talents;
     if (hit) {
       const crit = randomUnit(this.critRandom) < nightmareCritChance(monster.kind.level, target.character.progression.level, effectIds(target));
-      this.harmDreamer(target, monster.kind.damage, monster.kind.balanceDamage, monster, { crit, blow });
+      this.harmDreamer(target, monster.kind.damage * harmGrowth(monster), monster.kind.balanceDamage, monster, { crit, blow });
       if (takenRank(talents, 'dig-in') >= 1 && target.effects.some((held) => held.effectId === 'braced')) this.giveSpirit(target, PATHS.digInSpirit);
     } else {
       const avoided = avoidanceOf(target.inventory.equipped, faced);
@@ -4845,6 +5688,7 @@ export class SpaceActor {
         : { tag: 'blow', payload: { ...blow, ...harmTold(landing) } },
       this.logger,
     );
+    this.breakHandling(target);
     if (landed === 0 || inYourPlace) return;
     const energy = target.character.energy;
     const { wounds } = target;
@@ -4874,7 +5718,8 @@ export class SpaceActor {
     this.breakChannel(target);
     this.breakChannelsOn(target);
     this.endEffects(target, (held) => effect(held.effectId).healthPerSecond !== undefined);
-    this.advanceQuests(target, (_objective, progress, held) => (held.withoutFalling === true ? 0 : progress));
+    const quests = withFall(target.character.quests);
+    if (quests !== target.character.quests) this.updateQuests(target, quests);
     // Their client stops reporting at once and may have predicted a little past the last accepted position, and is told where their body lies.
     this.snapBack(target);
   }
@@ -5137,14 +5982,15 @@ export class SpaceActor {
   }
 
   /**
-   * The harm a swing of slot 1 strikes for by the dreamer's set: `renewedSwingDamage` more while a
-   * Renewal is on them, and twice over where the swing would be the one that lands that
-   * `doubledEvery` doubles, so a miss passes the double on to the next.
+   * The harm a swing of slot 1 strikes for by the dreamer's set: `renewedSwingDamage` more while a Renewal is
+   * on them, and twice over where the swing would be the one that lands that `doubledEvery` doubles, so a miss
+   * passes the double on to the next. The first swing after a Lunge strikes for `lungeSwing` times that, and a
+   * miss uses it up too.
    */
   private swingHarm(player: PlayerSlot, damage: number, bonuses: SetBonuses): number {
     const renewed = player.effects.some((held) => held.effectId === 'renewing') ? bonuses.renewedSwingDamage : 0;
     const doubled = bonuses.doubledEvery > 0 && (player.landedSwings + 1) % bonuses.doubledEvery === 0 ? 2 : 1;
-    return (damage + renewed) * doubled;
+    return (damage + renewed) * doubled * (player.lunged ? bonuses.lungeSwing : 1);
   }
 
   /** Whether the hand's swing is its first in the dreamer's Flurry under way, which their set lands (`flurryFirstSwingsLand`), and counts it. */
@@ -5181,13 +6027,14 @@ export class SpaceActor {
   }
 
   /**
-   * What a swing of slot 1 brings as it lands, or a miss: a Moonblade's Moonlit Edge mends the most
-   * hurt near them by a share of its harm, and Wide Moonlight more of them, each by half, each mend
-   * that gave Health shown as a `mend` to everyone who sees the dreamer mended. Rising Moon
-   * readies Moonstrike sooner, Renewing Blows holds the Moonblade's Renewals near them longer, and
-   * Heavy Moon counts the swings in a row that land.
+   * What a swing of slot 1 brings as it lands, or a miss: a Moonblade's Moonlit Edge mends the most hurt near
+   * them by a share of its harm, and Wide Moonlight more of them, each by half, each mend that gave Health
+   * shown as a `mend` to everyone who sees the dreamer mended. Rising Moon readies Moonstrike sooner, Renewing
+   * Blows holds the Moonblade's Renewals near them longer, and Heavy Moon counts the swings in a row that land.
+   * Landed or missed, it uses up what a Lunge gave the next swing (`lunged`).
    */
   private swingLanded(player: PlayerSlot, landed: number | undefined): void {
+    player.lunged = false;
     if (landed === undefined) {
       player.landedInRow = 0;
       return;
@@ -5326,6 +6173,7 @@ export class SpaceActor {
     source: PlayerSlot,
     { threat = 1, striker = source, crit = false, told }: { threat?: number; striker?: Foe; crit?: boolean; told?: (landing: Landing) => void } = {},
   ): number {
+    this.joinBossFight(monster, source);
     const { landed, absorbed } = this.shieldedHit(monster, crit ? criticalAmount(amount, 'harm') : amount, striker);
     const landing: Landing = { landed, absorbed, crit };
     if (told !== undefined) told(landing);
@@ -5364,17 +6212,29 @@ export class SpaceActor {
     this.wanderDark(monster);
     if (monster.boss !== undefined) {
       this.endBossFight(monster, monster.boss);
+      if (monster.timer?.beach !== undefined) this.letTideOut(monster.timer.beach);
       this.bossSays(monster, monster.boss.moves.lines.drivenOff);
     }
     if (isSummonedKindId(monster.kindId)) {
-      const buds = monster.summoner?.boss?.moves.schedule === 'rotation' ? monster.summoner.boss.moves.buds : undefined;
+      const buds = monster.summoner === undefined ? undefined : rotationMoves(monster.summoner.kindId)?.buds;
       if (monster.call !== undefined && by !== undefined) this.breakSummon(monster, monster.call, by);
       if (buds !== undefined && monster.summoner!.lyingUntil === undefined) this.updateOvergrown(monster.summoner!, buds);
       return;
     }
+    const counts = (slot: PlayerSlot): void => {
+      const fallen = isFallen(slot);
+      const named = monster.timer?.definition.named;
+      this.advanceQuests(slot, (objective, progress, held) =>
+        drivesOff(objective, monster.kindId, monster.sector, named) && !(fallen && held.withoutFalling === true) ? progress + 1 : progress,
+      );
+    };
     const sharers = [...this.players.values()].filter(
       (slot) => monster.fought.has(slot.character.id) || (!isFallen(slot) && distance(slot.character.position, monster.position) <= COMBAT.shareRadius),
     );
+    if (isBroodKindId(monster.kindId)) {
+      sharers.forEach(counts);
+      return;
+    }
     const share = Math.floor(monster.kind.bounty / sharers.length);
     const rank = nightmareRankOf(monster) ?? 'nightmare';
     const companions = companionShare(sharers.length - 1);
@@ -5398,10 +6258,7 @@ export class SpaceActor {
       const experience = nightmareExperience(monster.kind.level, rank, slot.character.progression.level);
       if (experience > 0) this.addExperience(slot, experience * companions);
       else slot.outbox.sendEncoded({ tag: 'noExperience', payload: { monsterKind: monster.kindId } }, this.logger);
-      const fallen = isFallen(slot);
-      this.advanceQuests(slot, (objective, progress, held) =>
-        drivesOff(objective, monster.kindId, monster.sector) && !(fallen && held.withoutFalling === true) ? progress + 1 : progress,
-      );
+      counts(slot);
     }
     this.scatter(monster.position, drops);
   }
@@ -5634,6 +6491,7 @@ export class SpaceActor {
   private joinFightsOf(helper: PlayerSlot, helped: PlayerSlot): void {
     for (const monster of this.monsters.values()) {
       if (monster.lyingUntil === undefined && monster.fought.has(helped.character.id)) joinFight(monster, helper.character.id);
+      if (monster.boss?.dreamers.has(helped.character.id) === true) this.joinBossFight(monster, helper);
     }
   }
 
@@ -5662,6 +6520,8 @@ export class SpaceActor {
       this.accrueRaise(target.raise);
       this.releaseRaise(target, target.raise);
     }
+    this.runHandling();
+    this.runStays();
     this.runChannels();
     this.runBolts();
     this.runPools();
@@ -5885,6 +6745,13 @@ export class SpaceActor {
     };
   }
 
+  /** Gives a standing dreamer Balance back, up to their maximum. */
+  private giveBalance(slot: PlayerSlot, amount: number): void {
+    const energy = slot.character.energy;
+    const balanceCurrent = Math.min(energy.balanceMax, energy.balanceCurrent + amount);
+    if (!isFallen(slot) && balanceCurrent !== energy.balanceCurrent) this.setEnergy(slot, { ...energy, balanceCurrent });
+  }
+
   /** Gives a standing dreamer Spirit back, up to their maximum. */
   private giveSpirit(slot: PlayerSlot, amount: number): void {
     const energy = slot.character.energy;
@@ -6038,26 +6905,28 @@ export class SpaceActor {
 
   /** What the dreamer's level, people, talents, and the worn gear that counts at their level add to the rules (`countingStats`). */
   private statsFor(slot: PlayerSlot): Stats {
-    return countingStats(slot.inventory.equipped, { ...buildOf(slot), people: slot.character.people });
+    return readingsOf(slot).stats;
   }
 
   /**
-   * Whether a nightmare fights the dreamer: some nightmare not driven off holds them or their summon
-   * on its table, at any threat. A chase puts them there before either side strikes, and so does a Challenge. A
-   * nightmare that gives up clears its table, and one drops them as they fall, leave, or go unseen.
+   * Whether a nightmare fights the dreamer: some nightmare not driven off holds them or their summon on its
+   * table, at any threat. A chase puts them there before either side strikes, and so does a Challenge. A
+   * nightmare that gives up clears its table, and one drops them as they fall, leave, or go unseen. An egg
+   * fights no one.
    */
   private inFight(slot: PlayerSlot): boolean {
     const id = slot.character.id;
     const summonId = summonEntityId(id);
     for (const monster of this.monsters.values()) {
-      if (monster.lyingUntil === undefined && (monster.threat.has(id) || monster.threat.has(summonId))) return true;
+      if (monster.lyingUntil !== undefined || hatchesOf(monster) !== undefined) continue;
+      if (monster.threat.has(id) || monster.threat.has(summonId)) return true;
     }
     return false;
   }
 
   /** What the steps of their role's set that the dreamer wears enough of change in the rules. */
   private setBonusesFor(slot: PlayerSlot): SetBonuses {
-    return countingSetBonuses(slot.inventory.equipped, slot.character.progression);
+    return readingsOf(slot).setBonuses;
   }
 
   /** Brings the dreamer's pool maxima to what their level, talents, and gear give, once any of them has changed. */
@@ -6086,29 +6955,48 @@ export class SpaceActor {
     if (quests !== slot.character.quests) this.updateQuests(slot, quests);
   }
 
-  /** Replaces the quests the dreamer holds and turned in, and tells them, with the day's bounties. */
+  /**
+   * Replaces the dreamer's quest log, and tells them. As it comes to hold a quest that forbids striking, what
+   * still harms nightmares for the dreamer stops: their harms over time end, and their Shade is recalled, which
+   * it stays while they cannot act on a nightmare. A bolt already flying lands. A sleeper in their view sits up
+   * for them alone once they woke it, and lies down again once they give up the quest they woke it for.
+   */
   private updateQuests(slot: PlayerSlot, quests: QuestLog): void {
+    const before = slot.character.quests;
     slot.character = { ...slot.character, quests };
-    slot.outbox.sendEncoded({ tag: 'quests', payload: questsMessage(quests, this.bounties) }, this.logger);
+    slot.outbox.sendEncoded({ tag: 'quests', payload: questsMessage(quests) }, this.logger);
+    if (forbidsStriking(quests.active) && !forbidsStriking(before.active)) {
+      this.endHarmsOf(slot.character.id);
+      if (this.summons.has(summonEntityId(slot.character.id))) this.recallShade(slot);
+    }
+    for (const npc of this.npcs.values()) {
+      if (npc.definition.wokenBy === undefined || !this.sees(slot, npc.sector)) continue;
+      const posture = npcPosture(npc, quests, this.things)!;
+      if (posture.pose !== npcPosture(npc, before, this.things)!.pose)
+        slot.outbox.sendEncoded({ tag: 'posture', payload: { entityId: npc.id, posture } }, this.logger);
+    }
   }
 
   /**
-   * On a later board day than the space has reached, that day's bounties are offered, and every
-   * dreamer in the space is told them. Every bounty of another day goes from their log, held or
-   * turned in, and they are told how many they held ran out. An offer of a bounty offered nowhere any
-   * longer ends untaken. A day already reached changes nothing.
+   * On a later board day than the space has reached, that day's bounties are chosen for every
+   * dreamer in the space, and each is told theirs. Every bounty of another day goes from their log,
+   * held or turned in, and they are told how many they held ran out. An offer of one ends untaken. A
+   * day already reached changes nothing.
    */
   private reachBoardDay(day: number): void {
     if (this.bountyDay !== undefined && day <= this.bountyDay) return;
     this.bountyDay = day;
-    this.bounties = dayBounties(day, this.bountyLands);
     for (const slot of this.players.values()) {
-      const offered = slot.questOffer?.questId;
-      if (offered !== undefined && isBountyId(offered) && offeredBounty(this.bounties, offered) === undefined) this.endOffer(slot, 'didNotTake');
-      const { log, ranOut } = withBoardDay(slot.character.quests, day);
+      if (slot.questOffer?.shared.definition !== undefined) this.endOffer(slot, 'didNotTake');
+      const { log, ranOut } = this.onBoardDay(slot.character);
       this.updateQuests(slot, log);
       if (ranOut > 0) slot.outbox.sendEncoded({ tag: 'bountiesRanOut', payload: { count: ranOut } }, this.logger);
     }
+  }
+
+  /** The dreamer's log on the board's day the space reached (`withBoardDay`). */
+  private onBoardDay({ id, quests, progression: { level } }: Character): ReturnType<typeof withBoardDay> {
+    return withBoardDay(quests, this.bountyDay!, this.bountyLands, { id, level });
   }
 
   /** The dreamer stands at the carrier, by its id: a quest visiting it counts the visit. */
@@ -6209,6 +7097,7 @@ export class SpaceActor {
    * next flush (`flushMoves`).
    */
   private placeMoved(slot: PlayerSlot, to: Point, facing: Heading): void {
+    this.breakHandling(slot);
     slot.placementRevision += 1;
     this.placePlayer(slot, to, facing);
     slot.outbox.sendEncoded({ tag: 'placed', payload: { x: to.x, z: to.z, facing, placementRevision: slot.placementRevision } }, this.logger);
@@ -6227,13 +7116,15 @@ export class SpaceActor {
     return exit?.point ?? slot.character.position;
   }
 
-  /** Stands the dreamer up from whatever pose or seat their body holds, their hands as they were, a seated one onto `exit` where given. */
+  /** Stands the dreamer up from whatever pose or seat their body holds, breaking off what they handle, their hands as they were, a seated one onto `exit` where given. */
   private endPose(slot: PlayerSlot, exit?: SeatEntry): void {
+    this.breakHandling(slot);
     this.setPosture(slot, { pose: undefined, seat: undefined, sheathed: slot.sheathed }, exit);
   }
 
   /** Stands the dreamer up and draws their hands: a swing and an ability are made with what they hold. */
   private drawHands(slot: PlayerSlot): void {
+    this.breakHandling(slot);
     this.setPosture(slot, { pose: undefined, seat: undefined, sheathed: false });
   }
 
@@ -6275,11 +7166,11 @@ export class SpaceActor {
   }
 
   /**
-   * The carrier that gives a quest hands it to a dreamer standing at it who may take it on
-   * (`mayAccept`): one they neither hold nor turned in, with room in the log and its needs met, and a
-   * trial only to one with no role who holds no other trial. A carrier that offers one of the day's bounties (`bountiesOfferedAt`) hands
-   * it on, stored by what it is (`mayTakeBounty`). Nothing is granted on taking a quest on. Asking
-   * counts as a visit to the carrier, whatever the answer.
+   * The carrier that gives a quest hands it to a dreamer standing at it who may take it on (`mayAccept`): one
+   * they neither hold nor turned in, with room in the log and its needs met, and a trial only to one with no
+   * role who holds no other trial. A carrier that offers one of the dreamer's bounties of the day
+   * (`bountiesOfferedAt`) hands it on, stored by what it is (`mayTakeBounty`). Nothing is granted on taking a
+   * quest on. Asking counts as a visit to the carrier, whatever the answer, and for the quest taken on as well.
    */
   handleAcceptQuest(carrierId: string, questId: string, entityId: string): void {
     const player = this.carrierNear(carrierId, entityId);
@@ -6289,11 +7180,11 @@ export class SpaceActor {
     const { quests, progression, people } = player.character;
     if (isQuestId(questId)) {
       if (questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, quests, { ...progression, people })) {
-        this.updateQuests(player, withAccepted(quests, questId));
+        this.updateQuests(player, advancedQuests(withAccepted(quests, questId), visiting(carrierId)));
       }
       return;
     }
-    const bounty = bountiesOfferedAt(carrier, this.bounties).find((offered) => bountyIdOf(offered) === questId);
+    const bounty = bountiesOfferedAt(carrier, quests.bounties).find((offered) => bountyIdOf(offered) === questId);
     if (bounty !== undefined && mayTakeBounty(bounty, quests)) {
       this.updateQuests(player, withAcceptedBounty(quests, bounty));
     }
@@ -6358,29 +7249,29 @@ export class SpaceActor {
   }
 
   /**
-   * Shares a quest the dreamer holds, any but a trial and a bounty only while it is offered somewhere
-   * today (`mayShare`), with every other standing dreamer of the space within a said line's reach.
-   * Each who cannot take it on is answered for at once. Each who can is offered it for
-   * `QUEST_OFFER_SECONDS`, in place of any offer they held, but one still waiting on this sharer's
-   * offer of it is left as they are and not counted. The sharer is told how many were offered it,
-   * ahead of the answers, or that none were when no other dreamer stands near. Otherwise nothing more
-   * is said than the answers, if any. Anything else is dropped silently.
+   * Shares a quest the dreamer holds, any but a trial (`mayShare`), with every other standing dreamer of the
+   * space within a said line's reach. Each who cannot take it on is answered for at once. Each who can is
+   * offered it for `QUEST_OFFER_SECONDS`, in place of any offer they held, but one still waiting on this
+   * sharer's offer of it is left as they are and not counted. The sharer is told how many were offered it,
+   * ahead of the answers, or that none were when no other dreamer stands near. Otherwise nothing more is said
+   * than the answers, if any. Anything else is dropped silently.
    */
   handleShareQuest(questId: string, entityId: string): void {
     const sharer = this.players.get(entityId);
     const held = sharer?.character.quests.active.find((candidate) => candidate.questId === questId);
     if (sharer === undefined || held === undefined || isFallen(sharer)) return;
-    const bounty = offeredBounty(this.bounties, held.questId);
-    if (!mayShare(held.questId, bounty)) return;
+    if (!mayShare(held.questId)) return;
+    const shared: SharedQuest = held.definition === undefined ? { questId: held.questId } : { questId: held.questId, definition: held.definition };
+    const bounty = shared.definition === undefined ? {} : { definition: shared.definition };
     const { name, position } = sharer.character;
     const near = [...this.players.values()].filter(
       (other) => other !== sharer && !isFallen(other) && distance(other.character.position, position) < SPEECH.say.reachMeters,
     );
     const answered = near
-      .filter(({ questOffer }) => !(questOffer?.questId === held.questId && questOffer.fromId === entityId))
+      .filter(({ questOffer }) => !(questOffer?.shared.questId === held.questId && questOffer.fromId === entityId))
       .map((recipient) => {
         const { quests, progression, people } = recipient.character;
-        return { recipient, refused: shareOutcomeFor(held.questId, bounty, quests, { ...progression, people }) };
+        return { recipient, refused: shareOutcomeFor(shared, quests, { ...progression, people }) };
       });
     const offered = answered.filter(({ refused }) => refused === undefined).length;
     if (near.length === 0 || offered > 0) sharer.outbox.sendEncoded({ tag: 'questShared', payload: { reached: offered } }, this.logger);
@@ -6395,16 +7286,16 @@ export class SpaceActor {
       }
       this.endOffer(recipient, 'didNotTake');
       const offerId = this.newOfferId();
-      recipient.questOffer = { offerId, questId: held.questId, fromId: entityId, endsAt };
-      recipient.outbox.sendEncoded({ tag: 'questOffer', payload: { offerId, fromName: name, questId: held.questId } }, this.logger);
+      recipient.questOffer = { offerId, shared, fromId: entityId, endsAt };
+      recipient.outbox.sendEncoded({ tag: 'questOffer', payload: { offerId, fromName: name, questId: held.questId, ...bounty } }, this.logger);
     }
   }
 
   /**
-   * Settles the quest offer the dreamer holds under `offerId`, and no other. Taken, the quest goes
-   * into their log as the share's rules still allow, a bounty only while it is offered somewhere today;
-   * otherwise the offer ends as those rules say. Let pass, or answered past its time, it ends
-   * untaken. An answer to an offer already ended or replaced changes nothing.
+   * Settles the quest offer the dreamer holds under `offerId`, and no other. Taken, the quest goes into their
+   * log as the share's rules still allow, a bounty in the place of one of theirs (`withAcceptedBounty`);
+   * otherwise the offer ends as those rules say. Let pass, or answered past its time, it ends untaken. An
+   * answer to an offer already ended or replaced changes nothing.
    */
   handleAnswerQuestOffer(offerId: number, take: boolean, entityId: string): void {
     const receiver = this.players.get(entityId);
@@ -6414,12 +7305,12 @@ export class SpaceActor {
       this.endOffer(receiver, 'didNotTake');
       return;
     }
-    const { questId } = offer;
-    const bounty = offeredBounty(this.bounties, questId);
+    const { shared } = offer;
     const { quests, progression, people } = receiver.character;
-    const refused = shareOutcomeFor(questId, bounty, quests, { ...progression, people });
-    if (refused === undefined && isQuestId(questId)) this.updateQuests(receiver, withAccepted(quests, questId));
-    if (refused === undefined && bounty !== undefined) this.updateQuests(receiver, withAcceptedBounty(quests, bounty));
+    const refused = shareOutcomeFor(shared, quests, { ...progression, people });
+    if (refused === undefined) {
+      this.updateQuests(receiver, shared.definition === undefined ? withAccepted(quests, shared.questId) : withAcceptedBounty(quests, shared.definition));
+    }
     this.endOffer(receiver, refused ?? 'took');
   }
 
@@ -6430,7 +7321,7 @@ export class SpaceActor {
     receiver.questOffer = undefined;
     this.players
       .get(offer.fromId)
-      ?.outbox.sendEncoded({ tag: 'questShareAnswer', payload: { questId: offer.questId, name: receiver.character.name, outcome } }, this.logger);
+      ?.outbox.sendEncoded({ tag: 'questShareAnswer', payload: { questId: offer.shared.questId, name: receiver.character.name, outcome } }, this.logger);
   }
 
   /**
@@ -6605,18 +7496,22 @@ export class SpaceActor {
   }
 
   private sectorMessage(name: string): SomnioMessage {
-    const sector = sectorView(this.space.sectors.find((held) => held.name === name)!);
+    const sector = sectorView(this.sectorNamed(name));
     const outdoorDoorIds = this.outdoorDoorIds.get(name)!;
-    return { tag: 'sector', payload: { sector, ...(outdoorDoorIds.length === 0 ? {} : { outdoorDoorIds }) } };
+    const landLevels = this.landLevels.get(name)!;
+    return {
+      tag: 'sector',
+      payload: { sector, ...(outdoorDoorIds.length === 0 ? {} : { outdoorDoorIds }), ...(landLevels.length === 0 ? {} : { landLevels }) },
+    };
   }
 
-  /** Every entity but the player `excluding`, with the sector it stands in. */
-  private entities(excluding?: string): { sector: string; entity: EntityMessage }[] {
+  /** Every entity but the player `excluding`, with the sector it stands in, as the dreamer with the log `quests` sees it. */
+  private entities(quests: QuestLog, excluding?: string): { sector: string; entity: EntityMessage }[] {
     const result: { sector: string; entity: EntityMessage }[] = [];
     for (const [id, slot] of this.players) {
       if (id !== excluding) result.push({ sector: slot.sector, entity: this.playerEntity(slot) });
     }
-    for (const npc of this.npcs.values()) result.push({ sector: npc.sector, entity: this.npcEntity(npc) });
+    for (const npc of this.npcs.values()) result.push({ sector: npc.sector, entity: this.npcEntity(npc, quests) });
     for (const monster of this.monsters.values()) result.push({ sector: monster.sector, entity: this.monsterEntity(monster) });
     for (const summon of this.summons.values()) result.push({ sector: summon.sector, entity: this.summonEntity(summon) });
     return result;
@@ -6641,7 +7536,8 @@ export class SpaceActor {
     };
   }
 
-  private npcEntity(npc: NPCRuntime): EntityMessage {
+  private npcEntity(npc: NPCRuntime, quests: QuestLog): EntityMessage {
+    const posture = npcPosture(npc, quests, this.things);
     return {
       id: npc.id,
       kind: 'npc',
@@ -6655,6 +7551,7 @@ export class SpaceActor {
       condition: 'hale',
       ...(npc.definition.service === undefined ? {} : { service: npc.definition.service }),
       ...(npc.definition.outfit === undefined ? {} : { outfit: npc.definition.outfit }),
+      ...(posture === undefined ? {} : { posture }),
     };
   }
 
@@ -6673,7 +7570,7 @@ export class SpaceActor {
       condition: monster.condition,
       level: monster.kind.level,
       ...(rank === undefined ? {} : { rank }),
-      ...(monster.trait === undefined ? {} : { trait: monster.trait }),
+      ...eliteOf(monster),
     };
   }
 

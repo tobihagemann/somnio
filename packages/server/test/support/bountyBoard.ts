@@ -6,7 +6,7 @@ import type { BountyObjective } from '@somnio/protocol';
 export const DAY = boardDay(Date.UTC(2026, 10, 16));
 
 /** The Graveyard as a bounty's land, keeping one Skeleton alive. */
-const SKELETONS: BountyLand = { name: 'Graveyard', kinds: [{ kind: 'skeleton-minion', alive: 1 }] };
+const SKELETONS: BountyLand = { name: 'Graveyard', kinds: [{ kind: 'skeleton-minion', alive: 1 }], wayLevel: 0 };
 
 /** Noon UTC of the board's day, in epoch milliseconds. */
 export function noon(day: number): number {

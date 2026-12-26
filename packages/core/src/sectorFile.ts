@@ -26,21 +26,22 @@ import { rectContains } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
 import { heading } from './heading.ts';
 import { isBaseItemId, itemLabelKey, slotsFor } from './items.ts';
-import { MONSTER_KIND_IDS, bossMoves, callPoints, isSummonedKindId } from './monsterKinds.ts';
+import { MONSTER_KIND_IDS, callPoints, isSummonedKindId, rotationMoves } from './monsterKinds.ts';
+import { NAMED_ELITE_IDS, namedElite } from './namedElites.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS, dialogLineFits, dialogLineInBudget, listenerRolesFor } from './npcDialog.ts';
 import type { DialogCondition, DialogStep, ListenerRole } from './npcDialog.ts';
 import { PEOPLES } from './people.ts';
 import { QUEST_IDS } from './quests.ts';
-import { SPAWN_HOURS } from './sector.ts';
-import type { MonsterSpawn, PeopleGreeting, Sector, SectorNPC, SectorSpawn } from './sector.ts';
+import { NPC_POSES, SPAWN_HOURS } from './sector.ts';
+import type { Hatches, MonsterSpawn, PeopleGreeting, Sector, SectorNPC, SectorSpawn } from './sector.ts';
 
 /**
- * The `.somnio-sector` disk codec: the sector view the wire carries plus the server-side content,
- * as plain JSON with recursively sorted keys, a 2-space indent, and a trailing newline. Defaults
- * are left out (`yaw` and `elevation` at 0, a mark's `opacity` at 1, a spawn's `eliteChance` at 0,
- * empty record arrays and marks, an NPC's empty `dialog`, `greetings`, and `outfit`, an unset `spawn`, `service`,
- * `greeting`, step `when`, or a monster spawn's `route`, `hours`, or `respawnSeconds`), so an unedited open-and-save is
- * byte-stable.
+ * The `.somnio-sector` disk codec: the sector view the wire carries plus the server-side content, as plain JSON
+ * with recursively sorted keys, a 2-space indent, and a trailing newline. Defaults are left out (`yaw` and
+ * `elevation` at 0, a mark's `opacity` at 1, a spawn's `eliteChance` at 0, empty record arrays and marks, an
+ * NPC's empty `dialog`, `greetings`, and `outfit`, an unset `spawn`, `service`, `greeting`, `pose`, `wokenBy`,
+ * step `when`, or a monster spawn's `route`, `hours`, `respawnSeconds`, `named`, or `hatches`), so an unedited
+ * open-and-save is byte-stable.
  *
  * The sector name is never part of the JSON: it is the filename, supplied by the reader.
  */
@@ -77,9 +78,19 @@ export function readSectorFile(text: string, name: string): Sector {
       if (!rectContains(ground, npc)) {
         throw new WireDecodingError(`sector.npcs[${index}]`, `stands outside the sector at (${npc.x}, ${npc.z})`);
       }
+      if (npc.wokenBy !== undefined && !view.things.some((thing) => thing.id === npc.wokenBy)) {
+        throw new WireDecodingError(`sector.npcs[${index}].wokenBy`, `no thing "${npc.wokenBy}" in this sector`);
+      }
     });
     const monsterSpawns = mapRecords(root, 'monsterSpawns', 'sector', SOMNIO_CONSTANTS.maxSectorMonsterSpawns, decodeMonsterSpawn);
-    monsterSpawns.forEach((spawn, index) => requireOnGround(spawn, `sector.monsterSpawns[${index}]`, ground));
+    monsterSpawns.forEach((spawn, index) => {
+      const path = `sector.monsterSpawns[${index}]`;
+      requireOnGround(spawn, path, ground);
+      const calmedBy = spawn.hatches?.calmedBy;
+      if (calmedBy !== undefined && !view.things.some((thing) => thing.group === calmedBy)) {
+        throw new WireDecodingError(`${path}.hatches.calmedBy`, `no thing of the group "${calmedBy}" in this sector`);
+      }
+    });
     return {
       ...view,
       ...(isAbsent(root, 'spawn') ? {} : { spawn: decodeSpawn(requireNested(root, 'spawn', 'sector'), 'sector.spawn') }),
@@ -121,7 +132,19 @@ function decodeNPC(container: Record<string, unknown>, path: string): SectorNPC 
       : mapArray(container, 'dialog', path, SOMNIO_CONSTANTS.maxNPCDialogSteps, (step, stepPath) => decodeDialogStep(step, stepPath, listenerRoles)),
     ...(service === undefined ? {} : { service }),
     ...decodeNPCWorn(container, path),
+    ...decodeNPCPose(container, path),
   };
+}
+
+function decodeNPCPose(container: Record<string, unknown>, path: string): Pick<SectorNPC, 'pose' | 'wokenBy'> {
+  if (isAbsent(container, 'pose')) {
+    if (!isAbsent(container, 'wokenBy')) throw new WireDecodingError(`${path}.wokenBy`, 'only one lying down is woken');
+    return {};
+  }
+  const pose = requireStringEnum(container, 'pose', path, NPC_POSES);
+  if (isAbsent(container, 'wokenBy')) return { pose };
+  if (pose !== 'lying') throw new WireDecodingError(`${path}.wokenBy`, 'only one lying down is woken');
+  return { pose, wokenBy: requireId(container, 'wokenBy', path) };
 }
 
 /**
@@ -212,9 +235,10 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
   }
   const width = requirePositiveMeters(container, 'width', path);
   const depth = requirePositiveMeters(container, 'depth', path);
-  return {
+  const kind = requireStringEnum(container, 'kind', path, SPAWNED_KIND_IDS);
+  const spawn: MonsterSpawn = {
     id: requireId(container, 'id', path),
-    kind: requireStringEnum(container, 'kind', path, SPAWNED_KIND_IDS),
+    kind,
     x: requireMeters(container, 'x', path),
     z: requireMeters(container, 'z', path),
     width,
@@ -224,7 +248,30 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
     ...(isAbsent(container, 'route') ? {} : { route: decodeRoute(container, path, { x: 0, z: 0, width, depth }) }),
     ...(isAbsent(container, 'hours') ? {} : { hours: requireStringEnum(container, 'hours', path, SPAWN_HOURS) }),
     ...(isAbsent(container, 'respawnSeconds') ? {} : { respawnSeconds: decodeRespawnSeconds(container, path) }),
+    ...(isAbsent(container, 'named') ? {} : { named: requireStringEnum(container, 'named', path, NAMED_ELITE_IDS) }),
+    ...(isAbsent(container, 'hatches') ? {} : { hatches: decodeHatches(requireNested(container, 'hatches', path), `${path}.hatches`) }),
   };
+  if (spawn.hatches !== undefined && kind !== 'brood-egg') throw new WireDecodingError(`${path}.hatches`, `a ${kind} is no egg`);
+  if (spawn.named !== undefined) requireNamedSpawn(spawn, path);
+  return spawn;
+}
+
+function decodeHatches(container: Record<string, unknown>, path: string): Hatches {
+  return {
+    kind: requireStringEnum(container, 'kind', path, SPAWNED_KIND_IDS),
+    ...(isAbsent(container, 'calmedBy') ? {} : { calmedBy: requireId(container, 'calmedBy', path) }),
+  };
+}
+
+/** Refuses a named elite's spawn of another kind than its own, of more than one alive, with a chance beside its certainty, or back too soon or too late. */
+function requireNamedSpawn({ kind, named, maxAlive, eliteChance, respawnSeconds }: MonsterSpawn, path: string): void {
+  const { min, max } = SOMNIO_CONSTANTS.namedRespawnSeconds;
+  if (namedElite(named!).kind !== kind) throw new WireDecodingError(`${path}.named`, `"${named}" is a ${namedElite(named!).kind}, not a ${kind}`);
+  if (maxAlive !== 1) throw new WireDecodingError(`${path}.maxAlive`, `a named elite stands alone, got ${maxAlive}`);
+  if (eliteChance !== 0) throw new WireDecodingError(`${path}.eliteChance`, 'a named elite is always one');
+  if (respawnSeconds === undefined || respawnSeconds < min || respawnSeconds > max) {
+    throw new WireDecodingError(`${path}.respawnSeconds`, `a named elite comes back after ${min} to ${max}`);
+  }
 }
 
 function decodeRespawnSeconds(container: Record<string, unknown>, path: string): number {
@@ -249,7 +296,8 @@ function decodeRoute(container: Record<string, unknown>, path: string, area: Rec
 /**
  * Refuses a spawn whose area reaches past the sector's rect, or a calling boss's spawn with a call
  * point off that rect. A summon flies straight from its point to the boss, who keeps to the area, so
- * with both inside one sector every step of the flight stays on its ground.
+ * with both inside one sector every step of the flight stays on its ground. A boss's beach
+ * (`BossTide`) has to be as large as its lanes.
  */
 function requireOnGround(spawn: MonsterSpawn, path: string, ground: Rect): void {
   const northWest = { x: spawn.x, z: spawn.z };
@@ -257,8 +305,14 @@ function requireOnGround(spawn: MonsterSpawn, path: string, ground: Rect): void 
   if (!rectContains(ground, northWest) || !rectContains(ground, southEast)) {
     throw new WireDecodingError(path, `its area reaches past the sector at (${spawn.x}, ${spawn.z}), ${spawn.width} by ${spawn.depth}`);
   }
-  const moves = bossMoves(spawn.kind);
-  if (moves?.schedule !== 'rotation' || moves.call === undefined) return;
+  const moves = rotationMoves(spawn.kind);
+  if (moves === undefined) return;
+  if (moves.tide !== undefined) {
+    const { lanes, laneMeters, depth } = moves.tide.beach;
+    if (spawn.width !== lanes * laneMeters || spawn.depth !== depth)
+      throw new WireDecodingError(path, `the beach of its ${spawn.kind} measures ${spawn.width} by ${spawn.depth}, not ${lanes * laneMeters} by ${depth}`);
+  }
+  if (moves.call === undefined) return;
   callPoints(moves.call, spawn).forEach((point, index) => {
     if (!rectContains(ground, point)) {
       throw new WireDecodingError(path, `call point ${index} of its ${spawn.kind} lies outside the sector at (${point.x.toFixed(2)}, ${point.z.toFixed(2)})`);

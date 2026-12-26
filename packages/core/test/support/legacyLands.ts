@@ -4,7 +4,6 @@ import type { SectorFixtureName } from './sectorFixture.ts';
 export const LEGACY_LANDS = [
   'WestMeadow',
   'NorthMeadow',
-  'SouthMeadow',
   'AutumnWood',
   'NorthWood',
   'Graveyard',

@@ -2,6 +2,8 @@ import { SOMNIO_PROTOCOL_CONSTANTS, assertNever, isClientOnlyMessage } from '@so
 import type {
   CharacterResult,
   CharacterSummaryMessage,
+  ItemPiece,
+  JoiningDreamer,
   Condition,
   EnterSpaceMessage,
   EntityKind,
@@ -12,10 +14,11 @@ import type {
   Posture,
   PostureMessage,
   RegisterResult,
+  PlacementsMessage,
   SectorMessage,
   SomnioMessage,
 } from '@somnio/protocol';
-import { bodyPeople, bundledModelRegistry, heading, isEliteTraitId, isPeople, peopleBody, worldSecondsAt } from '@somnio/core';
+import { bodyPeople, bundledModelRegistry, heading, isEliteTraitId, isPeople, peopleBody, worldSecondsAt, isNamedEliteId } from '@somnio/core';
 import type { ModelRegistry, People, WorldClockReading, WorldEntityKind } from '@somnio/core';
 import type { GameplayTransport, GameplayTransportEvent } from '@/transport';
 import { SessionStore } from './sessionStore';
@@ -79,6 +82,7 @@ export type GameplayMessage = Extract<
       | 'bountiesRanOut'
       | 'blow'
       | 'raising'
+      | 'handling'
       | 'mend'
       | 'landed'
       | 'poolOfLight'
@@ -88,6 +92,7 @@ export type GameplayMessage = Extract<
       | 'ability'
       | 'cooldowns'
       | 'sensed'
+      | 'tide'
       | 'telegraph'
       | 'budOutcome'
       | 'bossMoment'
@@ -210,10 +215,11 @@ export class ConnectionController {
   inWorld = false;
   /**
    * Where the loading cover stands for the space last entered: armed at `enterSpace`, placed with the
-   * player's own body, and down for the rest of the space once that body is drawn in all they wear.
-   * A piece put on in play then pops in as anyone's does.
+   * player's own body, and down once that body is drawn in all they wear among all that stands round
+   * them. A piece put on in play then pops in as anyone's does, and the cover is `raised` again in the
+   * space only over a player who has outrun their connection (`settleLoadingCover`).
    */
-  private cover: 'armed' | 'placed' | 'down' = 'down';
+  private cover: 'armed' | 'placed' | 'raised' | 'down' = 'down';
   /**
    * How many other browsers could still resume this account: the login's or resume's `otherSessions`,
    * and 0 once they are logged out. Nothing can add to it while this one is in the world, so it needs
@@ -284,6 +290,14 @@ export class ConnectionController {
   private characterRequest: CharacterRequest | undefined;
   /** Whether the player asked to leave the game and the list that answers has not arrived. */
   private leaving = false;
+  /**
+   * The join that waits for the models round where the player will stand (`settleJoin`): the choice of a
+   * character, or a resume. A dreamer in the world is open to attack, so none joins while their player would
+   * still wait for those models.
+   */
+  private joining: { join: () => void } | undefined;
+  /** The dreamer last prepared, by their character's id (`prepareCharacter`). */
+  private beforePlayer: string | undefined;
   /** Bumped by every explicit authentication, so a resume scheduled before it cannot still fire. */
   private authGeneration = 0;
   private chatLines: ChatLine[] = [];
@@ -304,19 +318,33 @@ export class ConnectionController {
   }
 
   /**
-   * Whether the loading cover hides the world: the player's own body placed in the space just
-   * entered and not yet drawn in all they wear, so they never see themselves undressed on entering.
+   * Whether the loading cover hides the world: the player's own body placed in the space and not yet
+   * drawn in all they wear, or what they could see round them still to come, so on entering they never
+   * see themselves undressed or the place bare.
    */
   get loadingCovered(): boolean {
-    return this.cover === 'placed' && !this.renderSurface.ownBodyDressed();
+    return this.coverStands && !this.entryDrawn;
+  }
+
+  private get coverStands(): boolean {
+    return this.cover === 'placed' || this.cover === 'raised';
+  }
+
+  private get entryDrawn(): boolean {
+    return this.renderSurface.ownBodyDressed() && this.renderSurface.surroundingsDrawn();
   }
 
   /**
-   * Lowers the cover once the player's own body is drawn in all they wear, and keeps it down until the
-   * next `enterSpace`. Called each frame, since no frame from the server says the body is dressed.
+   * Lowers the cover once the player's own body and what stands round them are drawn, and raises it
+   * again over a player walking up to an obstacle whose model is still to come, which only a slow
+   * connection lets happen. In a fight (`inFight`) a cover raised again comes down and none is raised,
+   * since the fight would go on behind it. Called each frame, since no frame from the server says a body
+   * is dressed or a model is here.
    */
-  settleLoadingCover(): void {
-    if (this.cover === 'placed' && this.renderSurface.ownBodyDressed()) this.cover = 'down';
+  settleLoadingCover(inFight: boolean): void {
+    if (this.cover === 'raised' && inFight) this.cover = 'down';
+    else if (this.coverStands && this.entryDrawn) this.cover = 'down';
+    else if (this.cover === 'down' && this.inWorld && !inFight && this.renderSurface.unseenObstacleNear()) this.cover = 'raised';
   }
 
   get chatHistory(): readonly ChatLine[] {
@@ -419,9 +447,41 @@ export class ConnectionController {
 
   /** Resumes from a stored token with no typed credentials, e.g. on page load after a refresh. */
   resumeStoredSession(): boolean {
-    if (this.sessionStore.load() === undefined) return false;
-    this.beginSession({ kind: 'resume' });
+    const session = this.sessionStore.load();
+    if (session === undefined) return false;
+    // Held from here on, so leaving the game while the models load forgets the token as it does in the world.
+    this.resumingWithToken = session.token;
+    this.joinOncePrepared(this.sessionStore.dreamer(), () => this.beginSession({ kind: 'resume' }));
     return true;
+  }
+
+  /** Whether the player waits for the models round where they will stand before they join. */
+  get awaitingModels(): boolean {
+    return this.joining !== undefined;
+  }
+
+  /** Joins once what the player will see as the dreamer is here, at once where nothing is known of them. */
+  private joinOncePrepared(dreamer: JoiningDreamer | undefined, join: () => void): void {
+    this.renderSurface.prepareJoin(dreamer, true);
+    this.joining = { join };
+    this.settleJoin();
+  }
+
+  /** Sends the join that waits for its models once they are here. Called each frame, since no frame from the server says a model is here. */
+  settleJoin(): void {
+    if (this.joining === undefined || !this.renderSurface.joinPrepared()) return;
+    const { join } = this.joining;
+    this.joining = undefined;
+    join();
+  }
+
+  /** Keeps where the player stands, and in what, beside their remembered session, for the next resume to load the models before it joins. */
+  rememberDreamer(): void {
+    const self = this.selfId === undefined ? undefined : this.entities.get(this.selfId);
+    if (!this.inWorld || self?.people === undefined || this.world === undefined || this.heldToken === undefined || !this.sessionStore.holds(this.heldToken))
+      return;
+    const outfit = (self.outfit ?? []).filter((piece): piece is ItemPiece => piece.baseId !== undefined);
+    this.sessionStore.saveDreamer({ people: self.people, outfit, place: { spaceId: this.world.spaceId, ...self.position } });
   }
 
   /**
@@ -538,8 +598,24 @@ export class ConnectionController {
     this.sendCharacterRequest('create', { tag: 'createCharacter', payload: { name, people } });
   }
 
+  /** The dreamer the player has before them on Your Dreamers is likely played next, so what they will see loads while the player looks at them. */
+  prepareCharacter(characterId: string | undefined): void {
+    this.beforePlayer = characterId;
+    this.renderSurface.prepareJoin(
+      this.characters?.find(({ id }) => id === characterId),
+      false,
+    );
+  }
+
+  /** Asks to join as the character once what they will see there is here. The card holds still meanwhile, as for any request. */
   selectCharacter(characterId: string): void {
-    this.sendCharacterRequest('select', { tag: 'selectCharacter', payload: { characterId } });
+    if (this.characters === undefined || this.characterRequest !== undefined) return;
+    this.characterRequest = 'select';
+    this.joinOncePrepared(
+      this.characters.find(({ id }) => id === characterId),
+      () => this.transport.send({ tag: 'selectCharacter', payload: { characterId } }),
+    );
+    this.onCharacterRequestSent?.();
   }
 
   deleteCharacter(characterId: string): void {
@@ -688,6 +764,9 @@ export class ConnectionController {
       case 'sector':
         this.handleSector(message.payload);
         return;
+      case 'placements':
+        this.handlePlacements(message.payload);
+        return;
       case 'entity':
         this.handleEntity(message);
         return;
@@ -724,6 +803,7 @@ export class ConnectionController {
       case 'bountiesRanOut':
       case 'blow':
       case 'raising':
+      case 'handling':
       case 'mend':
       case 'landed':
       case 'poolOfLight':
@@ -733,6 +813,7 @@ export class ConnectionController {
       case 'ability':
       case 'cooldowns':
       case 'sensed':
+      case 'tide':
       case 'telegraph':
       case 'budOutcome':
       case 'bossMoment':
@@ -885,6 +966,7 @@ export class ConnectionController {
     const request = this.characterRequest;
     if (request === undefined) return;
     this.characterRequest = undefined;
+    if (request === 'select') this.prepareCharacter(this.beforePlayer);
     this.onCharacterOutcome?.(request, result);
   }
 
@@ -963,16 +1045,22 @@ export class ConnectionController {
     return this.worldClock === undefined ? undefined : worldSecondsAt(this.worldClock, this.wallNow());
   }
 
-  private handleSector({ sector, outdoorDoorIds }: SectorMessage): void {
+  private handleSector({ sector, outdoorDoorIds, landLevels }: SectorMessage): void {
     const world = this.world;
     if (world === undefined) return;
-    world.addSector(sector, outdoorDoorIds);
+    world.addSector(sector, outdoorDoorIds, landLevels);
     const self = this.selfId === undefined ? undefined : this.entities.get(this.selfId);
     if (self !== undefined) world.follow(self.position, this.renderSurface);
     this.onSectorArrived?.();
   }
 
-  /** Fires when a sector arrives, so the owner can mark the fixtures it holds. */
+  /** Placements of a sector as a fight left them, for the world and, where the sector is drawn, on the surface. */
+  private handlePlacements({ sector, placements }: PlacementsMessage): void {
+    this.world?.changePlacements(sector, placements);
+    this.renderSurface.changePlacements(sector, placements);
+  }
+
+  /** Fires when a sector arrives, so the owner can mark the fixtures and the things it holds. */
   onSectorArrived: (() => void) | undefined;
 
   /**
@@ -1026,6 +1114,7 @@ export class ConnectionController {
       posture: payload.posture,
       rank: payload.rank,
       trait: payload.trait !== undefined && isEliteTraitId(payload.trait) ? payload.trait : undefined,
+      named: payload.named !== undefined && isNamedEliteId(payload.named) ? payload.named : undefined,
       ...(payload.ownerId === undefined ? {} : { ownerId: payload.ownerId }),
     };
     this.entities.set(entity.id, entity);
@@ -1130,12 +1219,13 @@ export class ConnectionController {
 
   /**
    * Dropping `leave` leaves departed peers rendered forever, which is why it is called out as
-   * an easy tag to miss. A nightmare whose `leave` carries `crumbled` crumbles on screen before it goes, a
-   * summon that fed its boss feeds it on screen and fades, and any other nightmare fades out, its lie
-   * over, out of view, or gone from the space standing, as a Shade does as it falls or is sent away.
+   * an easy tag to miss. A nightmare whose `leave` carries `crumbled` crumbles on screen before it goes, an
+   * egg whose `leave` carries `hatched` breaks open and fades, a summon that fed its boss feeds it on
+   * screen and fades, and any other nightmare fades out, its lie over, out of view, or gone from the
+   * space standing, as a Shade does as it falls or is sent away.
    */
   private handleLeave(leave: LeaveMessage): void {
-    const { entityId, leftGame, crumbled, fedId } = leave;
+    const { entityId, leftGame, crumbled, hatched, fedId } = leave;
     if (entityId === this.selfId && leftGame) {
       // The server ended *our* session, so the world on screen is dead. Recovering rather than
       // tearing down bare: this arrives while attached, so a bare teardown would leave the last
@@ -1148,6 +1238,7 @@ export class ConnectionController {
     this.entities.delete(entityId);
     this.onEntityReset?.(entityId);
     if (crumbled === true) this.renderSurface.crumbleEntity(entityId);
+    else if (hatched === true) this.renderSurface.hatchEntity(entityId);
     else if (fedId !== undefined) this.renderSurface.feedEntity(entityId, fedId);
     else if (leaving.kind === 'monster' || leaving.kind === 'summon') this.renderSurface.fadeEntity(entityId);
     else this.renderSurface.removeEntity(entityId);
@@ -1200,6 +1291,8 @@ export class ConnectionController {
     this.worldClock = undefined;
     this.characters = undefined;
     this.characterRequest = undefined;
+    this.joining = undefined;
+    this.renderSurface.prepareJoin(undefined, false);
   }
 
   private teardown(): void {

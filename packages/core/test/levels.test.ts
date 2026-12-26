@@ -18,6 +18,7 @@ import {
   nightmareExperience,
   questExperience,
   tierBand,
+  turnInLevel,
 } from '../src/levels.ts';
 import { monsterKind } from '../src/monsterKinds.ts';
 import { quest } from '../src/quests.ts';
@@ -160,10 +161,12 @@ describe('mendExperience', () => {
 });
 
 describe('questExperience', () => {
-  it('gives one and a half kills for a quest that only sends the dreamer somewhere, at the first level of the band of the land it is turned in at, or 1 outside every land', () => {
+  it('gives one and a half kills for a quest that only sends the dreamer somewhere, at the first level of the band of its season, or 1 outside every land', () => {
     expect(quest('a-word-to-the-orchards').objectives.map(({ kind }) => kind)).toEqual(['visit']);
     expect(questExperience(quest('a-word-to-the-orchards'))).toBe(1.5 * 50);
-    expect(questExperience({ objectives: [{ kind: 'reach', sector: 'Graveyard', labelKey: '' }], turnIn: 'npc:Graveyard/memor' })).toBe(1.5 * 50);
+    expect(
+      questExperience({ objectives: [{ kind: 'reach', sector: 'Graveyard', labelKey: '' }], giver: 'npc:Graveyard/memor', turnIn: 'npc:Graveyard/memor' }),
+    ).toBe(1.5 * 50);
   });
 
   it('gives three kills of the highest level among the kinds it asks for', () => {
@@ -171,6 +174,29 @@ describe('questExperience', () => {
     const level = Math.max(...asked.map((kind) => monsterKind(kind).level));
     expect(questExperience(quest('the-strangled-town'))).toBe(3 * killExperience(level));
     expect(questExperience(quest('drawing-back-task'))).toBe(3 * 50);
+  });
+
+  it("pays by the season of the land it is given in, summer's a third as much for all but a boss", () => {
+    const errand = { objectives: [{ kind: 'visit' as const, carrier: 'npc:BeeFields/mellita', labelKey: '' }], turnIn: 'npc:BeeFields/mellita' };
+    expect(questExperience({ ...errand, giver: 'npc:EarlySummer/faenia' })).toBe(0.5 * killExperience(6));
+    expect(questExperience({ ...errand, giver: 'npc:Orchards/pomaria' })).toBe(1.5 * killExperience(1));
+    expect(questExperience(quest('red-for-sana'))).toBe(killExperience(7));
+    expect(questExperience(quest('the-loudest-cricket'))).toBe(killExperience(monsterKind('scythe-cricket').level));
+    const boss = { objectives: [{ kind: 'driveOff' as const, monsterKind: 'aestas' as const, count: 1, labelKey: '' }] };
+    expect(questExperience({ ...boss, giver: 'npc:AestasHeart/litora', turnIn: 'npc:AestasHeart/litora' })).toBe(
+      6 * killExperience(monsterKind('aestas').level),
+    );
+  });
+
+  it('stands, asking for no kind, at the higher level of the lands it is given and turned in at, a turn at the last of its band', () => {
+    expect([turnInLevel('red-for-sana'), quest('red-for-sana').turnIn]).toEqual([7, 'npc:EdariaHealerHall/sana']);
+    expect([turnInLevel('south-of-the-gate'), quest('south-of-the-gate').giver]).toEqual([7, 'npc:EdariaSquare/unda']);
+    expect(turnInLevel('smoke-for-the-swarm')).toBe(6);
+  });
+
+  it("stands, asking for no kind in one of summer's outer lands, at that land's own level", () => {
+    expect((['dig-out-the-well', 'names-under-the-salt', 'false-lights'] as const).map(turnInLevel)).toEqual([10, 11, 12]);
+    expect([turnInLevel('salt-and-silence'), turnInLevel('viators-lost-load')], 'the higher of its two lands').toEqual([11, 10]);
   });
 
   it('gives six kills of the level of a boss it asks for', () => {

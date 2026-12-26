@@ -4,16 +4,17 @@ import { markPointBounds } from '@somnio/protocol';
 import type { GroundMark, SectorView } from '@somnio/protocol';
 import { offsetDirection } from '@/scene/cameraRig';
 import { sunState } from '@/scene/dayNightSun';
-import { groundFieldMaterials, rasterizeGround, sampleGroundField } from '@/scene/groundField';
+import { groundFieldMaterials, groundFieldSea, rasterizeGround, sampleGroundField } from '@/scene/groundField';
 import type { GroundField } from '@/scene/groundField';
 import {
+  FLOOR_MATERIAL_IDS,
   GROUND_MATERIAL_IDS,
   GROUND_RECIPES,
   MAX_GROUND_MATERIALS,
   TURF_FLOORS,
   groundFragmentChunks,
   groundPalette,
-  isGroundMaterialId,
+  isFloorMaterialId,
   waterFlow,
   wobbleReachTexels,
 } from '@/scene/groundMaterials';
@@ -295,7 +296,7 @@ describe("a field's channels", () => {
 
   it('hold the backgrounds and the first marks past eight materials, and leave the last marks unpainted', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const others = GROUND_MATERIAL_IDS.filter((id) => id !== 'grass-meadow' && id !== 'forest-floor');
+    const others = FLOOR_MATERIAL_IDS.filter((id) => id !== 'grass-meadow' && id !== 'forest-floor').slice(0, 10);
     const crowded = land(
       'Crowded',
       { x: 0, z: 0 },
@@ -304,7 +305,7 @@ describe("a field's channels", () => {
       others.map((id, at) => mark(id, id, square(1 + at * 3.6, 8, 3))),
     );
     const beside = land('Beside', { x: 40, z: 0 }, { width: 20, depth: 20 }, 'forest-floor');
-    expect(groundFieldMaterials({ sector: crowded, neighbors: [beside] })).toHaveLength(GROUND_MATERIAL_IDS.length);
+    expect(groundFieldMaterials({ sector: crowded, neighbors: [beside] })).toHaveLength(others.length + 2);
     const painted = field(crowded, [beside]);
     expect(painted.materials).toHaveLength(MAX_GROUND_MATERIALS);
     expect(painted.materials).toEqual(expect.arrayContaining(['grass-meadow', 'forest-floor', ...others.slice(0, MAX_GROUND_MATERIALS - 2)]));
@@ -312,6 +313,74 @@ describe("a field's channels", () => {
     expect(sampleGroundField(painted, 2.5 + (others.length - 1) * 3.6, 9.5)[index(last)]).toBe(0);
     expect(sampleGroundField(painted, 2.5, 9.5)[index(others[0]!)]).toBeCloseTo(1, 2);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Crowded'));
+  });
+});
+
+describe('the sea', () => {
+  const size = { width: 20, depth: 20 };
+  /** A sea south of a line from `west` to `east`, painted out past the sector's sides and its south edge. */
+  const sea = (west: number, east: number): GroundMark =>
+    mark('sea', 'sea', {
+      kind: 'polygon',
+      points: [
+        { x: -0.8, z: west },
+        { x: 20.8, z: east },
+        { x: 20.8, z: 20.8 },
+        { x: -0.8, z: 20.8 },
+      ],
+    });
+
+  it('takes no channel, leaves the floors under it painted, and takes all of the ground past its line', () => {
+    const coast = field(land('Coast', { x: 0, z: 0 }, size, 'pale-sand', [mark('wet', 'wet-sand', square(-0.8, 8, 12)), sea(12, 12)]));
+    expect(coast.materials).toEqual(['pale-sand', 'wet-sand']);
+    expect(texel(coast, 50, 175)).toEqual({ 'wet-sand': 255 });
+    expect(sampleGroundField(coast, 4, 11.9)[index('sea')]).toBe(0);
+    const past = sampleGroundField(coast, 4, 12.1);
+    expect([past[index('sea')], past.reduce((total, weight) => total + weight)]).toEqual([1, 1]);
+    expect(field(land('Dry', { x: 0, z: 0 }, size, 'pale-sand')).sea).toBeUndefined();
+  });
+
+  it('draws one line across the border of two coasts, whichever computes it', () => {
+    const west = land('West', { x: 0, z: 0 }, size, 'pale-sand', [sea(12, 14)]);
+    const east = land('East', { x: 20, z: 0 }, size, 'white-sand', [sea(13.85, 11)]);
+    const lines = [west, east].map((sector) => ({
+      raster: groundRaster(sector),
+      sea: groundFieldSea({ sector, neighbors: [west, east].filter((other) => other !== sector) })!,
+    }));
+    const [a, b] = lines as [(typeof lines)[number], (typeof lines)[number]];
+    const shift = b.raster.column - a.raster.column;
+    const shared = [...a.sea.slice(shift)];
+    expect(shared).toHaveLength(2 * GROUND_GUTTER_TEXELS);
+    expect([...b.sea.slice(0, shared.length)]).toEqual(shared);
+    // No step where the one mark's line gives way to the other's.
+    for (const { sea: line } of lines) line.forEach((z, column) => column > 0 && expect(Math.abs(z - line[column - 1]!)).toBeLessThan(0.05));
+  });
+});
+
+describe('the border of a dry land', () => {
+  /** Where the border of two lands meeting along x = 20 runs, a row of texels each: the share of `other` first passes half. */
+  const border = (own: GroundMaterialId, other: GroundMaterialId): number[] => {
+    const [west, east] = [land('West', { x: 0, z: 0 }, { width: 20, depth: 60 }, own), land('East', { x: 20, z: 0 }, { width: 20, depth: 60 }, other)];
+    const fields = [field(west, [east]), field(east, [west])];
+    return Array.from({ length: 58 }, (_, row) => {
+      for (let x = 14; x < 26; x += 0.08) if (sampleGroundField(fields[x < 20 ? 0 : 1]!, x, row + 1)[index(other)]! > 0.5) return x;
+      return Infinity;
+    });
+  };
+  const spread = (line: readonly number[]): number => Math.max(...line) - Math.min(...line);
+
+  it('strays in tongues where dry turf, sand, or salt meets another kind, further than two meadows do', () => {
+    const plain = spread(border('grass-meadow', 'forest-floor'));
+    for (const [own, other] of [
+      ['dry-grass', 'desert-sand'],
+      ['poppy-meadow', 'dry-grass'],
+      ['pale-sand', 'cracked-salt'],
+    ] as const)
+      expect(spread(border(own, other)), `${own}|${other}`).toBeGreaterThan(plain + 0.8);
+  });
+
+  it('runs one sand into another as evenly as two meadows', () => {
+    expect(border('desert-sand', 'pale-sand')).toEqual(border('grass-meadow', 'forest-floor'));
   });
 });
 
@@ -400,15 +469,37 @@ describe('the committed world', () => {
       'jungle-floor',
       'honeycomb-wax',
       'wet-bank',
+      'poppy-meadow',
+      'dry-grass',
+      'tawny-grass',
+      'stubble',
+      'wheat',
+      'red-earth',
+      'den-dust',
+      'trodden-clay',
+      'desert-sand',
+      'pale-sand',
+      'white-sand',
+      'wet-sand',
+      'cracked-salt',
+      'sun-paving',
+      'clay-paving',
+      'nave-paving',
+      'ship-planks',
+      'still-water',
+      'drowned-water',
+      'false-lake',
+      'sea',
     ]);
-    expect(isGroundMaterialId('forest-floor')).toBe(true);
-    expect(isGroundMaterialId('lava')).toBe(false);
+    expect(isFloorMaterialId('forest-floor')).toBe(true);
+    expect(isFloorMaterialId('sea')).toBe(false);
+    expect(isFloorMaterialId('lava')).toBe(false);
   });
 
   it('names only materials the recipes draw', () => {
     const missing = loadSectorFixtures().flatMap((sector) =>
-      [sector.ground.backgroundMaterialId, ...sector.ground.marks.map((each) => each.materialId)]
-        .filter((id) => !isGroundMaterialId(id))
+      [sector.ground.backgroundMaterialId, ...sector.ground.marks.flatMap((each) => (each.materialId === 'sea' ? [] : [each.materialId]))]
+        .filter((id) => !isFloorMaterialId(id))
         .map((id) => `${sector.name}: ${id}`),
     );
     expect(missing).toEqual([]);
@@ -441,23 +532,32 @@ describe('the ground shader', () => {
     [...color.matchAll(/groundAdd\(ground, (\S+), (\w+)\(GroundPoint\(p, lo, mid, (\S+), groundNear\), ([^)]*)\)\)/g)].map((match) => match.slice(1));
   /** The source of a function the declarations hold. */
   const bodyOf = (name: string): string => {
-    const { declarations } = groundFragmentChunks(['meltwater']);
+    const { declarations } = groundFragmentChunks(['meltwater'], true);
     const from = declarations.search(new RegExp(`^\\w+ ${name}\\(`, 'm'));
     return declarations.slice(from, declarations.indexOf('\n}', from));
   };
 
-  it('draws every material by a function of its own, which it declares and which gives a color, a slope, and a roughness', () => {
-    const drawnBy = GROUND_MATERIAL_IDS.map((id) => {
-      const { declarations, color } = groundFragmentChunks([id]);
+  it('draws every pattern by a function of its own, which it declares and which gives a color, a slope, and a roughness', () => {
+    const drawnBy = FLOOR_MATERIAL_IDS.map((id) => {
+      const { declarations, color } = groundFragmentChunks([id], false);
       const name = terms(color)[0]?.[1];
       return name !== undefined && new RegExp(`^GroundSurface ${name}\\(`, 'm').test(declarations) ? name : `${id}: undeclared`;
     });
-    expect(new Set(drawnBy).size).toBe(GROUND_MATERIAL_IDS.length);
+    expect(new Set(drawnBy).size).toBe(new Set(FLOOR_MATERIAL_IDS.map((id) => GROUND_RECIPES[id].pattern)).size);
     expect(drawnBy.filter((name) => name.endsWith('undeclared'))).toEqual([]);
   });
 
+  it('lays the sands down as one floor, each taking its part of what all of them show', () => {
+    const { color } = groundFragmentChunks(['dirt-path', 'pale-sand', 'wet-sand'], false);
+    const sands = '(groundWeights0.g + groundWeights0.b)';
+    expect(color).toContain(`held[1] = min(1.0, ${sands} * 4.0);`);
+    expect(color).toContain(`held[2] = min(1.0, ${sands} * 4.0);`);
+    expect(color).toContain(`groundShare[1] = max(0.0, height[1] - top + soft) * held[1] * groundWeights0.g / max(${sands}, 0.0001);`);
+    expect(groundFragmentChunks(['dirt-path', 'pale-sand'], false).color).toContain('held[1] = min(1.0, groundWeights0.g * 4.0);');
+  });
+
   it("draws each channel by its own material's recipe in that material's palette, and nothing else", () => {
-    const { color } = groundFragmentChunks(['dirt-path', 'meltwater']);
+    const { color } = groundFragmentChunks(['dirt-path', 'meltwater'], false);
     expect(terms(color)).toEqual([
       ['groundShare[0]', 'groundDirt', 'groundWeights0.r', 'uGroundPalette[0], uGroundPalette[1], uGroundPalette[2], uGroundPalette[3]'],
       ['groundShare[1]', 'groundWater', 'groundWeights0.g', 'uGroundPalette[4], uGroundPalette[5], uGroundPalette[6], uGroundPalette[7]'],
@@ -468,7 +568,7 @@ describe('the ground shader', () => {
   /** Touching sectors carry different materials, so one absent at a point must leave the others' shares there as the sector without it reads them. */
   it('gives a material with no weight at a point no height and no share there, and mixes the compared shares in by the border', () => {
     const materials = ['grass-meadow', 'forest-floor', 'dirt-path', 'cobble-town', 'meltwater', 'wet-bank'] as const;
-    const { color } = groundFragmentChunks(materials);
+    const { color } = groundFragmentChunks(materials, false);
     const from = color.lastIndexOf('if (groundBorder > 0.0) {');
     const compared = color.slice(from, color.indexOf('\n}', from));
     materials.forEach((id, channel) => {
@@ -517,13 +617,15 @@ describe('the ground shader', () => {
         }
         return [];
       });
-    const white = GROUND_MATERIAL_IDS.flatMap((id) => {
-      const name = terms(groundFragmentChunks([id]).color)[0]![1]!;
-      const body = bodyOf(name);
+    const white = [
+      ...new Set([...FLOOR_MATERIAL_IDS.map((id) => terms(groundFragmentChunks([id], false).color)[0]![1]!), 'groundRunning', 'seaWater']),
+    ].flatMap((name) => {
+      // What a floor is in a room, no sun ever meets.
+      const body = bodyOf(name).replaceAll(/if \(groundReach <= 0\.0\) return .*;/g, '');
       // The petals lie on the meadow, and both pavings are one function's.
       const through = /groundMeadow\(|groundPaving\(/.exec(body)?.[0].slice(0, -1);
       const smoothest = Math.min(...roughnesses(body + (through === undefined ? '' : bodyOf(through))));
-      return worst(smoothest) <= 0.3 ? [] : [`${id}: ${smoothest} adds ${worst(smoothest).toFixed(2)}`];
+      return worst(smoothest) <= 0.3 ? [] : [`${name}: ${smoothest} adds ${worst(smoothest).toFixed(2)}`];
     });
     expect(white).toEqual([]);
     // Water as smooth as a lake's would blow out.
@@ -548,7 +650,18 @@ describe('the ground shader', () => {
       const line = water.slice(water.lastIndexOf('\n', match.index), water.indexOf(';', match.index));
       return /ground(?:Noise|Bump|Stones)\(/.test(line) ? 'noise' : /sin\(uGroundFlow/.test(line) ? 'phase' : line;
     });
-    expect(scrolled).toEqual([...Array.from({ length: waterFlow(0).length - 1 }, () => 'noise'), 'phase']);
+    expect(scrolled).toEqual([...Array.from({ length: 6 }, () => 'noise'), 'phase']);
+    // The false lake turns by the bend's two drifts alone, and the sea's rollers are counted round a repeat of their own.
+    expect(bodyOf('groundMirage').match(/uGroundFlow\[\d\]/g)).toEqual(['uGroundFlow[4]', 'uGroundFlow[5]']);
+    // Standing water drifts by two offsets of its own, taken whole or whole times over, so each still wraps with the lattice.
+    const still = bodyOf('groundStill').replaceAll(/\/\/.*/g, '');
+    expect(new Set(still.match(/uGroundFlow\[\d+\]/g))).toEqual(new Set(['uGroundFlow[8]', 'uGroundFlow[9]', 'uGroundFlow[10]', 'uGroundFlow[6]']));
+    expect([...still.matchAll(/\b(?:one|other) \* vec2\(([\d.]+), ([\d.]+)\)/g)].flatMap(([, x, z]) => [Number(x), Number(z)]).every(Number.isInteger)).toBe(
+      true,
+    );
+    // Water in a channel scrolls each layer at that layer's own cells a meter, so all of it goes one speed or another down the one way.
+    expect(new Set(bodyOf('groundRunning').match(/uGroundFlow\[\d+\]/g))).toEqual(new Set(['uGroundFlow[0]', 'uGroundFlow[1]', 'uGroundFlow[3]']));
+    expect(bodyOf('seaWater')).toContain('mod(floor(roll), 64.0000)');
     // The one hash wraps its cell, and what adds a seed to a cell wraps it first, since the sum rounds otherwise past the wrap.
     expect(bodyOf('groundHash')).toContain('mod(p, 256.0000)');
     expect(bodyOf('groundHash2')).toContain('cell = mod(cell, 256.0000);');
@@ -557,7 +670,7 @@ describe('the ground shader', () => {
 });
 
 describe("the water's flow", () => {
-  const span = (part: number): number => (part === waterFlow(0).length - 1 ? 2 * Math.PI : 256);
+  const span = (part: number): number => ({ 6: 2 * Math.PI, 7: 64, 10: 64 })[part] ?? 256;
 
   it("stays within the lattice's 256 cells at any clock", () => {
     for (const seconds of [0, 1e-9, 94.41, 3600, 8 * 3600, 400 * 86_400]) {

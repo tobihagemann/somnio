@@ -239,6 +239,45 @@
           ],
           "radius": 0.9
         }
+      },
+      {
+        "id": "trail-early-summer",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.6,
+              "z": 21.4
+            },
+            {
+              "x": 37.4,
+              "z": 25.2
+            },
+            {
+              "x": 38.4,
+              "z": 28.8
+            },
+            {
+              "x": 40,
+              "z": 31.6
+            },
+            {
+              "x": 40.1,
+              "z": 35.4
+            },
+            {
+              "x": 39.5,
+              "z": 38.6
+            },
+            {
+              "x": 39,
+              "z": 40.96
+            }
+          ],
+          "radius": 0.7
+        }
       }
     ]
   },
@@ -276,7 +315,7 @@
       "id": "wisps-southeast",
       "kind": "petal-wisp",
       "maxAlive": 3,
-      "width": 10,
+      "width": 7,
       "x": 27,
       "z": 31
     },
@@ -371,7 +410,7 @@
           }
         },
         {
-          "text": "The hares are worse. They nip at ankles and bolt down the road.",
+          "text": "The wisps give me some peace. The hares don't. They nip at ankles and bolt down the road.",
           "when": {
             "quest": "hares-on-the-road",
             "state": "offered"
@@ -728,9 +767,9 @@
     {
       "id": "hawthorn-north-44",
       "modelId": "hawthorn-c",
-      "x": 39.468,
+      "x": 39.718,
       "yaw": 12,
-      "z": 1.416
+      "z": 1.316
     },
     {
       "id": "hawthorn-north-45",
@@ -1020,6 +1059,36 @@
       "z": 16.4
     },
     {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 37.9,
+      "z": 18.1
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 37.661,
+      "yaw": 192,
+      "z": 18.033
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 38.091,
+      "yaw": 348,
+      "z": 18.258
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 37.797,
+      "yaw": 273,
+      "z": 18.326
+    },
+    {
       "id": "gen-bloom-tree-c-1",
       "modelId": "bloom-tree-c",
       "x": 11.798,
@@ -1104,25 +1173,39 @@
       "z": 37.642
     },
     {
-      "id": "gen-bloom-tree-b-5",
-      "modelId": "bloom-tree-b",
-      "x": 36.199,
-      "yaw": 158,
-      "z": 34.516
-    },
-    {
       "id": "gen-bloom-tree-d-3",
       "modelId": "bloom-tree-d",
-      "x": 38.631,
-      "yaw": 187,
-      "z": 35.856
+      "x": 36.824,
+      "yaw": 230,
+      "z": 36.409
     },
     {
-      "id": "gen-bloom-tree-d-4",
-      "modelId": "bloom-tree-d",
-      "x": 36.726,
-      "yaw": 282,
-      "z": 35.715
+      "id": "gen-bloom-tree-c-4",
+      "modelId": "bloom-tree-c",
+      "x": 35.675,
+      "yaw": 236,
+      "z": 37.902
+    },
+    {
+      "id": "gen-bloom-tree-b-5",
+      "modelId": "bloom-tree-b",
+      "x": 38.771,
+      "yaw": 291,
+      "z": 35.066
+    },
+    {
+      "id": "gen-hawthorn-c-2",
+      "modelId": "hawthorn-c",
+      "x": 35.374,
+      "yaw": 337,
+      "z": 35.149
+    },
+    {
+      "id": "gen-hawthorn-c-3",
+      "modelId": "hawthorn-c",
+      "x": 36.172,
+      "yaw": 326,
+      "z": 34.516
     },
     {
       "id": "gen-bloom-tree-a-3",
@@ -1174,77 +1257,70 @@
       "z": 32.218
     },
     {
-      "id": "gen-bloom-tree-c-4",
+      "id": "gen-bloom-tree-c-5",
       "modelId": "bloom-tree-c",
       "x": 38.465,
       "yaw": 20,
       "z": 32.05
     },
     {
-      "id": "gen-bloom-tree-a-6",
-      "modelId": "bloom-tree-a",
-      "x": 35.759,
-      "yaw": 288,
-      "z": 33.15
+      "id": "gen-bloom-tree-c-6",
+      "modelId": "bloom-tree-c",
+      "x": 36.502,
+      "yaw": 317,
+      "z": 32.301
     },
     {
-      "id": "gen-hawthorn-c-2",
-      "modelId": "hawthorn-c",
-      "x": 38.288,
-      "yaw": 172,
-      "z": 34.232
-    },
-    {
-      "id": "gen-bloom-tree-c-5",
+      "id": "gen-bloom-tree-c-7",
       "modelId": "bloom-tree-c",
       "x": 7.638,
       "yaw": 210,
       "z": 37.417
     },
     {
-      "id": "gen-bloom-tree-c-6",
+      "id": "gen-bloom-tree-c-8",
       "modelId": "bloom-tree-c",
       "x": 4.6,
       "yaw": 33,
       "z": 38.061
     },
     {
-      "id": "gen-bloom-tree-c-7",
+      "id": "gen-bloom-tree-c-9",
       "modelId": "bloom-tree-c",
       "x": 6.652,
       "yaw": 60,
       "z": 36.523
     },
     {
-      "id": "gen-hawthorn-c-3",
+      "id": "gen-hawthorn-c-4",
       "modelId": "hawthorn-c",
       "x": 5.429,
       "yaw": 16,
       "z": 34.531
     },
     {
-      "id": "gen-bloom-tree-c-8",
+      "id": "gen-bloom-tree-c-10",
       "modelId": "bloom-tree-c",
       "x": 40.149,
       "yaw": 167,
       "z": 11.451
     },
     {
-      "id": "gen-bloom-tree-d-5",
+      "id": "gen-bloom-tree-d-4",
       "modelId": "bloom-tree-d",
       "x": 5.677,
       "yaw": 184,
       "z": 12.41
     },
     {
-      "id": "gen-bloom-tree-a-7",
+      "id": "gen-bloom-tree-a-6",
       "modelId": "bloom-tree-a",
       "x": 7.21,
       "yaw": 236,
       "z": 12.529
     },
     {
-      "id": "gen-bloom-tree-a-8",
+      "id": "gen-bloom-tree-a-7",
       "modelId": "bloom-tree-a",
       "x": 1.418,
       "yaw": 109,
@@ -1258,21 +1334,21 @@
       "z": 33.174
     },
     {
-      "id": "gen-bloom-tree-c-9",
+      "id": "gen-bloom-tree-c-11",
       "modelId": "bloom-tree-c",
       "x": 15.022,
       "yaw": 317,
       "z": 34.668
     },
     {
-      "id": "gen-bloom-tree-d-6",
+      "id": "gen-bloom-tree-d-5",
       "modelId": "bloom-tree-d",
       "x": 34.212,
       "yaw": 352,
       "z": 39.9
     },
     {
-      "id": "gen-bloom-tree-c-10",
+      "id": "gen-bloom-tree-c-12",
       "modelId": "bloom-tree-c",
       "x": 34.319,
       "yaw": 103,
@@ -1286,14 +1362,14 @@
       "z": 13.002
     },
     {
-      "id": "gen-bloom-tree-a-9",
+      "id": "gen-bloom-tree-a-8",
       "modelId": "bloom-tree-a",
       "x": 16.588,
       "yaw": 164,
       "z": 7.93
     },
     {
-      "id": "gen-bloom-tree-a-10",
+      "id": "gen-bloom-tree-a-9",
       "modelId": "bloom-tree-a",
       "x": 9.963,
       "yaw": 90,
@@ -1307,28 +1383,28 @@
       "z": 33.591
     },
     {
-      "id": "gen-hawthorn-c-4",
+      "id": "gen-hawthorn-c-5",
       "modelId": "hawthorn-c",
       "x": 8.534,
       "yaw": 263,
       "z": 32.535
     },
     {
-      "id": "gen-bloom-tree-a-11",
+      "id": "gen-bloom-tree-a-10",
       "modelId": "bloom-tree-a",
       "x": 14.583,
       "yaw": 131,
       "z": 30.753
     },
     {
-      "id": "gen-bloom-tree-a-12",
+      "id": "gen-bloom-tree-a-11",
       "modelId": "bloom-tree-a",
       "x": 14.766,
       "yaw": 167,
       "z": 28.98
     },
     {
-      "id": "gen-bloom-tree-d-7",
+      "id": "gen-bloom-tree-d-6",
       "modelId": "bloom-tree-d",
       "x": 14.54,
       "yaw": 19,
@@ -1349,28 +1425,28 @@
       "z": 30.262
     },
     {
-      "id": "gen-bloom-tree-d-8",
+      "id": "gen-bloom-tree-d-7",
       "modelId": "bloom-tree-d",
       "x": 22.732,
       "yaw": 54,
       "z": 35.952
     },
     {
-      "id": "gen-bloom-tree-d-9",
+      "id": "gen-bloom-tree-d-8",
       "modelId": "bloom-tree-d",
       "x": 24.104,
       "yaw": 253,
       "z": 35.4
     },
     {
-      "id": "gen-bloom-tree-d-10",
+      "id": "gen-bloom-tree-d-9",
       "modelId": "bloom-tree-d",
       "x": 25.573,
       "yaw": 211,
       "z": 37.442
     },
     {
-      "id": "gen-hawthorn-c-5",
+      "id": "gen-hawthorn-c-6",
       "modelId": "hawthorn-c",
       "x": 25.093,
       "yaw": 219,
@@ -1419,7 +1495,7 @@
       "z": 15.959
     },
     {
-      "id": "gen-hawthorn-c-6",
+      "id": "gen-hawthorn-c-7",
       "modelId": "hawthorn-c",
       "x": 1.646,
       "yaw": 298,
@@ -1433,7 +1509,7 @@
       "z": 5.84
     },
     {
-      "id": "gen-hawthorn-c-7",
+      "id": "gen-hawthorn-c-8",
       "modelId": "hawthorn-c",
       "x": 6.47,
       "yaw": 77,
@@ -1496,7 +1572,7 @@
       "z": 40.58
     },
     {
-      "id": "gen-hawthorn-c-8",
+      "id": "gen-hawthorn-c-9",
       "modelId": "hawthorn-c",
       "x": 23.794,
       "yaw": 283,
@@ -1517,11 +1593,18 @@
       "z": 38.951
     },
     {
-      "id": "gen-petal-drift-a-9",
-      "modelId": "petal-drift-a",
-      "x": 7.464,
-      "yaw": 45,
-      "z": 11.031
+      "id": "gen-hawthorn-c-10",
+      "modelId": "hawthorn-c",
+      "x": 35.912,
+      "yaw": 175,
+      "z": 30.633
+    },
+    {
+      "id": "gen-hawthorn-c-11",
+      "modelId": "hawthorn-c",
+      "x": 5.137,
+      "yaw": 182,
+      "z": 32.178
     },
     {
       "id": "gen-petal-drift-c-4",
@@ -1531,6 +1614,13 @@
       "z": 36.454
     },
     {
+      "id": "gen-petal-drift-a-9",
+      "modelId": "petal-drift-a",
+      "x": 39.532,
+      "yaw": 294,
+      "z": 36.182
+    },
+    {
       "id": "gen-petal-drift-c-5",
       "modelId": "petal-drift-c",
       "x": 23.262,
@@ -1538,14 +1628,14 @@
       "z": 0.634
     },
     {
-      "id": "gen-hawthorn-c-9",
+      "id": "gen-hawthorn-c-12",
       "modelId": "hawthorn-c",
       "x": 1.331,
       "yaw": 210,
       "z": 14.567
     },
     {
-      "id": "gen-hawthorn-c-10",
+      "id": "gen-hawthorn-c-13",
       "modelId": "hawthorn-c",
       "x": 15.882,
       "yaw": 212,
@@ -1571,6 +1661,33 @@
       "x": 11.152,
       "yaw": 92,
       "z": 34.567
+    }
+  ],
+  "sights": [
+    {
+      "arms": [
+        {
+          "land": "EdariaSquare",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "BeeFields",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "EarlySummer",
+          "placement": "way-arm-3"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
+    },
+    {
+      "id": "dry-well",
+      "line": "There was never any water in it. It smells of rain all the same.",
+      "placement": "dry-well-1",
+      "title": "The dry well"
     }
   ],
   "size": {

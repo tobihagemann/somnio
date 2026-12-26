@@ -13,7 +13,7 @@ import type { FoundPath, PathGrid } from '../src/pathfinding.ts';
 import { sectorRect } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
 import { placedSeats } from '../src/seats.ts';
-import { buildWorld, resolveDoor } from '../src/world.ts';
+import { OUTDOOR_SPACE_ID, buildWorld, resolveDoor } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
@@ -56,7 +56,7 @@ function field(blockers: Blocker[] = []): Space {
 }
 
 function blocker(id: string, x: number, z: number, width: number, depth: number): Blocker {
-  return { id, x, z, width, depth };
+  return { id, x, z, width, depth, yaw: 0 };
 }
 
 function search(space: Space, from: Point, to: Point, bodies: Body[] = space.npcs): FoundPath {
@@ -332,18 +332,26 @@ function inHalfOpen(rect: Rect, point: Point): boolean {
 
 describe('the search against a flood fill over the same edge rule', () => {
   const QUERIES_PER_SPACE = 150;
+  /** The outdoors is many times any room, so its queries run in as many tests, each within its time. */
+  const OUTDOOR_PARTS = 3;
+  const runs = [...WORLD.spaces.keys()].flatMap((spaceId) => {
+    const parts = spaceId === OUTDOOR_SPACE_ID ? OUTDOOR_PARTS : 1;
+    return Array.from({ length: parts }, (_, index) => ({ spaceId, part: index + 1, parts }));
+  });
 
-  it.each([...WORLD.spaces.keys()])(
-    'reaches every goal the flood fill reaches in %s, and otherwise ends nearest it',
-    (spaceId) => {
+  it.each(runs)(
+    'reaches every goal the flood fill reaches in $spaceId, and otherwise ends nearest it ($part of $parts)',
+    ({ spaceId, part, parts }) => {
       const space = committed(spaceId);
       const flood = new FloodFill(space);
-      const random = seededSequence(hashString(`pathfinding ${spaceId}`));
+      const random = seededSequence(hashString(`pathfinding ${spaceId} ${part}`));
       // Every seat's entries start a query first, since some lie where no cell center round them is clear, as between two chairs tucked to a table.
-      const entries = space.sectors.flatMap((sector) => placedSeats(sector, BUNDLED).flatMap((seat) => seat.entries.map(({ point }) => point)));
+      const entries = space.sectors
+        .flatMap((sector) => placedSeats(sector, BUNDLED).flatMap((seat) => seat.entries.map(({ point }) => point)))
+        .filter((_, index) => index % parts === part - 1);
       let queries = 0;
       let reached = 0;
-      while (queries < QUERIES_PER_SPACE) {
+      while (queries < QUERIES_PER_SPACE / parts) {
         const sector = space.sectors[Math.floor(random() * space.sectors.length)]!;
         const rect = sectorRect(sector);
         const from = entries.shift() ?? { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
@@ -383,7 +391,7 @@ describe('the search against a flood fill over the same edge rule', () => {
       }
       expect(reached).toBeGreaterThan(0);
     },
-    // Outdoors the flood fill alone takes a couple of seconds, past the default timeout on a busy runner.
+    // Outdoors each part takes some seconds, past the default timeout on a busy runner.
     30_000,
   );
 });

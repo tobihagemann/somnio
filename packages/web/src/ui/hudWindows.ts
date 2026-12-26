@@ -109,7 +109,7 @@ export interface ItemAction {
 export class HUDCard {
   readonly root: HTMLElement;
   /** What the card says, which scrolls in a short window while its buttons stay in view. */
-  private readonly lines: HTMLElement;
+  protected readonly lines: HTMLElement;
   private readonly onClose: () => void;
   private shown: { key: string; anchor: HTMLElement } | undefined;
 
@@ -120,7 +120,7 @@ export class HUDCard {
       className: `fantasy-panel fantasy-panel--thin hud-tip ${className} hidden`,
       attributes: { role: 'dialog', tabindex: -1 },
     });
-    this.lines = element('div', { className: 'hud-item-card__lines' });
+    this.lines = element('div', { className: 'fantasy-scroll hud-item-card__lines' });
     // Ahead of whatever the press lands on. A press on the part itself closes the card through its click.
     document.addEventListener(
       'pointerdown',
@@ -224,6 +224,7 @@ export class ItemCard extends HUDCard {
       const node = smallButton(label, () => {
         parts[part] = !parts[part];
         this.open(anchor, item, action, false, reader, compares);
+        if (parts[part]) this.scrollToPart(part);
         this.root.querySelector<HTMLButtonElement>(`[data-part="${part}"]`)?.focus();
       });
       node.dataset.part = part;
@@ -245,5 +246,12 @@ export class ItemCard extends HUDCard {
       itemTip(item, action.warning === undefined ? {} : { warning: action.warning }, reader, { compare: compares && parts.compare, sources: parts.sources }),
     );
     this.present(anchor, item.id, itemTitle(item), lines, buttons, focus ? press : undefined);
+  }
+
+  /** Scrolls to the caption of a part just added, which in a short window lies under the lines in view. */
+  private scrollToPart(part: 'compare' | 'sources'): void {
+    // The comparison comes first and who drops the set last, each under a caption of its own.
+    const caption = [...this.lines.querySelectorAll<HTMLElement>('.hud-tip__line--caption')].at(part === 'compare' ? 0 : -1);
+    if (caption !== undefined) this.lines.scrollTop = caption.offsetTop - this.lines.offsetTop;
   }
 }

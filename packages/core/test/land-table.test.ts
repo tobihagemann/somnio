@@ -21,8 +21,8 @@ import { TEST_REGISTRY, interiorSector, outdoorSector } from './support/worldFix
 
 /**
  * What the land table promises of the committed world. Each check returns what breaks it, so a
- * small world of its own proves the check catches what it is for, cases the committed table,
- * spring's lands alone, never meets included.
+ * small world of its own proves the check catches what it is for. That covers cases the committed
+ * table never meets, since it reaches no further than summer.
  */
 
 /** The one room that keeps nightmares and is no land of a season: the Arena, whose bounty is handed in at the board. */
@@ -127,13 +127,17 @@ function tierIssues(lands: Lands, sectors: readonly Sector[]): string[] {
   });
 }
 
-/** No other sector keeps a kind a land keeps. */
+/** No other land keeps a kind a land keeps. A room is of the land its doors lead to, so its kinds may live on both sides of its door. */
 function sharedKindIssues(lands: Lands, sectors: readonly Sector[]): string[] {
+  const byName = new Map(sectors.map((sector) => [sector.name, sector]));
+  const outdoors = new Map(sectors.map((sector) => [sector, firstOutdoorLand(sector, byName) ?? sector]));
   return sectors.flatMap((sector) => {
     if (lands[sector.name] === undefined) return [];
     const kinds = keptKinds(sector);
     return sectors.flatMap((other) =>
-      other === sector ? [] : [...keptKinds(other)].filter((kind) => kinds.has(kind)).map((kind) => `${sector.name} shares ${kind} with ${other.name}`),
+      outdoors.get(other) === outdoors.get(sector)
+        ? []
+        : [...keptKinds(other)].filter((kind) => kinds.has(kind)).map((kind) => `${sector.name} shares ${kind} with ${other.name}`),
     );
   });
 }
@@ -359,7 +363,7 @@ function edgeIssues(lands: Lands, seasonCells: readonly SeasonCells[], sectors: 
     );
     const solids = [
       ...near.edges.map(({ a, b }) => [a, b]),
-      ...near.blockers.map((blocker) => rectCorners(blocker)),
+      ...near.blockers.map(({ transform, rect }) => rectCorners(rect).map((corner) => modelToWorld(transform, corner))),
       ...near.models.flatMap((model) => [
         ...model.colliders.map((collider) => rectCorners(collider).map((corner) => modelToWorld(model.transform, corner))),
         ...model.ledges.map(({ a, b }) => [modelToWorld(model.transform, a), modelToWorld(model.transform, b)]),
@@ -401,7 +405,7 @@ describe('the land table', () => {
     expect(tierIssues(lands, sectors)).toEqual([]);
   });
 
-  it('gives every land nightmare kinds no other sector keeps', () => {
+  it('gives every land nightmare kinds no other land keeps, its own rooms aside', () => {
     expect(sharedKindIssues(lands, sectors)).toEqual([]);
   });
 
@@ -418,7 +422,7 @@ describe('the land table', () => {
   });
 
   it('gives every land a keeper who greets and gives a quest, standing where the land is kept', () => {
-    expect(keeperIssues(lands, sectors, QUESTS)).toEqual([]);
+    expect(keeperIssues(LAND_TABLE, sectors, QUESTS)).toEqual([]);
   });
 
   it("lays every outdoor land in a cell of its season's", () => {
@@ -429,8 +433,18 @@ describe('the land table', () => {
     expect(edgeIssues(lands, SEASON_CELLS, sectors, bundledModelRegistry())).toEqual([]);
   });
 
+  it("stands the quests of a land in summer's outer rings that ask for no nightmare at its lowest nightmares, and leaves every other land's to its season", () => {
+    for (const { name, season, ring, kinds } of placedLands(lands, sectors)) {
+      const { questLevel } = lands[name]!;
+      const lowest = Math.min(...kinds.map((kind) => monsterKind(kind).level));
+      const outer = season === 'summer' && ring >= 3 && sectors.find((sector) => sector.name === name)!.kind === 'outdoor';
+      expect(questLevel, name).toBe(outer ? lowest : undefined);
+    }
+  });
+
   it('names a keeper only for a land of the table', () => {
-    for (const name of SECTOR_FIXTURE_NAMES) expect(keeperOf(name)).toBe(lands[name]?.keeper);
+    const table: Lands = LAND_TABLE;
+    for (const name of SECTOR_FIXTURE_NAMES) expect(keeperOf(name)).toBe(table[name]?.keeper);
   });
 });
 
@@ -582,7 +596,7 @@ describe('the land checks', () => {
   });
 
   it('finds a step out over a rim, across a seam, or into a turn past the second ring, and lets one into its own season, Edaria, or a turn within it', () => {
-    const wall = (id: string, x: number, z: number, width: number, depth: number) => ({ id, x, z, width, depth });
+    const wall = (id: string, x: number, z: number, width: number, depth: number) => ({ id, x, z, width, depth, yaw: 0 });
     const bloom = outdoor('Bloom', cell(1, 0));
     const bough = outdoor('Bough', cell(3, 0));
     const sectors = [

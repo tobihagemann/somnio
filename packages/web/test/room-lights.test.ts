@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bundledModelRegistry, objectModel, placementElevation } from '@somnio/core';
-import type { LightKind, Sector } from '@somnio/core';
+import type { FlameKind, LightKind, Sector } from '@somnio/core';
 import {
   PROP_LIGHT_DISTANCE,
   PROP_LIGHT_POOL_SIZE,
@@ -13,8 +13,8 @@ import {
   shareLights,
   sharedLight,
 } from '@/scene/propLights';
-import type { Flame, FlameKind } from '@/scene/propLights';
-import { splashSectors } from '@/splash/sectors';
+import type { Flame } from '@/scene/propLights';
+import { committedSectors } from '@/splash/sectors';
 
 /** A flame at a point on the floor, burning as a candle does. */
 function candle(x: number, z: number): Flame {
@@ -23,16 +23,17 @@ function candle(x: number, z: number): Flame {
 
 describe('the committed rooms', () => {
   const registry = bundledModelRegistry();
-  const rooms = splashSectors()
+  const rooms = committedSectors()
     .filter((sector) => sector.kind === 'interior')
     .map((room) => [room.name, room] as const);
 
-  /** Each skylight, or else each flame, where its placement turns it, as the scene hangs it. */
+  /** Each light that falls in, a skylight's or a daylight's, or else each flame, a lamp's a dreamer may light among them, where its placement turns it, as the scene hangs it. */
   const lightsOf = (room: Sector, skylight: boolean): { x: number; y: number; z: number; kind: LightKind }[] =>
     room.placements.flatMap((placement) => {
       const rule = objectModel(registry, placement.modelId);
-      const light = rule?.light;
-      if (light === undefined || (light.kind === 'skylight') !== skylight) return [];
+      const lit = room.things.find((thing) => thing.placement === placement.id)?.doneModelId;
+      const light = rule?.light ?? (lit === undefined ? undefined : objectModel(registry, lit)?.light);
+      if (light === undefined || (light.kind === 'skylight' || light.kind === 'daylight') !== skylight) return [];
       const yaw = (placement.yaw * Math.PI) / 180;
       return [
         {
@@ -47,9 +48,9 @@ describe('the committed rooms', () => {
   const flamesOf = (room: Sector): Flame[] =>
     lightsOf(room, false).map(({ kind, ...at }) => ({ ...at, intensity: PROP_LIGHT_PRESETS[kind as FlameKind].intensity }));
 
-  it.each(rooms)('lights every flame of %s within 2 m of the light it shares', (_name, room) => {
+  it.each(rooms)('lights %s, every flame within 2 m of the light it shares', (_name, room) => {
     const flames = flamesOf(room);
-    expect(flames.length).toBeGreaterThan(0);
+    expect(flames.length + lightsOf(room, true).length).toBeGreaterThan(0);
     const shared = shareLights(flames, flameLights(lightsOf(room, true).length));
     expect(shared.length + lightsOf(room, true).length).toBeLessThanOrEqual(PROP_LIGHT_POOL_SIZE);
     expect(shared.flat().sort((a, b) => a - b)).toEqual([...flames.keys()]);
@@ -117,6 +118,17 @@ describe('sharing the pool', () => {
   it('raises a shared light over its flames weighed center by as far as the furthest of them, and reaches that much further', () => {
     const flames = [candle(0, 0), { x: 4, y: 1, z: 0, intensity: 3 * PROP_LIGHT_PRESETS.candle.intensity }];
     expect(sharedLight(flames)).toEqual({ x: 3, y: 4, z: 0, reach: PROP_LIGHT_DISTANCE + 3 });
+  });
+
+  it('moves over evenly from one flame to the middle as the other it shares with is lit', () => {
+    const lit = (burns: number) => sharedLight([candle(0, 0), { ...candle(4, 0), burns }]);
+    expect(lit(0)).toEqual(sharedLight([candle(0, 0)]));
+    expect(lit(1)).toEqual(sharedLight([candle(0, 0), candle(4, 0)]));
+    const steps = Array.from({ length: 101 }, (_, step) => lit(step / 100));
+    for (const [index, { x, y, reach }] of steps.slice(1).entries()) {
+      const before = steps[index]!;
+      expect(Math.hypot(x - before.x, y - before.y, reach - before.reach)).toBeLessThan(0.1);
+    }
   });
 
   it('stands a light of one flame where it burns', () => {

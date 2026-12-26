@@ -4,7 +4,7 @@
  * lights in the scene, and with it every shader program, stays the same whatever is drawn.
  */
 import { clamp, distance, hash2 } from '@somnio/core';
-import type { LightKind, Point } from '@somnio/core';
+import type { FlameKind, Point } from '@somnio/core';
 
 /**
  * How many pool lights there are. A room with more flames than this has flames standing close together
@@ -16,9 +16,6 @@ export const PROP_LIGHT_COLOR = 0xffa24f;
 /** How far a flame's pool reaches, in meters, and how it falls off over that reach. */
 export const PROP_LIGHT_DISTANCE = 4.2;
 export const PROP_LIGHT_DECAY = 1.4;
-
-/** The kinds of flame a prop carries: every light kind but the skylight. */
-export type FlameKind = Exclude<LightKind, 'skylight'>;
 
 /** Each kind of flame's pool intensity, in three.js units, and the size of its halo, in meters. */
 export const PROP_LIGHT_PRESETS: Record<FlameKind, { intensity: number; halo: number }> = {
@@ -51,9 +48,9 @@ const NEAREST_FLAMES = { reach: 32, fade: 3 };
 export const SKYLIGHT = { color: 0xfff0d2, intensity: 9, distance: 4.6, decay: PROP_LIGHT_DECAY };
 
 /**
- * How many of the pool's lights a room's flames share (`shareLights`) once each of its skylights has
- * taken one of its own, first. The flames always keep one, so a room's skylights past the pool's
- * size less one go unlit.
+ * How many of the pool's lights are left for a room's flames to share (`shareLights`) once each of its
+ * skylights and daylights has taken one of its own. The flames always keep one, so skylights and daylights
+ * past the pool's size less one go unlit.
  */
 export function flameLights(skylights: number, lights: number = PROP_LIGHT_POOL_SIZE): number {
   return lights - Math.min(skylights, lights - 1);
@@ -81,6 +78,8 @@ export interface Flame {
   y: number;
   z: number;
   intensity: number;
+  /** How far it burns now, 0 for a lamp a dreamer could light. Left out, it burns as ever, 1. */
+  burns?: number;
 }
 
 /**
@@ -159,13 +158,13 @@ export function shareLights(flames: readonly Flame[], lights: number = PROP_LIGH
 }
 
 /**
- * Where flames sharing a pool light stand together: their center, each weighed by its intensity. It is
- * taken from the first flame, so a light of one flame stands exactly where that flame burns.
+ * Where flames sharing a pool light stand together: their center, each weighed by its intensity, or by
+ * `weight`. It is taken from the first flame, so a light of one flame stands exactly where that flame burns.
  */
-function sharedCenter(flames: readonly Flame[]): { x: number; y: number; z: number } {
+function sharedCenter(flames: readonly Flame[], weight = ({ intensity }: Flame): number => intensity): { x: number; y: number; z: number } {
   const [first] = flames;
-  const total = flames.reduce((sum, flame) => sum + flame.intensity, 0);
-  const weighed = (axis: 'x' | 'y' | 'z') => first![axis] + flames.reduce((sum, flame) => sum + flame.intensity * (flame[axis] - first![axis]), 0) / total;
+  const total = flames.reduce((sum, flame) => sum + weight(flame), 0);
+  const weighed = (axis: 'x' | 'y' | 'z') => first![axis] + flames.reduce((sum, flame) => sum + weight(flame) * (flame[axis] - first![axis]), 0) / total;
   return { x: weighed('x'), y: weighed('y'), z: weighed('z') };
 }
 
@@ -176,12 +175,15 @@ function sharedCenter(flames: readonly Flame[]): { x: number; y: number; z: numb
  * sum of their intensities would pool under it many times brighter than the flames do round them,
  * and raised that far it spreads over the floor they light: fitted to the floors of the Hive Combs
  * and the Queen's Cell, the light it casts strays from what each flame alone would cast by about
- * 0.4 of it, where at the center it strays by 0.86. A light of one flame stands where it burns.
+ * 0.4 of it, where at the center it strays by 0.86. A light of one flame stands where it burns. A
+ * flame counts for as much as it burns, so the light moves over evenly as one of its lamps is lit.
  */
 export function sharedLight(flames: readonly Flame[]): { x: number; y: number; z: number; reach: number } {
-  const center = sharedCenter(flames);
+  const burning = flames.filter(({ burns = 1 }) => burns > 0);
+  if (burning.length === 0) return { ...sharedCenter(flames), reach: PROP_LIGHT_DISTANCE };
+  const center = sharedCenter(burning, ({ intensity, burns = 1 }) => intensity * burns);
   let furthest = 0;
-  for (const flame of flames) furthest = Math.max(furthest, squaredDistance(flame, center));
+  for (const flame of burning) furthest = Math.max(furthest, squaredDistance(flame, center) * Math.min(flame.burns ?? 1, 1) ** 2);
   const spread = Math.sqrt(furthest);
   return { x: center.x, y: center.y + spread, z: center.z, reach: PROP_LIGHT_DISTANCE + spread };
 }

@@ -30,7 +30,7 @@ function populatedSector(overrides: Partial<Sector> = {}): Sector {
       { id: 'door-1', modelId: 'door', x: 10, z: 19, yaw: 0, elevation: 0 },
       { id: 'box-1', modelId: 'box', x: 4, z: 4, yaw: 0, elevation: 0 },
     ],
-    blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 2, depth: 1 }],
+    blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 2, depth: 1, yaw: 0 }],
     doors: [{ id: 'exit', placement: 'door-1', anchor: 'main', target: { sector: 'Other', door: 'in' } }],
     fixtures: [{ id: 'fixture-1', placement: 'box-1', service: 'bountyBoard' }],
     ground: {
@@ -123,6 +123,13 @@ describe('selection validity and footprints', () => {
     expect(Math.max(...xs)).toBeCloseTo(4.5, 9);
   });
 
+  it('turns a blocker footprint round its center by its yaw', () => {
+    const body = populatedSector({ blockers: [{ id: 'wall', x: 3, z: 4, width: 4, depth: 2, yaw: 90 }] });
+    const footprint = selectionFootprint({ kind: 'blocker', id: 'wall' }, body, TEST_REGISTRY)!;
+    expect(footprintContains(footprint, { x: 5, z: 6.9 })).toBe(true);
+    expect(footprintContains(footprint, { x: 6.9, z: 5 })).toBe(false);
+  });
+
   it('gives a door its trigger in front of the anchor, and nothing when the model has no such anchor', () => {
     const body = populatedSector();
     // The test door opens toward -Z: the trigger reaches north of the placement at z 19.
@@ -201,6 +208,54 @@ describe('ids', () => {
     expect(body.doors[0]?.placement).toBe('door-1');
   });
 
+  it('keeps what else a thing changes in step with its placements, renamed or removed', () => {
+    const body = populatedSector();
+    const also = { doneModelId: 'rug', after: 1 };
+    body.things = [{ id: 'thing-1', placement: 'box-1', group: 'sluices', verb: 'open', doneModelId: 'rug', also: [{ placement: 'door-1', ...also }] }];
+    renameRecord({ kind: 'placement', id: 'door-1' }, 'gate', body);
+    expect(body.things[0]!.also).toEqual([{ placement: 'gate', ...also }]);
+    removeAllSelections([{ kind: 'placement', id: 'gate' }], body);
+    expect(body.things).toEqual([{ id: 'thing-1', placement: 'box-1', group: 'sluices', verb: 'open', doneModelId: 'rug' }]);
+  });
+
+  it("keeps a signpost's arms in step with their placements, and drops it once it says nothing", () => {
+    const body = populatedSector();
+    const arms = [
+      { placement: 'door-1', land: 'Savanna' },
+      { placement: 'box-1', land: 'Desert' },
+    ];
+    body.sights = [
+      { id: 'sight-1', placement: 'box-1', title: 'Signpost', arms },
+      { id: 'sight-2', placement: 'box-1', title: 'Signpost', line: 'North.', arms: [{ placement: 'door-1', land: 'Savanna' }] },
+      { id: 'sight-3', placement: 'box-1', title: 'Signpost', arms: [{ placement: 'door-1', land: 'Savanna' }] },
+    ];
+    renameRecord({ kind: 'placement', id: 'door-1' }, 'arm-1', body);
+    expect(body.sights.map((sight) => sight.arms![0])).toEqual(Array(3).fill({ placement: 'arm-1', land: 'Savanna' }));
+    removeAllSelections([{ kind: 'placement', id: 'arm-1' }], body);
+    expect(body.sights).toEqual([
+      { id: 'sight-1', placement: 'box-1', title: 'Signpost', arms: [{ placement: 'box-1', land: 'Desert' }] },
+      { id: 'sight-2', placement: 'box-1', title: 'Signpost', line: 'North.' },
+    ]);
+    removeAllSelections([{ kind: 'placement', id: 'box-1' }], body);
+    expect(body.sights).toEqual([]);
+  });
+
+  it('lets go of a sleeper with the thing that wakes it, and of eggs with the last thing of the group that calms them', () => {
+    const body = populatedSector();
+    body.things = [
+      { id: 'thing-1', placement: 'box-1', group: 'bells', verb: 'light' },
+      { id: 'thing-2', placement: 'door-1', group: 'bells', verb: 'light' },
+    ];
+    Object.assign(body.npcs[0]!, { pose: 'lying', wokenBy: 'thing-1' });
+    Object.assign(body.monsterSpawns[0]!, { kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'bells' } });
+    removeAllSelections([{ kind: 'placement', id: 'box-1' }], body);
+    expect(body.npcs[0]).toMatchObject({ pose: 'lying' });
+    expect(body.npcs[0]).not.toHaveProperty('wokenBy');
+    expect(body.monsterSpawns[0]!.hatches).toEqual({ kind: 'brood-grub', calmedBy: 'bells' });
+    removeAllSelections([{ kind: 'placement', id: 'door-1' }], body);
+    expect(body.monsterSpawns[0]!.hatches).toEqual({ kind: 'brood-grub' });
+  });
+
   it('re-points the doors of a renamed placement and of nothing else', () => {
     const body = populatedSector();
     renameRecord({ kind: 'placement', id: 'door-1' }, 'gate', body);
@@ -246,7 +301,7 @@ describe('pick ordering', () => {
         { id: 'rug-2', modelId: 'rug', x: 5.5, z: 5, yaw: 0, elevation: 0 },
       ],
       doors: [],
-      blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 10, depth: 10 }],
+      blockers: [{ id: 'blocker-1', x: 0, z: 0, width: 10, depth: 10, yaw: 0 }],
       npcs: [{ id: 'libus', name: 'Libus', characterModelId: 'hero', x: 4.5, z: 5, facing: 0, dialog: [] }],
       monsterSpawns: [{ id: 'spawn-1', kind: 'ghost', x: 0, z: 0, width: 12, depth: 12, maxAlive: 3, eliteChance: 0 }],
       ground: {

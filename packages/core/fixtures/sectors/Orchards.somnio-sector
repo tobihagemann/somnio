@@ -1800,6 +1800,57 @@
       "x": 0.75,
       "yaw": 90,
       "z": 39.95
+    },
+    {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 13.9,
+      "z": 19.2
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 13.954,
+      "yaw": 105,
+      "z": 18.958
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 14.097,
+      "yaw": 350,
+      "z": 19.351
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 13.666,
+      "yaw": 188,
+      "z": 19.117
+    }
+  ],
+  "sights": [
+    {
+      "arms": [
+        {
+          "land": "ThawRivers",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "OvergrownRuin",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "BeeFields",
+          "placement": "way-arm-3"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
     }
   ],
   "size": {

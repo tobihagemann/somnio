@@ -28,6 +28,8 @@ export interface OverlayCallbacks {
   onCancelRegistration: () => void;
   onLeaveGame: () => void;
   onLogOut: () => void;
+  /** Another dreamer stands before the player on Your Dreamers, or none does. */
+  onChooseCharacter: (characterId: string | undefined) => void;
   onPlay: (characterId: string) => void;
   onCreateCharacter: (name: string, people: People) => void;
   /** Back out of New Dreamer to Your Dreamers, dropping its inline error. Bound to Esc and Back alike. */
@@ -35,6 +37,7 @@ export interface OverlayCallbacks {
   onDeleteCharacter: (characterId: string) => void;
   onLogOutOtherBrowsers: () => void;
   onRetryConnection: () => void;
+  onRetryLoading: () => void;
   onToggleFullscreen: () => void;
   /** The volume settings as they stand, which the Options overlay shows each time it opens. */
   soundSettings: () => SoundSettings;
@@ -205,7 +208,9 @@ export class Overlays {
     });
 
     this.dreamers = new DreamersScreen({
+      onChoose: (characterId) => this.callbacks.onChooseCharacter(characterId),
       onPlay: (characterId) => this.callbacks.onPlay(characterId),
+      onRetryLoading: () => this.callbacks.onRetryLoading(),
       onDelete: (character) => this.callbacks.onShowOverlay({ kind: 'deleteCharacter', character }),
       onNewDreamer: () => this.callbacks.onShowOverlay({ kind: 'newCharacter' }),
       onLogOut: () => this.callbacks.onLogOut(),

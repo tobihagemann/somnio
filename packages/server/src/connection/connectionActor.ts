@@ -15,6 +15,7 @@ import {
   handleDropItem,
   handleEmote,
   handleEngage,
+  handleHandle,
   handleInteract,
   handleEquip,
   handleFollow,
@@ -373,6 +374,7 @@ export class ConnectionActor {
         case 'dropItem':
         case 'pickUp':
         case 'interact':
+        case 'handle':
         case 'target':
         case 'engage':
         case 'useAbility':
@@ -400,6 +402,7 @@ export class ConnectionActor {
         case 'characterResult':
         case 'enterSpace':
         case 'sector':
+        case 'placements':
         case 'entity':
         case 'moves':
         case 'correction':
@@ -434,10 +437,12 @@ export class ConnectionActor {
         case 'ability':
         case 'cooldowns':
         case 'raising':
+        case 'handling':
         case 'mend':
         case 'landed':
         case 'poolOfLight':
         case 'sensed':
+        case 'tide':
         case 'telegraph':
         case 'budOutcome':
         case 'bossMoment':
@@ -491,6 +496,7 @@ export class ConnectionActor {
         case 'dropItem':
         case 'pickUp':
         case 'interact':
+        case 'handle':
         case 'target':
         case 'engage':
         case 'useAbility':
@@ -515,6 +521,7 @@ export class ConnectionActor {
         case 'characterResult':
         case 'enterSpace':
         case 'sector':
+        case 'placements':
         case 'entity':
         case 'moves':
         case 'correction':
@@ -549,10 +556,12 @@ export class ConnectionActor {
         case 'ability':
         case 'cooldowns':
         case 'raising':
+        case 'handling':
         case 'mend':
         case 'landed':
         case 'poolOfLight':
         case 'sensed':
+        case 'tide':
         case 'telegraph':
         case 'budOutcome':
         case 'bossMoment':
@@ -618,6 +627,9 @@ export class ConnectionActor {
         return { kind: 'keepOpen' };
       case 'interact':
         handleInteract(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'handle':
+        handleHandle(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'target':
         handleTarget(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -689,6 +701,7 @@ export class ConnectionActor {
       case 'characterResult':
       case 'enterSpace':
       case 'sector':
+      case 'placements':
       case 'entity':
       case 'moves':
       case 'correction':
@@ -723,10 +736,12 @@ export class ConnectionActor {
       case 'ability':
       case 'cooldowns':
       case 'raising':
+      case 'handling':
       case 'mend':
       case 'landed':
       case 'poolOfLight':
       case 'sensed':
+      case 'tide':
       case 'telegraph':
       case 'budOutcome':
       case 'bossMoment':

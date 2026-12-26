@@ -86,8 +86,18 @@ export interface CharacterQuestsTable {
   place: number;
   /** What was done toward each objective, set while `active`: written as JSON text, read back parsed. */
   progress: ColumnType<unknown, string | null, string | null>;
+  /** The things of the land handled for it, by id, set for a quest held that has any: written as JSON text, read back parsed. */
+  handled: ColumnType<unknown, string | null, string | null>;
   /** A bounty's generated definition, set for a bounty alone: written as JSON text, read back parsed. */
   definition: ColumnType<unknown, string | null, string | null>;
+}
+
+/** One of a character's bounties of the day, taken or not, at `place` among them. */
+export interface CharacterBountiesTable {
+  character_id: string;
+  place: number;
+  /** What the bounty is, as it was chosen: written as JSON text, read back parsed. */
+  definition: ColumnType<unknown, string, string>;
 }
 
 export interface SessionsTable {
@@ -105,5 +115,6 @@ export interface Database {
   character_luck: CharacterLuckTable;
   items: ItemsTable;
   character_quests: CharacterQuestsTable;
+  character_bounties: CharacterBountiesTable;
   sessions: SessionsTable;
 }

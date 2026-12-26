@@ -4,7 +4,7 @@ import type { SectorView } from '@somnio/protocol';
 import { rasterizeGround, sampleGroundField } from '@/scene/groundField';
 import { GROUND_MATERIAL_IDS, TURF_FLOORS } from '@/scene/groundMaterials';
 import type { GroundMaterialId } from '@/scene/groundMaterials';
-import { TURF_REACH, scatterSector } from '@/scene/scatter';
+import { TURF_REACH, WHEAT_REACH, scatterSector } from '@/scene/scatter';
 import type { Scatter } from '@/scene/scatter';
 import { outdoorSector } from '../../core/test/support/worldFixture.ts';
 
@@ -232,6 +232,29 @@ describe('scatter', () => {
 
     expect(dabbed('wet-bank', 1).density(0.901, 1)).toBe(0);
     expect(dabbed('honeycomb-wax', 0.52).density(0.401, 1)).toBe(0);
+  });
+
+  it('grows dry turf half as high as the meadow and thinner, with no flowers', () => {
+    const [green, dry] = [grow(flat('grass-meadow'), []), grow(flat('dry-grass'), [])];
+    const tallest = (scatter: Scatter): number => Math.max(...scatter.turf.flatMap(({ matrices }) => [...matrices].filter((_, at) => at % 16 === 5)));
+    expect(tallest(dry) / tallest(green)).toBeCloseTo(0.5, 2);
+    expect(tufts(dry).length / tufts(green).length).toBeCloseTo(0.73 / 0.97, 2);
+    expect(dry.flowers).toEqual([]);
+    expect(green.flowers.length).toBeGreaterThan(0);
+  });
+
+  it('stands wheat in tiles of its own, as high as its stalks reach, beside the turf round it', () => {
+    const field = { id: 'field', materialId: 'wheat', opacity: 1, shape: { kind: 'stroke' as const, radius: 5, points: [{ x: 10, z: 10 }] } };
+    const { turf } = grow(
+      outdoorSector('Field', { x: 0, z: 0 }, { size: { width: 20, depth: 20 }, ground: { backgroundMaterialId: 'stubble', marks: [field] } }),
+      [],
+    );
+    const heights = { turf: TURF_REACH.height, wheat: WHEAT_REACH.height };
+    expect(new Set(turf.map(({ kind }) => kind))).toEqual(new Set(['turf', 'wheat']));
+    for (const { kind, floors, max } of turf) {
+      expect(max[1]).toBe(heights[kind]);
+      expect(new Set(Array.from(floors, (floor) => TURF_FLOORS[floor]))).toEqual(new Set([kind === 'wheat' ? 'wheat' : 'stubble']));
+    }
   });
 
   it('stands each tuft on a floor painted under it, two turfs mingling as their shares go', () => {

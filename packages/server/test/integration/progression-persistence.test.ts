@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { SomnioMessage } from '@somnio/protocol';
-import { boardDay, bountyIdOf, bountyLands, dayBounties } from '@somnio/core';
+import { boardDay, bountyIdOf, bountyLands, chosenBounties, dayBounties } from '@somnio/core';
 import type { Bounty, Character, Inventory, ItemInstance, Progression, QuestLog } from '@somnio/core';
 import { PostgresCharacterRepository, PostgresItemRepository, PostgresQuestRepository } from '@somnio/data';
 import { common } from '../../../core/test/support/items.ts';
@@ -84,7 +84,7 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
     affixes: [{ affixId: 'health', value: 5 }],
   };
   const inventory: Inventory = { coins: 137, equipped: { mainHand: sword, offHand: moonstone }, bag: [{ place: 0, item: amulet }] };
-  const quests: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [22] }], done: ['healer-trial'] };
+  const quests: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [22] }], done: ['healer-trial'], bounties: [] };
   const stored = await seeded('lucid', { progression, energy, quests }, inventory);
 
   const joined = await loginOverWire(server.url, stored.name);
@@ -109,7 +109,10 @@ it('what a dreamer has grown into, carries, and has taken on joins as it was sto
   });
   expect(after).toMatchObject({ progression, energy, facing });
   expect(await new PostgresItemRepository(harness.db).load(stored.id)).toEqual(inventory);
-  expect(await new PostgresQuestRepository(harness.db).load(stored.id)).toEqual({ quests, retired: 0 });
+  // The bounties the join chose for the day are saved with the quests.
+  const { bounties } = joined.join.find((message) => message.tag === 'quests')!.payload;
+  expect(bounties).toHaveLength(3);
+  expect(await new PostgresQuestRepository(harness.db).load(stored.id)).toEqual({ quests: { ...quests, bounties }, retired: 0 });
 });
 
 it('a dreamer who left fallen joins fallen, and cannot move', async () => {
@@ -156,19 +159,23 @@ it('a Mystic joins as stored, with the spirit their Spirit Deepening gives and t
 
 it("a bounty of an earlier day loads, and joining drops it and says so right after the quests, while today's turned-in bounties stay", async () => {
   const lands = bountyLands([...server.server.worldRouter.world.spaces.values()].flatMap((space) => space.sectors));
-  const offered = dayBounties(boardDay(NOON_WALL_MS), lands);
+  const day = boardDay(NOON_WALL_MS);
   const [first, second] = dayBounties(0, lands);
   const held: Bounty = { ...first!, reward: { coins: first!.reward.coins } };
-  const turnedIn = offered[0]!;
+  const turnedIn = dayBounties(day, lands)[0]!;
   const quests: QuestLog = {
     active: [{ questId: bountyIdOf(held), progress: [1], definition: held }],
     done: [bountyIdOf(second!), bountyIdOf(turnedIn)],
+    bounties: [],
   };
   const stored = await seeded('bounty', { quests });
   const joined = await loginOverWire(server.url, stored.name);
   const at = joined.join.findIndex((message) => message.tag === 'quests');
+  // The one turned in counts as one of the three.
+  const bounties = chosenBounties(day, lands, { id: stored.id, level: stored.progression.level }, [turnedIn]);
+  expect(bounties).toHaveLength(2);
   expect(joined.join.slice(at, at + 2)).toEqual([
-    { tag: 'quests', payload: { active: [], done: [bountyIdOf(turnedIn)], bounties: offered } },
+    { tag: 'quests', payload: { active: [], done: [bountyIdOf(turnedIn)], bounties } },
     { tag: 'bountiesRanOut', payload: { count: 1 } },
   ]);
   await closeAndAwaitCleanup(joined, server);
@@ -186,7 +193,7 @@ it('gives up, as the character joins, a bounty held of a kind no longer known an
   // The square keeps no nightmare, so no bounty is set there.
   const stray: Bounty = { ...kept, land: 'EdariaSquare', monsterKind: 'ghost', objective: 'driveOff' };
   const held = [retiredKind(day), stray, kept].map((bounty) => ({ questId: bountyIdOf(bounty), progress: [1], definition: bounty }));
-  const stored = await seeded('retire', { quests: { active: held, done: [] } });
+  const stored = await seeded('retire', { quests: { active: held, done: [], bounties: [] } });
   const said = (joined: { join: SomnioMessage[] }) =>
     joined.join
       .filter((message) => message.tag === 'quests' || message.tag === 'bountiesRanOut')
@@ -208,7 +215,9 @@ it('gives up, as the character joins, a bounty held of a kind no longer known an
 
 it('refuses the join of a character holding a bounty of a kind no longer known whose row is unreadable besides, and leaves the row as it was', async () => {
   const bounty = retiredKind(boardDay(NOON_WALL_MS));
-  const stored = await seeded('unreadable', { quests: { active: [{ questId: bountyIdOf(bounty), progress: [1, 0], definition: bounty }], done: [] } });
+  const stored = await seeded('unreadable', {
+    quests: { active: [{ questId: bountyIdOf(bounty), progress: [1, 0], definition: bounty }], done: [], bounties: [] },
+  });
   const client = await TestClient.open(server.url);
   await client.next();
   const card = await loginToCard(client, { email: emailFor(stored.name), password: TEST_PASSWORD });

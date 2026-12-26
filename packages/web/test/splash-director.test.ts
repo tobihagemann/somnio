@@ -11,7 +11,7 @@ import type { SplashShot, Viewport } from '@/splash/reel';
 import { WorldScene } from '@/scene/worldScene';
 import type { ViewSweep } from '@/scene/worldScene';
 import { rasterizeGround } from '@/scene/groundField';
-import { splashSectors } from '@/splash/sectors';
+import { committedSectors } from '@/splash/sectors';
 import { heldJobs } from './helpers/heldJobs';
 import { stubModelAssets } from './helpers/modelAssets';
 import { recordingRenderer } from './helpers/recordingRenderer';
@@ -34,13 +34,13 @@ function recordingSurface(): {
   watch: (director: SplashDirector) => void;
   fail: (name: keyof SplashSurface, when: (call: Call) => boolean) => void;
   /**
-   * Whether the scene reports what it draws as settled, which it does unless a test says otherwise, the
-   * sectors whose grounds it has still to paint, and which sectors a sweep frames, every one unless a
+   * Whether the scene reports what it draws as settled, which it does unless a test says otherwise,
+   * whether models of it are still to come, the sectors whose grounds it has still to paint, and which sectors a sweep frames, every one unless a
    * test says otherwise.
    */
-  scene: { settled: boolean; unpainted: Set<string>; frames: (sector: SectorView, sweep: ViewSweep) => boolean };
+  scene: { settled: boolean; loading: boolean; unpainted: Set<string>; frames: (sector: SectorView, sweep: ViewSweep) => boolean };
 } {
-  const scene = { settled: true, unpainted: new Set<string>(), frames: (_sector: SectorView, _sweep: ViewSweep): boolean => true };
+  const scene = { settled: true, loading: false, unpainted: new Set<string>(), frames: (_sector: SectorView, _sweep: ViewSweep): boolean => true };
   const calls: Call[] = [];
   let director: SplashDirector | undefined;
   let failing: { name: keyof SplashSurface; when: (call: Call) => boolean } | undefined;
@@ -69,6 +69,7 @@ function recordingSurface(): {
   const surface = {
     ...Object.fromEntries(names.map((name) => [name, record(name)])),
     isSettled: (sectors?: readonly string[]) => scene.settled && ![...scene.unpainted].some((name) => sectors?.includes(name) ?? true),
+    awaitsModels: () => scene.loading,
     framesSector: (sector: SectorView, sweep: ViewSweep) => scene.frames(sector, sweep),
   } as unknown as SplashSurface;
   return {
@@ -206,23 +207,33 @@ describe('the splash director', () => {
 
     expect(d.calls[0]?.name).toBe('showSplash');
     expect(d.named('addSector').map((call) => (call.args[0] as { name: string }).name)).toEqual([
+      'AestasHeart',
       'AutumnWood',
       'BeeFields',
       'BlossomMeadow',
       'BlossomWood',
+      'Desert',
+      'EarlySummer',
       'EdariaSquare',
       'Graveyard',
       'Hive',
       'Jungle',
+      'LionDen',
       'NorthMeadow',
       'NorthWood',
+      'Oasis',
       'Orchards',
       'OvergrownRuin',
-      'SouthMeadow',
+      'PirateShore',
+      'PoppyMeadow',
+      'Savanna',
+      'SunkenTemple',
       'ThawRivers',
       'TrollVillage',
       'VersHeart',
+      'Wastes',
       'WestMeadow',
+      'WheatFields',
     ]);
     expect(d.named('placeEntity').map((call) => [(call.args[0] as ClientEntity).id, (call.args[0] as ClientEntity).condition])).toEqual([
       [WALKER, 'hale'],
@@ -350,6 +361,20 @@ describe('the splash director', () => {
     expect(d.director.dipOpacity).toBe(0);
   });
 
+  it('waits in the dark for the models of a shot however long they take, and three seconds more for the rest', () => {
+    const d = directing(REEL);
+    d.scene.settled = false;
+    d.scene.loading = true;
+    d.step(20);
+    expect([d.director.currentShotId, d.director.dipOpacity]).toEqual(['first', 1]);
+
+    d.scene.loading = false;
+    d.step(2.9);
+    expect(d.director.dipOpacity).toBe(1);
+    d.step(0.4);
+    expect(d.director.dipOpacity).toBe(0);
+  });
+
   it('plays the reel from its first shot again after its last', () => {
     const d = directing(REEL);
     const seen: (string | undefined)[] = [];
@@ -391,7 +416,7 @@ describe('the splash director', () => {
     d.director.restart();
     d.director.update(FRAME);
     expect(d.calls[0]?.name).toBe('showSplash');
-    expect(d.named('addSector')).toHaveLength(17);
+    expect(d.named('addSector')).toHaveLength(27);
     expect(d.director.currentShotId).toBe('first');
     expect(d.director.dipOpacity).toBe(0);
   });
@@ -436,7 +461,7 @@ describe('the splash director', () => {
   }
 
   it("greets with the NPC's own greeting, said to the dreamer who came near, for as long as it takes to read", () => {
-    const pugnax = splashSectors()
+    const pugnax = committedSectors()
       .find((sector) => sector.name === 'EdariaFighterHall')!
       .npcs.find((npc) => npc.id === 'pugnax')!;
     const bubble = greeted();
@@ -568,7 +593,7 @@ describe('the sectors a space is staged with', () => {
     d.scene.unpainted.add('NorthWood');
     d.director.update(FRAME);
     expect(names(d.named('addSector'))).toEqual(['EdariaSquare', 'NorthWood']);
-    expect(names(d.named('holdBeside'))).toEqual(['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']);
+    expect(names(d.named('holdBeside'))).toEqual(['BlossomMeadow', 'EarlySummer', 'NorthMeadow', 'PoppyMeadow', 'WestMeadow']);
 
     // The square is painted, so its shot plays while the North Wood's ground is still to paint.
     d.step(0.3);
@@ -620,7 +645,7 @@ describe('the sectors a space is staged with', () => {
     for (let frames = 0; frames < 10; frames += 1) frame();
     expect(director.dipOpacity).toBe(1);
     expect(held.jobs.map((job) => [job.inputs.sector.name, job.inputs.neighbors.map((neighbor) => neighbor.name)])).toEqual([
-      ['EdariaSquare', ['BlossomMeadow', 'NorthMeadow', 'SouthMeadow', 'WestMeadow']],
+      ['EdariaSquare', ['BlossomMeadow', 'EarlySummer', 'NorthMeadow', 'PoppyMeadow', 'WestMeadow']],
     ]);
 
     held.release();

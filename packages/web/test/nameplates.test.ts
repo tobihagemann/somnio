@@ -11,7 +11,9 @@ const YES_NO = [false, true] as const;
 const BODIES = (['player', 'peer', 'npc', 'monster', 'summon'] as const).flatMap((kind) =>
   CONDITIONS.flatMap((condition) =>
     YES_NO.flatMap((own) =>
-      YES_NO.flatMap((targeted) => YES_NO.flatMap((pointed) => YES_NO.map((speaking) => ({ kind, condition, own, targeted, pointed, speaking })))),
+      YES_NO.flatMap((targeted) =>
+        YES_NO.flatMap((pointed) => YES_NO.flatMap((speaking) => YES_NO.map((bodiless) => ({ kind, condition, own, targeted, pointed, speaking, bodiless })))),
+      ),
     ),
   ),
 );
@@ -23,9 +25,9 @@ describe('which plaques a body shows', () => {
     for (const body of bare) expect(plaquesOf(body), JSON.stringify(body)).toEqual({ name: false, bar: false });
   });
 
-  it('names anyone else only while they are the target or pointed at and do not speak, and bars their Health while they are hurt, but no NPC', () => {
+  it('names anyone else only while they are the target, are pointed at, or have their model still to come, and do not speak, and bars their Health while they are hurt, but no NPC', () => {
     for (const body of BODIES.filter((candidate) => !candidate.own && !(candidate.kind === 'monster' && candidate.condition === 'fallen'))) {
-      const name = (body.targeted || body.pointed) && !body.speaking;
+      const name = (body.targeted || body.pointed || body.bodiless) && !body.speaking;
       const bar = body.condition !== 'hale' && body.kind !== 'npc';
       expect(plaquesOf(body), JSON.stringify(body)).toEqual({ name, bar });
     }

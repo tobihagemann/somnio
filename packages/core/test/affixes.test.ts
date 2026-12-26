@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { AFFIXES, affix, itemAffixes, itemNameKeys, rollItem } from '../src/affixes.ts';
 import type { AffixId } from '../src/affixes.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
-import { BASE_ITEMS, NEUTRAL_RARITIES, baseItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
+import { BASE_ITEMS, NEUTRAL_RARITIES, SET_TIERS, baseItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
 import type { BaseItemId, Item, Tier } from '../src/items.ts';
 
 const ROLLED_BASES = (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => baseItem(baseId).trialOnly !== true);
@@ -94,12 +94,14 @@ describe('itemAffixes', () => {
 
   it('gives every set piece five lines of use to its role, none twice, each at the most it rolls at the tier', () => {
     expect(designs).toHaveLength(24);
-    for (const { baseId, role } of designs) {
-      const lines = itemAffixes(setPieceItem(baseId, 3, role, 1));
-      expect(new Set(lines.map((line) => line.affixId)).size, `${role} ${baseId}`).toBe(5);
-      for (const { affixId, value } of lines) {
-        expect(ROLE_LINES[role], `${role} ${baseId}`).toContain(affixId);
-        expect(value, `${role} ${baseId} ${affixId}`).toBe(affix(affixId).tiers[3]![1]);
+    for (const tier of SET_TIERS) {
+      for (const { baseId, role } of designs) {
+        const lines = itemAffixes(setPieceItem(baseId, tier, role, 1));
+        expect(new Set(lines.map((line) => line.affixId)).size, `${role} ${baseId}`).toBe(5);
+        for (const { affixId, value } of lines) {
+          expect(ROLE_LINES[role], `${role} ${baseId}`).toContain(affixId);
+          expect(value, `${role} ${baseId} ${affixId} at tier ${tier}`).toBe(affix(affixId).tiers[tier]![1]);
+        }
       }
     }
   });

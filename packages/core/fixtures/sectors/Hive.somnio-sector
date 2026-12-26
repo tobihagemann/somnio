@@ -1,76 +1,6 @@
 {
   "blockers": [
     {
-      "depth": 4.4,
-      "id": "wax-border-blocker-1",
-      "width": 9,
-      "x": 0,
-      "z": 0
-    },
-    {
-      "depth": 4.4,
-      "id": "wax-border-blocker-2",
-      "width": 10,
-      "x": 7,
-      "z": 0
-    },
-    {
-      "depth": 6.375,
-      "id": "wax-border-blocker-3",
-      "width": 10,
-      "x": 15,
-      "z": 0
-    },
-    {
-      "depth": 5.9,
-      "id": "wax-border-blocker-4",
-      "width": 6,
-      "x": 23,
-      "z": 0
-    },
-    {
-      "depth": 7,
-      "id": "wax-border-blocker-5",
-      "width": 4.525,
-      "x": 0,
-      "z": 0
-    },
-    {
-      "depth": 10,
-      "id": "wax-border-blocker-6",
-      "width": 4.4,
-      "x": 0,
-      "z": 6
-    },
-    {
-      "depth": 3,
-      "id": "wax-border-blocker-7",
-      "width": 5.6,
-      "x": 0,
-      "z": 14
-    },
-    {
-      "depth": 10,
-      "id": "wax-border-blocker-8",
-      "width": 4.4,
-      "x": 0,
-      "z": 16
-    },
-    {
-      "depth": 5,
-      "id": "wax-border-blocker-9",
-      "width": 4.4,
-      "x": 0,
-      "z": 24
-    },
-    {
-      "depth": 8.96,
-      "id": "wax-border-blocker-10",
-      "width": 6.506,
-      "x": 0,
-      "z": 32
-    },
-    {
       "depth": 2.5,
       "id": "channel-spring-1",
       "width": 1.96,
@@ -92,18 +22,100 @@
       "z": 5
     },
     {
-      "depth": 5.12,
+      "depth": 4,
       "id": "branch-spring",
-      "width": 2.56,
-      "x": 38.4,
-      "z": 17.92
+      "width": 1.8,
+      "x": 39.16,
+      "z": 18.2
     },
     {
-      "depth": 15.9,
-      "id": "thaw-seal",
-      "width": 2.4,
-      "x": 37,
-      "z": 2.5
+      "depth": 0.82,
+      "id": "branch-spring-south",
+      "width": 1.46,
+      "x": 39.5,
+      "z": 22.22
+    },
+    {
+      "depth": 3.6,
+      "id": "wax-north",
+      "width": 29,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 35.6,
+      "id": "wax-west",
+      "width": 3.3,
+      "x": 0,
+      "z": 3.6
+    },
+    {
+      "depth": 1.2,
+      "id": "wax-back-1",
+      "width": 1.4,
+      "x": 12.9,
+      "z": 4
+    },
+    {
+      "depth": 0.55,
+      "id": "wax-back-3",
+      "width": 0.6,
+      "x": 4.45,
+      "z": 21.95
+    },
+    {
+      "depth": 0.5,
+      "id": "wax-back-4",
+      "width": 0.7,
+      "x": 4.4,
+      "z": 24.1
+    },
+    {
+      "depth": 0.9,
+      "id": "wax-back-2",
+      "width": 1.1,
+      "x": 4.7,
+      "z": 31
+    },
+    {
+      "depth": 0.2,
+      "id": "wax-gap-1",
+      "width": 0.827,
+      "x": 10.043,
+      "yaw": 167,
+      "z": 4.637
+    },
+    {
+      "depth": 0.2,
+      "id": "wax-gap-2",
+      "width": 0.849,
+      "x": 24.569,
+      "yaw": 177,
+      "z": 6.484
+    },
+    {
+      "depth": 0.2,
+      "id": "wax-gap-3",
+      "width": 0.896,
+      "x": 4.84,
+      "yaw": 117,
+      "z": 9.983
+    },
+    {
+      "depth": 0.2,
+      "id": "wax-gap-4",
+      "width": 0.74,
+      "x": 4.796,
+      "yaw": 123,
+      "z": 19.867
+    },
+    {
+      "depth": 0.2,
+      "id": "wax-gap-5",
+      "width": 0.74,
+      "x": 18.367,
+      "yaw": 170,
+      "z": 4.278
     }
   ],
   "doors": [
@@ -1478,6 +1490,27 @@
           }
         },
         {
+          "text": "...Her crown hums. All night. Bring it out of there, and I may sleep.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "...The crown, $name. It falls off when you drive her away.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "held"
+          }
+        },
+        {
+          "text": "...It lies under my pillow, $name. Now it only hums a little.",
+          "when": {
+            "quest": "the-queen-in-the-comb",
+            "state": "done"
+          }
+        },
+        {
           "text": "...The drones crowd the passage below. Thin them for me.",
           "when": {
             "quest": "comb-by-comb",
@@ -1623,9 +1656,9 @@
     {
       "id": "p12",
       "modelId": "wax-hollow-c",
-      "x": 6.11,
+      "x": 6.31,
       "yaw": 99,
-      "z": 6.99
+      "z": 7.29
     },
     {
       "id": "p13",
@@ -2722,14 +2755,14 @@
     {
       "id": "wax-border-2",
       "modelId": "wax-hollow-d",
-      "x": 11.455,
+      "x": 11.335,
       "yaw": 178,
       "z": 5.605
     },
     {
       "id": "wax-border-3",
       "modelId": "wax-hollow-a",
-      "x": 26.7,
+      "x": 26.4,
       "yaw": 15,
       "z": 7.2
     },
@@ -2785,9 +2818,9 @@
     {
       "id": "wax-border-11",
       "modelId": "wax-hollow-c",
-      "x": 5.097,
+      "x": 4.497,
       "yaw": 262,
-      "z": 9.596
+      "z": 8.996
     },
     {
       "id": "wax-border-12",
@@ -2841,9 +2874,9 @@
     {
       "id": "wax-border-19",
       "modelId": "wax-hollow-a",
-      "x": 1.692,
+      "x": 0.992,
       "yaw": 94,
-      "z": 39.684
+      "z": 40.104
     },
     {
       "id": "wax-border-20",
@@ -2904,9 +2937,9 @@
     {
       "id": "wax-border-29",
       "modelId": "wax-hollow-a",
-      "x": 4.181,
+      "x": 3.581,
       "yaw": 36,
-      "z": 39.475
+      "z": 39.575
     },
     {
       "id": "wax-border-30",
@@ -2918,7 +2951,7 @@
     {
       "id": "wax-border-31",
       "modelId": "wax-hollow-d",
-      "x": 24.245,
+      "x": 24.365,
       "yaw": 152,
       "z": 4.273
     },
@@ -3355,6 +3388,69 @@
       "x": 38.05,
       "yaw": 300,
       "z": 16.6
+    },
+    {
+      "id": "wax-border-hollow-1",
+      "modelId": "wax-hollow-d",
+      "x": 7.153,
+      "yaw": 11,
+      "z": 4.729
+    },
+    {
+      "id": "wax-border-hollow-2",
+      "modelId": "wax-hollow-d",
+      "x": 3.551,
+      "yaw": 297,
+      "z": 5.111
+    },
+    {
+      "id": "wax-border-hollow-3",
+      "modelId": "wax-hollow-d",
+      "x": 13.132,
+      "yaw": 195,
+      "z": 6.458
+    },
+    {
+      "id": "wax-border-hollow-4",
+      "modelId": "wax-hollow-d",
+      "x": 22.441,
+      "yaw": 2,
+      "z": 5.685
+    },
+    {
+      "id": "wax-border-hollow-5",
+      "modelId": "wax-hollow-d",
+      "x": 5.675,
+      "yaw": 312,
+      "z": 23.632
+    },
+    {
+      "id": "wax-border-hollow-6",
+      "modelId": "wax-hollow-a",
+      "x": 5.309,
+      "yaw": 27,
+      "z": 11.465
+    },
+    {
+      "id": "wax-border-hollow-7",
+      "modelId": "wax-hollow-d",
+      "x": 5.139,
+      "yaw": 102,
+      "z": 15.995
+    },
+    {
+      "id": "wax-border-hollow-8",
+      "modelId": "wax-hollow-d",
+      "x": 6.617,
+      "yaw": 56,
+      "z": 32.118
+    },
+    {
+      "id": "wax-border-hollow-9",
+      "modelId": "wax-hollow-d",
+      "x": 4.718,
+      "yaw": 241,
+      "z": 37.398
     }
   ],
   "size": {

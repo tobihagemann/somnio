@@ -409,6 +409,39 @@
       }
     },
     {
+      "id": "domitor",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A"
+        ],
+        "stem": "Domitor"
+      }
+    },
+    {
+      "id": "fontana",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A"
+        ],
+        "stem": "Fontana"
+      }
+    },
+    {
+      "id": "viator",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A"
+        ],
+        "stem": "Viator"
+      }
+    },
+    {
       "id": "ghost",
       "model": {
         "expectedClips": [
@@ -901,6 +934,440 @@
       }
     },
     {
+      "id": "swarm-scout",
+      "idleGesture": { "from": 24, "to": 98 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "SwarmScout"
+      }
+    },
+    {
+      "id": "briar-fox",
+      "idleGesture": { "from": 14, "to": 104 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "BriarFox"
+      }
+    },
+    {
+      "id": "dusk-chafer",
+      "idleGesture": { "from": 19, "to": 99 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DuskChafer"
+      }
+    },
+{
+  "id": "brood-egg",
+  "model": {
+    "expectedClips": [
+      "Idle",
+      "HitReact",
+      "Death"
+    ],
+    "stem": "BroodEgg"
+  }
+},
+{
+  "id": "brood-grub",
+  "model": {
+    "expectedClips": [
+      "Idle",
+      "Walking_A",
+      "Running_A",
+      "Punch",
+      "HitReact",
+      "Death"
+    ],
+    "stem": "BroodGrub"
+  }
+},
+    {
+      "id": "scythe-cricket",
+      "idleGesture": { "from": 27, "to": 74 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "ScytheCricket"
+      }
+    },
+    {
+      "id": "poppy-sleeper",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "PoppySleeper"
+      }
+    },
+    {
+      "id": "grass-hyena",
+      "idleGesture": { "from": 19, "to": 104 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "GrassHyena"
+      }
+    },
+    {
+      "id": "dust-rhino",
+      "idleGesture": { "from": 32, "to": 126 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DustRhino"
+      }
+    },
+    {
+      "id": "chaff-rat",
+      "idleGesture": { "from": 6, "to": 56 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "ChaffRat"
+      }
+    },
+    {
+      "id": "noon-witch",
+      "idleGesture": { "from": 11, "to": 102 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "NoonWitch"
+      }
+    },
+    {
+      "id": "den-lioness",
+      "idleGesture": { "from": 26, "to": 117 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DenLioness"
+      }
+    },
+    {
+      "id": "pride-guard",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "PrideGuard"
+      }
+    },
+    {
+      "id": "sunmane",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death",
+          "ChargeReady",
+          "Charge",
+          "Crash",
+          "SpentHold",
+          "SpentRecover",
+          "Roar"
+        ],
+        "stem": "Sunmane"
+      }
+    },
+    {
+      "id": "horned-viper",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death",
+          "Buried",
+          "Emerge"
+        ],
+        "stem": "HornedViper"
+      }
+    },
+    {
+      "id": "dust-devil",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DustDevil"
+      }
+    },
+    {
+      "id": "moon-scorpion",
+      "idleGesture": { "from": 11, "to": 98 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "MoonScorpion"
+      }
+    },
+    {
+      "id": "reed-crocodile",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death",
+          "Submerged",
+          "Surface",
+          "Sink"
+        ],
+        "stem": "ReedCrocodile"
+      }
+    },
+    {
+      "id": "waste-vulture",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "WasteVulture"
+      }
+    },
+    {
+      "id": "mirage",
+      "idleGesture": { "from": 22, "to": 125 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "Mirage"
+      }
+    },
+    {
+      "id": "salt-husk",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "SaltHusk"
+      }
+    },
+    {
+      "id": "sun-scarab",
+      "idleGesture": { "from": 30, "to": 89 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "SunScarab"
+      }
+    },
+    {
+      "id": "bronze-sentinel",
+      "idleGesture": { "from": 10, "to": 101 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "BronzeSentinel"
+      }
+    },
+    {
+      "id": "drowned-cantor",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DrownedCantor"
+      }
+    },
+    {
+      "id": "wrecker",
+      "idleGesture": { "from": 13, "to": 114 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "Wrecker"
+      }
+    },
+    {
+      "id": "reef-crab",
+      "idleGesture": { "from": 21, "to": 112 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "ReefCrab"
+      }
+    },
+    {
+      "id": "drowned-deckhand",
+      "idleGesture": { "from": 24, "to": 114 },
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "DrownedDeckhand"
+      }
+    },
+    {
+      "id": "surf-stallion",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A",
+          "Punch",
+          "HitReact",
+          "Death"
+        ],
+        "stem": "SurfStallion"
+      }
+    },
+    {
+      "id": "aestas",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Punch",
+          "HitReact",
+          "Wave",
+          "Pull",
+          "Noon",
+          "SpentEnter",
+          "SpentHold",
+          "SpentRecover",
+          "Soothed"
+        ],
+        "stem": "Aestas"
+      }
+    },
+    {
       "id": "shade",
       "model": {
         "expectedClips": [
@@ -914,6 +1381,17 @@
           "Recall"
         ],
         "stem": "Shade"
+      }
+    },
+    {
+      "id": "litora",
+      "model": {
+        "expectedClips": [
+          "Idle",
+          "Walking_A",
+          "Running_A"
+        ],
+        "stem": "Litora"
       }
     }
   ],
@@ -987,6 +1465,33 @@
     { "id": "strangler-vine", "stem": "GroundVineNectary" },
     { "id": "hive-queen", "stem": "GroundQueenCrown" },
     { "id": "ver", "stem": "GroundHeartbloom" },
+    { "id": "swarm-scout", "stem": "GroundScoutWing" },
+    { "id": "briar-fox", "stem": "GroundBriarBrush" },
+    { "id": "dusk-chafer", "stem": "GroundChaferCase" },
+    { "id": "scythe-cricket", "stem": "GroundCricketShank" },
+    { "id": "poppy-sleeper", "stem": "GroundSleepersPetal" },
+    { "id": "grass-hyena", "stem": "GroundHyenaTooth" },
+    { "id": "dust-rhino", "stem": "GroundDustPlate" },
+    { "id": "chaff-rat", "stem": "GroundChaffTail" },
+    { "id": "noon-witch", "stem": "GroundBrokenSickle" },
+    { "id": "den-lioness", "stem": "GroundLionessClaw" },
+    { "id": "pride-guard", "stem": "GroundGuardsTuft" },
+    { "id": "sunmane", "stem": "GroundEmberLock" },
+    { "id": "horned-viper", "stem": "GroundViperHorn" },
+    { "id": "dust-devil", "stem": "GroundCaravanRag" },
+    { "id": "moon-scorpion", "stem": "GroundMoonSting" },
+    { "id": "reed-crocodile", "stem": "GroundCrocodileScute" },
+    { "id": "waste-vulture", "stem": "GroundVultureQuill" },
+    { "id": "mirage", "stem": "GroundMirrorShard" },
+    { "id": "salt-husk", "stem": "GroundSaltCrystal" },
+    { "id": "sun-scarab", "stem": "GroundSunDisk" },
+    { "id": "bronze-sentinel", "stem": "GroundBronzeRay" },
+    { "id": "drowned-cantor", "stem": "GroundWetPsalm" },
+    { "id": "wrecker", "stem": "GroundWreckersHook" },
+    { "id": "reef-crab", "stem": "GroundCrabPincer" },
+    { "id": "drowned-deckhand", "stem": "GroundSoddenKnot" },
+    { "id": "surf-stallion", "stem": "GroundSurfCrest" },
+    { "id": "aestas", "stem": "GroundSundrop" },
     { "id": "wolf", "stem": "GroundWolfFang" },
     { "id": "boar", "stem": "GroundBoarTusk" },
     { "id": "bogey", "stem": "GroundBogeyKnot" },
@@ -996,90 +1501,114 @@
   ],
   "wardrobe": [
     { "base": "cap", "covers": [], "ground": "GroundCap", "hairFit": "Hayfield courier", "tier": 1, "wear": { "peoples": { "vigils": "WearCapT1Vigils", "sopors": "WearCapT1Sopors", "umbrae": "WearCapT1Umbrae", "lumina": "WearCapT1Lumina" } } },
-    { "base": "cap", "covers": [], "ground": "GroundCapT2", "hairFit": "Autumn trailfinder", "tier": 2, "wear": { "peoples": { "vigils": "WearCapT2Vigils", "sopors": "WearCapT2Sopors", "umbrae": "WearCapT2Umbrae", "lumina": "WearCapT2Lumina" } } },
+    { "base": "cap", "covers": [], "ground": "GroundCapT5", "hairFit": "Shore navigator", "tier": 2, "wear": { "peoples": { "vigils": "WearCapT5Vigils", "sopors": "WearCapT5Sopors", "umbrae": "WearCapT5Umbrae", "lumina": "WearCapT5Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapT3", "hairFit": "Reed ferryman", "tier": 3, "wear": { "peoples": { "vigils": "WearCapT3Vigils", "sopors": "WearCapT3Sopors", "umbrae": "WearCapT3Umbrae", "lumina": "WearCapT3Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapT4", "hairFit": "Bear-country trapper", "tier": 4, "wear": { "peoples": { "vigils": "WearCapT4Vigils", "sopors": "WearCapT4Sopors", "umbrae": "WearCapT4Umbrae", "lumina": "WearCapT4Lumina" } } },
-    { "base": "cap", "covers": [], "ground": "GroundCapT5", "hairFit": "Shore navigator", "tier": 5, "wear": { "peoples": { "vigils": "WearCapT5Vigils", "sopors": "WearCapT5Sopors", "umbrae": "WearCapT5Umbrae", "lumina": "WearCapT5Lumina" } } },
+    { "base": "cap", "covers": [], "ground": "GroundCapT2", "hairFit": "Autumn trailfinder", "tier": 5, "wear": { "peoples": { "vigils": "WearCapT2Vigils", "sopors": "WearCapT2Sopors", "umbrae": "WearCapT2Umbrae", "lumina": "WearCapT2Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapFighterT1", "hairFit": "Field watch", "line": "fighter", "tier": 1, "wear": { "peoples": { "vigils": "WearCapFighterT1Vigils", "sopors": "WearCapFighterT1Sopors", "umbrae": "WearCapFighterT1Umbrae", "lumina": "WearCapFighterT1Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapHealerT1", "hairFit": "Meadow herbalist", "line": "healer", "tier": 1, "wear": { "peoples": { "vigils": "WearCapHealerT1Vigils", "sopors": "WearCapHealerT1Sopors", "umbrae": "WearCapHealerT1Umbrae", "lumina": "WearCapHealerT1Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapMysticT1", "hairFit": "Seed reader", "line": "mystic", "tier": 1, "wear": { "peoples": { "vigils": "WearCapMysticT1Vigils", "sopors": "WearCapMysticT1Sopors", "umbrae": "WearCapMysticT1Umbrae", "lumina": "WearCapMysticT1Lumina" } } },
+    { "base": "cap", "covers": [], "ground": "GroundCapFighterT5", "hairFit": "Wastes corsair", "line": "fighter", "tier": 2, "wear": { "peoples": { "vigils": "WearCapFighterT5Vigils", "sopors": "WearCapFighterT5Sopors", "umbrae": "WearCapFighterT5Umbrae", "lumina": "WearCapFighterT5Lumina" } } },
+    { "base": "cap", "covers": [], "ground": "GroundCapHealerT5", "hairFit": "Tide mender", "line": "healer", "tier": 2, "wear": { "peoples": { "vigils": "WearCapHealerT5Vigils", "sopors": "WearCapHealerT5Sopors", "umbrae": "WearCapHealerT5Umbrae", "lumina": "WearCapHealerT5Lumina" } } },
+    { "base": "cap", "covers": [], "ground": "GroundCapMysticT5", "hairFit": "Broken moon", "line": "mystic", "tier": 2, "wear": { "peoples": { "vigils": "WearCapMysticT5Vigils", "sopors": "WearCapMysticT5Sopors", "umbrae": "WearCapMysticT5Umbrae", "lumina": "WearCapMysticT5Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapFighterT3", "hairFit": "Crypt sentinel", "line": "fighter", "tier": 3, "wear": { "peoples": { "vigils": "WearCapFighterT3Vigils", "sopors": "WearCapFighterT3Sopors", "umbrae": "WearCapFighterT3Umbrae", "lumina": "WearCapFighterT3Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapHealerT3", "hairFit": "Grave vigil", "line": "healer", "tier": 3, "wear": { "peoples": { "vigils": "WearCapHealerT3Vigils", "sopors": "WearCapHealerT3Sopors", "umbrae": "WearCapHealerT3Umbrae", "lumina": "WearCapHealerT3Lumina" } } },
     { "base": "cap", "covers": [], "ground": "GroundCapMysticT3", "hairFit": "Marsh witch", "line": "mystic", "tier": 3, "wear": { "peoples": { "vigils": "WearCapMysticT3Vigils", "sopors": "WearCapMysticT3Sopors", "umbrae": "WearCapMysticT3Umbrae", "lumina": "WearCapMysticT3Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShoulders", "tier": 1, "wear": { "peoples": { "vigils": "WearShouldersT1Vigils", "sopors": "WearShouldersT1Sopors", "umbrae": "WearShouldersT1Umbrae", "lumina": "WearShouldersT1Lumina" } } },
-    { "base": "shoulders", "covers": [], "ground": "GroundShouldersT2", "tier": 2, "wear": { "peoples": { "vigils": "WearShouldersT2Vigils", "sopors": "WearShouldersT2Sopors", "umbrae": "WearShouldersT2Umbrae", "lumina": "WearShouldersT2Lumina" } } },
+    { "base": "shoulders", "covers": [], "ground": "GroundShouldersT5", "tier": 2, "wear": { "peoples": { "vigils": "WearShouldersT5Vigils", "sopors": "WearShouldersT5Sopors", "umbrae": "WearShouldersT5Umbrae", "lumina": "WearShouldersT5Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersT3", "tier": 3, "wear": { "peoples": { "vigils": "WearShouldersT3Vigils", "sopors": "WearShouldersT3Sopors", "umbrae": "WearShouldersT3Umbrae", "lumina": "WearShouldersT3Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersT4", "tier": 4, "wear": { "peoples": { "vigils": "WearShouldersT4Vigils", "sopors": "WearShouldersT4Sopors", "umbrae": "WearShouldersT4Umbrae", "lumina": "WearShouldersT4Lumina" } } },
-    { "base": "shoulders", "covers": [], "ground": "GroundShouldersT5", "tier": 5, "wear": { "peoples": { "vigils": "WearShouldersT5Vigils", "sopors": "WearShouldersT5Sopors", "umbrae": "WearShouldersT5Umbrae", "lumina": "WearShouldersT5Lumina" } } },
+    { "base": "shoulders", "covers": [], "ground": "GroundShouldersT2", "tier": 5, "wear": { "peoples": { "vigils": "WearShouldersT2Vigils", "sopors": "WearShouldersT2Sopors", "umbrae": "WearShouldersT2Umbrae", "lumina": "WearShouldersT2Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersFighterT1", "line": "fighter", "tier": 1, "wear": { "peoples": { "vigils": "WearShouldersFighterT1Vigils", "sopors": "WearShouldersFighterT1Sopors", "umbrae": "WearShouldersFighterT1Umbrae", "lumina": "WearShouldersFighterT1Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersHealerT1", "line": "healer", "tier": 1, "wear": { "peoples": { "vigils": "WearShouldersHealerT1Vigils", "sopors": "WearShouldersHealerT1Sopors", "umbrae": "WearShouldersHealerT1Umbrae", "lumina": "WearShouldersHealerT1Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersMysticT1", "line": "mystic", "tier": 1, "wear": { "peoples": { "vigils": "WearShouldersMysticT1Vigils", "sopors": "WearShouldersMysticT1Sopors", "umbrae": "WearShouldersMysticT1Umbrae", "lumina": "WearShouldersMysticT1Lumina" } } },
+    { "base": "shoulders", "covers": [], "ground": "GroundShouldersFighterT5", "line": "fighter", "tier": 2, "wear": { "peoples": { "vigils": "WearShouldersFighterT5Vigils", "sopors": "WearShouldersFighterT5Sopors", "umbrae": "WearShouldersFighterT5Umbrae", "lumina": "WearShouldersFighterT5Lumina" } } },
+    { "base": "shoulders", "covers": [], "ground": "GroundShouldersHealerT5", "line": "healer", "tier": 2, "wear": { "peoples": { "vigils": "WearShouldersHealerT5Vigils", "sopors": "WearShouldersHealerT5Sopors", "umbrae": "WearShouldersHealerT5Umbrae", "lumina": "WearShouldersHealerT5Lumina" } } },
+    { "base": "shoulders", "covers": [], "ground": "GroundShouldersMysticT5", "line": "mystic", "tier": 2, "wear": { "peoples": { "vigils": "WearShouldersMysticT5Vigils", "sopors": "WearShouldersMysticT5Sopors", "umbrae": "WearShouldersMysticT5Umbrae", "lumina": "WearShouldersMysticT5Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersFighterT3", "line": "fighter", "tier": 3, "wear": { "peoples": { "vigils": "WearShouldersFighterT3Vigils", "sopors": "WearShouldersFighterT3Sopors", "umbrae": "WearShouldersFighterT3Umbrae", "lumina": "WearShouldersFighterT3Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersHealerT3", "line": "healer", "tier": 3, "wear": { "peoples": { "vigils": "WearShouldersHealerT3Vigils", "sopors": "WearShouldersHealerT3Sopors", "umbrae": "WearShouldersHealerT3Umbrae", "lumina": "WearShouldersHealerT3Lumina" } } },
     { "base": "shoulders", "covers": [], "ground": "GroundShouldersMysticT3", "line": "mystic", "tier": 3, "wear": { "peoples": { "vigils": "WearShouldersMysticT3Vigils", "sopors": "WearShouldersMysticT3Sopors", "umbrae": "WearShouldersMysticT3Umbrae", "lumina": "WearShouldersMysticT3Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunic", "tier": 1, "wear": { "peoples": { "vigils": "WearTunicT1", "sopors": "WearTunicT1Sopors", "umbrae": "WearTunicT1Umbrae", "lumina": "WearTunicT1Lumina" } } },
-    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT2", "tier": 2, "wear": { "peoples": { "vigils": "WearTunicT2", "sopors": "WearTunicT2Sopors", "umbrae": "WearTunicT2Umbrae", "lumina": "WearTunicT2Lumina" } } },
+    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT5", "tier": 2, "wear": { "peoples": { "vigils": "WearTunicT5", "sopors": "WearTunicT5Sopors", "umbrae": "WearTunicT5Umbrae", "lumina": "WearTunicT5Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT3", "tier": 3, "wear": { "peoples": { "vigils": "WearTunicT3", "sopors": "WearTunicT3Sopors", "umbrae": "WearTunicT3Umbrae", "lumina": "WearTunicT3Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT4", "tier": 4, "wear": { "peoples": { "vigils": "WearTunicT4", "sopors": "WearTunicT4Sopors", "umbrae": "WearTunicT4Umbrae", "lumina": "WearTunicT4Lumina" } } },
-    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT5", "tier": 5, "wear": { "peoples": { "vigils": "WearTunicT5", "sopors": "WearTunicT5Sopors", "umbrae": "WearTunicT5Umbrae", "lumina": "WearTunicT5Lumina" } } },
+    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicT2", "tier": 5, "wear": { "peoples": { "vigils": "WearTunicT2", "sopors": "WearTunicT2Sopors", "umbrae": "WearTunicT2Umbrae", "lumina": "WearTunicT2Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicFighterT1", "line": "fighter", "tier": 1, "wear": { "peoples": { "vigils": "WearTunicFighterT1", "sopors": "WearTunicFighterT1Sopors", "umbrae": "WearTunicFighterT1Umbrae", "lumina": "WearTunicFighterT1Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicHealerT1", "line": "healer", "tier": 1, "wear": { "peoples": { "vigils": "WearTunicHealerT1", "sopors": "WearTunicHealerT1Sopors", "umbrae": "WearTunicHealerT1Umbrae", "lumina": "WearTunicHealerT1Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicMysticT1", "line": "mystic", "tier": 1, "wear": { "peoples": { "vigils": "WearTunicMysticT1", "sopors": "WearTunicMysticT1Sopors", "umbrae": "WearTunicMysticT1Umbrae", "lumina": "WearTunicMysticT1Lumina" } } },
+    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicFighterT5", "line": "fighter", "tier": 2, "wear": { "peoples": { "vigils": "WearTunicFighterT5", "sopors": "WearTunicFighterT5Sopors", "umbrae": "WearTunicFighterT5Umbrae", "lumina": "WearTunicFighterT5Lumina" } } },
+    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicHealerT5", "line": "healer", "tier": 2, "wear": { "peoples": { "vigils": "WearTunicHealerT5", "sopors": "WearTunicHealerT5Sopors", "umbrae": "WearTunicHealerT5Umbrae", "lumina": "WearTunicHealerT5Lumina" } } },
+    { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicMysticT5", "line": "mystic", "tier": 2, "wear": { "peoples": { "vigils": "WearTunicMysticT5", "sopors": "WearTunicMysticT5Sopors", "umbrae": "WearTunicMysticT5Umbrae", "lumina": "WearTunicMysticT5Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicFighterT3", "line": "fighter", "tier": 3, "wear": { "peoples": { "vigils": "WearTunicFighterT3", "sopors": "WearTunicFighterT3Sopors", "umbrae": "WearTunicFighterT3Umbrae", "lumina": "WearTunicFighterT3Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicHealerT3", "line": "healer", "tier": 3, "wear": { "peoples": { "vigils": "WearTunicHealerT3", "sopors": "WearTunicHealerT3Sopors", "umbrae": "WearTunicHealerT3Umbrae", "lumina": "WearTunicHealerT3Lumina" } } },
     { "base": "tunic", "covers": ["Torso", "SleeveL", "SleeveR"], "ground": "GroundTunicMysticT3", "line": "mystic", "tier": 3, "wear": { "peoples": { "vigils": "WearTunicMysticT3", "sopors": "WearTunicMysticT3Sopors", "umbrae": "WearTunicMysticT3Umbrae", "lumina": "WearTunicMysticT3Lumina" } } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGloves", "tier": 1, "wear": { "default": "WearGlovesT1" } },
-    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT2", "tier": 2, "wear": { "default": "WearGlovesT2" } },
+    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT5", "tier": 2, "wear": { "default": "WearGlovesT5" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT3", "tier": 3, "wear": { "default": "WearGlovesT3" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT4", "tier": 4, "wear": { "default": "WearGlovesT4" } },
-    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT5", "tier": 5, "wear": { "default": "WearGlovesT5" } },
+    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesT2", "tier": 5, "wear": { "default": "WearGlovesT2" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesFighterT1", "line": "fighter", "tier": 1, "wear": { "default": "WearGlovesFighterT1" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesHealerT1", "line": "healer", "tier": 1, "wear": { "default": "WearGlovesHealerT1" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesMysticT1", "line": "mystic", "tier": 1, "wear": { "default": "WearGlovesMysticT1" } },
+    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesFighterT5", "line": "fighter", "tier": 2, "wear": { "default": "WearGlovesFighterT5" } },
+    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesHealerT5", "line": "healer", "tier": 2, "wear": { "default": "WearGlovesHealerT5" } },
+    { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesMysticT5", "line": "mystic", "tier": 2, "wear": { "default": "WearGlovesMysticT5" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesFighterT3", "line": "fighter", "tier": 3, "wear": { "default": "WearGlovesFighterT3" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesHealerT3", "line": "healer", "tier": 3, "wear": { "default": "WearGlovesHealerT3" } },
     { "base": "gloves", "covers": ["HandL", "HandR"], "ground": "GroundGlovesMysticT3", "line": "mystic", "tier": 3, "wear": { "default": "WearGlovesMysticT3" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousers", "tier": 1, "wear": { "default": "WearTrousersT1" } },
-    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT2", "tier": 2, "wear": { "default": "WearTrousersT2" } },
+    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT5", "tier": 2, "wear": { "default": "WearTrousersT5" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT3", "tier": 3, "wear": { "default": "WearTrousersT3" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT4", "tier": 4, "wear": { "default": "WearTrousersT4" } },
-    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT5", "tier": 5, "wear": { "default": "WearTrousersT5" } },
+    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersT2", "tier": 5, "wear": { "default": "WearTrousersT2" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersFighterT1", "line": "fighter", "tier": 1, "wear": { "default": "WearTrousersFighterT1" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersHealerT1", "line": "healer", "tier": 1, "wear": { "default": "WearTrousersHealerT1" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersMysticT1", "line": "mystic", "tier": 1, "wear": { "default": "WearTrousersMysticT1" } },
+    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersFighterT5", "line": "fighter", "tier": 2, "wear": { "default": "WearTrousersFighterT5" } },
+    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersHealerT5", "line": "healer", "tier": 2, "wear": { "default": "WearTrousersHealerT5" } },
+    { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersMysticT5", "line": "mystic", "tier": 2, "wear": { "default": "WearTrousersMysticT5" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersFighterT3", "line": "fighter", "tier": 3, "wear": { "default": "WearTrousersFighterT3" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersHealerT3", "line": "healer", "tier": 3, "wear": { "default": "WearTrousersHealerT3" } },
     { "base": "trousers", "covers": ["ThighL", "ThighR"], "ground": "GroundTrousersMysticT3", "line": "mystic", "tier": 3, "wear": { "default": "WearTrousersMysticT3" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBoots", "tier": 1, "wear": { "default": "WearBootsT1" } },
-    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT2", "tier": 2, "wear": { "default": "WearBootsT2" } },
+    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT5", "tier": 2, "wear": { "default": "WearBootsT5" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT3", "tier": 3, "wear": { "default": "WearBootsT3" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT4", "tier": 4, "wear": { "default": "WearBootsT4" } },
-    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT5", "tier": 5, "wear": { "default": "WearBootsT5" } },
+    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsT2", "tier": 5, "wear": { "default": "WearBootsT2" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsFighterT1", "line": "fighter", "tier": 1, "wear": { "default": "WearBootsFighterT1" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsHealerT1", "line": "healer", "tier": 1, "wear": { "default": "WearBootsHealerT1" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsMysticT1", "line": "mystic", "tier": 1, "wear": { "default": "WearBootsMysticT1" } },
+    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsFighterT5", "line": "fighter", "tier": 2, "wear": { "default": "WearBootsFighterT5" } },
+    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsHealerT5", "line": "healer", "tier": 2, "wear": { "default": "WearBootsHealerT5" } },
+    { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsMysticT5", "line": "mystic", "tier": 2, "wear": { "default": "WearBootsMysticT5" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsFighterT3", "line": "fighter", "tier": 3, "wear": { "default": "WearBootsFighterT3" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsHealerT3", "line": "healer", "tier": 3, "wear": { "default": "WearBootsHealerT3" } },
     { "base": "boots", "covers": ["BootL", "BootR"], "ground": "GroundBootsMysticT3", "line": "mystic", "tier": 3, "wear": { "default": "WearBootsMysticT3" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmulet", "tier": 1, "wear": { "default": "WearAmuletT1" } },
-    { "base": "amulet", "covers": [], "ground": "GroundAmuletT2", "tier": 2, "wear": { "default": "WearAmuletT2" } },
+    { "base": "amulet", "covers": [], "ground": "GroundAmuletT5", "tier": 2, "wear": { "default": "WearAmuletT5" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletT3", "tier": 3, "wear": { "default": "WearAmuletT3" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletT4", "tier": 4, "wear": { "default": "WearAmuletT4" } },
-    { "base": "amulet", "covers": [], "ground": "GroundAmuletT5", "tier": 5, "wear": { "default": "WearAmuletT5" } },
+    { "base": "amulet", "covers": [], "ground": "GroundAmuletT2", "tier": 5, "wear": { "default": "WearAmuletT2" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletFighterT1", "line": "fighter", "tier": 1, "wear": { "default": "WearAmuletFighterT1" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletHealerT1", "line": "healer", "tier": 1, "wear": { "default": "WearAmuletHealerT1" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletMysticT1", "line": "mystic", "tier": 1, "wear": { "default": "WearAmuletMysticT1" } },
+    { "base": "amulet", "covers": [], "ground": "GroundAmuletFighterT5", "line": "fighter", "tier": 2, "wear": { "peoples": { "vigils": "WearAmuletFighterT5", "sopors": "WearAmuletFighterT5Sopors", "umbrae": "WearAmuletFighterT5Umbrae", "lumina": "WearAmuletFighterT5Lumina" } } },
+    { "base": "amulet", "covers": [], "ground": "GroundAmuletHealerT5", "line": "healer", "tier": 2, "wear": { "default": "WearAmuletHealerT5" } },
+    { "base": "amulet", "covers": [], "ground": "GroundAmuletMysticT5", "line": "mystic", "tier": 2, "wear": { "default": "WearAmuletMysticT5" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletFighterT3", "line": "fighter", "tier": 3, "wear": { "default": "WearAmuletFighterT3" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletHealerT3", "line": "healer", "tier": 3, "wear": { "default": "WearAmuletHealerT3" } },
     { "base": "amulet", "covers": [], "ground": "GroundAmuletMysticT3", "line": "mystic", "tier": 3, "wear": { "default": "WearAmuletMysticT3" } },
     { "base": "bracelet", "covers": [], "ground": "GroundBracelet", "tier": 1, "wear": { "wrists": { "bracelet1": "WearBraceletT1Left", "bracelet2": "WearBraceletT1Right" } } },
-    { "base": "bracelet", "covers": [], "ground": "GroundBraceletT2", "tier": 2, "wear": { "wrists": { "bracelet1": "WearBraceletT2Left", "bracelet2": "WearBraceletT2Right" } } },
+    { "base": "bracelet", "covers": [], "ground": "GroundBraceletT5", "tier": 2, "wear": { "wrists": { "bracelet1": "WearBraceletT5Left", "bracelet2": "WearBraceletT5Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletT3", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletT3Left", "bracelet2": "WearBraceletT3Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletT4", "tier": 4, "wear": { "wrists": { "bracelet1": "WearBraceletT4Left", "bracelet2": "WearBraceletT4Right" } } },
-    { "base": "bracelet", "covers": [], "ground": "GroundBraceletT5", "tier": 5, "wear": { "wrists": { "bracelet1": "WearBraceletT5Left", "bracelet2": "WearBraceletT5Right" } } },
+    { "base": "bracelet", "covers": [], "ground": "GroundBraceletT2", "tier": 5, "wear": { "wrists": { "bracelet1": "WearBraceletT2Left", "bracelet2": "WearBraceletT2Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletFighterT1", "line": "fighter", "tier": 1, "wear": { "wrists": { "bracelet1": "WearBraceletFighterT1Left", "bracelet2": "WearBraceletFighterT1Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletHealerT1", "line": "healer", "tier": 1, "wear": { "wrists": { "bracelet1": "WearBraceletHealerT1Left", "bracelet2": "WearBraceletHealerT1Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletMysticT1", "line": "mystic", "tier": 1, "wear": { "wrists": { "bracelet1": "WearBraceletMysticT1Left", "bracelet2": "WearBraceletMysticT1Right" } } },
+    { "base": "bracelet", "covers": [], "ground": "GroundBraceletFighterT5", "line": "fighter", "tier": 2, "wear": { "wrists": { "bracelet1": "WearBraceletFighterT5Left", "bracelet2": "WearBraceletFighterT5Right" } } },
+    { "base": "bracelet", "covers": [], "ground": "GroundBraceletHealerT5", "line": "healer", "tier": 2, "wear": { "wrists": { "bracelet1": "WearBraceletHealerT5Left", "bracelet2": "WearBraceletHealerT5Right" } } },
+    { "base": "bracelet", "covers": [], "ground": "GroundBraceletMysticT5", "line": "mystic", "tier": 2, "wear": { "wrists": { "bracelet1": "WearBraceletMysticT5Left", "bracelet2": "WearBraceletMysticT5Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletFighterT3", "line": "fighter", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletFighterT3Left", "bracelet2": "WearBraceletFighterT3Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletHealerT3", "line": "healer", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletHealerT3Left", "bracelet2": "WearBraceletHealerT3Right" } } },
     { "base": "bracelet", "covers": [], "ground": "GroundBraceletMysticT3", "line": "mystic", "tier": 3, "wear": { "wrists": { "bracelet1": "WearBraceletMysticT3Left", "bracelet2": "WearBraceletMysticT3Right" } } }
@@ -1097,9 +1626,94 @@
     { "covers": ["Torso"], "id": "vetus-satchel", "slot": "chest", "wear": { "default": "WearVetusSatchel" } },
     { "covers": [], "id": "vetus-spectacles", "slot": "head", "wear": { "default": "WearVetusSpectacles" } },
     { "covers": [], "hairFit": "Hayfield courier", "id": "semita-brim", "slot": "head", "wear": { "default": "WearSemitaBrim" } },
-    { "covers": [], "id": "semita-machete", "slot": "offHand", "wear": { "default": "HandSemitaMachete" } }
+    { "covers": [], "id": "semita-machete", "slot": "offHand", "wear": { "default": "HandSemitaMachete" } },
+    { "covers": [], "hairFit": "Hayfield courier", "id": "faenia-hat", "slot": "head", "wear": { "default": "WearFaeniaHat" } },
+    { "covers": [], "id": "faenia-rake", "slot": "offHand", "wear": { "default": "HandFaeniaRake" } },
+    { "covers": [], "id": "flammea-shawl", "slot": "chest", "wear": { "default": "WearFlammeaShawl" } },
+    { "covers": [], "id": "flammea-bell", "slot": "mainHand", "wear": { "default": "HandFlammeaBell" } },
+    { "covers": [], "hairFit": "Hayfield courier", "id": "messor-hat", "slot": "head", "wear": { "default": "WearMessorHat" } },
+    { "covers": [], "id": "messor-scythe", "slot": "offHand", "wear": { "default": "HandMessorScythe" } },
+    { "covers": [], "hairFit": "Grave vigil", "id": "venator-cowl", "slot": "head", "wear": { "default": "WearVenatorCowl" } },
+    { "covers": [], "id": "venator-quiver", "slot": "shoulders", "wear": { "default": "WearVenatorQuiver" } },
+    { "covers": [], "id": "venator-spear", "slot": "offHand", "wear": { "default": "HandVenatorSpear" } },
+    { "covers": [], "hairFit": "Grave vigil", "id": "harena-wrap", "slot": "head", "wear": { "default": "WearHarenaWrap" } },
+    { "covers": [], "id": "harena-shovel", "slot": "offHand", "wear": { "default": "HandHarenaShovel" } },
+    { "covers": ["Torso"], "id": "salinus-sack", "slot": "chest", "wear": { "default": "WearSalinusSack" } },
+    { "covers": [], "id": "salinus-rake", "slot": "offHand", "wear": { "default": "HandSalinusRake" } },
+    { "covers": ["Torso"], "id": "candela-robe", "slot": "chest", "wear": { "default": "WearCandelaRobe" } },
+    { "covers": [], "hairFit": "Grave vigil", "id": "candela-stole", "slot": "head", "wear": { "default": "WearCandelaStole" } },
+    { "covers": [], "id": "candela-lamp", "slot": "offHand", "wear": { "default": "HandCandelaLamp" } },
+    { "covers": [], "hairFit": "Hayfield courier", "id": "nauta-hat", "slot": "head", "wear": { "default": "WearNautaHat" } },
+    { "covers": ["Torso"], "id": "nauta-cape", "slot": "chest", "wear": { "default": "WearNautaCape" } },
+    { "covers": [], "id": "nauta-rope", "slot": "shoulders", "wear": { "default": "WearNautaRope" } }
   ],
   "objectModels": [
+    {
+      "id": "rest-pillar",
+      "model": {
+        "stem": "RestPillar",
+        "expectedClips": []
+      },
+      "footprint": {
+        "width": 1.238,
+        "depth": 1.239
+      },
+      "colliders": [
+        {
+          "x": -0.55,
+          "z": -0.55,
+          "width": 1.1,
+          "depth": 1.1
+        }
+      ]
+    },
+    {
+      "id": "rest-pillar-cracked",
+      "model": {
+        "stem": "RestPillarCracked",
+        "expectedClips": []
+      },
+      "footprint": {
+        "width": 1.238,
+        "depth": 1.239
+      },
+      "colliders": [
+        {
+          "x": -0.55,
+          "z": -0.55,
+          "width": 1.1,
+          "depth": 1.1
+        }
+      ]
+    },
+    {
+      "id": "rest-pillar-down",
+      "model": {
+        "stem": "RestPillarDown",
+        "expectedClips": []
+      },
+      "footprint": {
+        "width": 3.524,
+        "depth": 1.248
+      },
+      "colliders": [],
+      "walkSurfaces": [
+        {
+          "x": -0.577,
+          "z": -0.459,
+          "width": 0.9,
+          "depth": 0.9,
+          "height": 0.28
+        },
+        {
+          "x": 0.533,
+          "z": -0.349,
+          "width": 1.18,
+          "depth": 0.68,
+          "height": 0.28
+        }
+      ]
+    },
     {
       "footprint": {
         "depth": 0.42,
@@ -3450,13 +4064,13 @@
         {
           "depth": 0.967,
           "width": 0.882,
-          "x": -1.415,
-          "z": -0.562
+          "x": -0.725,
+          "z": -0.595
         }
       ],
       "footprint": {
-        "depth": 3.771,
-        "width": 4.105
+        "depth": 3.65,
+        "width": 4.265
       },
       "id": "wood-cherry-a",
       "model": {
@@ -3469,13 +4083,13 @@
         {
           "depth": 0.827,
           "width": 0.797,
-          "x": 0.513,
-          "z": -0.151
+          "x": -0.317,
+          "z": -0.191
         }
       ],
       "footprint": {
-        "depth": 2.835,
-        "width": 3.325
+        "depth": 2.74,
+        "width": 3.492
       },
       "id": "wood-cherry-b",
       "model": {
@@ -3645,7 +4259,8 @@
       "model": {
         "expectedClips": [],
         "stem": "WoodFernA"
-      }
+      },
+      "yields": 0.9
     },
     {
       "colliders": [],
@@ -3657,7 +4272,8 @@
       "model": {
         "expectedClips": [],
         "stem": "WoodFernB"
-      }
+      },
+      "yields": 0.9
     },
     {
       "colliders": [
@@ -3726,7 +4342,8 @@
       "model": {
         "expectedClips": [],
         "stem": "CloverA"
-      }
+      },
+      "yields": 0.9
     },
     {
       "colliders": [],
@@ -3738,7 +4355,8 @@
       "model": {
         "expectedClips": [],
         "stem": "TallCloverB"
-      }
+      },
+      "yields": 0.7
     },
     {
       "colliders": [],
@@ -3750,7 +4368,8 @@
       "model": {
         "expectedClips": [],
         "stem": "CloverB"
-      }
+      },
+      "yields": 0.9
     },
     {
       "colliders": [],
@@ -3762,7 +4381,8 @@
       "model": {
         "expectedClips": [],
         "stem": "TallCloverA"
-      }
+      },
+      "yields": 0.7
     },
     {
       "colliders": [],
@@ -3774,7 +4394,8 @@
       "model": {
         "expectedClips": [],
         "stem": "TallCloverC"
-      }
+      },
+      "yields": 0.7
     },
     {
       "colliders": [],
@@ -3786,7 +4407,8 @@
       "model": {
         "expectedClips": [],
         "stem": "CloverC"
-      }
+      },
+      "yields": 0.9
     },
     {
       "colliders": [
@@ -4643,7 +5265,8 @@
       "model": {
         "expectedClips": [],
         "stem": "ReedBedB"
-      }
+      },
+      "yields": 0.6
     },
     {
       "colliders": [],
@@ -4679,7 +5302,8 @@
       "model": {
         "expectedClips": [],
         "stem": "ReedBedA"
-      }
+      },
+      "yields": 0.6
     },
     {
       "colliders": [],
@@ -5622,7 +6246,8 @@
       "model": {
         "expectedClips": [],
         "stem": "HeartSprigA"
-      }
+      },
+      "yields": 0.45
     },
     {
       "colliders": [],
@@ -5634,7 +6259,8 @@
       "model": {
         "expectedClips": [],
         "stem": "HeartSprigB"
-      }
+      },
+      "yields": 0.45
     },
     {
       "colliders": [],
@@ -5646,7 +6272,8 @@
       "model": {
         "expectedClips": [],
         "stem": "HeartSprigC"
-      }
+      },
+      "yields": 0.45
     },
     {
       "colliders": [
@@ -5829,7 +6456,8 @@
       "model": {
         "expectedClips": [],
         "stem": "JungleSprayA"
-      }
+      },
+      "yields": 0.5
     },
     {
       "colliders": [],
@@ -5841,7 +6469,8 @@
       "model": {
         "expectedClips": [],
         "stem": "JungleSprayB"
-      }
+      },
+      "yields": 0.5
     },
     {
       "colliders": [
@@ -6274,6 +6903,7338 @@
         "expectedClips": [],
         "stem": "StarCloth"
       }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.68,
+          "width": 1.68,
+          "x": -0.443,
+          "z": -0.23
+        }
+      ],
+      "footprint": {
+        "depth": 3.567,
+        "width": 6.209
+      },
+      "id": "hollow-oak",
+      "model": {
+        "expectedClips": [],
+        "stem": "HollowOak"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.587,
+          "width": 3.289,
+          "x": -1.686,
+          "z": -0.788
+        }
+      ],
+      "footprint": {
+        "depth": 1.599,
+        "width": 3.373
+      },
+      "id": "rose-hedge-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoseHedgeA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.619,
+          "width": 2.602,
+          "x": -1.297,
+          "z": -0.809
+        }
+      ],
+      "footprint": {
+        "depth": 1.619,
+        "width": 2.611
+      },
+      "id": "rose-hedge-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoseHedgeB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.555,
+          "width": 2.311,
+          "x": -1.186,
+          "z": -0.778
+        }
+      ],
+      "footprint": {
+        "depth": 1.555,
+        "width": 2.372
+      },
+      "id": "rose-hedge-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoseHedgeC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.303,
+          "width": 1.258,
+          "x": -0.598,
+          "z": -0.585
+        }
+      ],
+      "footprint": {
+        "depth": 1.53,
+        "width": 1.549
+      },
+      "id": "haycock-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "HaycockA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.084,
+          "width": 1.916,
+          "x": -0.811,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.666,
+        "width": 2.237
+      },
+      "id": "haycock-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "HaycockB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.374,
+          "width": 2.431,
+          "x": -1.215,
+          "z": -0.687
+        }
+      ],
+      "footprint": {
+        "depth": 1.374,
+        "width": 2.431
+      },
+      "id": "hay-rack",
+      "model": {
+        "expectedClips": [],
+        "stem": "HayRack"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.714,
+        "width": 2.881
+      },
+      "id": "hay-swath",
+      "model": {
+        "expectedClips": [],
+        "stem": "HaySwath"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.635,
+          "width": 0.798,
+          "x": -0.399,
+          "z": -0.318
+        }
+      ],
+      "footprint": {
+        "depth": 0.635,
+        "width": 0.798
+      },
+      "id": "smudge-pot",
+      "model": {
+        "expectedClips": [],
+        "stem": "SmudgePot"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 0.635,
+      "width": 0.798,
+      "x": -0.399,
+      "z": -0.318
     }
+  ],
+  "footprint": {
+    "depth": 0.635,
+    "width": 0.798
+  },
+  "id": "smudge-pot-lit",
+  "light": {
+    "kind": "candle",
+    "x": 0,
+    "y": 0.52,
+    "z": 0
+  },
+  "model": {
+    "expectedClips": [],
+    "stem": "SmudgePotLit"
+  }
+},
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.172,
+        "width": 1.387
+      },
+      "id": "fallen-comb-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "FallenCombA"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 0.876,
+          "height": 0.1,
+          "width": 1.094,
+          "x": -0.603,
+          "z": -0.334
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.138,
+        "width": 1.648
+      },
+      "id": "fallen-comb-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "FallenCombB"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 0.927,
+          "height": 0.1,
+          "width": 1.283,
+          "x": -0.574,
+          "z": -0.403
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.965,
+        "width": 1.04
+      },
+      "id": "hay-flowers-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "HayFlowersA"
+      },
+      "yields": 0.9
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.999,
+        "width": 1.005
+      },
+      "id": "hay-flowers-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "HayFlowersB"
+      },
+      "yields": 0.9
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.687,
+        "width": 0.906
+      },
+      "id": "poppy-clump-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyClumpA"
+      },
+      "yields": 0.9
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.714,
+        "width": 0.845
+      },
+      "id": "poppy-clump-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyClumpB"
+      },
+      "yields": 0.9
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.371,
+        "width": 1.899
+      },
+      "id": "poppy-clump-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyClumpC"
+      },
+      "yields": 0.9
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.579,
+        "width": 0.58
+      },
+      "id": "tall-poppy",
+      "model": {
+        "expectedClips": [],
+        "stem": "TallPoppy"
+      },
+      "yields": 0.7
+    },
+{
+  "colliders": [],
+  "footprint": {
+    "depth": 0.579,
+    "width": 0.58
+  },
+  "id": "tall-poppy-cut",
+  "model": {
+    "expectedClips": [],
+    "stem": "TallPoppyCut"
+  }
+},
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.48,
+        "width": 2.24
+      },
+      "id": "poppy-rest-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyRestA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.48,
+        "width": 2.24
+      },
+      "id": "poppy-rest-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyRestB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.42,
+          "width": 0.396,
+          "x": -0.417,
+          "z": -0.22
+        }
+      ],
+      "footprint": {
+        "depth": 0.72,
+        "width": 1.1
+      },
+      "id": "wake-bell",
+      "model": {
+        "expectedClips": [],
+        "stem": "WakeBell"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 0.42,
+      "width": 0.396,
+      "x": -0.417,
+      "z": -0.22
+    }
+  ],
+  "footprint": {
+    "depth": 0.72,
+    "width": 1.1
+  },
+  "id": "wake-bell-rung",
+  "model": {
+    "expectedClips": [],
+    "stem": "WakeBellRung"
+  }
+},
+    {
+      "colliders": [
+        {
+          "depth": 1.175,
+          "width": 0.998,
+          "x": -0.882,
+          "z": -0.417
+        },
+        {
+          "depth": 1.299,
+          "width": 0.75,
+          "x": 0.054,
+          "z": -1.01
+        }
+      ],
+      "footprint": {
+        "depth": 2.02,
+        "width": 2.175
+      },
+      "id": "slumped-tent",
+      "model": {
+        "expectedClips": [],
+        "stem": "SlumpedTent"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.593,
+        "width": 1.204
+      },
+      "id": "poppy-bedroll",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoppyBedroll"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.82,
+          "width": 0.831,
+          "x": -0.415,
+          "z": -0.41
+        }
+      ],
+      "footprint": {
+        "depth": 0.82,
+        "width": 0.831
+      },
+      "id": "cold-hearth",
+      "model": {
+        "expectedClips": [],
+        "stem": "ColdHearth"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.347,
+          "width": 1.432,
+          "x": -0.797,
+          "z": -0.673
+        }
+      ],
+      "footprint": {
+        "depth": 1.347,
+        "width": 1.593
+      },
+      "id": "far-cairn",
+      "model": {
+        "expectedClips": [],
+        "stem": "FarCairn"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.72,
+          "width": 2.683,
+          "x": -1.217,
+          "z": -0.429
+        }
+      ],
+      "footprint": {
+        "depth": 1.162,
+        "width": 3.803
+      },
+      "id": "thorn-scrub-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornScrubA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.72,
+          "width": 1.307,
+          "x": -0.543,
+          "z": -0.393
+        }
+      ],
+      "footprint": {
+        "depth": 1.96,
+        "width": 2.943
+      },
+      "id": "thorn-scrub-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornScrubB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.72,
+          "width": 1.487,
+          "x": -0.643,
+          "z": -0.33
+        }
+      ],
+      "footprint": {
+        "depth": 0.909,
+        "width": 2.305
+      },
+      "id": "thorn-scrub-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornScrubC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.447,
+          "width": 0.454,
+          "x": -0.227,
+          "z": -0.225
+        }
+      ],
+      "footprint": {
+        "depth": 0.45,
+        "width": 0.454
+      },
+      "id": "way-post",
+      "model": {
+        "expectedClips": [],
+        "stem": "WayPost"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.072,
+        "width": 0.726
+      },
+      "id": "way-arm-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "WayArmA"
+      },
+      "points": 90
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.072,
+        "width": 0.735
+      },
+      "id": "way-arm-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "WayArmB"
+      },
+      "points": 90
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.072,
+        "width": 0.721
+      },
+      "id": "way-arm-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "WayArmC"
+      },
+      "points": 90
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.688,
+          "width": 0.695,
+          "x": -0.195,
+          "z": 0.157
+        }
+      ],
+      "footprint": {
+        "depth": 3.193,
+        "width": 6.338
+      },
+      "id": "great-lime",
+      "model": {
+        "expectedClips": [],
+        "stem": "GreatLime"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.32,
+          "width": 1.038,
+          "x": -0.519,
+          "z": -0.16
+        }
+      ],
+      "footprint": {
+        "depth": 0.32,
+        "width": 1.038
+      },
+      "id": "lime-bench",
+      "model": {
+        "expectedClips": [],
+        "stem": "LimeBench"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front"
+          ],
+          "x": -0.2,
+          "y": 0.216,
+          "z": 0
+        },
+        {
+          "facing": 0,
+          "open": [
+            "front"
+          ],
+          "x": 0.2,
+          "y": 0.216,
+          "z": 0
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.021,
+          "width": 0.513,
+          "x": -1.319,
+          "z": -0.416
+        },
+        {
+          "depth": 1.097,
+          "width": 0.513,
+          "x": -0.806,
+          "z": -0.464
+        },
+        {
+          "depth": 1.278,
+          "width": 0.513,
+          "x": -0.293,
+          "z": -0.625
+        },
+        {
+          "depth": 1.2,
+          "width": 0.513,
+          "x": 0.22,
+          "z": -0.62
+        },
+        {
+          "depth": 0.999,
+          "width": 0.513,
+          "x": 0.733,
+          "z": -0.442
+        }
+      ],
+      "footprint": {
+        "depth": 1.52,
+        "width": 2.828
+      },
+      "id": "standing-wheat-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "StandingWheatA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.983,
+          "width": 0.56,
+          "x": -1.133,
+          "z": -0.645
+        },
+        {
+          "depth": 1.198,
+          "width": 0.56,
+          "x": -0.573,
+          "z": -0.567
+        },
+        {
+          "depth": 1.109,
+          "width": 0.56,
+          "x": -0.014,
+          "z": -0.541
+        },
+        {
+          "depth": 1.127,
+          "width": 0.56,
+          "x": 0.546,
+          "z": -0.702
+        }
+      ],
+      "footprint": {
+        "depth": 1.547,
+        "width": 2.449
+      },
+      "id": "standing-wheat-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "StandingWheatB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.132,
+          "width": 0.52,
+          "x": -0.995,
+          "z": -0.565
+        },
+        {
+          "depth": 1.243,
+          "width": 0.52,
+          "x": -0.476,
+          "z": -0.637
+        },
+        {
+          "depth": 1.193,
+          "width": 0.52,
+          "x": 0.044,
+          "z": -0.733
+        },
+        {
+          "depth": 1.002,
+          "width": 0.52,
+          "x": 0.563,
+          "z": -0.671
+        }
+      ],
+      "footprint": {
+        "depth": 1.483,
+        "width": 2.166
+      },
+      "id": "standing-wheat-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "StandingWheatC"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.423,
+        "width": 0.455
+      },
+      "id": "wheat-tuft-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "WheatTuftA"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.55,
+        "width": 0.808
+      },
+      "id": "wheat-tuft-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "WheatTuftB"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.399,
+          "width": 0.399,
+          "x": -0.196,
+          "z": -0.2
+        }
+      ],
+      "footprint": {
+        "depth": 1.336,
+        "width": 1.624
+      },
+      "id": "sheaf",
+      "model": {
+        "expectedClips": [],
+        "stem": "Sheaf"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.399,
+          "width": 0.399,
+          "x": -0.196,
+          "z": -0.2
+        }
+      ],
+      "footprint": {
+        "depth": 1.336,
+        "width": 1.624
+      },
+      "id": "sheaf-fallen",
+      "model": {
+        "expectedClips": [],
+        "stem": "SheafFallen"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.273,
+          "width": 1.388,
+          "x": -0.748,
+          "z": -0.637
+        }
+      ],
+      "footprint": {
+        "depth": 1.273,
+        "width": 1.497
+      },
+      "id": "stook",
+      "model": {
+        "expectedClips": [],
+        "stem": "Stook"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.563,
+          "width": 1.989,
+          "x": -0.994,
+          "z": -0.282
+        }
+      ],
+      "footprint": {
+        "depth": 0.563,
+        "width": 2.042
+      },
+      "id": "field-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "FieldWall"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.599,
+          "width": 1.551,
+          "x": -0.775,
+          "z": -0.399
+        }
+      ],
+      "footprint": {
+        "depth": 0.797,
+        "width": 1.551
+      },
+      "id": "field-wall-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "FieldWallEnd"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.511,
+          "width": 0.526,
+          "x": -1.025,
+          "z": -0.416
+        },
+        {
+          "depth": 0.451,
+          "width": 0.396,
+          "x": 0.629,
+          "z": -0.362
+        }
+      ],
+      "footprint": {
+        "depth": 1.179,
+        "width": 2.05
+      },
+      "id": "field-wall-gap",
+      "model": {
+        "expectedClips": [],
+        "stem": "FieldWallGap"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.201,
+          "width": 0.531,
+          "x": -1.149,
+          "z": -1.1
+        },
+        {
+          "depth": 2.188,
+          "width": 0.531,
+          "x": -0.618,
+          "z": -1.083
+        },
+        {
+          "depth": 1.236,
+          "width": 0.531,
+          "x": -0.088,
+          "z": -0.822
+        },
+        {
+          "depth": 0.884,
+          "width": 0.531,
+          "x": 0.443,
+          "z": -1.044
+        }
+      ],
+      "footprint": {
+        "depth": 2.209,
+        "width": 2.317
+      },
+      "id": "hay-cart",
+      "model": {
+        "expectedClips": [],
+        "stem": "HayCart"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.249,
+          "width": 0.227,
+          "x": 0.161,
+          "z": -0.038
+        }
+      ],
+      "footprint": {
+        "depth": 0.5,
+        "width": 1.117
+      },
+      "id": "noon-scythe",
+      "model": {
+        "expectedClips": [],
+        "stem": "NoonScythe"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.946,
+          "width": 0.994,
+          "x": -0.481,
+          "z": -0.457
+        }
+      ],
+      "footprint": {
+        "depth": 0.978,
+        "width": 1.026
+      },
+      "id": "water-jug",
+      "model": {
+        "expectedClips": [],
+        "stem": "WaterJug"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.56,
+          "width": 0.56,
+          "x": -0.28,
+          "z": -0.28
+        }
+      ],
+      "footprint": {
+        "depth": 0.56,
+        "width": 0.56
+      },
+      "id": "sun-lamp",
+      "model": {
+        "expectedClips": [],
+        "stem": "SunLamp"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 3.5,
+          "width": 5.6,
+          "x": -2.8,
+          "z": -1.857
+        },
+        {
+          "depth": 0.46,
+          "width": 0.16,
+          "x": -1.14,
+          "z": 1.593
+        },
+        {
+          "depth": 0.66,
+          "width": 1.07,
+          "x": 0.98,
+          "z": 1.593
+        },
+        {
+          "depth": 0.46,
+          "width": 0.72,
+          "x": 2.14,
+          "z": 1.593
+        },
+        {
+          "depth": 0.66,
+          "width": 1.07,
+          "x": -2.05,
+          "z": 1.593
+        },
+        {
+          "depth": 0.4,
+          "width": 0.44,
+          "x": -2.5,
+          "z": 1.593
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 1.7,
+          "x": -0.0,
+          "z": 1.983
+        }
+      ],
+      "footprint": {
+        "depth": 4.644,
+        "width": 6.659
+      },
+      "id": "threshing-barn",
+      "light": {
+        "kind": "lamp",
+        "x": -0.0,
+        "y": 1.14,
+        "z": 1.843
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "ThreshingBarn"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.22,
+        "width": 1.28
+      },
+      "id": "barn-room-cat-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "BarnRoomCatWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.21,
+        "width": 1.28
+      },
+      "id": "barn-room-hatch-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "BarnRoomHatchWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.22,
+        "width": 1.28
+      },
+      "id": "barn-room-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "BarnRoomWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.24,
+        "width": 1.28
+      },
+      "id": "barn-room-wall-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "BarnRoomWallLow"
+      }
+    },
+    {
+      "byDay": true,
+      "colliders": [],
+      "footprint": {
+        "depth": 1.273,
+        "width": 1.694
+      },
+      "id": "dust-beam",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0,
+        "x": 0,
+        "y": 2.8,
+        "z": 0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "DustBeam"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.161,
+        "width": 1.45
+      },
+      "id": "flail-rack",
+      "model": {
+        "expectedClips": [],
+        "stem": "FlailRack"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.84,
+          "width": 1.0,
+          "x": -0.605,
+          "z": -0.577
+        }
+      ],
+      "footprint": {
+        "depth": 1.144,
+        "width": 1.186
+      },
+      "id": "gnawed-sacks",
+      "model": {
+        "expectedClips": [],
+        "stem": "GnawedSacks"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 0.24,
+          "x": -0.198,
+          "z": -0.12
+        }
+      ],
+      "footprint": {
+        "depth": 0.4,
+        "width": 0.555
+      },
+      "id": "lantern-post",
+      "light": {
+        "kind": "lamp",
+        "x": 0.163,
+        "y": 0.69,
+        "z": 0.0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LanternPost"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.98,
+          "width": 2.56,
+          "x": -1.314,
+          "z": -0.499
+        },
+        {
+          "depth": 0.32,
+          "width": 0.9,
+          "x": -1.134,
+          "z": 0.481
+        }
+      ],
+      "footprint": {
+        "depth": 1.575,
+        "width": 2.714
+      },
+      "id": "sheaf-mow",
+      "model": {
+        "expectedClips": [],
+        "stem": "SheafMow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.158,
+          "width": 1.886,
+          "x": -0.832,
+          "z": -0.547
+        }
+      ],
+      "footprint": {
+        "depth": 1.222,
+        "width": 2.109
+      },
+      "id": "straw-bed",
+      "model": {
+        "expectedClips": [],
+        "stem": "StrawBed"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.399,
+        "width": 2.733
+      },
+      "id": "threshed-wheat",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThreshedWheat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.102,
+          "width": 1.6,
+          "x": -0.8,
+          "z": -0.548
+        }
+      ],
+      "footprint": {
+        "depth": 1.108,
+        "width": 1.6
+      },
+      "id": "winnowing-baskets",
+      "model": {
+        "expectedClips": [],
+        "stem": "WinnowingBaskets"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.397,
+          "width": 2.433,
+          "x": -1.091,
+          "z": -0.414
+        },
+        {
+          "depth": 2.329,
+          "width": 1.46,
+          "x": -0.604,
+          "z": -0.88
+        }
+      ],
+      "footprint": {
+        "depth": 4.678,
+        "width": 5.373
+      },
+      "id": "great-baobab",
+      "model": {
+        "expectedClips": [],
+        "stem": "GreatBaobab"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.394,
+          "width": 0.391,
+          "x": -0.124,
+          "z": -0.199
+        }
+      ],
+      "footprint": {
+        "depth": 2.195,
+        "width": 2.967
+      },
+      "id": "umbrella-acacia-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "UmbrellaAcaciaA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.415,
+          "width": 0.415,
+          "x": -0.195,
+          "z": 0.014
+        }
+      ],
+      "footprint": {
+        "depth": 1.576,
+        "width": 3.101
+      },
+      "id": "umbrella-acacia-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "UmbrellaAcaciaB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.844,
+        "width": 1.126
+      },
+      "id": "dry-grass-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "DryGrassA"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.994,
+        "width": 0.994
+      },
+      "id": "dry-grass-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "DryGrassB"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.514,
+        "width": 1.119
+      },
+      "id": "dry-grass-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "DryGrassC"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.531,
+          "width": 1.286,
+          "x": -0.647,
+          "z": -0.237
+        },
+        {
+          "depth": 0.885,
+          "width": 0.772,
+          "x": -0.39,
+          "z": -0.414
+        }
+      ],
+      "footprint": {
+        "depth": 1.278,
+        "width": 1.605
+      },
+      "id": "termite-mound-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "TermiteMoundA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.745,
+          "width": 1.417,
+          "x": -0.762,
+          "z": -0.41
+        },
+        {
+          "depth": 1.242,
+          "width": 0.85,
+          "x": -0.479,
+          "z": -0.658
+        }
+      ],
+      "footprint": {
+        "depth": 1.782,
+        "width": 1.933
+      },
+      "id": "termite-mound-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "TermiteMoundB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.055,
+          "width": 0.37,
+          "x": -1.666,
+          "z": -0.316
+        },
+        {
+          "depth": 1.037,
+          "width": 0.37,
+          "x": -1.297,
+          "z": -0.429
+        },
+        {
+          "depth": 0.775,
+          "width": 0.37,
+          "x": -0.927,
+          "z": -0.594
+        },
+        {
+          "depth": 0.545,
+          "width": 0.37,
+          "x": -0.557,
+          "z": -0.698
+        },
+        {
+          "depth": 0.607,
+          "width": 0.37,
+          "x": -0.187,
+          "z": -0.73
+        },
+        {
+          "depth": 0.918,
+          "width": 0.37,
+          "x": 0.183,
+          "z": -1.002
+        },
+        {
+          "depth": 0.657,
+          "width": 0.37,
+          "x": 0.552,
+          "z": -0.717
+        },
+        {
+          "depth": 0.761,
+          "width": 0.37,
+          "x": 0.922,
+          "z": -0.49
+        },
+        {
+          "depth": 0.729,
+          "width": 0.37,
+          "x": 1.292,
+          "z": -0.281
+        }
+      ],
+      "footprint": {
+        "depth": 2.209,
+        "width": 3.945
+      },
+      "id": "waterhole-rim-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "WaterholeRimA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.501,
+        "width": 2.035
+      },
+      "id": "waterhole-rim-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "WaterholeRimB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.407,
+        "width": 2.524
+      },
+      "id": "waterhole-bed",
+      "model": {
+        "expectedClips": [],
+        "stem": "WaterholeBed"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.242,
+          "width": 0.464,
+          "x": -0.947,
+          "z": -0.151
+        },
+        {
+          "depth": 0.516,
+          "width": 0.464,
+          "x": -0.483,
+          "z": -0.283
+        },
+        {
+          "depth": 0.84,
+          "width": 0.464,
+          "x": -0.019,
+          "z": -0.405
+        },
+        {
+          "depth": 0.408,
+          "width": 0.464,
+          "x": 0.444,
+          "z": -0.182
+        }
+      ],
+      "footprint": {
+        "depth": 0.915,
+        "width": 1.894
+      },
+      "id": "bleached-bough",
+      "model": {
+        "expectedClips": [],
+        "stem": "BleachedBough"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.773,
+          "width": 1.986,
+          "x": -0.999,
+          "z": -0.379
+        }
+      ],
+      "footprint": {
+        "depth": 0.787,
+        "width": 2.553
+      },
+      "id": "thorn-pen",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornPen"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.986,
+          "width": 0.258,
+          "x": -0.824,
+          "z": -0.183
+        },
+        {
+          "depth": 1.124,
+          "width": 0.258,
+          "x": -0.566,
+          "z": -0.458
+        },
+        {
+          "depth": 1.334,
+          "width": 0.258,
+          "x": -0.308,
+          "z": -0.579
+        },
+        {
+          "depth": 0.956,
+          "width": 0.258,
+          "x": -0.05,
+          "z": -0.679
+        },
+        {
+          "depth": 0.775,
+          "width": 0.258,
+          "x": 0.209,
+          "z": -0.761
+        },
+        {
+          "depth": 0.65,
+          "width": 0.258,
+          "x": 0.467,
+          "z": -0.765
+        }
+      ],
+      "footprint": {
+        "depth": 1.606,
+        "width": 1.649
+      },
+      "id": "thorn-pen-corner",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornPenCorner"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.217,
+          "width": 0.16,
+          "x": -1.099,
+          "z": -0.816
+        },
+        {
+          "depth": 0.157,
+          "width": 0.157,
+          "x": 0.941,
+          "z": -0.816
+        },
+        {
+          "depth": 1.553,
+          "width": 0.542,
+          "x": -1.04,
+          "z": -0.614
+        }
+      ],
+      "footprint": {
+        "depth": 1.992,
+        "width": 2.307
+      },
+      "id": "thorn-pen-gate-open",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornPenGateOpen"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 0.157,
+      "width": 0.157,
+      "x": -1.1,
+      "z": -0.816
+    },
+    {
+      "depth": 0.157,
+      "width": 0.157,
+      "x": 0.94,
+      "z": -0.816
+    },
+    {
+      "depth": 0.437,
+      "width": 1.575,
+      "x": -0.797,
+      "z": -0.913
+    }
+  ],
+  "footprint": {
+    "depth": 1.992,
+    "width": 2.307
+  },
+  "id": "thorn-pen-gate",
+  "model": {
+    "expectedClips": [],
+    "stem": "ThornPenGate"
+  }
+},
+    {
+      "colliders": [
+        {
+          "depth": 0.735,
+          "width": 1.254,
+          "x": -1.122,
+          "z": -0.492
+        }
+      ],
+      "footprint": {
+        "depth": 1.622,
+        "width": 2.446
+      },
+      "id": "thorn-bush",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornBush"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.735,
+          "width": 1.254,
+          "x": -1.122,
+          "z": -0.492
+        }
+      ],
+      "footprint": {
+        "depth": 1.622,
+        "width": 2.446
+      },
+      "id": "thorn-bush-cut",
+      "model": {
+        "expectedClips": [],
+        "stem": "ThornBushCut"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.007,
+          "width": 1.842,
+          "x": -0.921,
+          "z": -0.504
+        }
+      ],
+      "footprint": {
+        "depth": 1.007,
+        "width": 1.842
+      },
+      "id": "bleached-ribs",
+      "model": {
+        "expectedClips": [],
+        "stem": "BleachedRibs"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.504,
+          "width": 0.66,
+          "x": -0.33,
+          "z": -0.252
+        }
+      ],
+      "footprint": {
+        "depth": 0.504,
+        "width": 0.66
+      },
+      "id": "bleached-skull",
+      "model": {
+        "expectedClips": [],
+        "stem": "BleachedSkull"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 3.007,
+          "width": 4.0,
+          "x": -2.0,
+          "z": -1.503
+        }
+      ],
+      "footprint": {
+        "depth": 3.007,
+        "width": 4.0
+      },
+      "id": "red-cliff-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RedCliffA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.817,
+          "width": 4.0,
+          "x": -2.0,
+          "z": -1.408
+        }
+      ],
+      "footprint": {
+        "depth": 2.817,
+        "width": 4.0
+      },
+      "id": "red-cliff-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RedCliffB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.2,
+          "width": 3.38,
+          "x": -1.64,
+          "z": -1.35
+        },
+        {
+          "depth": 0.9,
+          "width": 2.2,
+          "x": -1.36,
+          "z": 0.85
+        }
+      ],
+      "footprint": {
+        "depth": 3.5,
+        "width": 3.48
+      },
+      "id": "red-cliff-outer",
+      "model": {
+        "expectedClips": [],
+        "stem": "RedCliffOuter"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.2,
+          "width": 3.06,
+          "x": -1.48,
+          "z": -1.54
+        },
+        {
+          "depth": 0.9,
+          "width": 2.2,
+          "x": -1.52,
+          "z": 0.66
+        }
+      ],
+      "footprint": {
+        "depth": 3.12,
+        "width": 3.16
+      },
+      "id": "red-cliff-inner",
+      "model": {
+        "expectedClips": [],
+        "stem": "RedCliffInner"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.5,
+          "width": 3.688,
+          "x": -1.844,
+          "z": -1.25
+        }
+      ],
+      "footprint": {
+        "depth": 2.5,
+        "width": 3.688
+      },
+      "id": "red-cliff-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "RedCliffEnd"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.65,
+          "width": 6.7,
+          "x": -3.35,
+          "z": -1.989
+        },
+        {
+          "depth": 0.7,
+          "width": 1.93,
+          "x": -3.35,
+          "z": 0.661
+        },
+        {
+          "depth": 0.8,
+          "width": 1.93,
+          "x": 1.42,
+          "z": 0.661
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "hall",
+          "width": 2.4,
+          "x": 0.0,
+          "z": 0.661
+        }
+      ],
+      "footprint": {
+        "depth": 4.178,
+        "width": 6.8
+      },
+      "id": "lion-cave-mouth",
+      "model": {
+        "expectedClips": [],
+        "stem": "LionCaveMouth"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.97,
+        "width": 2.813
+      },
+      "id": "lion-rock-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "LionRockA"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.36,
+          "height": 0.28,
+          "width": 2.05,
+          "x": -1.017,
+          "z": -0.682
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.078,
+        "width": 3.001
+      },
+      "id": "lion-rock-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "LionRockB"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.3,
+          "height": 0.56,
+          "width": 1.7,
+          "x": -0.681,
+          "z": -0.743
+        },
+        {
+          "depth": 0.9,
+          "height": 0.28,
+          "width": 0.7,
+          "x": -1.381,
+          "z": -0.223
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.672,
+          "width": 0.576,
+          "x": -0.068,
+          "z": -0.477
+        }
+      ],
+      "footprint": {
+        "depth": 1.45,
+        "width": 1.819
+      },
+      "id": "scratch-tree",
+      "model": {
+        "expectedClips": [],
+        "stem": "ScratchTree"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.521,
+          "width": 0.359,
+          "x": -0.111,
+          "z": -0.404
+        }
+      ],
+      "footprint": {
+        "depth": 0.809,
+        "width": 1.228
+      },
+      "id": "den-thorn-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "DenThornA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.325,
+          "width": 0.503,
+          "x": -0.276,
+          "z": -0.241
+        }
+      ],
+      "footprint": {
+        "depth": 0.482,
+        "width": 0.908
+      },
+      "id": "den-thorn-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "DenThornB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.948,
+          "width": 1.8,
+          "x": -0.942,
+          "z": -0.6
+        }
+      ],
+      "footprint": {
+        "depth": 1.385,
+        "width": 2.057
+      },
+      "id": "bone-heap",
+      "model": {
+        "expectedClips": [],
+        "stem": "BoneHeap"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 0.948,
+      "width": 1.8,
+      "x": -0.942,
+      "z": -0.6
+    }
+  ],
+  "footprint": {
+    "depth": 1.385,
+    "width": 2.057
+  },
+  "id": "bone-heap-searched",
+  "model": {
+    "expectedClips": [],
+    "stem": "BoneHeapSearched"
+  }
+},
+    {
+      "footprint": {
+        "depth": 0.756,
+        "width": 1.28
+      },
+      "id": "cave-wall-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveWallA"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.698,
+        "width": 1.28
+      },
+      "id": "cave-wall-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveWallB"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.784,
+        "width": 1.28
+      },
+      "id": "cave-wall-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveWallC"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.61,
+        "width": 1.28
+      },
+      "id": "cave-wall-low-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveWallLowA"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.617,
+        "width": 1.28
+      },
+      "id": "cave-wall-low-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveWallLowB"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.654,
+        "width": 0.657
+      },
+      "id": "cave-pier",
+      "model": {
+        "expectedClips": [],
+        "stem": "CavePier"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.648,
+        "width": 0.648
+      },
+      "id": "cave-pier-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "CavePierLow"
+      }
+    },
+    {
+      "colliders": [],
+      "doors": [
+        {
+          "facing": 180,
+          "id": "main",
+          "width": 1.6,
+          "x": 0,
+          "z": -0.25
+        }
+      ],
+      "footprint": {
+        "depth": 0.672,
+        "width": 1.912
+      },
+      "id": "cave-threshold",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaveThreshold"
+      }
+    },
+    {
+      "colliders": [],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 1.3,
+          "x": 0,
+          "z": 0.195
+        }
+      ],
+      "footprint": {
+        "depth": 0.69,
+        "width": 1.952
+      },
+      "id": "cave-passage",
+      "model": {
+        "expectedClips": [],
+        "stem": "CavePassage"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.026,
+          "width": 2.019,
+          "x": -1.01,
+          "z": -0.485
+        }
+      ],
+      "footprint": {
+        "depth": 1.083,
+        "width": 2.019
+      },
+      "id": "fallen-block-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "FallenBlockA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.222,
+          "width": 1.662,
+          "x": -0.811,
+          "z": -0.611
+        }
+      ],
+      "footprint": {
+        "depth": 1.222,
+        "width": 1.764
+      },
+      "id": "fallen-block-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "FallenBlockB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.733,
+        "width": 1.458
+      },
+      "id": "gnawed-bones-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "GnawedBonesA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.88,
+        "width": 1.251
+      },
+      "id": "gnawed-bones-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "GnawedBonesB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.468,
+        "width": 2.203
+      },
+      "id": "sleeping-hollow",
+      "model": {
+        "expectedClips": [],
+        "stem": "SleepingHollow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.65,
+          "width": 1.2,
+          "x": -0.18,
+          "z": -1.193
+        }
+      ],
+      "footprint": {
+        "depth": 2.755,
+        "width": 4.8
+      },
+      "id": "back-ledge",
+      "model": {
+        "expectedClips": [],
+        "stem": "BackLedge"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.555,
+          "height": 0.84,
+          "width": 4.8,
+          "x": -2.4,
+          "z": -1.378
+        },
+        {
+          "depth": 0.48,
+          "height": 0.84,
+          "width": 3.12,
+          "x": -0.72,
+          "z": 0.177
+        },
+        {
+          "depth": 0.56,
+          "height": 0.56,
+          "width": 1.31,
+          "x": -2.25,
+          "z": 0.177
+        },
+        {
+          "depth": 0.5,
+          "height": 0.28,
+          "width": 1.15,
+          "x": -2.15,
+          "z": 0.737
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.171,
+        "width": 3.304
+      },
+      "id": "lost-light",
+      "model": {
+        "expectedClips": [],
+        "stem": "LostLight"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.836,
+        "width": 3.278
+      },
+      "id": "sun-slab",
+      "light": {
+        "kind": "skylight",
+        "x": 0.571,
+        "y": 2.6,
+        "z": 0.731
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SunSlab"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 0.3,
+          "height": 0.25,
+          "width": 1.81,
+          "x": -1.079,
+          "z": -1.269
+        },
+        {
+          "depth": 1.06,
+          "height": 0.25,
+          "width": 2.64,
+          "x": -1.489,
+          "z": -0.969
+        },
+        {
+          "depth": 0.44,
+          "height": 0.25,
+          "width": 2.2,
+          "x": -1.229,
+          "z": 0.091
+        },
+        {
+          "depth": 0.22,
+          "height": 0.25,
+          "width": 1.24,
+          "x": -0.729,
+          "z": 0.531
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.689,
+          "width": 1.104,
+          "x": -0.552,
+          "z": -0.344
+        }
+      ],
+      "footprint": {
+        "depth": 0.689,
+        "width": 1.104
+      },
+      "id": "spilt-sun-a",
+      "light": {
+        "kind": "lamp",
+        "x": -0.051,
+        "y": 0.5,
+        "z": -0.023
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SpiltSunA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.948,
+        "width": 1.52
+      },
+      "id": "spilt-sun-b",
+      "light": {
+        "kind": "candle",
+        "x": -0.02,
+        "y": 0.22,
+        "z": -0.026
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SpiltSunB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.373,
+        "width": 0.505
+      },
+      "id": "spilt-sun-c",
+      "light": {
+        "kind": "candle",
+        "x": -0.005,
+        "y": 0.2,
+        "z": 0.056
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SpiltSunC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.926,
+          "width": 1.495,
+          "x": -0.748,
+          "z": -0.463
+        }
+      ],
+      "footprint": {
+        "depth": 0.926,
+        "width": 1.495
+      },
+      "id": "roof-stones-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoofStonesA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.064,
+          "width": 1.588,
+          "x": -0.794,
+          "z": -0.532
+        }
+      ],
+      "footprint": {
+        "depth": 1.064,
+        "width": 1.588
+      },
+      "id": "roof-stones-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoofStonesB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.462,
+          "width": 0.558,
+          "x": -0.777,
+          "z": -0.322
+        }
+      ],
+      "footprint": {
+        "depth": 0.692,
+        "width": 1.613
+      },
+      "id": "collar-stake",
+      "model": {
+        "expectedClips": [],
+        "stem": "CollarStake"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.069,
+          "width": 0.628,
+          "x": -3.325,
+          "z": -0.687
+        },
+        {
+          "depth": 2.22,
+          "width": 1.079,
+          "x": -2.697,
+          "z": -1.474
+        },
+        {
+          "depth": 2.878,
+          "width": 1.079,
+          "x": -1.618,
+          "z": -1.825
+        },
+        {
+          "depth": 3.149,
+          "width": 1.079,
+          "x": -0.539,
+          "z": -1.826
+        },
+        {
+          "depth": 3.25,
+          "width": 1.079,
+          "x": 0.539,
+          "z": -1.667
+        },
+        {
+          "depth": 2.696,
+          "width": 1.079,
+          "x": 1.618,
+          "z": -1.517
+        },
+        {
+          "depth": 0.93,
+          "width": 0.595,
+          "x": 2.697,
+          "z": -1.029
+        }
+      ],
+      "footprint": {
+        "depth": 4.483,
+        "width": 7.55
+      },
+      "id": "buried-caravan",
+      "model": {
+        "expectedClips": [],
+        "stem": "BuriedCaravan"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.084,
+          "width": 0.874,
+          "x": -3.374,
+          "z": 0.062
+        },
+        {
+          "depth": 2.129,
+          "width": 1.0,
+          "x": -2.5,
+          "z": -0.862
+        },
+        {
+          "depth": 2.572,
+          "width": 1.0,
+          "x": -1.5,
+          "z": -1.342
+        },
+        {
+          "depth": 3.07,
+          "width": 1.0,
+          "x": -0.5,
+          "z": -1.33
+        },
+        {
+          "depth": 2.756,
+          "width": 1.0,
+          "x": 0.5,
+          "z": -1.016
+        },
+        {
+          "depth": 2.244,
+          "width": 1.0,
+          "x": 1.5,
+          "z": -0.993
+        },
+        {
+          "depth": 1.303,
+          "width": 0.881,
+          "x": 2.5,
+          "z": -0.814
+        }
+      ],
+      "footprint": {
+        "depth": 4.002,
+        "width": 7.0
+      },
+      "id": "sand-dune-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandDuneA"
+      },
+      "mound": {
+        "cell": 0.2,
+        "rows": [
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 3, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 5, 6, 7, 6, 5, 4, 3, 2, 2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 7, 11, 13, 14, 13, 11, 9, 6, 5, 5, 4, 4, 4, 4, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 7, 13, 19, 22, 23, 21, 18, 15, 13, 11, 9, 9, 8, 8, 8, 8, 8, 6, 4, 3, 1, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 7, 14, 22, 29, 33, 33, 31, 28, 24, 21, 17, 16, 15, 15, 15, 15, 16, 15, 14, 11, 9, 6, 3, 1, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 2, 7, 14, 23, 33, 41, 45, 46, 43, 39, 34, 30, 27, 25, 24, 24, 24, 25, 25, 25, 24, 21, 18, 15, 12, 6, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 2, 6, 13, 23, 34, 46, 55, 60, 60, 56, 52, 46, 41, 37, 35, 34, 34, 35, 36, 37, 37, 36, 34, 31, 28, 24, 17, 6, 0, 0],
+          [0, 0, 0, 0, 1, 2, 3, 6, 13, 22, 33, 47, 60, 71, 75, 75, 72, 66, 59, 54, 49, 46, 46, 46, 47, 49, 50, 51, 51, 49, 46, 43, 40, 32, 20, 2, 0],
+          [0, 0, 0, 2, 4, 6, 8, 13, 21, 32, 46, 61, 76, 88, 93, 92, 88, 81, 74, 68, 62, 59, 59, 59, 61, 63, 65, 67, 68, 66, 64, 63, 57, 45, 31, 10, 0],
+          [0, 0, 5, 10, 11, 12, 15, 21, 31, 44, 60, 77, 94, 100, 103, 112, 106, 98, 90, 83, 77, 74, 73, 74, 77, 79, 82, 85, 80, 67, 56, 48, 40, 31, 16, 0, 0],
+          [0, 6, 18, 22, 22, 22, 24, 32, 43, 58, 75, 93, 85, 82, 85, 93, 104, 118, 108, 99, 93, 90, 89, 91, 93, 97, 94, 78, 63, 50, 40, 33, 26, 17, 4, 0, 0],
+          [0, 4, 25, 37, 35, 33, 35, 43, 56, 73, 81, 73, 68, 65, 68, 76, 87, 100, 113, 118, 111, 107, 107, 108, 109, 92, 77, 62, 47, 35, 25, 19, 13, 5, 0, 0, 0],
+          [0, 0, 12, 30, 46, 47, 48, 57, 71, 71, 63, 56, 51, 49, 52, 59, 70, 82, 95, 106, 113, 115, 110, 101, 88, 74, 60, 45, 32, 20, 12, 7, 2, 0, 0, 0, 0],
+          [0, 0, 2, 16, 30, 42, 53, 58, 57, 52, 46, 40, 36, 34, 37, 43, 53, 65, 77, 87, 94, 95, 91, 82, 70, 57, 43, 30, 18, 8, 1, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 4, 14, 24, 33, 38, 39, 35, 29, 24, 21, 20, 22, 28, 37, 48, 59, 69, 76, 77, 72, 64, 53, 41, 28, 16, 6, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 2, 8, 15, 20, 21, 18, 14, 11, 8, 7, 10, 15, 23, 32, 43, 52, 58, 59, 55, 47, 37, 25, 14, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 5, 7, 5, 2, 0, 0, 0, 0, 3, 10, 18, 27, 35, 41, 42, 38, 31, 21, 12, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 13, 20, 25, 26, 22, 16, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 7, 11, 12, 9, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "x": -3.6,
+        "z": -2.2
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.926,
+        "width": 4.2
+      },
+      "id": "sand-dune-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandDuneB"
+      },
+      "mound": {
+        "cell": 0.2,
+        "rows": [
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 2, 5, 6, 7, 7, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 8, 13, 15, 17, 18, 19, 18, 16, 14, 12, 10, 9, 7, 5, 3, 0, 0, 0, 0, 0, 0],
+          [0, 6, 16, 22, 27, 31, 31, 31, 31, 29, 27, 25, 23, 21, 19, 16, 13, 8, 5, 2, 0, 0, 0],
+          [0, 0, 8, 13, 17, 21, 26, 32, 39, 44, 41, 39, 37, 35, 32, 29, 26, 21, 14, 9, 4, 0, 0],
+          [0, 0, 2, 6, 9, 13, 17, 22, 27, 32, 36, 39, 39, 34, 28, 21, 15, 10, 9, 10, 12, 3, 0],
+          [0, 0, 0, 2, 4, 6, 10, 14, 17, 21, 24, 26, 25, 22, 16, 11, 6, 3, 2, 2, 1, 0, 0],
+          [0, 0, 0, 0, 1, 2, 4, 7, 10, 12, 14, 15, 15, 12, 8, 4, 1, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 2, 4, 6, 7, 7, 7, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 2, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "x": -2.2,
+        "z": -1.0
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.961,
+        "width": 4.1
+      },
+      "id": "sand-dune-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandDuneC"
+      },
+      "mound": {
+        "cell": 0.2,
+        "rows": [
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 2, 3, 4, 4, 3, 2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 4, 6, 8, 9, 9, 8, 6, 4, 4, 3, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 5, 12, 14, 15, 17, 16, 15, 12, 11, 9, 7, 5, 3, 2, 1, 1, 0, 0, 0, 0, 0],
+          [0, 0, 16, 23, 24, 25, 26, 26, 24, 21, 19, 17, 15, 12, 10, 8, 6, 6, 8, 12, 18, 2, 0],
+          [0, 8, 33, 37, 36, 36, 38, 37, 35, 32, 30, 28, 25, 23, 20, 18, 16, 17, 24, 21, 9, 0, 0],
+          [0, 0, 28, 55, 50, 49, 51, 50, 48, 45, 42, 40, 38, 35, 33, 31, 30, 35, 22, 12, 2, 0, 0],
+          [0, 0, 15, 38, 58, 64, 65, 64, 62, 59, 56, 54, 52, 50, 48, 47, 34, 20, 11, 4, 0, 0, 0],
+          [0, 0, 4, 22, 39, 57, 78, 81, 78, 75, 72, 71, 69, 67, 55, 36, 19, 8, 2, 0, 0, 0, 0],
+          [0, 0, 0, 9, 22, 38, 55, 72, 85, 94, 92, 90, 75, 57, 38, 20, 6, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 7, 20, 36, 52, 65, 73, 75, 69, 56, 40, 22, 7, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 5, 19, 33, 45, 53, 55, 50, 38, 23, 8, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 4, 16, 27, 35, 37, 32, 21, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 2, 11, 18, 19, 15, 7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 5, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+          [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+        ],
+        "x": -2.2,
+        "z": -1.6
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.444,
+          "width": 1.996,
+          "x": -1.0,
+          "z": -0.871
+        }
+      ],
+      "footprint": {
+        "depth": 2.854,
+        "width": 3.7
+      },
+      "id": "sand-well-buried",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandWellBuried"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.444,
+          "width": 1.996,
+          "x": -1.0,
+          "z": -0.871
+        }
+      ],
+      "footprint": {
+        "depth": 2.854,
+        "width": 3.7
+      },
+      "id": "sand-well-cleared",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandWellCleared"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.778,
+          "width": 0.908,
+          "x": -0.498,
+          "z": -0.351
+        }
+      ],
+      "footprint": {
+        "depth": 1.577,
+        "width": 2.259
+      },
+      "id": "road-cairn",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadCairn"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.524,
+          "width": 0.547,
+          "x": -0.371,
+          "z": -0.438
+        }
+      ],
+      "footprint": {
+        "depth": 1.258,
+        "width": 1.992
+      },
+      "id": "road-stone-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadStoneA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.843,
+          "width": 1.607,
+          "x": -0.724,
+          "z": -0.354
+        }
+      ],
+      "footprint": {
+        "depth": 1.703,
+        "width": 2.877
+      },
+      "id": "road-stone-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadStoneB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.524,
+          "width": 0.547,
+          "x": -0.371,
+          "z": -0.438
+        }
+      ],
+      "footprint": {
+        "depth": 1.258,
+        "width": 1.992
+      },
+      "id": "road-stone-pale-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadStonePaleA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.843,
+          "width": 1.607,
+          "x": -0.724,
+          "z": -0.354
+        }
+      ],
+      "footprint": {
+        "depth": 1.703,
+        "width": 2.877
+      },
+      "id": "road-stone-pale-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadStonePaleB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.0,
+        "width": 4.399
+      },
+      "id": "road-paving-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadPavingA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.88,
+        "width": 2.671
+      },
+      "id": "road-paving-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "RoadPavingB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.589,
+        "width": 0.674
+      },
+      "id": "sand-glass",
+      "model": {
+        "expectedClips": [],
+        "stem": "SandGlass"
+      }
+    },
+{
+  "colliders": [],
+  "footprint": {
+    "depth": 0.589,
+    "width": 0.674
+  },
+  "id": "sand-glass-taken",
+  "model": {
+    "expectedClips": [],
+    "stem": "SandGlassTaken"
+  }
+},
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.601,
+        "width": 1.757
+      },
+      "id": "strap-leaf",
+      "model": {
+        "expectedClips": [],
+        "stem": "StrapLeaf"
+      },
+      "yields": 0.6
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.189,
+          "width": 0.19,
+          "x": -0.073,
+          "z": -0.123
+        }
+      ],
+      "footprint": {
+        "depth": 0.935,
+        "width": 1.041
+      },
+      "id": "dry-fennel",
+      "model": {
+        "expectedClips": [],
+        "stem": "DryFennel"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.164,
+          "width": 1.834,
+          "x": -0.748,
+          "z": -0.619
+        }
+      ],
+      "footprint": {
+        "depth": 1.951,
+        "width": 3.366
+      },
+      "id": "wind-rock-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "WindRockA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.003,
+          "width": 0.71,
+          "x": -1.217,
+          "z": -0.445
+        },
+        {
+          "depth": 1.045,
+          "width": 1.013,
+          "x": -0.507,
+          "z": -0.468
+        },
+        {
+          "depth": 0.724,
+          "width": 0.872,
+          "x": 0.507,
+          "z": -0.379
+        }
+      ],
+      "footprint": {
+        "depth": 1.973,
+        "width": 5.067
+      },
+      "id": "wind-rock-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "WindRockB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.313,
+        "width": 1.885
+      },
+      "id": "lost-bale",
+      "model": {
+        "expectedClips": [],
+        "stem": "LostBale"
+      }
+    },
+{
+  "colliders": [],
+  "footprint": {
+    "depth": 1.313,
+    "width": 1.885
+  },
+  "id": "lost-bale-taken",
+  "model": {
+    "expectedClips": [],
+    "stem": "LostBaleTaken"
+  }
+},
+    {
+      "colliders": [
+        {
+          "depth": 0.669,
+          "width": 0.498,
+          "x": -0.165,
+          "z": 0.071
+        }
+      ],
+      "footprint": {
+        "depth": 2.312,
+        "width": 2.42
+      },
+      "id": "date-palm-tall",
+      "model": {
+        "expectedClips": [],
+        "stem": "DatePalmTall"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.818,
+          "width": 0.679,
+          "x": -1.579,
+          "z": -0.333
+        }
+      ],
+      "footprint": {
+        "depth": 2.213,
+        "width": 3.799
+      },
+      "id": "date-palm-lean",
+      "model": {
+        "expectedClips": [],
+        "stem": "DatePalmLean"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.539,
+          "width": 0.422,
+          "x": -0.247,
+          "z": -0.239
+        }
+      ],
+      "footprint": {
+        "depth": 1.903,
+        "width": 1.991
+      },
+      "id": "date-palm-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "DatePalmLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.539,
+          "width": 0.422,
+          "x": -0.247,
+          "z": -0.239
+        }
+      ],
+      "footprint": {
+        "depth": 1.903,
+        "width": 1.991
+      },
+      "id": "date-palm-low-picked",
+      "model": {
+        "expectedClips": [],
+        "stem": "DatePalmLowPicked"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.713,
+          "width": 0.725,
+          "x": -1.454,
+          "z": -0.292
+        },
+        {
+          "depth": 0.559,
+          "width": 0.729,
+          "x": -0.729,
+          "z": -0.14
+        },
+        {
+          "depth": 0.759,
+          "width": 0.729,
+          "x": -0.0,
+          "z": -0.245
+        },
+        {
+          "depth": 0.655,
+          "width": 0.723,
+          "x": 0.729,
+          "z": -0.287
+        }
+      ],
+      "footprint": {
+        "depth": 1.029,
+        "width": 2.915
+      },
+      "id": "pool-rim-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoolRimA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.639,
+          "width": 0.576,
+          "x": -1.156,
+          "z": -0.331
+        },
+        {
+          "depth": 0.653,
+          "width": 0.58,
+          "x": -0.58,
+          "z": -0.169
+        },
+        {
+          "depth": 0.75,
+          "width": 0.58,
+          "x": -0.0,
+          "z": -0.21
+        },
+        {
+          "depth": 0.743,
+          "width": 0.579,
+          "x": 0.58,
+          "z": -0.314
+        }
+      ],
+      "footprint": {
+        "depth": 1.081,
+        "width": 2.321
+      },
+      "id": "pool-rim-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoolRimB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.95,
+        "width": 2.787
+      },
+      "id": "pool-steps",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoolSteps"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.377,
+        "width": 2.281
+      },
+      "id": "oasis-reeds-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "OasisReedsA"
+      },
+      "yields": 0.6
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.018,
+        "width": 2.262
+      },
+      "id": "oasis-reeds-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "OasisReedsB"
+      },
+      "yields": 0.6
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.432,
+          "width": 1.987,
+          "x": -0.993,
+          "z": -0.72
+        }
+      ],
+      "footprint": {
+        "depth": 1.44,
+        "width": 1.992
+      },
+      "id": "sluice-shut",
+      "model": {
+        "expectedClips": [],
+        "stem": "SluiceShut"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 1.432,
+      "width": 1.987,
+      "x": -0.993,
+      "z": -0.72
+    }
+  ],
+  "footprint": {
+    "depth": 1.44,
+    "width": 1.992
+  },
+  "id": "sluice-open",
+  "model": {
+    "expectedClips": [],
+    "stem": "SluiceOpen"
+  }
+},
+    {
+      "colliders": [
+        {
+          "depth": 1.172,
+          "width": 1.584,
+          "x": -0.792,
+          "z": -0.586
+        }
+      ],
+      "footprint": {
+        "depth": 1.172,
+        "width": 1.6
+      },
+      "id": "sluice-ditch",
+      "model": {
+        "expectedClips": [],
+        "stem": "SluiceDitch"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.172,
+          "width": 1.584,
+          "x": -0.792,
+          "z": -0.586
+        }
+      ],
+      "footprint": {
+        "depth": 1.172,
+        "width": 1.6
+      },
+      "id": "sluice-ditch-wet",
+      "model": {
+        "expectedClips": [],
+        "stem": "SluiceDitchWet"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.172,
+          "width": 1.584,
+          "x": -0.792,
+          "z": -0.586
+        }
+      ],
+      "footprint": {
+        "depth": 1.172,
+        "width": 1.6
+      },
+      "id": "sluice-ditch-wet-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "SluiceDitchWetEnd"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.135,
+          "width": 0.139,
+          "x": -1.39,
+          "z": -1.003
+        },
+        {
+          "depth": 0.137,
+          "width": 0.141,
+          "x": -1.388,
+          "z": 0.865
+        },
+        {
+          "depth": 0.135,
+          "width": 0.138,
+          "x": 1.251,
+          "z": -1.003
+        },
+        {
+          "depth": 0.137,
+          "width": 0.141,
+          "x": 1.247,
+          "z": 0.865
+        }
+      ],
+      "footprint": {
+        "depth": 2.523,
+        "width": 3.539
+      },
+      "id": "shade-awning",
+      "model": {
+        "expectedClips": [],
+        "stem": "ShadeAwning"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.135,
+          "width": 0.139,
+          "x": -1.39,
+          "z": -1.003
+        },
+        {
+          "depth": 0.137,
+          "width": 0.141,
+          "x": -1.388,
+          "z": 0.865
+        },
+        {
+          "depth": 0.135,
+          "width": 0.138,
+          "x": 1.251,
+          "z": -1.003
+        },
+        {
+          "depth": 0.086,
+          "width": 0.131,
+          "x": 1.18,
+          "z": 0.78
+        }
+      ],
+      "footprint": {
+        "depth": 2.523,
+        "width": 3.539
+      },
+      "id": "shade-awning-torn",
+      "model": {
+        "expectedClips": [],
+        "stem": "ShadeAwningTorn"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.581,
+          "width": 1.322,
+          "x": -2.643,
+          "z": -0.674
+        },
+        {
+          "depth": 2.203,
+          "width": 1.322,
+          "x": -1.322,
+          "z": -1.055
+        },
+        {
+          "depth": 2.366,
+          "width": 1.322,
+          "x": -0.0,
+          "z": -1.115
+        },
+        {
+          "depth": 0.712,
+          "width": 1.081,
+          "x": 1.322,
+          "z": -0.045
+        }
+      ],
+      "footprint": {
+        "depth": 2.688,
+        "width": 5.287
+      },
+      "id": "palm-thicket-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "PalmThicketA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.07,
+          "width": 0.872,
+          "x": -1.43,
+          "z": -0.528
+        },
+        {
+          "depth": 1.428,
+          "width": 1.116,
+          "x": -0.558,
+          "z": -0.834
+        },
+        {
+          "depth": 1.63,
+          "width": 1.024,
+          "x": 0.558,
+          "z": -0.903
+        }
+      ],
+      "footprint": {
+        "depth": 1.892,
+        "width": 3.347
+      },
+      "id": "palm-thicket-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "PalmThicketB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.9,
+          "width": 1.236,
+          "x": -0.618,
+          "z": -0.45
+        }
+      ],
+      "footprint": {
+        "depth": 0.9,
+        "width": 1.236
+      },
+      "id": "oasis-table",
+      "model": {
+        "expectedClips": [],
+        "stem": "OasisTable"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.399,
+        "width": 2.17
+      },
+      "id": "oasis-rug",
+      "model": {
+        "expectedClips": [],
+        "stem": "OasisRug"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.833,
+          "width": 2.399,
+          "x": -1.2,
+          "z": -0.416
+        }
+      ],
+      "footprint": {
+        "depth": 0.833,
+        "width": 2.399
+      },
+      "id": "reed-boat",
+      "model": {
+        "expectedClips": [],
+        "stem": "ReedBoat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.075,
+          "width": 1.188,
+          "x": -0.611,
+          "z": -0.499
+        }
+      ],
+      "footprint": {
+        "depth": 1.153,
+        "width": 1.222
+      },
+      "id": "caravan-bales",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaravanBales"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.623,
+          "width": 0.711,
+          "x": -0.355,
+          "z": -0.306
+        }
+      ],
+      "footprint": {
+        "depth": 0.795,
+        "width": 0.913
+      },
+      "id": "oasis-lantern",
+      "light": {
+        "kind": "lamp",
+        "x": 0,
+        "y": 0.66,
+        "z": 0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "OasisLantern"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 4.1,
+          "width": 4.9,
+          "x": -3.367,
+          "z": -2.401
+        },
+        {
+          "depth": 0.52,
+          "width": 2.42,
+          "x": -2.847,
+          "z": 1.649
+        },
+        {
+          "depth": 0.44,
+          "width": 0.96,
+          "x": 0.022,
+          "z": 1.729
+        },
+        {
+          "depth": 0.24,
+          "width": 0.36,
+          "x": 1.482,
+          "z": 1.129
+        },
+        {
+          "depth": 0.28,
+          "width": 0.44,
+          "x": 2.763,
+          "z": 1.089
+        },
+        {
+          "depth": 0.2,
+          "width": 0.24,
+          "x": 2.963,
+          "z": -0.031
+        },
+        {
+          "depth": 0.2,
+          "width": 0.24,
+          "x": 2.963,
+          "z": -1.151
+        },
+        {
+          "depth": 0.28,
+          "width": 0.24,
+          "x": 2.963,
+          "z": -2.351
+        },
+        {
+          "depth": 0.24,
+          "width": 1.72,
+          "x": 1.482,
+          "z": -2.351
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 1.3,
+          "x": -1.637,
+          "z": 2.169
+        }
+      ],
+      "footprint": {
+        "depth": 4.983,
+        "width": 6.828
+      },
+      "id": "caravanserai",
+      "light": {
+        "kind": "lamp",
+        "x": -0.637,
+        "y": 1.106,
+        "z": 2.369
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "Caravanserai"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.21,
+          "width": 3.5,
+          "x": -1.75,
+          "z": -1.25
+        },
+        {
+          "depth": 2.62,
+          "width": 1.02,
+          "x": -2.02,
+          "z": -1.4
+        },
+        {
+          "depth": 2.62,
+          "width": 2.12,
+          "x": -0.1,
+          "z": -1.4
+        },
+        {
+          "depth": 0.8,
+          "width": 0.19,
+          "x": -1.14,
+          "z": 0.9
+        },
+        {
+          "depth": 0.8,
+          "width": 0.19,
+          "x": -0.15,
+          "z": 0.9
+        },
+        {
+          "depth": 0.52,
+          "width": 0.16,
+          "x": 0.22,
+          "z": 1.1
+        },
+        {
+          "depth": 0.52,
+          "width": 0.16,
+          "x": 1.74,
+          "z": 1.1
+        },
+        {
+          "depth": 0.54,
+          "width": 0.4,
+          "x": 0.85,
+          "z": 1.2
+        },
+        {
+          "depth": 0.32,
+          "width": 2.7,
+          "x": -1.2,
+          "z": -1.52
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 0.74,
+          "x": -0.55,
+          "z": 0.99
+        }
+      ],
+      "footprint": {
+        "depth": 3.401,
+        "width": 4.6
+      },
+      "id": "date-store",
+      "light": {
+        "kind": "lamp",
+        "x": 0.02,
+        "y": 0.737,
+        "z": 1.18
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "DateStore"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.98,
+          "width": 1.96,
+          "x": -1.143,
+          "z": -1.34
+        },
+        {
+          "depth": 0.5,
+          "width": 1.34,
+          "x": -0.953,
+          "z": 0.64
+        },
+        {
+          "depth": 2.0,
+          "width": 0.55,
+          "x": 0.687,
+          "z": -1.4
+        },
+        {
+          "depth": 0.62,
+          "width": 0.29,
+          "x": 0.387,
+          "z": 0.64
+        },
+        {
+          "depth": 0.51,
+          "width": 0.3,
+          "x": -1.253,
+          "z": 0.64
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 0.72,
+          "x": -0.283,
+          "z": 1.14
+        }
+      ],
+      "footprint": {
+        "depth": 2.8,
+        "width": 2.506
+      },
+      "id": "lamp-loft",
+      "light": {
+        "kind": "lamp",
+        "x": -0.283,
+        "y": 1.6,
+        "z": 1.02
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LampLoft"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.12,
+          "width": 1.72,
+          "x": -1.57,
+          "z": 0.688
+        },
+        {
+          "depth": 2.58,
+          "width": 2.12,
+          "x": -1.77,
+          "z": -1.812
+        },
+        {
+          "depth": 1.42,
+          "width": 3.0,
+          "x": -2.21,
+          "z": -1.212
+        },
+        {
+          "depth": 0.76,
+          "width": 0.64,
+          "x": 0.13,
+          "z": 0.588
+        },
+        {
+          "depth": 0.7,
+          "width": 0.41,
+          "x": -1.98,
+          "z": 1.288
+        },
+        {
+          "depth": 0.88,
+          "width": 1.52,
+          "x": 0.79,
+          "z": -0.672
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 0.74,
+          "x": -0.71,
+          "z": 1.808
+        }
+      ],
+      "footprint": {
+        "depth": 4.184,
+        "width": 4.62
+      },
+      "id": "water-house",
+      "light": {
+        "kind": "lamp",
+        "x": -0.05,
+        "y": 0.744,
+        "z": 1.988
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "WaterHouse"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 2.56,
+          "x": -1.28,
+          "z": -0.176
+        },
+        {
+          "depth": 0.24,
+          "width": 1.4,
+          "x": -0.7,
+          "z": 0.044
+        }
+      ],
+      "footprint": {
+        "depth": 0.617,
+        "width": 2.56
+      },
+      "id": "clay-room-lamp-bay",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomLampBay"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 2.56,
+          "x": -1.28,
+          "z": -0.176
+        },
+        {
+          "depth": 0.24,
+          "width": 1.4,
+          "x": -0.7,
+          "z": 0.044
+        }
+      ],
+      "footprint": {
+        "depth": 0.617,
+        "width": 2.56
+      },
+      "id": "clay-room-lamp-bay-lit",
+      "light": {
+        "kind": "lamp",
+        "x": 0,
+        "y": 0.96,
+        "z": 0.2
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomLampBay"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.246,
+        "width": 1.28
+      },
+      "id": "clay-room-niche-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomNicheWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.28,
+        "width": 0.28
+      },
+      "id": "clay-room-post",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomPost"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.28,
+        "width": 0.28
+      },
+      "id": "clay-room-post-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomPostLow"
+      }
+    },
+    {
+      "colliders": [],
+      "doors": [
+        {
+          "facing": 180,
+          "id": "main",
+          "width": 2.0,
+          "x": 0,
+          "z": -0.12
+        }
+      ],
+      "footprint": {
+        "depth": 0.24,
+        "width": 2.28
+      },
+      "id": "clay-room-threshold",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomThreshold"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.24,
+        "width": 1.28
+      },
+      "id": "clay-room-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.24,
+        "width": 1.28
+      },
+      "id": "clay-room-wall-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomWallLow"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.24,
+        "width": 1.28
+      },
+      "id": "clay-room-window-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "ClayRoomWindowWall"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.662,
+          "width": 2.601,
+          "x": -1.301,
+          "z": -0.331
+        }
+      ],
+      "footprint": {
+        "depth": 0.662,
+        "width": 2.601
+      },
+      "id": "caravan-load",
+      "model": {
+        "expectedClips": [],
+        "stem": "CaravanLoad"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.768,
+          "width": 1.211,
+          "x": -0.605,
+          "z": -0.384
+        }
+      ],
+      "footprint": {
+        "depth": 0.768,
+        "width": 1.211
+      },
+      "id": "date-baskets",
+      "model": {
+        "expectedClips": [],
+        "stem": "DateBaskets"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.732,
+          "width": 1.33,
+          "x": -0.635,
+          "z": -0.366
+        }
+      ],
+      "footprint": {
+        "depth": 0.732,
+        "width": 1.39
+      },
+      "id": "date-press",
+      "model": {
+        "expectedClips": [],
+        "stem": "DatePress"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.54,
+          "width": 1.56,
+          "x": -0.78,
+          "z": -0.269
+        }
+      ],
+      "footprint": {
+        "depth": 0.547,
+        "width": 1.72
+      },
+      "id": "date-rack",
+      "model": {
+        "expectedClips": [],
+        "stem": "DateRack"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.535,
+          "width": 1.36,
+          "x": -0.68,
+          "z": -0.268
+        }
+      ],
+      "footprint": {
+        "depth": 0.535,
+        "width": 1.36
+      },
+      "id": "divan",
+      "model": {
+        "expectedClips": [],
+        "stem": "Divan"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "left",
+            "right"
+          ],
+          "x": -0.32,
+          "y": 0.216,
+          "z": 0.088
+        },
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "left",
+            "right"
+          ],
+          "x": 0.32,
+          "y": 0.216,
+          "z": 0.088
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.708,
+          "width": 1.7,
+          "x": -0.85,
+          "z": -0.354
+        }
+      ],
+      "footprint": {
+        "depth": 0.708,
+        "width": 1.7
+      },
+      "id": "glass-bench",
+      "light": {
+        "kind": "lamp",
+        "x": 0.72,
+        "y": 0.569,
+        "z": -0.2
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "GlassBench"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.18,
+          "width": 1.11,
+          "x": -0.555,
+          "z": -0.59
+        }
+      ],
+      "footprint": {
+        "depth": 1.18,
+        "width": 1.11
+      },
+      "id": "glass-kiln",
+      "light": {
+        "kind": "hearth",
+        "x": -0.059,
+        "y": 0.36,
+        "z": 0.51
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "GlassKiln"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.32,
+          "width": 1.3,
+          "x": -0.65,
+          "z": -0.176
+        }
+      ],
+      "footprint": {
+        "depth": 0.352,
+        "width": 1.34
+      },
+      "id": "lamp-shelf-a",
+      "light": {
+        "kind": "lamp",
+        "x": -0.43,
+        "y": 0.28,
+        "z": 0.184
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LampShelfA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.324,
+          "width": 1.3,
+          "x": -0.65,
+          "z": -0.174
+        }
+      ],
+      "footprint": {
+        "depth": 0.348,
+        "width": 1.34
+      },
+      "id": "lamp-shelf-b",
+      "light": {
+        "kind": "lamp",
+        "x": -0.42,
+        "y": 0.7,
+        "z": 0.186
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LampShelfB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 0.24,
+          "x": -0.12,
+          "z": -0.149
+        }
+      ],
+      "footprint": {
+        "depth": 0.321,
+        "width": 0.338
+      },
+      "id": "lamp-stand",
+      "light": {
+        "kind": "lamp",
+        "x": -0.0,
+        "y": 0.716,
+        "z": -0.029
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LampStand"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 1.28,
+          "x": -0.633,
+          "z": -0.119
+        }
+      ],
+      "footprint": {
+        "depth": 0.231,
+        "width": 1.288
+      },
+      "id": "lattice-screen",
+      "model": {
+        "expectedClips": [],
+        "stem": "LatticeScreen"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.252,
+        "width": 0.248
+      },
+      "id": "lumina-lamp",
+      "light": {
+        "kind": "lamp",
+        "x": 0.0,
+        "y": 0.149,
+        "z": 0.0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "LuminaLamp"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.7,
+        "width": 3.86
+      },
+      "id": "lumina-rug",
+      "model": {
+        "expectedClips": [],
+        "stem": "LuminaRug"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.44,
+          "width": 0.5,
+          "x": -0.25,
+          "z": -0.222
+        }
+      ],
+      "footprint": {
+        "depth": 0.448,
+        "width": 0.494
+      },
+      "id": "palm-ladder",
+      "model": {
+        "expectedClips": [],
+        "stem": "PalmLadder"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.15,
+        "width": 1.85
+      },
+      "id": "palm-mat",
+      "model": {
+        "expectedClips": [],
+        "stem": "PalmMat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.342,
+          "width": 1.7,
+          "x": -0.85,
+          "z": -0.171
+        }
+      ],
+      "footprint": {
+        "depth": 0.342,
+        "width": 1.7
+      },
+      "id": "pitcher-shelf",
+      "model": {
+        "expectedClips": [],
+        "stem": "PitcherShelf"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.401,
+          "width": 0.401,
+          "x": -0.2,
+          "z": -0.2
+        }
+      ],
+      "footprint": {
+        "depth": 0.401,
+        "width": 0.401
+      },
+      "id": "pouf-blue",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoufBlue"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "x": 0.0,
+          "y": 0.216,
+          "z": 0.0
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.401,
+          "width": 0.401,
+          "x": -0.2,
+          "z": -0.2
+        }
+      ],
+      "footprint": {
+        "depth": 0.401,
+        "width": 0.401
+      },
+      "id": "pouf-ochre",
+      "model": {
+        "expectedClips": [],
+        "stem": "PoufOchre"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "x": 0.0,
+          "y": 0.216,
+          "z": 0.0
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.755,
+          "width": 1.393,
+          "x": -0.697,
+          "z": -0.377
+        }
+      ],
+      "footprint": {
+        "depth": 0.755,
+        "width": 1.393
+      },
+      "id": "rope-bed",
+      "model": {
+        "expectedClips": [],
+        "stem": "RopeBed"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.257,
+        "width": 1.7
+      },
+      "id": "saddle-rail",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaddleRail"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.9,
+          "width": 1.9,
+          "x": -2.24,
+          "z": -0.95
+        },
+        {
+          "depth": 1.0,
+          "width": 2.5,
+          "x": -2.54,
+          "z": -0.5
+        },
+        {
+          "depth": 2.5,
+          "width": 1.0,
+          "x": -1.79,
+          "z": -1.25
+        }
+      ],
+      "footprint": {
+        "depth": 2.52,
+        "width": 5.1
+      },
+      "id": "spring-basin",
+      "light": {
+        "color": "#9ccdeb",
+        "distance": 3.9,
+        "intensity": 13,
+        "kind": "daylight",
+        "night": 0,
+        "x": -1.29,
+        "y": 1.85,
+        "z": -0.25
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SpringBasin"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.52,
+          "width": 1.44,
+          "x": -0.72,
+          "z": -0.26
+        }
+      ],
+      "footprint": {
+        "depth": 0.52,
+        "width": 1.44
+      },
+      "id": "syrup-jars",
+      "model": {
+        "expectedClips": [],
+        "stem": "SyrupJars"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.643,
+          "width": 0.64,
+          "x": -0.32,
+          "z": -0.321
+        }
+      ],
+      "footprint": {
+        "depth": 0.643,
+        "width": 0.64
+      },
+      "id": "tea-brazier",
+      "light": {
+        "kind": "hearth",
+        "x": 0.0,
+        "y": 0.3,
+        "z": -0.001
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "TeaBrazier"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.84,
+          "width": 1.7,
+          "x": -0.85,
+          "z": -0.42
+        }
+      ],
+      "footprint": {
+        "depth": 0.95,
+        "width": 1.7
+      },
+      "id": "trade-cloth",
+      "model": {
+        "expectedClips": [],
+        "stem": "TradeCloth"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 3.303,
+          "width": 3.814,
+          "x": -1.868,
+          "z": -1.595
+        }
+      ],
+      "footprint": {
+        "depth": 3.415,
+        "width": 3.89
+      },
+      "id": "salt-pillar",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltPillar"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.816,
+          "width": 2.909,
+          "x": -1.451,
+          "z": -0.768
+        }
+      ],
+      "footprint": {
+        "depth": 2.344,
+        "width": 2.916
+      },
+      "id": "salt-tower-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltTowerA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.585,
+          "width": 2.125,
+          "x": -1.133,
+          "z": -0.679
+        }
+      ],
+      "footprint": {
+        "depth": 1.976,
+        "width": 2.325
+      },
+      "id": "salt-tower-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltTowerB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.271,
+          "width": 3.125,
+          "x": -1.482,
+          "z": -1.218
+        }
+      ],
+      "footprint": {
+        "depth": 2.516,
+        "width": 3.45
+      },
+      "id": "salt-tower-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltTowerC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.247,
+          "width": 2.01,
+          "x": -1.053,
+          "z": -0.794
+        }
+      ],
+      "footprint": {
+        "depth": 1.696,
+        "width": 2.24
+      },
+      "id": "salt-crust-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltCrustA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.8,
+          "width": 1.755,
+          "x": -1.017,
+          "z": -0.896
+        }
+      ],
+      "footprint": {
+        "depth": 1.876,
+        "width": 2.075
+      },
+      "id": "salt-crust-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltCrustB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.358,
+        "width": 2.342
+      },
+      "id": "salt-grave",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltGrave"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.358,
+        "width": 2.355
+      },
+      "id": "salt-grave-clean",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltGraveClean"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.123,
+          "width": 2.025,
+          "x": -0.885,
+          "z": -0.562
+        }
+      ],
+      "footprint": {
+        "depth": 1.125,
+        "width": 2.288
+      },
+      "id": "salt-cart",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltCart"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.48,
+        "width": 1.852
+      },
+      "id": "salt-boots",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltBoots"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.257,
+          "width": 2.635,
+          "x": -1.336,
+          "z": -0.658
+        }
+      ],
+      "footprint": {
+        "depth": 1.315,
+        "width": 2.677
+      },
+      "id": "salt-boat",
+      "model": {
+        "expectedClips": [],
+        "stem": "SaltBoat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.166,
+          "width": 3.944,
+          "x": -2.047,
+          "z": -1.152
+        }
+      ],
+      "footprint": {
+        "depth": 2.401,
+        "width": 4.414
+      },
+      "id": "whale-bones-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "WhaleBonesA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.406,
+          "width": 3.24,
+          "x": -1.731,
+          "z": -1.203
+        }
+      ],
+      "footprint": {
+        "depth": 2.529,
+        "width": 3.577
+      },
+      "id": "whale-bones-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "WhaleBonesB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.831,
+          "width": 0.85,
+          "x": -0.449,
+          "z": -0.282
+        }
+      ],
+      "footprint": {
+        "depth": 1.099,
+        "width": 1.113
+      },
+      "id": "dead-coral-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "DeadCoralA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.789,
+          "width": 0.924,
+          "x": -0.539,
+          "z": -0.245
+        }
+      ],
+      "footprint": {
+        "depth": 1.089,
+        "width": 1.596
+      },
+      "id": "dead-coral-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "DeadCoralB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 4.32,
+          "width": 2.64,
+          "x": -3.781,
+          "z": -2.302
+        },
+        {
+          "depth": 4.62,
+          "width": 3.14,
+          "x": 0.579,
+          "z": -2.602
+        },
+        {
+          "depth": 3.75,
+          "width": 1.72,
+          "x": -1.141,
+          "z": -2.602
+        },
+        {
+          "depth": 1.03,
+          "width": 1.55,
+          "x": 1.469,
+          "z": 2.018
+        },
+        {
+          "depth": 0.63,
+          "width": 1.6,
+          "x": -3.231,
+          "z": 2.018
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "nave",
+          "width": 1.5,
+          "x": -0.281,
+          "z": 1.548
+        }
+      ],
+      "footprint": {
+        "depth": 6.416,
+        "width": 8.436
+      },
+      "id": "temple-front-open",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleFrontOpen"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.75,
+          "width": 0.773,
+          "x": -0.488,
+          "z": -0.287
+        }
+      ],
+      "footprint": {
+        "depth": 1.044,
+        "width": 1.12
+      },
+      "id": "temple-column-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleColumnA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.672,
+          "width": 1.189,
+          "x": -0.599,
+          "z": -0.334
+        }
+      ],
+      "footprint": {
+        "depth": 1.245,
+        "width": 1.652
+      },
+      "id": "temple-column-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleColumnB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.968,
+          "width": 1.114,
+          "x": -0.441,
+          "z": -0.439
+        }
+      ],
+      "footprint": {
+        "depth": 1.264,
+        "width": 1.376
+      },
+      "id": "temple-column-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleColumnC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.074,
+          "width": 1.853,
+          "x": -0.99,
+          "z": -0.425
+        }
+      ],
+      "footprint": {
+        "depth": 1.297,
+        "width": 2.04
+      },
+      "id": "temple-column-d",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleColumnD"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.03,
+          "width": 1.5,
+          "x": -0.809,
+          "z": -0.515
+        }
+      ],
+      "footprint": {
+        "depth": 1.03,
+        "width": 1.619
+      },
+      "id": "sun-mirror",
+      "model": {
+        "expectedClips": [],
+        "stem": "SunMirror"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 1.03,
+      "width": 1.5,
+      "x": -0.809,
+      "z": -0.515
+    }
+  ],
+  "footprint": {
+    "depth": 1.03,
+    "width": 1.619
+  },
+  "id": "sun-mirror-turned",
+  "model": {
+    "expectedClips": [],
+    "stem": "SunMirrorTurned"
+  }
+},
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.1,
+        "width": 2.566
+      },
+      "id": "temple-steps-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleStepsA"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 0.3,
+          "height": 0.09,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.85
+        },
+        {
+          "depth": 0.3,
+          "height": 0.18,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.55
+        },
+        {
+          "depth": 0.7,
+          "height": 0.27,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.25
+        },
+        {
+          "depth": 0.3,
+          "height": 0.18,
+          "width": 2.566,
+          "x": -1.283,
+          "z": 0.45
+        },
+        {
+          "depth": 0.3,
+          "height": 0.09,
+          "width": 2.566,
+          "x": -1.283,
+          "z": 0.75
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.1,
+        "width": 2.566
+      },
+      "id": "temple-steps-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleStepsB"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 0.3,
+          "height": 0.09,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.85
+        },
+        {
+          "depth": 0.3,
+          "height": 0.18,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.55
+        },
+        {
+          "depth": 0.7,
+          "height": 0.27,
+          "width": 2.566,
+          "x": -1.283,
+          "z": -0.25
+        },
+        {
+          "depth": 0.3,
+          "height": 0.18,
+          "width": 2.566,
+          "x": -1.283,
+          "z": 0.45
+        },
+        {
+          "depth": 0.3,
+          "height": 0.09,
+          "width": 2.566,
+          "x": -1.283,
+          "z": 0.75
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.36,
+          "width": 0.36,
+          "x": -0.03,
+          "z": -0.33
+        }
+      ],
+      "footprint": {
+        "depth": 1.88,
+        "width": 1.88
+      },
+      "id": "temple-steps-corner",
+      "model": {
+        "expectedClips": [],
+        "stem": "TempleStepsCorner"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.28,
+          "height": 0.27,
+          "width": 1.28,
+          "x": -0.34,
+          "z": -0.94
+        },
+        {
+          "depth": 1.58,
+          "height": 0.18,
+          "width": 0.3,
+          "x": -0.64,
+          "z": -0.94
+        },
+        {
+          "depth": 0.3,
+          "height": 0.18,
+          "width": 1.28,
+          "x": -0.34,
+          "z": 0.34
+        },
+        {
+          "depth": 1.88,
+          "height": 0.09,
+          "width": 0.3,
+          "x": -0.94,
+          "z": -0.94
+        },
+        {
+          "depth": 0.3,
+          "height": 0.09,
+          "width": 1.58,
+          "x": -0.64,
+          "z": 0.64
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.123,
+          "width": 1.235,
+          "x": -0.745,
+          "z": -0.459
+        }
+      ],
+      "footprint": {
+        "depth": 1.327,
+        "width": 1.54
+      },
+      "id": "sentinel-plinth",
+      "model": {
+        "expectedClips": [],
+        "stem": "SentinelPlinth"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.488,
+          "width": 1.127,
+          "x": -0.656,
+          "z": -0.752
+        }
+      ],
+      "footprint": {
+        "depth": 1.613,
+        "width": 2.191
+      },
+      "id": "sentinel-statue",
+      "model": {
+        "expectedClips": [],
+        "stem": "SentinelStatue"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.56,
+          "width": 0.56,
+          "x": -0.28,
+          "z": -0.28
+        }
+      ],
+      "footprint": {
+        "depth": 0.56,
+        "width": 0.56
+      },
+      "id": "sun-lamp-lit",
+      "light": {
+        "kind": "lamp",
+        "x": 0,
+        "y": 0.9,
+        "z": 0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "SunLampLit"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.432,
+        "width": 1.28
+      },
+      "id": "nave-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveWall"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.436,
+        "width": 1.28
+      },
+      "id": "nave-wall-blind",
+      "light": {
+        "color": "#9ccdeb",
+        "distance": 4.2,
+        "intensity": 5.5,
+        "kind": "daylight",
+        "night": 0.2,
+        "x": 0,
+        "y": 1.45,
+        "z": 0.766
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveWallBlind"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.648,
+        "width": 0.648
+      },
+      "id": "nave-pillar",
+      "model": {
+        "expectedClips": [],
+        "stem": "NavePillar"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.432,
+          "width": 0.62,
+          "x": -1.28,
+          "z": -0.216
+        },
+        {
+          "depth": 0.432,
+          "width": 0.62,
+          "x": 0.66,
+          "z": -0.216
+        },
+        {
+          "depth": 0.216,
+          "width": 1.32,
+          "x": -0.66,
+          "z": -0.216
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 1.28,
+          "x": 0,
+          "z": 0.216
+        }
+      ],
+      "footprint": {
+        "depth": 0.616,
+        "width": 2.56
+      },
+      "id": "nave-doorway",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveDoorway"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.432,
+        "width": 1.28
+      },
+      "id": "nave-wall-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveWallLow"
+      }
+    },
+    {
+      "footprint": {
+        "depth": 0.648,
+        "width": 0.648
+      },
+      "id": "nave-pillar-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "NavePillarLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.478,
+          "width": 1.837,
+          "x": -0.906,
+          "z": -0.261
+        }
+      ],
+      "footprint": {
+        "depth": 0.761,
+        "width": 2.064
+      },
+      "id": "choir-bench",
+      "model": {
+        "expectedClips": [],
+        "stem": "ChoirBench"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.835,
+          "width": 1.896,
+          "x": -0.875,
+          "z": -0.376
+        }
+      ],
+      "footprint": {
+        "depth": 1.195,
+        "width": 2.074
+      },
+      "id": "choir-bench-adrift",
+      "model": {
+        "expectedClips": [],
+        "stem": "ChoirBenchAdrift"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.5,
+          "width": 0.56,
+          "x": -0.279,
+          "z": -0.247
+        }
+      ],
+      "footprint": {
+        "depth": 0.816,
+        "width": 0.908
+      },
+      "id": "nave-lectern",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveLectern"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.323,
+          "width": 1.351,
+          "x": -0.56,
+          "z": -0.568
+        }
+      ],
+      "footprint": {
+        "depth": 1.572,
+        "width": 1.678
+      },
+      "id": "nave-bell",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveBell"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.44,
+          "width": 0.44,
+          "x": -0.41,
+          "z": -0.22
+        }
+      ],
+      "footprint": {
+        "depth": 0.44,
+        "width": 0.821
+      },
+      "id": "nave-lamp",
+      "model": {
+        "expectedClips": [],
+        "stem": "NaveLamp"
+      }
+    },
+{
+  "colliders": [
+    {
+      "depth": 0.44,
+      "width": 0.44,
+      "x": -0.41,
+      "z": -0.22
+    }
+  ],
+  "footprint": {
+    "depth": 0.44,
+    "width": 0.821
+  },
+  "id": "nave-lamp-lit",
+  "light": {
+    "kind": "torch",
+    "x": 0.27,
+    "y": 1.08,
+    "z": -0.0
+  },
+  "model": {
+    "expectedClips": [],
+    "stem": "NaveLampLit"
+  }
+},
+    {
+      "colliders": [
+        {
+          "depth": 1.705,
+          "width": 1.027,
+          "x": -1.212,
+          "z": -0.853
+        },
+        {
+          "depth": 2.653,
+          "width": 1.027,
+          "x": -0.185,
+          "z": -1.288
+        },
+        {
+          "depth": 3.177,
+          "width": 1.027,
+          "x": 0.842,
+          "z": -1.501
+        },
+        {
+          "depth": 0.42,
+          "width": 1.42,
+          "x": 1.869,
+          "z": -1.708
+        },
+        {
+          "depth": 0.42,
+          "width": 1.42,
+          "x": 1.869,
+          "z": 1.287
+        }
+      ],
+      "doors": [
+        {
+          "facing": 90,
+          "id": "hold",
+          "width": 0.94,
+          "x": 1.869,
+          "z": -0.148
+        }
+      ],
+      "footprint": {
+        "depth": 3.417,
+        "width": 6.678
+      },
+      "id": "wreck-bow",
+      "model": {
+        "expectedClips": [],
+        "stem": "WreckBow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 3.519,
+          "width": 3.309,
+          "x": -1.71,
+          "z": -1.733
+        }
+      ],
+      "footprint": {
+        "depth": 3.574,
+        "width": 4.486
+      },
+      "id": "wreck-ribs",
+      "model": {
+        "expectedClips": [],
+        "stem": "WreckRibs"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 3.569,
+          "width": 1.6,
+          "x": -2.351,
+          "z": -1.753
+        },
+        {
+          "depth": 3.702,
+          "width": 1.6,
+          "x": -0.75,
+          "z": -1.797
+        },
+        {
+          "depth": 2.489,
+          "width": 1.6,
+          "x": 0.85,
+          "z": -1.582
+        }
+      ],
+      "footprint": {
+        "depth": 3.835,
+        "width": 4.901
+      },
+      "id": "wreck-stern",
+      "model": {
+        "expectedClips": [],
+        "stem": "WreckStern"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.68,
+          "width": 3.3,
+          "x": -1.65,
+          "z": -1.419
+        }
+      ],
+      "doors": [
+        {
+          "facing": 0,
+          "id": "main",
+          "width": 0.8,
+          "x": -0.07,
+          "z": 1.26
+        }
+      ],
+      "footprint": {
+        "depth": 3.471,
+        "width": 4.225
+      },
+      "id": "wreckers-hut",
+      "model": {
+        "expectedClips": [],
+        "stem": "WreckersHut"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.728,
+          "width": 0.517,
+          "x": -0.643,
+          "z": -0.366
+        }
+      ],
+      "footprint": {
+        "depth": 0.732,
+        "width": 1.545
+      },
+      "id": "false-lantern",
+      "light": {
+        "kind": "lamp",
+        "x": 0.349,
+        "y": 1.63,
+        "z": 0.05
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "FalseLantern"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.728,
+          "width": 0.517,
+          "x": -0.643,
+          "z": -0.366
+        }
+      ],
+      "footprint": {
+        "depth": 0.732,
+        "width": 1.545
+      },
+      "id": "false-lantern-out",
+      "model": {
+        "expectedClips": [],
+        "stem": "FalseLanternOut"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.734,
+          "width": 1.324,
+          "x": -0.662,
+          "z": -0.367
+        }
+      ],
+      "footprint": {
+        "depth": 0.734,
+        "width": 1.324
+      },
+      "id": "sea-chest",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaChest"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.734,
+          "width": 1.324,
+          "x": -0.662,
+          "z": -0.367
+        }
+      ],
+      "footprint": {
+        "depth": 0.734,
+        "width": 1.324
+      },
+      "id": "sea-chest-searched",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaChestSearched"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.699,
+          "width": 1.535,
+          "x": -0.979,
+          "z": -0.85
+        }
+      ],
+      "footprint": {
+        "depth": 1.699,
+        "width": 1.958
+      },
+      "id": "beached-barrels",
+      "model": {
+        "expectedClips": [],
+        "stem": "BeachedBarrels"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 2.086,
+        "width": 3.636
+      },
+      "id": "torn-sail",
+      "model": {
+        "expectedClips": [],
+        "stem": "TornSail"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.743,
+          "width": 1.809,
+          "x": -0.852,
+          "z": -0.754
+        }
+      ],
+      "footprint": {
+        "depth": 1.977,
+        "width": 1.915
+      },
+      "id": "stranded-anchor",
+      "model": {
+        "expectedClips": [],
+        "stem": "StrandedAnchor"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": -0.86,
+          "z": -0.675
+        },
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": 0.68,
+          "z": -0.675
+        }
+      ],
+      "footprint": {
+        "depth": 1.35,
+        "width": 1.916
+      },
+      "id": "jetty-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "JettyA"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.35,
+          "height": 0.24,
+          "width": 1.36,
+          "x": -0.68,
+          "z": -0.675
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": -0.86,
+          "z": -0.675
+        },
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": 0.68,
+          "z": -0.675
+        }
+      ],
+      "footprint": {
+        "depth": 1.35,
+        "width": 1.916
+      },
+      "id": "jetty-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "JettyB"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.35,
+          "height": 0.24,
+          "width": 1.36,
+          "x": -0.68,
+          "z": -0.675
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": -0.86,
+          "z": -0.675
+        },
+        {
+          "depth": 1.35,
+          "width": 0.18,
+          "x": 0.68,
+          "z": -0.675
+        },
+        {
+          "depth": 0.1,
+          "width": 1.36,
+          "x": -0.68,
+          "z": -0.675
+        }
+      ],
+      "footprint": {
+        "depth": 1.35,
+        "width": 1.943
+      },
+      "id": "jetty-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "JettyEnd"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.35,
+          "height": 0.24,
+          "width": 1.36,
+          "x": -0.68,
+          "z": -0.675
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.96,
+          "width": 2.238,
+          "x": -1.125,
+          "z": -0.48
+        }
+      ],
+      "footprint": {
+        "depth": 0.961,
+        "width": 2.255
+      },
+      "id": "rowing-boat",
+      "model": {
+        "expectedClips": [],
+        "stem": "RowingBoat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.63,
+          "width": 2.234,
+          "x": -1.132,
+          "z": -0.815
+        }
+      ],
+      "footprint": {
+        "depth": 1.63,
+        "width": 2.263
+      },
+      "id": "stove-boat",
+      "model": {
+        "expectedClips": [],
+        "stem": "StoveBoat"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.485,
+          "width": 2.624,
+          "x": -1.304,
+          "z": 0.06
+        }
+      ],
+      "footprint": {
+        "depth": 1.509,
+        "width": 2.85
+      },
+      "id": "drying-nets",
+      "model": {
+        "expectedClips": [],
+        "stem": "DryingNets"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.913,
+          "width": 2.245,
+          "x": -1.114,
+          "z": -0.428
+        }
+      ],
+      "footprint": {
+        "depth": 0.97,
+        "width": 2.264
+      },
+      "id": "driftwood-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "DriftwoodA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.058,
+          "width": 1.912,
+          "x": -0.956,
+          "z": -0.529
+        }
+      ],
+      "footprint": {
+        "depth": 1.058,
+        "width": 1.912
+      },
+      "id": "driftwood-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "DriftwoodB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 2.966,
+          "x": -1.468,
+          "z": -0.635
+        }
+      ],
+      "footprint": {
+        "depth": 1.29,
+        "width": 2.996
+      },
+      "id": "reef-rock-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "ReefRockA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.355,
+          "width": 2.33,
+          "x": -1.149,
+          "z": -0.665
+        }
+      ],
+      "footprint": {
+        "depth": 1.382,
+        "width": 2.362
+      },
+      "id": "reef-rock-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "ReefRockB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.637,
+          "width": 4.0,
+          "x": -2.085,
+          "z": -1.537
+        }
+      ],
+      "footprint": {
+        "depth": 3.224,
+        "width": 4.472
+      },
+      "id": "sea-cliff-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaCliffA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.615,
+          "width": 4.0,
+          "x": -2.077,
+          "z": -1.505
+        }
+      ],
+      "footprint": {
+        "depth": 3.158,
+        "width": 4.426
+      },
+      "id": "sea-cliff-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaCliffB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.6,
+          "width": 0.962,
+          "x": -2.1,
+          "z": -1.356
+        },
+        {
+          "depth": 2.594,
+          "width": 0.962,
+          "x": -1.139,
+          "z": -1.272
+        },
+        {
+          "depth": 1.764,
+          "width": 0.962,
+          "x": -0.177,
+          "z": -1.156
+        },
+        {
+          "depth": 1.82,
+          "width": 0.962,
+          "x": 0.785,
+          "z": -1.14
+        }
+      ],
+      "footprint": {
+        "depth": 2.878,
+        "width": 4.394
+      },
+      "id": "sea-cliff-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaCliffEnd"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.36,
+          "width": 1.856,
+          "x": -3.168,
+          "z": -1.451
+        },
+        {
+          "depth": 1.37,
+          "width": 1.891,
+          "x": 1.295,
+          "z": -1.495
+        },
+        {
+          "depth": 0.981,
+          "width": 1.363,
+          "x": 1.561,
+          "z": 0.526
+        },
+        {
+          "depth": 0.7,
+          "width": 2.615,
+          "x": -1.403,
+          "z": 0.254
+        }
+      ],
+      "footprint": {
+        "depth": 3.016,
+        "width": 6.372
+      },
+      "id": "sun-frame",
+      "model": {
+        "expectedClips": [],
+        "stem": "SunFrame"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.822,
+        "width": 1.667
+      },
+      "id": "tide-stake",
+      "model": {
+        "expectedClips": [],
+        "stem": "TideStake"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.822,
+        "width": 1.667
+      },
+      "id": "tide-stake-set",
+      "model": {
+        "expectedClips": [],
+        "stem": "TideStakeSet"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.44,
+          "width": 0.92,
+          "x": -1.489,
+          "z": -0.646
+        },
+        {
+          "depth": 0.3,
+          "width": 0.3,
+          "x": -0.009,
+          "z": 0.034
+        }
+      ],
+      "footprint": {
+        "depth": 1.673,
+        "width": 3.314
+      },
+      "id": "wave-count",
+      "model": {
+        "expectedClips": [],
+        "stem": "WaveCount"
+      },
+      "walkSurfaces": [
+        {
+          "depth": 1.2,
+          "height": 0.27,
+          "width": 1.96,
+          "x": -1.369,
+          "z": -0.386
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.47,
+          "width": 0.465,
+          "x": -0.229,
+          "z": -0.207
+        }
+      ],
+      "footprint": {
+        "depth": 0.67,
+        "width": 0.68
+      },
+      "id": "cold-fire-bowl",
+      "model": {
+        "expectedClips": [],
+        "stem": "ColdFireBowl"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.574,
+        "width": 2.9
+      },
+      "id": "tide-wrack-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "TideWrackA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.532,
+        "width": 2.633
+      },
+      "id": "tide-wrack-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "TideWrackB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.546,
+        "width": 3.211
+      },
+      "id": "foam-line-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "FoamLineA"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.624,
+        "width": 2.761
+      },
+      "id": "foam-line-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "FoamLineB"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.737,
+        "width": 5.615
+      },
+      "id": "foam-line-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "FoamLineC"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.598,
+          "width": 4.0,
+          "x": -2.061,
+          "z": -1.498
+        }
+      ],
+      "footprint": {
+        "depth": 3.186,
+        "width": 4.338
+      },
+      "id": "pale-cliff-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "PaleCliffA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.695,
+          "width": 4.0,
+          "x": -2.049,
+          "z": -1.541
+        }
+      ],
+      "footprint": {
+        "depth": 3.176,
+        "width": 4.295
+      },
+      "id": "pale-cliff-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "PaleCliffB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.587,
+          "width": 0.964,
+          "x": -2.092,
+          "z": -1.368
+        },
+        {
+          "depth": 2.704,
+          "width": 0.964,
+          "x": -1.128,
+          "z": -1.38
+        },
+        {
+          "depth": 1.813,
+          "width": 0.964,
+          "x": -0.163,
+          "z": -1.235
+        },
+        {
+          "depth": 1.668,
+          "width": 0.964,
+          "x": 0.801,
+          "z": -1.099
+        }
+      ],
+      "footprint": {
+        "depth": 2.79,
+        "width": 4.43
+      },
+      "id": "pale-cliff-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "PaleCliffEnd"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.937,
+        "width": 1.04
+      },
+      "id": "dune-grass-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "DuneGrassA"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.587,
+        "width": 1.503
+      },
+      "id": "dune-grass-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "DuneGrassB"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.903,
+        "width": 1.506
+      },
+      "id": "dune-grass-c",
+      "model": {
+        "expectedClips": [],
+        "stem": "DuneGrassC"
+      },
+      "yields": 0.8
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.6,
+          "width": 0.859,
+          "x": -0.429,
+          "z": -0.3
+        }
+      ],
+      "footprint": {
+        "depth": 0.6,
+        "width": 0.859
+      },
+      "id": "great-whelk",
+      "model": {
+        "expectedClips": [],
+        "stem": "GreatWhelk"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.268,
+          "width": 1.263,
+          "x": -0.632,
+          "z": -0.205
+        }
+      ],
+      "footprint": {
+        "depth": 0.502,
+        "width": 1.263
+      },
+      "id": "great-scallop",
+      "model": {
+        "expectedClips": [],
+        "stem": "GreatScallop"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.796,
+          "width": 1.541,
+          "x": -0.767,
+          "z": -0.335
+        }
+      ],
+      "footprint": {
+        "depth": 0.945,
+        "width": 1.579
+      },
+      "id": "sea-stone",
+      "model": {
+        "expectedClips": [],
+        "stem": "SeaStone"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.94,
+        "width": 1.277
+      },
+      "id": "adrift-things",
+      "model": {
+        "expectedClips": [],
+        "stem": "AdriftThings"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.92,
+          "width": 0.98,
+          "x": -0.387,
+          "z": -0.424
+        }
+      ],
+      "footprint": {
+        "depth": 0.983,
+        "width": 1.147
+      },
+      "id": "bell-stove",
+      "light": {
+        "kind": "hearth",
+        "x": 0.113,
+        "y": 0.42,
+        "z": 0.396
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "BellStove"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.355,
+          "width": 1.06,
+          "x": -0.53,
+          "z": -0.178
+        }
+      ],
+      "footprint": {
+        "depth": 0.355,
+        "width": 1.06
+      },
+      "id": "crew-bench",
+      "model": {
+        "expectedClips": [],
+        "stem": "CrewBench"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            2,
+            3
+          ],
+          "x": -0.26,
+          "y": 0.217,
+          "z": 0.0
+        },
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2
+          ],
+          "x": 0.26,
+          "y": 0.217,
+          "z": 0.0
+        }
+      ]
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.965,
+        "width": 0.392
+      },
+      "id": "crew-boots",
+      "model": {
+        "expectedClips": [],
+        "stem": "CrewBoots"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.395,
+          "width": 0.92,
+          "x": -0.46,
+          "z": -1.197
+        }
+      ],
+      "footprint": {
+        "depth": 2.395,
+        "width": 0.92
+      },
+      "id": "crew-table",
+      "light": {
+        "kind": "candle",
+        "x": -0.06,
+        "y": 0.74,
+        "z": -0.85
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "CrewTable"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.128,
+        "width": 2.238
+      },
+      "id": "cut-names",
+      "model": {
+        "expectedClips": [],
+        "stem": "CutNames"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.542,
+          "width": 0.402,
+          "x": -0.201,
+          "z": -0.271
+        }
+      ],
+      "footprint": {
+        "depth": 0.542,
+        "width": 0.402
+      },
+      "id": "figurehead",
+      "model": {
+        "expectedClips": [],
+        "stem": "Figurehead"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.687,
+          "width": 0.746,
+          "x": -0.373,
+          "z": -0.343
+        }
+      ],
+      "footprint": {
+        "depth": 0.687,
+        "width": 0.746
+      },
+      "id": "half-carved-ship",
+      "model": {
+        "expectedClips": [],
+        "stem": "HalfCarvedShip"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.92,
+          "width": 1.97,
+          "x": -0.958,
+          "z": -0.96
+        }
+      ],
+      "footprint": {
+        "depth": 2.058,
+        "width": 2.204
+      },
+      "id": "hammock-row-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "HammockRowA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.92,
+          "width": 1.97,
+          "x": -0.958,
+          "z": -0.96
+        }
+      ],
+      "footprint": {
+        "depth": 2.058,
+        "width": 2.204
+      },
+      "id": "hammock-row-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "HammockRowB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.52,
+          "width": 1.72,
+          "x": -0.585,
+          "z": -0.746
+        }
+      ],
+      "footprint": {
+        "depth": 2.065,
+        "width": 2.35
+      },
+      "id": "hatch-ladder",
+      "model": {
+        "expectedClips": [],
+        "stem": "HatchLadder"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.658,
+        "width": 2.445
+      },
+      "id": "hatch-light",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0.8,
+        "x": 0.56,
+        "y": 1.876,
+        "z": 0.266
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HatchLight"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 5.421,
+          "width": 0.32,
+          "x": -3.579,
+          "z": -2.579
+        },
+        {
+          "depth": 3.938,
+          "width": 0.32,
+          "x": -3.259,
+          "z": -2.579
+        },
+        {
+          "depth": 3.374,
+          "width": 0.32,
+          "x": -2.939,
+          "z": -2.579
+        },
+        {
+          "depth": 2.861,
+          "width": 0.32,
+          "x": -2.619,
+          "z": -2.579
+        },
+        {
+          "depth": 2.432,
+          "width": 0.32,
+          "x": -2.299,
+          "z": -2.579
+        },
+        {
+          "depth": 2.127,
+          "width": 0.32,
+          "x": -1.979,
+          "z": -2.579
+        },
+        {
+          "depth": 2.021,
+          "width": 0.32,
+          "x": -1.659,
+          "z": -2.579
+        },
+        {
+          "depth": 1.696,
+          "width": 0.32,
+          "x": -1.339,
+          "z": -2.579
+        },
+        {
+          "depth": 1.652,
+          "width": 0.32,
+          "x": -1.019,
+          "z": -2.579
+        },
+        {
+          "depth": 1.4,
+          "width": 0.32,
+          "x": -0.699,
+          "z": -2.579
+        },
+        {
+          "depth": 1.214,
+          "width": 0.32,
+          "x": -0.379,
+          "z": -2.579
+        },
+        {
+          "depth": 1.15,
+          "width": 0.32,
+          "x": -0.059,
+          "z": -2.579
+        },
+        {
+          "depth": 0.957,
+          "width": 0.32,
+          "x": 0.261,
+          "z": -2.579
+        },
+        {
+          "depth": 0.937,
+          "width": 0.32,
+          "x": 0.581,
+          "z": -2.579
+        },
+        {
+          "depth": 0.745,
+          "width": 0.32,
+          "x": 0.901,
+          "z": -2.579
+        },
+        {
+          "depth": 0.75,
+          "width": 0.32,
+          "x": 1.221,
+          "z": -2.579
+        },
+        {
+          "depth": 0.586,
+          "width": 0.32,
+          "x": 1.541,
+          "z": -2.579
+        },
+        {
+          "depth": 0.588,
+          "width": 0.32,
+          "x": 1.861,
+          "z": -2.579
+        },
+        {
+          "depth": 0.408,
+          "width": 0.32,
+          "x": 2.181,
+          "z": -2.579
+        },
+        {
+          "depth": 0.535,
+          "width": 0.32,
+          "x": 2.501,
+          "z": -2.579
+        },
+        {
+          "depth": 0.535,
+          "width": 0.32,
+          "x": 2.821,
+          "z": -2.579
+        },
+        {
+          "depth": 0.547,
+          "width": 0.32,
+          "x": 3.141,
+          "z": -2.579
+        },
+        {
+          "depth": 0.791,
+          "width": 0.32,
+          "x": 3.461,
+          "z": -2.579
+        },
+        {
+          "depth": 1.58,
+          "width": 0.32,
+          "x": 3.781,
+          "z": -2.579
+        }
+      ],
+      "footprint": {
+        "depth": 5.69,
+        "width": 8.642
+      },
+      "id": "hold-bow",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldBow"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 4.542,
+        "width": 4.871
+      },
+      "id": "hold-bow-light",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0.8,
+        "x": 2.382,
+        "y": 1.678,
+        "z": -0.041
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldBowLight"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.2,
+          "width": 1.28,
+          "x": -0.64,
+          "z": -0.1
+        }
+      ],
+      "footprint": {
+        "depth": 0.16,
+        "width": 1.28
+      },
+      "id": "hold-break-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldBreakLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.32,
+          "width": 0.52,
+          "x": -0.097,
+          "z": -0.12
+        }
+      ],
+      "footprint": {
+        "depth": 0.416,
+        "width": 0.996
+      },
+      "id": "hold-corner-frame",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldCornerFrame"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.4,
+          "x": -0.192,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.28,
+        "width": 0.377
+      },
+      "id": "hold-flank-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldFlankLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 0.24,
+          "x": -0.12,
+          "z": -0.12
+        }
+      ],
+      "footprint": {
+        "depth": 0.24,
+        "width": 0.24
+      },
+      "id": "hold-post-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldPostLow"
+      }
+    },
+    {
+      "colliders": [],
+      "doors": [
+        {
+          "facing": 180,
+          "id": "main",
+          "width": 2.0,
+          "x": 0.0,
+          "z": -0.09
+        }
+      ],
+      "footprint": {
+        "depth": 0.31,
+        "width": 2.321
+      },
+      "id": "hold-threshold",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldThreshold"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.57,
+          "x": -0.093,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.295,
+        "width": 0.872
+      },
+      "id": "hold-wall",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldWall"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.57,
+          "x": -0.11,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.295,
+        "width": 0.84
+      },
+      "id": "hold-wall-end",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldWallEnd"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.57,
+          "x": -0.099,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.295,
+        "width": 0.862
+      },
+      "id": "hold-wall-gaps",
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldWallGaps"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.57,
+          "x": -0.184,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.295,
+        "width": 1.011
+      },
+      "id": "hold-wall-leak",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0.8,
+        "x": 1.466,
+        "y": 1.75,
+        "z": 0.1
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldWallLeak"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.818,
+        "width": 1.354
+      },
+      "id": "hold-wall-light",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0.8,
+        "x": 0.537,
+        "y": 1.478,
+        "z": 0.049
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HoldWallLight"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.18,
+          "width": 1.28,
+          "x": -0.64,
+          "z": -0.098
+        }
+      ],
+      "footprint": {
+        "depth": 0.165,
+        "width": 1.28
+      },
+      "id": "hut-gable",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutGable"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.24,
+          "width": 1.28,
+          "x": -0.64,
+          "z": -0.133
+        }
+      ],
+      "footprint": {
+        "depth": 0.235,
+        "width": 1.28
+      },
+      "id": "hut-gable-window",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutGableWindow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.381,
+          "width": 0.381,
+          "x": -0.19,
+          "z": -0.19
+        }
+      ],
+      "footprint": {
+        "depth": 0.381,
+        "width": 0.381
+      },
+      "id": "hut-post",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutPost"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.23,
+          "width": 0.23,
+          "x": -0.115,
+          "z": -0.115
+        }
+      ],
+      "footprint": {
+        "depth": 0.23,
+        "width": 0.23
+      },
+      "id": "hut-post-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutPostLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.32,
+          "width": 0.27,
+          "x": -3.95,
+          "z": -0.16
+        },
+        {
+          "depth": 0.32,
+          "width": 0.27,
+          "x": 3.68,
+          "z": -0.16
+        }
+      ],
+      "footprint": {
+        "depth": 0.38,
+        "width": 7.855
+      },
+      "id": "hut-ribs",
+      "light": {
+        "kind": "lamp",
+        "x": -0.12,
+        "y": 1.645,
+        "z": 0.0
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HutRibs"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.3,
+          "x": -0.315,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.28,
+        "width": 0.573
+      },
+      "id": "hut-roof-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutRoofA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.28,
+          "width": 0.3,
+          "x": -0.305,
+          "z": -0.64
+        }
+      ],
+      "footprint": {
+        "depth": 1.28,
+        "width": 0.555
+      },
+      "id": "hut-roof-b",
+      "light": {
+        "color": "#fff0d2",
+        "distance": 4.6,
+        "intensity": 9,
+        "kind": "daylight",
+        "night": 0.8,
+        "x": 1.395,
+        "y": 1.9,
+        "z": 0.2
+      },
+      "model": {
+        "expectedClips": [],
+        "stem": "HutRoofB"
+      }
+    },
+    {
+      "colliders": [],
+      "doors": [
+        {
+          "facing": 180,
+          "id": "main",
+          "width": 2.0,
+          "x": 0.0,
+          "z": -0.06
+        }
+      ],
+      "footprint": {
+        "depth": 0.31,
+        "width": 2.33
+      },
+      "id": "hut-threshold",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutThreshold"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.143,
+          "width": 1.28,
+          "x": -0.64,
+          "z": -0.072
+        }
+      ],
+      "footprint": {
+        "depth": 0.143,
+        "width": 1.28
+      },
+      "id": "hut-wall-low",
+      "model": {
+        "expectedClips": [],
+        "stem": "HutWallLow"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.367,
+          "width": 0.367,
+          "x": -0.183,
+          "z": -0.183
+        }
+      ],
+      "footprint": {
+        "depth": 0.367,
+        "width": 0.367
+      },
+      "id": "keg-seat",
+      "model": {
+        "expectedClips": [],
+        "stem": "KegSeat"
+      },
+      "seats": [
+        {
+          "facing": 0,
+          "open": [
+            "front",
+            "back",
+            "left",
+            "right"
+          ],
+          "turns": [
+            1,
+            2,
+            3
+          ],
+          "x": 0.0,
+          "y": 0.226,
+          "z": 0.0
+        }
+      ]
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.18,
+          "width": 0.32,
+          "x": 0.253,
+          "z": -0.09
+        }
+      ],
+      "footprint": {
+        "depth": 0.344,
+        "width": 1.303
+      },
+      "id": "lamp-post",
+      "model": {
+        "expectedClips": [],
+        "stem": "LampPost"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.571,
+          "width": 1.42,
+          "x": -0.71,
+          "z": -0.303
+        }
+      ],
+      "footprint": {
+        "depth": 0.606,
+        "width": 1.42
+      },
+      "id": "lantern-bench",
+      "model": {
+        "expectedClips": [],
+        "stem": "LanternBench"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.3,
+          "width": 0.3,
+          "x": 0.28,
+          "z": -1.17
+        }
+      ],
+      "footprint": {
+        "depth": 0.443,
+        "width": 3.72
+      },
+      "id": "lantern-row",
+      "model": {
+        "expectedClips": [],
+        "stem": "LanternRow"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 1.744,
+        "width": 0.242
+      },
+      "id": "oilskin-pegs",
+      "model": {
+        "expectedClips": [],
+        "stem": "OilskinPegs"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.95,
+          "width": 1.515,
+          "x": -0.758,
+          "z": -0.475
+        }
+      ],
+      "footprint": {
+        "depth": 0.95,
+        "width": 1.515
+      },
+      "id": "plunder",
+      "model": {
+        "expectedClips": [],
+        "stem": "Plunder"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.94,
+          "width": 1.1,
+          "x": -0.372,
+          "z": -0.764
+        }
+      ],
+      "footprint": {
+        "depth": 1.529,
+        "width": 1.457
+      },
+      "id": "ship-cage",
+      "model": {
+        "expectedClips": [],
+        "stem": "ShipCage"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 2.063,
+          "width": 1.479,
+          "x": -0.72,
+          "z": -1.031
+        }
+      ],
+      "footprint": {
+        "depth": 2.063,
+        "width": 1.518
+      },
+      "id": "slid-cargo-a",
+      "model": {
+        "expectedClips": [],
+        "stem": "SlidCargoA"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.556,
+          "width": 1.522,
+          "x": -0.761,
+          "z": -0.778
+        }
+      ],
+      "footprint": {
+        "depth": 1.556,
+        "width": 1.522
+      },
+      "id": "slid-cargo-b",
+      "model": {
+        "expectedClips": [],
+        "stem": "SlidCargoB"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 0.98,
+          "width": 1.34,
+          "x": -0.67,
+          "z": -0.49
+        }
+      ],
+      "footprint": {
+        "depth": 0.98,
+        "width": 1.34
+      },
+      "id": "spoils-table",
+      "model": {
+        "expectedClips": [],
+        "stem": "SpoilsTable"
+      }
+    },
+    {
+      "colliders": [],
+      "footprint": {
+        "depth": 0.141,
+        "width": 1.093
+      },
+      "id": "taken-oars",
+      "model": {
+        "expectedClips": [],
+        "stem": "TakenOars"
+      }
+    },
+    {
+      "colliders": [
+        {
+          "depth": 1.643,
+          "width": 0.745,
+          "x": -0.403,
+          "z": -0.814
+        }
+      ],
+      "footprint": {
+        "depth": 1.698,
+        "width": 0.821
+      },
+      "id": "wreck-bunks",
+      "model": {
+        "expectedClips": [],
+        "stem": "WreckBunks"
+      }
+    }
+  ],
+  "movements": [
+    {"stem": "MoveSmudgePot", "from": "smudge-pot", "to": "smudge-pot-lit", "start": 1.2, "seconds": 1.1, "contacts": [1.24, 1.52], "light": [[0.0, 0], [0.04, 0.25], [0.12, 0.55], [0.2, 0.4], [0.34, 1.25], [0.5, 0.95], [0.7, 1.1], [1.1, 1]]},
+    {"stem": "MoveWakeBell", "from": "wake-bell", "to": "wake-bell-rung", "start": 0.35, "seconds": 3.55, "contacts": [0.5, 1.02, 1.52]},
+    {"stem": "MoveTallPoppy", "from": "tall-poppy", "to": "tall-poppy-cut", "start": 0.42, "seconds": 1.43, "contacts": [0.5, 1.08, 1.54], "turn": "toward"},
+    {"stem": "MoveSunLamp", "from": "sun-lamp", "to": "sun-lamp-lit", "start": 1.2, "seconds": 1.3, "contacts": [1.24, 2.14], "light": [[0.0, 0], [0.06, 0.3], [0.16, 0.15], [0.3, 0.5], [0.42, 0.35], [0.9, 1.1], [1.3, 1]]},
+    {"stem": "MoveThornBush", "from": "thorn-bush", "to": "thorn-bush-cut", "start": 0.45, "seconds": 2.1, "contacts": [0.52, 1.07, 1.44, 1.62], "turn": "toward", "trail": {"steps": 12, "bearing": -11.0, "share": 0.8}},
+    {"stem": "MoveThornPenGate", "from": "thorn-pen-gate-open", "to": "thorn-pen-gate", "start": 0.0, "seconds": 1.55, "contacts": [0.62, 0.93]},
+    {"stem": "MoveSheaf", "from": "sheaf-fallen", "to": "sheaf", "start": 1.0, "seconds": 1.7, "contacts": [1.12, 2.05]},
+    {"stem": "MoveBoneHeap", "from": "bone-heap", "to": "bone-heap-searched", "start": 1.0, "seconds": 2.1, "contacts": [1.12, 1.5, 1.66, 2.0, 2.46, 2.64]},
+    {"stem": "MoveSandWell", "from": "sand-well-buried", "to": "sand-well-cleared", "start": 1.0, "seconds": 2.75, "contacts": [1.05, 1.8, 2.6, 3.06, 3.4]},
+    {"stem": "MoveSandGlass", "from": "sand-glass", "to": "sand-glass-taken", "start": 0.35, "seconds": 0.95, "contacts": [0.58], "turn": "toward"},
+    {"stem": "MoveLostBale", "from": "lost-bale", "to": "lost-bale-taken", "start": 0.3, "seconds": 1.15, "contacts": [0.55, 0.76], "turn": "toward"},
+    {"stem": "MoveSluice", "from": "sluice-shut", "to": "sluice-open", "start": 0.3, "seconds": 3.3, "contacts": [0.63, 2.05, 2.42, 2.59]},
+    {"stem": "MoveSluiceDitch", "from": "sluice-ditch", "to": "sluice-ditch-wet", "start": 0.0, "seconds": 1.05, "contacts": [0.84]},
+    {"stem": "MoveSluiceDitchEnd", "from": "sluice-ditch", "to": "sluice-ditch-wet-end", "start": 0.0, "seconds": 1.7, "contacts": [1.13]},
+    {"stem": "MoveDatePalmLow", "from": "date-palm-low", "to": "date-palm-low-picked", "start": 0.35, "seconds": 1.15, "contacts": [0.56, 0.84], "turn": "toward"},
+    {"stem": "MoveSaltGrave", "from": "salt-grave", "to": "salt-grave-clean", "start": 1.0, "seconds": 2.15, "contacts": [1.1, 1.62, 2.14, 2.6]},
+    {"stem": "MoveSunMirror", "from": "sun-mirror", "to": "sun-mirror-turned", "start": 0.3, "seconds": 2.1, "contacts": [0.72, 2.04]},
+    {"stem": "MoveNaveLamp", "from": "nave-lamp", "to": "nave-lamp-lit", "start": 1.2, "seconds": 0.9, "contacts": [1.24], "light": [[0.0, 0], [0.05, 0.2], [0.16, 0.45], [0.24, 0.2], [0.38, 0.75], [0.5, 0.6], [0.7, 1.05], [0.9, 1]], "lends": [{"from": "clay-room-lamp-bay", "to": "clay-room-lamp-bay-lit"}]},
+    {"stem": "MoveFalseLantern", "from": "false-lantern", "to": "false-lantern-out", "start": 0.55, "seconds": 1.75, "contacts": [1.2, 1.52], "light": [[0.0, 1], [0.65, 1], [0.71, 0.55], [0.77, 0.8], [0.85, 0.35], [0.9, 0.5], [0.97, 0], [1.75, 0]]},
+    {"stem": "MoveSeaChest", "from": "sea-chest", "to": "sea-chest-searched", "start": 1.0, "seconds": 2.0, "contacts": [1.12, 1.92, 2.3, 2.62]},
+    {"stem": "MoveTideStake", "from": "tide-stake", "to": "tide-stake-set", "start": 1.0, "seconds": 1.85, "contacts": [1.44, 1.6, 1.98, 2.36]},
+    {"stem": "MoveRestPillarCrack", "from": "rest-pillar", "to": "rest-pillar-cracked", "start": 0.0, "seconds": 1.15, "contacts": [0.0], "turn": "run"},
+    {"stem": "MoveRestPillarFall", "from": "rest-pillar", "to": "rest-pillar-down", "start": 0.0, "seconds": 1.9, "contacts": [0.72], "turn": "stands"},
+    {"stem": "MoveRestPillarCrackedFall", "from": "rest-pillar-cracked", "to": "rest-pillar-down", "start": 0.0, "seconds": 1.9, "contacts": [0.72], "turn": "stands"},
+    {"stem": "MoveRestPillarRise", "from": "rest-pillar-down", "to": "rest-pillar", "start": 0.0, "seconds": 1.2, "contacts": [1.12], "turn": "stands"}
   ]
 }

@@ -1,0 +1,1919 @@
+{
+  "blockers": [
+    {
+      "depth": 40.96,
+      "id": "towers-1",
+      "width": 2.11,
+      "x": 38.85,
+      "z": 0
+    },
+    {
+      "depth": 2.56,
+      "id": "towers-2",
+      "width": 38.6,
+      "x": 0,
+      "z": 38.4
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "pale-sand",
+    "marks": [
+      {
+        "id": "gen-road-wastes",
+        "materialId": "desert-sand",
+        "opacity": 0.6,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 21.933,
+              "z": 0.276
+            },
+            {
+              "x": 21.8,
+              "z": 0.276
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "gen-road-salt",
+        "materialId": "pale-sand",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 21.8,
+              "z": 0.025
+            },
+            {
+              "x": 21.975,
+              "z": 0.9
+            },
+            {
+              "x": 22.15,
+              "z": 1.8
+            },
+            {
+              "x": 22.325,
+              "z": 2.7
+            },
+            {
+              "x": 22.5,
+              "z": 3.6
+            },
+            {
+              "x": 22.425,
+              "z": 4.5
+            },
+            {
+              "x": 22.35,
+              "z": 5.4
+            },
+            {
+              "x": 22.275,
+              "z": 6.3
+            },
+            {
+              "x": 22.2,
+              "z": 7.2
+            },
+            {
+              "x": 21.65,
+              "z": 8
+            },
+            {
+              "x": 21.1,
+              "z": 8.8
+            },
+            {
+              "x": 20.55,
+              "z": 9.6
+            },
+            {
+              "x": 20,
+              "z": 10.4
+            },
+            {
+              "x": 19.24,
+              "z": 10.84
+            },
+            {
+              "x": 18.48,
+              "z": 11.28
+            },
+            {
+              "x": 17.72,
+              "z": 11.72
+            },
+            {
+              "x": 16.96,
+              "z": 12.16
+            },
+            {
+              "x": 16.2,
+              "z": 12.6
+            },
+            {
+              "x": 15.333,
+              "z": 12.767
+            },
+            {
+              "x": 14.467,
+              "z": 12.933
+            },
+            {
+              "x": 13.6,
+              "z": 13.1
+            },
+            {
+              "x": 12.733,
+              "z": 13.267
+            },
+            {
+              "x": 11.867,
+              "z": 13.433
+            },
+            {
+              "x": 11,
+              "z": 13.6
+            },
+            {
+              "x": 10.1,
+              "z": 13.817
+            },
+            {
+              "x": 9.2,
+              "z": 14.033
+            },
+            {
+              "x": 8.3,
+              "z": 14.25
+            },
+            {
+              "x": 7.4,
+              "z": 14.467
+            },
+            {
+              "x": 6.5,
+              "z": 14.683
+            },
+            {
+              "x": 5.6,
+              "z": 14.9
+            },
+            {
+              "x": 4.667,
+              "z": 15
+            },
+            {
+              "x": 3.733,
+              "z": 15.1
+            },
+            {
+              "x": 2.8,
+              "z": 15.2
+            },
+            {
+              "x": 1.867,
+              "z": 15.3
+            },
+            {
+              "x": 0.933,
+              "z": 15.4
+            },
+            {
+              "x": 0.025,
+              "z": 15.5
+            }
+          ],
+          "radius": 0.85
+        }
+      },
+      {
+        "id": "gen-road-temple-east",
+        "materialId": "desert-sand",
+        "opacity": 0.55,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0.276,
+              "z": 15.5
+            },
+            {
+              "x": 0.276,
+              "z": 15.44
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "pale-sand",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16,
+              "z": 17.2
+            }
+          ],
+          "radius": 1.5
+        }
+      },
+      {
+        "id": "salt",
+        "materialId": "cracked-salt",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 3,
+              "z": 3.6
+            },
+            {
+              "x": 5.4,
+              "z": 4
+            },
+            {
+              "x": 8.2,
+              "z": 2.3
+            },
+            {
+              "x": 11.8,
+              "z": 3.3
+            },
+            {
+              "x": 15.4,
+              "z": 1.9
+            },
+            {
+              "x": 18.4,
+              "z": 2.6
+            },
+            {
+              "x": 20,
+              "z": 4.6
+            },
+            {
+              "x": 24.4,
+              "z": 4.4
+            },
+            {
+              "x": 26.6,
+              "z": 2.6
+            },
+            {
+              "x": 29.4,
+              "z": 3.4
+            },
+            {
+              "x": 32,
+              "z": 2
+            },
+            {
+              "x": 35.6,
+              "z": 2.7
+            },
+            {
+              "x": 38.4,
+              "z": 1.4
+            },
+            {
+              "x": 41.5,
+              "z": 1.8
+            },
+            {
+              "x": 41.5,
+              "z": 41.5
+            },
+            {
+              "x": 1.2,
+              "z": 41.5
+            },
+            {
+              "x": 2.4,
+              "z": 36.8
+            },
+            {
+              "x": 1.4,
+              "z": 32.4
+            },
+            {
+              "x": 2.7,
+              "z": 28.4
+            },
+            {
+              "x": 1.5,
+              "z": 24.4
+            },
+            {
+              "x": 3.1,
+              "z": 21
+            },
+            {
+              "x": 2.3,
+              "z": 17.8
+            },
+            {
+              "x": 4.2,
+              "z": 15.4
+            },
+            {
+              "x": 3.9,
+              "z": 13.4
+            },
+            {
+              "x": 2,
+              "z": 12
+            },
+            {
+              "x": 3,
+              "z": 10
+            },
+            {
+              "x": 1.5,
+              "z": 7.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "way",
+        "materialId": "pale-sand",
+        "opacity": 0.45,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.5,
+              "z": 3.6
+            },
+            {
+              "x": 22.2,
+              "z": 7.2
+            },
+            {
+              "x": 20,
+              "z": 10.4
+            },
+            {
+              "x": 16.2,
+              "z": 12.6
+            },
+            {
+              "x": 11,
+              "z": 13.6
+            },
+            {
+              "x": 5.6,
+              "z": 14.9
+            },
+            {
+              "x": 3.4,
+              "z": 15.1
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "lake-boots",
+        "materialId": "false-lake",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 18.87,
+              "z": 6.01
+            },
+            {
+              "x": 18.82,
+              "z": 6.38
+            },
+            {
+              "x": 18.71,
+              "z": 6.74
+            },
+            {
+              "x": 18.51,
+              "z": 7.11
+            },
+            {
+              "x": 18.15,
+              "z": 7.48
+            },
+            {
+              "x": 17.68,
+              "z": 7.8
+            },
+            {
+              "x": 17.19,
+              "z": 8.08
+            },
+            {
+              "x": 16.71,
+              "z": 8.36
+            },
+            {
+              "x": 16.19,
+              "z": 8.63
+            },
+            {
+              "x": 15.62,
+              "z": 8.81
+            },
+            {
+              "x": 15.1,
+              "z": 8.83
+            },
+            {
+              "x": 14.7,
+              "z": 8.74
+            },
+            {
+              "x": 14.34,
+              "z": 8.63
+            },
+            {
+              "x": 13.93,
+              "z": 8.54
+            },
+            {
+              "x": 13.53,
+              "z": 8.39
+            },
+            {
+              "x": 13.34,
+              "z": 8.1
+            },
+            {
+              "x": 13.46,
+              "z": 7.71
+            },
+            {
+              "x": 13.79,
+              "z": 7.3
+            },
+            {
+              "x": 14.2,
+              "z": 6.92
+            },
+            {
+              "x": 14.65,
+              "z": 6.57
+            },
+            {
+              "x": 15.16,
+              "z": 6.28
+            },
+            {
+              "x": 15.7,
+              "z": 6.09
+            },
+            {
+              "x": 16.21,
+              "z": 5.97
+            },
+            {
+              "x": 16.69,
+              "z": 5.85
+            },
+            {
+              "x": 17.23,
+              "z": 5.66
+            },
+            {
+              "x": 17.86,
+              "z": 5.49
+            },
+            {
+              "x": 18.44,
+              "z": 5.48
+            },
+            {
+              "x": 18.78,
+              "z": 5.68
+            }
+          ]
+        }
+      },
+      {
+        "id": "lake-east",
+        "materialId": "false-lake",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 33.58,
+              "z": 13.39
+            },
+            {
+              "x": 33.39,
+              "z": 13.84
+            },
+            {
+              "x": 32.99,
+              "z": 14.19
+            },
+            {
+              "x": 32.43,
+              "z": 14.41
+            },
+            {
+              "x": 31.84,
+              "z": 14.55
+            },
+            {
+              "x": 31.25,
+              "z": 14.67
+            },
+            {
+              "x": 30.59,
+              "z": 14.73
+            },
+            {
+              "x": 29.89,
+              "z": 14.63
+            },
+            {
+              "x": 29.26,
+              "z": 14.35
+            },
+            {
+              "x": 28.73,
+              "z": 13.99
+            },
+            {
+              "x": 28.22,
+              "z": 13.64
+            },
+            {
+              "x": 27.65,
+              "z": 13.27
+            },
+            {
+              "x": 27.11,
+              "z": 12.8
+            },
+            {
+              "x": 26.84,
+              "z": 12.26
+            },
+            {
+              "x": 26.95,
+              "z": 11.74
+            },
+            {
+              "x": 27.31,
+              "z": 11.32
+            },
+            {
+              "x": 27.78,
+              "z": 10.99
+            },
+            {
+              "x": 28.31,
+              "z": 10.74
+            },
+            {
+              "x": 28.93,
+              "z": 10.62
+            },
+            {
+              "x": 29.6,
+              "z": 10.64
+            },
+            {
+              "x": 30.23,
+              "z": 10.75
+            },
+            {
+              "x": 30.84,
+              "z": 10.83
+            },
+            {
+              "x": 31.53,
+              "z": 10.88
+            },
+            {
+              "x": 32.3,
+              "z": 11.02
+            },
+            {
+              "x": 33,
+              "z": 11.36
+            },
+            {
+              "x": 33.43,
+              "z": 11.87
+            },
+            {
+              "x": 33.59,
+              "z": 12.4
+            },
+            {
+              "x": 33.61,
+              "z": 12.91
+            }
+          ]
+        }
+      },
+      {
+        "id": "lake-west",
+        "materialId": "false-lake",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 9.7,
+              "z": 24.31
+            },
+            {
+              "x": 9.86,
+              "z": 24.77
+            },
+            {
+              "x": 9.65,
+              "z": 25.28
+            },
+            {
+              "x": 9.25,
+              "z": 25.74
+            },
+            {
+              "x": 8.8,
+              "z": 26.15
+            },
+            {
+              "x": 8.3,
+              "z": 26.52
+            },
+            {
+              "x": 7.72,
+              "z": 26.79
+            },
+            {
+              "x": 7.09,
+              "z": 26.92
+            },
+            {
+              "x": 6.5,
+              "z": 26.97
+            },
+            {
+              "x": 5.93,
+              "z": 27.01
+            },
+            {
+              "x": 5.32,
+              "z": 27.06
+            },
+            {
+              "x": 4.71,
+              "z": 27
+            },
+            {
+              "x": 4.26,
+              "z": 26.75
+            },
+            {
+              "x": 4.04,
+              "z": 26.37
+            },
+            {
+              "x": 3.94,
+              "z": 25.96
+            },
+            {
+              "x": 3.83,
+              "z": 25.56
+            },
+            {
+              "x": 3.73,
+              "z": 25.12
+            },
+            {
+              "x": 3.83,
+              "z": 24.63
+            },
+            {
+              "x": 4.21,
+              "z": 24.17
+            },
+            {
+              "x": 4.81,
+              "z": 23.81
+            },
+            {
+              "x": 5.45,
+              "z": 23.57
+            },
+            {
+              "x": 6.08,
+              "z": 23.39
+            },
+            {
+              "x": 6.71,
+              "z": 23.3
+            },
+            {
+              "x": 7.29,
+              "z": 23.35
+            },
+            {
+              "x": 7.76,
+              "z": 23.52
+            },
+            {
+              "x": 8.16,
+              "z": 23.71
+            },
+            {
+              "x": 8.64,
+              "z": 23.85
+            },
+            {
+              "x": 9.22,
+              "z": 24.01
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 1.9,
+      "eliteChance": 0.1,
+      "id": "vultures-east",
+      "kind": "waste-vulture",
+      "maxAlive": 2,
+      "width": 3,
+      "x": 29.8,
+      "z": 5.9
+    },
+    {
+      "depth": 1.6,
+      "eliteChance": 0.1,
+      "id": "vultures-ribs",
+      "kind": "waste-vulture",
+      "maxAlive": 2,
+      "width": 2.4,
+      "x": 6,
+      "z": 5.8
+    },
+    {
+      "depth": 1.6,
+      "eliteChance": 0.1,
+      "id": "husk-boat",
+      "kind": "salt-husk",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 13,
+      "z": 27.2
+    },
+    {
+      "depth": 3,
+      "eliteChance": 0.1,
+      "id": "vultures-husk",
+      "kind": "waste-vulture",
+      "maxAlive": 2,
+      "width": 3.4,
+      "x": 12.2,
+      "z": 26.4
+    },
+    {
+      "depth": 1.8,
+      "eliteChance": 0.1,
+      "id": "husk-east",
+      "kind": "salt-husk",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 30.6,
+      "z": 21
+    },
+    {
+      "depth": 1.6,
+      "eliteChance": 0.1,
+      "id": "husk-south",
+      "kind": "salt-husk",
+      "maxAlive": 1,
+      "width": 2.2,
+      "x": 20.2,
+      "z": 30.6
+    },
+    {
+      "depth": 2,
+      "eliteChance": 0.1,
+      "id": "mirages-east",
+      "kind": "mirage",
+      "maxAlive": 2,
+      "width": 3.2,
+      "x": 28.8,
+      "z": 12.1
+    },
+    {
+      "depth": 2,
+      "eliteChance": 0.1,
+      "id": "mirages-west",
+      "kind": "mirage",
+      "maxAlive": 2,
+      "width": 2.2,
+      "x": 5.9,
+      "z": 24.2
+    },
+    {
+      "depth": 1.6,
+      "id": "first-to-lie-down",
+      "kind": "salt-husk",
+      "maxAlive": 1,
+      "named": "first-to-lie-down",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 29.1,
+      "z": 29.3
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "Salt, in Fontana's water? ...Yes. The sea is coming back. Under the ground first.",
+          "when": {
+            "quest": "salt-and-silence",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Last night it was cool, $name. They all lay still. ...I held the rake up and listened.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "I say the names now while I rake. One of them is $name. ...Not you.",
+          "when": {
+            "quest": "names-under-the-salt",
+            "state": "done"
+          }
+        },
+        {
+          "text": "They lie still. Now you can hear it. Someone sings under the temple, in the west. ...Ask Candela.",
+          "when": {
+            "quest": "the-last-lamp",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "This was the bottom of the sea. When it left, people walked after it. ...They got this far."
+        },
+        {
+          "text": "I rake the salt. It sounds like waves. ...A little."
+        },
+        {
+          "text": "Salt keeps what lies in it, $name. So does sleep. ...But sleep gives it back.",
+          "when": {
+            "people": "sopors"
+          }
+        },
+        {
+          "text": "The salt kept them. Now there is water under it, and four have got up. ...They should lie down.",
+          "when": {
+            "quest": "what-the-salt-keeps",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four husks, $name. They are walking to the sea. ...It isn't there yet.",
+          "when": {
+            "quest": "what-the-salt-keeps",
+            "state": "held"
+          }
+        },
+        {
+          "text": "There are names under the salt. Four stones, close by. Brush them clean. ...Someone should say them.",
+          "when": {
+            "quest": "names-under-the-salt",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "All four stand round me, $name. Read them aloud. ...Not too loud.",
+          "when": {
+            "quest": "names-under-the-salt",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Now I write the names down. That takes quills. The vultures have some. ...They don't lend.",
+          "when": {
+            "quest": "quills-for-the-reckoning",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four quills, $name. They come for whoever walks slowly. ...So walk slowly.",
+          "when": {
+            "quest": "quills-for-the-reckoning",
+            "state": "held"
+          }
+        },
+        {
+          "text": "They were walking to the lake in the north. It is not there. ...Stand in it, until you believe me.",
+          "when": {
+            "quest": "until-it-fades",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Where the boots stand, $name. Twenty breaths. ...Whoever took them off didn't wait.",
+          "when": {
+            "quest": "until-it-fades",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Some travelers are like the lake. They wave, and nobody is there. ...Four, today.",
+          "when": {
+            "quest": "the-traveler-who-is-not-there",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four mirages, $name, east and south-west of here. Don't wave back. ...I did, once.",
+          "when": {
+            "quest": "the-traveler-who-is-not-there",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Nobody waves now. ...Go to the pillar. They last saw the sea there. Strike nothing. It's a grave.",
+          "when": {
+            "quest": "follow-no-water",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "South-east, $name, to the pillar. If you see water on the way, ...you don't.",
+          "when": {
+            "quest": "follow-no-water",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One is missing from the book. The First to Lie Down. They thought he was resting. ...He's up again.",
+          "when": {
+            "quest": "the-first-to-lie-down",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Far in the south-east, $name. Nobody there? ...Then he has lain down for a while. Wait.",
+          "when": {
+            "quest": "the-first-to-lie-down",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 70,
+      "greeting": "...Quiet here, $name. I like it.",
+      "greetings": [
+        {
+          "people": "sopors",
+          "text": "...$name. You know how to be quiet. Good."
+        }
+      ],
+      "id": "salinus",
+      "name": "Salinus",
+      "outfit": [
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 3
+        },
+        {
+          "slot": "chest",
+          "wearId": "salinus-sack"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "salinus-rake"
+        }
+      ],
+      "x": 15.9,
+      "z": 17.3
+    }
+  ],
+  "origin": {
+    "x": 40.96,
+    "z": 163.84
+  },
+  "placements": [
+    {
+      "id": "salt-pillar",
+      "modelId": "salt-pillar",
+      "x": 24.6,
+      "z": 21.5
+    },
+    {
+      "id": "salt-tower-b-1",
+      "modelId": "salt-tower-b",
+      "x": 25,
+      "yaw": 30,
+      "z": 3.4
+    },
+    {
+      "id": "salt-tower-b-2",
+      "modelId": "salt-tower-b",
+      "x": 12.6,
+      "yaw": 210,
+      "z": 10.4
+    },
+    {
+      "id": "salt-tower-a-1",
+      "modelId": "salt-tower-a",
+      "x": 3.4,
+      "yaw": 352,
+      "z": 11.8
+    },
+    {
+      "id": "whale-bones-a-1",
+      "modelId": "whale-bones-a",
+      "x": 17,
+      "yaw": 20,
+      "z": 3
+    },
+    {
+      "id": "whale-bones-b-1",
+      "modelId": "whale-bones-b",
+      "x": 8.6,
+      "yaw": 326,
+      "z": 9.2
+    },
+    {
+      "id": "whale-bones-a-2",
+      "modelId": "whale-bones-a",
+      "x": 5.6,
+      "yaw": 338,
+      "z": 19
+    },
+    {
+      "id": "salt-grave-clean-1",
+      "modelId": "salt-grave-clean",
+      "x": 17.2,
+      "yaw": 356,
+      "z": 16.6
+    },
+    {
+      "id": "salt-grave-1",
+      "modelId": "salt-grave",
+      "x": 19.6,
+      "yaw": 8,
+      "z": 14.9
+    },
+    {
+      "id": "salt-grave-2",
+      "modelId": "salt-grave",
+      "x": 13.6,
+      "yaw": 14,
+      "z": 18.6
+    },
+    {
+      "id": "salt-grave-3",
+      "modelId": "salt-grave",
+      "x": 18,
+      "yaw": 354,
+      "z": 19.6
+    },
+    {
+      "id": "salt-grave-4",
+      "modelId": "salt-grave",
+      "x": 10.6,
+      "yaw": 4,
+      "z": 17
+    },
+    {
+      "id": "salt-grave-clean-2",
+      "modelId": "salt-grave-clean",
+      "x": 30.2,
+      "yaw": 10,
+      "z": 31.6
+    },
+    {
+      "id": "salt-cart-1",
+      "modelId": "salt-cart",
+      "x": 24.6,
+      "yaw": 350,
+      "z": 9.6
+    },
+    {
+      "id": "oasis-lantern-1",
+      "modelId": "oasis-lantern",
+      "x": 15,
+      "yaw": 35,
+      "z": 15.1
+    },
+    {
+      "id": "salt-boots-1",
+      "modelId": "salt-boots",
+      "x": 14.7,
+      "yaw": 346,
+      "z": 8.9
+    },
+    {
+      "id": "salt-boat-1",
+      "modelId": "salt-boat",
+      "x": 30.6,
+      "yaw": 24,
+      "z": 4.6
+    },
+    {
+      "id": "salt-boat-2",
+      "modelId": "salt-boat",
+      "x": 16.4,
+      "yaw": 342,
+      "z": 30.6
+    },
+    {
+      "id": "dead-coral-a-1",
+      "modelId": "dead-coral-a",
+      "x": 28,
+      "yaw": 10,
+      "z": 20
+    },
+    {
+      "id": "dead-coral-b-1",
+      "modelId": "dead-coral-b",
+      "x": 28.8,
+      "z": 22.4
+    },
+    {
+      "id": "dead-coral-a-2",
+      "modelId": "dead-coral-a",
+      "x": 21,
+      "yaw": 330,
+      "z": 23.6
+    },
+    {
+      "id": "dead-coral-b-2",
+      "modelId": "dead-coral-b",
+      "x": 9,
+      "yaw": 20,
+      "z": 29.6
+    },
+    {
+      "id": "dead-coral-a-3",
+      "modelId": "dead-coral-a",
+      "x": 10.6,
+      "yaw": 348,
+      "z": 31.4
+    },
+    {
+      "id": "dead-coral-a-4",
+      "modelId": "dead-coral-a",
+      "x": 25.4,
+      "yaw": 25,
+      "z": 30.6
+    },
+    {
+      "id": "dead-coral-b-3",
+      "modelId": "dead-coral-b",
+      "x": 26.6,
+      "yaw": 340,
+      "z": 32.4
+    },
+    {
+      "elevation": -0.14,
+      "id": "salt-crust-a-1",
+      "modelId": "salt-crust-a",
+      "x": 26.8,
+      "yaw": 10,
+      "z": 16.4
+    },
+    {
+      "id": "salt-crust-b-1",
+      "modelId": "salt-crust-b",
+      "x": 24.6,
+      "yaw": 340,
+      "z": 15.6
+    },
+    {
+      "elevation": -0.2,
+      "id": "salt-crust-a-2",
+      "modelId": "salt-crust-a",
+      "x": 21.4,
+      "yaw": 20,
+      "z": 27
+    },
+    {
+      "elevation": -0.08,
+      "id": "salt-crust-b-2",
+      "modelId": "salt-crust-b",
+      "x": 23.6,
+      "yaw": 60,
+      "z": 27.6
+    },
+    {
+      "id": "gen-salt-tower-b-1",
+      "modelId": "salt-tower-b",
+      "x": 39.472,
+      "yaw": 305,
+      "z": 5.671
+    },
+    {
+      "id": "gen-salt-tower-c-1",
+      "modelId": "salt-tower-c",
+      "x": 40.133,
+      "yaw": 274,
+      "z": 7.954
+    },
+    {
+      "id": "gen-salt-tower-b-2",
+      "modelId": "salt-tower-b",
+      "x": 39.699,
+      "yaw": 248,
+      "z": 10.005
+    },
+    {
+      "id": "gen-salt-tower-c-2",
+      "modelId": "salt-tower-c",
+      "x": 39.151,
+      "yaw": 268,
+      "z": 12.33
+    },
+    {
+      "id": "gen-salt-tower-a-1",
+      "modelId": "salt-tower-a",
+      "x": 38.338,
+      "yaw": 274,
+      "z": 14.586
+    },
+    {
+      "id": "gen-salt-tower-b-3",
+      "modelId": "salt-tower-b",
+      "x": 38.75,
+      "yaw": 319,
+      "z": 16.537
+    },
+    {
+      "id": "gen-salt-tower-a-2",
+      "modelId": "salt-tower-a",
+      "x": 39.595,
+      "yaw": 299,
+      "z": 18.477
+    },
+    {
+      "id": "gen-salt-tower-c-3",
+      "modelId": "salt-tower-c",
+      "x": 39.241,
+      "yaw": 227,
+      "z": 20.778
+    },
+    {
+      "id": "gen-salt-tower-a-3",
+      "modelId": "salt-tower-a",
+      "x": 39.249,
+      "yaw": 275,
+      "z": 23.295
+    },
+    {
+      "id": "gen-salt-tower-b-4",
+      "modelId": "salt-tower-b",
+      "x": 38.132,
+      "yaw": 291,
+      "z": 25.039
+    },
+    {
+      "id": "gen-salt-tower-c-4",
+      "modelId": "salt-tower-c",
+      "x": 38.477,
+      "yaw": 275,
+      "z": 27.481
+    },
+    {
+      "id": "gen-salt-tower-a-4",
+      "modelId": "salt-tower-a",
+      "x": 39.585,
+      "yaw": 285,
+      "z": 29.653
+    },
+    {
+      "id": "gen-salt-tower-b-5",
+      "modelId": "salt-tower-b",
+      "x": 39.777,
+      "yaw": 217,
+      "z": 31.452
+    },
+    {
+      "id": "gen-salt-tower-c-5",
+      "modelId": "salt-tower-c",
+      "x": 39.326,
+      "yaw": 279,
+      "z": 33.797
+    },
+    {
+      "id": "gen-salt-tower-b-6",
+      "modelId": "salt-tower-b",
+      "x": 38.31,
+      "yaw": 273,
+      "z": 35.868
+    },
+    {
+      "id": "gen-salt-tower-a-5",
+      "modelId": "salt-tower-a",
+      "x": 38.83,
+      "yaw": 320,
+      "z": 37.912
+    },
+    {
+      "id": "gen-salt-tower-c-6",
+      "modelId": "salt-tower-c",
+      "x": 39.829,
+      "yaw": 296,
+      "z": 40.284
+    },
+    {
+      "id": "gen-salt-tower-a-6",
+      "modelId": "salt-tower-a",
+      "x": 37.481,
+      "yaw": 262,
+      "z": 5.067
+    },
+    {
+      "id": "gen-salt-tower-b-7",
+      "modelId": "salt-tower-b",
+      "x": 37.948,
+      "yaw": 295,
+      "z": 6.994
+    },
+    {
+      "id": "gen-salt-tower-a-7",
+      "modelId": "salt-tower-a",
+      "x": 38.336,
+      "yaw": 216,
+      "z": 7.864
+    },
+    {
+      "id": "gen-salt-tower-c-7",
+      "modelId": "salt-tower-c",
+      "x": 37.158,
+      "yaw": 231,
+      "z": 10.146
+    },
+    {
+      "id": "gen-salt-tower-b-8",
+      "modelId": "salt-tower-b",
+      "x": 36.827,
+      "yaw": 218,
+      "z": 12.283
+    },
+    {
+      "id": "gen-salt-tower-a-8",
+      "modelId": "salt-tower-a",
+      "x": 36.899,
+      "yaw": 328,
+      "z": 15.498
+    },
+    {
+      "id": "gen-salt-tower-b-9",
+      "modelId": "salt-tower-b",
+      "x": 37.242,
+      "yaw": 258,
+      "z": 17.472
+    },
+    {
+      "id": "gen-salt-tower-c-8",
+      "modelId": "salt-tower-c",
+      "x": 37.926,
+      "yaw": 217,
+      "z": 18.469
+    },
+    {
+      "id": "gen-salt-tower-a-9",
+      "modelId": "salt-tower-a",
+      "x": 37.82,
+      "yaw": 255,
+      "z": 20.955
+    },
+    {
+      "id": "gen-salt-tower-b-10",
+      "modelId": "salt-tower-b",
+      "x": 36.79,
+      "yaw": 290,
+      "z": 22.723
+    },
+    {
+      "id": "gen-salt-tower-c-9",
+      "modelId": "salt-tower-c",
+      "x": 36.342,
+      "yaw": 289,
+      "z": 26.287
+    },
+    {
+      "id": "gen-salt-tower-b-11",
+      "modelId": "salt-tower-b",
+      "x": 36.867,
+      "yaw": 282,
+      "z": 28.365
+    },
+    {
+      "id": "gen-salt-tower-c-10",
+      "modelId": "salt-tower-c",
+      "x": 37.966,
+      "yaw": 255,
+      "z": 30.489
+    },
+    {
+      "id": "gen-salt-tower-a-10",
+      "modelId": "salt-tower-a",
+      "x": 37.974,
+      "yaw": 293,
+      "z": 31.591
+    },
+    {
+      "id": "gen-salt-tower-c-11",
+      "modelId": "salt-tower-c",
+      "x": 36.729,
+      "yaw": 218,
+      "z": 33.87
+    },
+    {
+      "id": "gen-salt-tower-a-11",
+      "modelId": "salt-tower-a",
+      "x": 37.31,
+      "yaw": 262,
+      "z": 37.258
+    },
+    {
+      "id": "gen-salt-tower-c-12",
+      "modelId": "salt-tower-c",
+      "x": 37.335,
+      "yaw": 287,
+      "z": 39.869
+    },
+    {
+      "id": "gen-salt-tower-c-13",
+      "modelId": "salt-tower-c",
+      "x": 0.887,
+      "yaw": 48,
+      "z": 39.632
+    },
+    {
+      "id": "gen-salt-tower-a-12",
+      "modelId": "salt-tower-a",
+      "x": 3.305,
+      "yaw": 42,
+      "z": 39.295
+    },
+    {
+      "id": "gen-salt-tower-b-12",
+      "modelId": "salt-tower-b",
+      "x": 5.037,
+      "yaw": 351,
+      "z": 39.058
+    },
+    {
+      "id": "gen-salt-tower-c-14",
+      "modelId": "salt-tower-c",
+      "x": 7.436,
+      "yaw": 328,
+      "z": 39.332
+    },
+    {
+      "id": "gen-salt-tower-a-13",
+      "modelId": "salt-tower-a",
+      "x": 9.669,
+      "yaw": 35,
+      "z": 39.871
+    },
+    {
+      "id": "gen-salt-tower-c-15",
+      "modelId": "salt-tower-c",
+      "x": 12.208,
+      "yaw": 20,
+      "z": 39.501
+    },
+    {
+      "id": "gen-salt-tower-a-14",
+      "modelId": "salt-tower-a",
+      "x": 14.46,
+      "yaw": 15,
+      "z": 38.564
+    },
+    {
+      "id": "gen-salt-tower-b-13",
+      "modelId": "salt-tower-b",
+      "x": 16.485,
+      "yaw": 351,
+      "z": 38.593
+    },
+    {
+      "id": "gen-salt-tower-c-16",
+      "modelId": "salt-tower-c",
+      "x": 18.573,
+      "yaw": 335,
+      "z": 39.865
+    },
+    {
+      "id": "gen-salt-tower-a-15",
+      "modelId": "salt-tower-a",
+      "x": 21.03,
+      "yaw": 352,
+      "z": 40.144
+    },
+    {
+      "id": "gen-salt-tower-b-14",
+      "modelId": "salt-tower-b",
+      "x": 22.863,
+      "yaw": 353,
+      "z": 39.291
+    },
+    {
+      "id": "gen-salt-tower-c-17",
+      "modelId": "salt-tower-c",
+      "x": 25.271,
+      "yaw": 26,
+      "z": 39.156
+    },
+    {
+      "id": "gen-salt-tower-a-16",
+      "modelId": "salt-tower-a",
+      "x": 27.512,
+      "yaw": 359,
+      "z": 39.285
+    },
+    {
+      "id": "gen-salt-tower-b-15",
+      "modelId": "salt-tower-b",
+      "x": 29.426,
+      "yaw": 345,
+      "z": 39.789
+    },
+    {
+      "id": "gen-salt-tower-c-18",
+      "modelId": "salt-tower-c",
+      "x": 31.734,
+      "yaw": 359,
+      "z": 39.542
+    },
+    {
+      "id": "gen-salt-tower-b-16",
+      "modelId": "salt-tower-b",
+      "x": 33.894,
+      "yaw": 43,
+      "z": 39.552
+    },
+    {
+      "id": "gen-salt-tower-c-19",
+      "modelId": "salt-tower-c",
+      "x": 36.258,
+      "yaw": 14,
+      "z": 39.284
+    },
+    {
+      "id": "gen-salt-tower-c-20",
+      "modelId": "salt-tower-c",
+      "x": -1.204,
+      "yaw": 41,
+      "z": 38.47
+    },
+    {
+      "id": "gen-salt-tower-a-17",
+      "modelId": "salt-tower-a",
+      "x": 1.153,
+      "yaw": 41,
+      "z": 37.901
+    },
+    {
+      "id": "gen-salt-tower-b-17",
+      "modelId": "salt-tower-b",
+      "x": 2.955,
+      "yaw": 356,
+      "z": 36.974
+    },
+    {
+      "id": "gen-salt-tower-c-21",
+      "modelId": "salt-tower-c",
+      "x": 6.265,
+      "yaw": 343,
+      "z": 37.233
+    },
+    {
+      "id": "gen-salt-tower-a-18",
+      "modelId": "salt-tower-a",
+      "x": 8.52,
+      "yaw": 333,
+      "z": 38.15
+    },
+    {
+      "id": "gen-salt-tower-c-22",
+      "modelId": "salt-tower-c",
+      "x": 9.977,
+      "yaw": 349,
+      "z": 38.008
+    },
+    {
+      "id": "gen-salt-tower-b-18",
+      "modelId": "salt-tower-b",
+      "x": 11.995,
+      "yaw": 336,
+      "z": 37.324
+    },
+    {
+      "id": "gen-salt-tower-a-19",
+      "modelId": "salt-tower-a",
+      "x": 14.056,
+      "yaw": 19,
+      "z": 36.858
+    },
+    {
+      "id": "gen-salt-tower-b-19",
+      "modelId": "salt-tower-b",
+      "x": 16.891,
+      "yaw": 307,
+      "z": 37.615
+    },
+    {
+      "id": "gen-salt-tower-c-23",
+      "modelId": "salt-tower-c",
+      "x": 19.306,
+      "yaw": 13,
+      "z": 37.862
+    },
+    {
+      "id": "gen-salt-tower-a-20",
+      "modelId": "salt-tower-a",
+      "x": 20.554,
+      "yaw": 16,
+      "z": 37.718
+    },
+    {
+      "id": "gen-salt-tower-c-24",
+      "modelId": "salt-tower-c",
+      "x": 23.04,
+      "yaw": 358,
+      "z": 37.186
+    },
+    {
+      "id": "gen-salt-tower-a-21",
+      "modelId": "salt-tower-a",
+      "x": 25.395,
+      "yaw": 7,
+      "z": 36.611
+    },
+    {
+      "id": "gen-salt-tower-b-20",
+      "modelId": "salt-tower-b",
+      "x": 28.251,
+      "yaw": 324,
+      "z": 37.453
+    },
+    {
+      "id": "gen-salt-tower-c-25",
+      "modelId": "salt-tower-c",
+      "x": 30.552,
+      "yaw": 17,
+      "z": 38.046
+    },
+    {
+      "id": "gen-salt-tower-b-21",
+      "modelId": "salt-tower-b",
+      "x": 31.86,
+      "yaw": 11,
+      "z": 37.844
+    },
+    {
+      "id": "gen-salt-tower-a-22",
+      "modelId": "salt-tower-a",
+      "x": 34.022,
+      "yaw": 33,
+      "z": 37.985
+    },
+    {
+      "id": "gen-salt-tower-b-22",
+      "modelId": "salt-tower-b",
+      "x": 35.915,
+      "yaw": 18,
+      "z": 37.306
+    },
+    {
+      "id": "gen-salt-tower-c-26",
+      "modelId": "salt-tower-c",
+      "x": 5.52,
+      "yaw": 14,
+      "z": 35.333
+    },
+    {
+      "id": "gen-salt-tower-a-23",
+      "modelId": "salt-tower-a",
+      "x": 8.356,
+      "yaw": 345,
+      "z": 35.468
+    },
+    {
+      "id": "gen-salt-tower-c-27",
+      "modelId": "salt-tower-c",
+      "x": 24.909,
+      "yaw": 24,
+      "z": 34.765
+    },
+    {
+      "id": "gen-salt-tower-b-23",
+      "modelId": "salt-tower-b",
+      "x": 27.353,
+      "yaw": 3,
+      "z": 34.681
+    },
+    {
+      "id": "gen-salt-crust-b-1",
+      "modelId": "salt-crust-b",
+      "x": 14.145,
+      "yaw": 279,
+      "z": 32.238
+    },
+    {
+      "id": "gen-salt-crust-a-1",
+      "modelId": "salt-crust-a",
+      "x": 7.908,
+      "yaw": 126,
+      "z": 32.74
+    },
+    {
+      "id": "gen-salt-crust-b-2",
+      "modelId": "salt-crust-b",
+      "x": 12.107,
+      "yaw": 35,
+      "z": 24.778
+    },
+    {
+      "id": "gen-salt-crust-b-3",
+      "modelId": "salt-crust-b",
+      "x": 10.515,
+      "yaw": 298,
+      "z": 21.587
+    },
+    {
+      "id": "gen-salt-crust-a-2",
+      "modelId": "salt-crust-a",
+      "x": 12.355,
+      "yaw": 235,
+      "z": 22.598
+    },
+    {
+      "id": "gen-salt-crust-a-3",
+      "modelId": "salt-crust-a",
+      "x": 34.734,
+      "yaw": 242,
+      "z": 30.88
+    },
+    {
+      "id": "gen-salt-crust-b-4",
+      "modelId": "salt-crust-b",
+      "x": 35.239,
+      "yaw": 267,
+      "z": 8.04
+    },
+    {
+      "id": "gen-salt-crust-a-4",
+      "modelId": "salt-crust-a",
+      "x": 4.82,
+      "yaw": 160,
+      "z": 9.194
+    },
+    {
+      "id": "gen-salt-crust-b-5",
+      "modelId": "salt-crust-b",
+      "x": 15.463,
+      "yaw": 122,
+      "z": 33.666
+    },
+    {
+      "id": "gen-salt-crust-b-6",
+      "modelId": "salt-crust-b",
+      "x": 25.348,
+      "yaw": 359,
+      "z": 28.43
+    },
+    {
+      "id": "gen-salt-crust-a-5",
+      "modelId": "salt-crust-a",
+      "x": 12.206,
+      "yaw": 100,
+      "z": 31.748
+    },
+    {
+      "id": "gen-salt-crust-a-6",
+      "modelId": "salt-crust-a",
+      "x": 15.018,
+      "yaw": 104,
+      "z": 23.374
+    },
+    {
+      "id": "gen-salt-crust-a-7",
+      "modelId": "salt-crust-a",
+      "x": 6.124,
+      "yaw": 81,
+      "z": 10.541
+    },
+    {
+      "id": "gen-salt-crust-b-7",
+      "modelId": "salt-crust-b",
+      "x": 24.091,
+      "yaw": 222,
+      "z": 31.596
+    },
+    {
+      "id": "gen-salt-crust-b-8",
+      "modelId": "salt-crust-b",
+      "x": 22.406,
+      "yaw": 358,
+      "z": 15.665
+    }
+  ],
+  "sights": [
+    {
+      "id": "grave-1",
+      "line": "She carried a net the whole way. The sea never came.",
+      "placement": "salt-grave-1",
+      "title": "Marina"
+    },
+    {
+      "id": "grave-2",
+      "line": "He said it was one more day. He said so every day.",
+      "placement": "salt-grave-2",
+      "title": "Remus"
+    },
+    {
+      "id": "grave-3",
+      "line": "They shared the last of the water, and argued about who had less.",
+      "placement": "salt-grave-3",
+      "title": "Velia and Stella"
+    },
+    {
+      "id": "grave-4",
+      "line": "At the end he took his shoes off. He thought he felt wet sand.",
+      "placement": "salt-grave-4",
+      "title": "Nerus"
+    },
+    {
+      "id": "grave-5",
+      "line": "She sang so the others would keep walking. They walked a long way.",
+      "placement": "salt-grave-clean-1",
+      "title": "Aurea"
+    },
+    {
+      "id": "grave-6",
+      "line": "Nobody knew him. Salinus wrote down: walked far.",
+      "placement": "salt-grave-clean-2",
+      "title": "No name"
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "salt-grave-clean",
+      "group": "salt-graves",
+      "id": "salt-grave-1",
+      "placement": "salt-grave-1",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "salt-grave-clean",
+      "group": "salt-graves",
+      "id": "salt-grave-2",
+      "placement": "salt-grave-2",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "salt-grave-clean",
+      "group": "salt-graves",
+      "id": "salt-grave-3",
+      "placement": "salt-grave-3",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "salt-grave-clean",
+      "group": "salt-graves",
+      "id": "salt-grave-4",
+      "placement": "salt-grave-4",
+      "verb": "brush"
+    }
+  ]
+}

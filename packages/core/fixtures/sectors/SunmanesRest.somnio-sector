@@ -1,0 +1,519 @@
+{
+  "brightness": 72,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-sunmanesrest",
+        "sector": "GnawedHall"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "den-dust"
+  },
+  "kind": "interior",
+  "monsterSpawns": [
+    {
+      "depth": 12.8,
+      "id": "sunmane",
+      "kind": "sunmane",
+      "maxAlive": 1,
+      "width": 15.36,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "placements": [
+    {
+      "id": "cave-wall-a-1",
+      "modelId": "cave-wall-a",
+      "x": 0.64,
+      "z": -0.252
+    },
+    {
+      "id": "cave-wall-low-a-1",
+      "modelId": "cave-wall-low-a",
+      "x": 0.64,
+      "yaw": 180,
+      "z": 15.615
+    },
+    {
+      "id": "cave-wall-c-1",
+      "modelId": "cave-wall-c",
+      "x": 1.92,
+      "z": -0.251
+    },
+    {
+      "id": "cave-wall-low-b-1",
+      "modelId": "cave-wall-low-b",
+      "x": 1.92,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-b-1",
+      "modelId": "cave-wall-b",
+      "x": 3.2,
+      "z": -0.279
+    },
+    {
+      "id": "cave-wall-low-b-2",
+      "modelId": "cave-wall-low-b",
+      "x": 3.2,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-c-2",
+      "modelId": "cave-wall-c",
+      "x": 4.48,
+      "z": -0.251
+    },
+    {
+      "id": "cave-wall-low-a-2",
+      "modelId": "cave-wall-low-a",
+      "x": 4.48,
+      "yaw": 180,
+      "z": 15.615
+    },
+    {
+      "id": "cave-wall-a-2",
+      "modelId": "cave-wall-a",
+      "x": 5.76,
+      "z": -0.252
+    },
+    {
+      "id": "cave-wall-low-a-3",
+      "modelId": "cave-wall-low-a",
+      "x": 5.76,
+      "yaw": 180,
+      "z": 15.615
+    },
+    {
+      "id": "cave-wall-b-2",
+      "modelId": "cave-wall-b",
+      "x": 7.04,
+      "z": -0.279
+    },
+    {
+      "id": "cave-wall-low-b-3",
+      "modelId": "cave-wall-low-b",
+      "x": 7.04,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-a-3",
+      "modelId": "cave-wall-a",
+      "x": 8.32,
+      "z": -0.252
+    },
+    {
+      "id": "cave-wall-low-b-4",
+      "modelId": "cave-wall-low-b",
+      "x": 8.32,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-c-3",
+      "modelId": "cave-wall-c",
+      "x": 9.6,
+      "z": -0.251
+    },
+    {
+      "id": "cave-wall-b-3",
+      "modelId": "cave-wall-b",
+      "x": 10.88,
+      "z": -0.279
+    },
+    {
+      "id": "cave-wall-c-4",
+      "modelId": "cave-wall-c",
+      "x": 12.16,
+      "z": -0.251
+    },
+    {
+      "id": "cave-wall-low-b-5",
+      "modelId": "cave-wall-low-b",
+      "x": 12.16,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-a-4",
+      "modelId": "cave-wall-a",
+      "x": 13.44,
+      "z": -0.252
+    },
+    {
+      "id": "cave-wall-low-b-6",
+      "modelId": "cave-wall-low-b",
+      "x": 13.44,
+      "yaw": 180,
+      "z": 15.618
+    },
+    {
+      "id": "cave-wall-b-4",
+      "modelId": "cave-wall-b",
+      "x": 14.72,
+      "z": -0.279
+    },
+    {
+      "id": "cave-wall-low-a-4",
+      "modelId": "cave-wall-low-a",
+      "x": 14.72,
+      "yaw": 180,
+      "z": 15.615
+    },
+    {
+      "id": "cave-wall-b-5",
+      "modelId": "cave-wall-b",
+      "x": -0.279,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "cave-wall-low-b-7",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 0.64
+    },
+    {
+      "id": "cave-wall-a-5",
+      "modelId": "cave-wall-a",
+      "x": -0.252,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "cave-wall-low-a-5",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 1.92
+    },
+    {
+      "id": "cave-wall-c-5",
+      "modelId": "cave-wall-c",
+      "x": -0.251,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "cave-wall-low-a-6",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 3.2
+    },
+    {
+      "id": "cave-wall-a-6",
+      "modelId": "cave-wall-a",
+      "x": -0.252,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "cave-wall-low-b-8",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 4.48
+    },
+    {
+      "id": "cave-wall-b-6",
+      "modelId": "cave-wall-b",
+      "x": -0.279,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "cave-wall-low-b-9",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 5.76
+    },
+    {
+      "id": "cave-wall-b-7",
+      "modelId": "cave-wall-b",
+      "x": -0.279,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "cave-wall-low-a-7",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 7.04
+    },
+    {
+      "id": "cave-wall-a-7",
+      "modelId": "cave-wall-a",
+      "x": -0.252,
+      "yaw": 90,
+      "z": 8.32
+    },
+    {
+      "id": "cave-wall-low-a-8",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 8.32
+    },
+    {
+      "id": "cave-wall-c-6",
+      "modelId": "cave-wall-c",
+      "x": -0.251,
+      "yaw": 90,
+      "z": 9.6
+    },
+    {
+      "id": "cave-wall-low-b-10",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 9.6
+    },
+    {
+      "id": "cave-wall-a-8",
+      "modelId": "cave-wall-a",
+      "x": -0.252,
+      "yaw": 90,
+      "z": 10.88
+    },
+    {
+      "id": "cave-wall-low-b-11",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 10.88
+    },
+    {
+      "id": "cave-wall-b-8",
+      "modelId": "cave-wall-b",
+      "x": -0.279,
+      "yaw": 90,
+      "z": 12.16
+    },
+    {
+      "id": "cave-wall-low-a-9",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 12.16
+    },
+    {
+      "id": "cave-wall-b-9",
+      "modelId": "cave-wall-b",
+      "x": -0.279,
+      "yaw": 90,
+      "z": 13.44
+    },
+    {
+      "id": "cave-wall-low-a-10",
+      "modelId": "cave-wall-low-a",
+      "x": 15.615,
+      "yaw": 270,
+      "z": 13.44
+    },
+    {
+      "id": "cave-wall-a-9",
+      "modelId": "cave-wall-a",
+      "x": -0.252,
+      "yaw": 90,
+      "z": 14.72
+    },
+    {
+      "id": "cave-wall-low-b-12",
+      "modelId": "cave-wall-low-b",
+      "x": 15.618,
+      "yaw": 270,
+      "z": 14.72
+    },
+    {
+      "id": "cave-pier-1",
+      "modelId": "cave-pier",
+      "x": -0.324,
+      "z": -0.324
+    },
+    {
+      "id": "cave-pier-2",
+      "modelId": "cave-pier",
+      "x": -0.324,
+      "z": 15.684
+    },
+    {
+      "id": "cave-pier-3",
+      "modelId": "cave-pier",
+      "x": 15.684,
+      "z": -0.324
+    },
+    {
+      "id": "cave-pier-low-1",
+      "modelId": "cave-pier-low",
+      "x": 15.684,
+      "z": 15.684
+    },
+    {
+      "id": "cave-pier-low-2",
+      "modelId": "cave-pier-low",
+      "x": 8.96,
+      "z": 15.684
+    },
+    {
+      "id": "cave-pier-low-3",
+      "modelId": "cave-pier-low",
+      "x": 11.52,
+      "z": 15.684
+    },
+    {
+      "id": "exit",
+      "modelId": "cave-threshold",
+      "x": 10.24,
+      "z": 15.61
+    },
+    {
+      "id": "slab",
+      "modelId": "sun-slab",
+      "x": 7.809,
+      "z": 6.669
+    },
+    {
+      "id": "pillar-nw",
+      "modelId": "rest-pillar",
+      "x": 3.48,
+      "z": 3.3
+    },
+    {
+      "id": "pillar-ne",
+      "modelId": "rest-pillar",
+      "x": 11.88,
+      "yaw": 90,
+      "z": 3.3
+    },
+    {
+      "id": "pillar-se",
+      "modelId": "rest-pillar",
+      "x": 11.88,
+      "z": 9.5
+    },
+    {
+      "id": "pillar-sw",
+      "modelId": "rest-pillar",
+      "x": 3.48,
+      "yaw": 180,
+      "z": 9.5
+    },
+    {
+      "id": "collar-stake-1",
+      "modelId": "collar-stake",
+      "x": 8.38,
+      "z": 1.1
+    },
+    {
+      "id": "spilt-sun-a-1",
+      "modelId": "spilt-sun-a",
+      "x": 1,
+      "z": 6.8
+    },
+    {
+      "id": "spilt-sun-a-2",
+      "modelId": "spilt-sun-a",
+      "x": 14.26,
+      "yaw": 60,
+      "z": 5.8
+    },
+    {
+      "id": "spilt-sun-a-3",
+      "modelId": "spilt-sun-a",
+      "x": 5.28,
+      "z": 1.2
+    },
+    {
+      "id": "spilt-sun-b-1",
+      "modelId": "spilt-sun-b",
+      "x": 9.28,
+      "yaw": 10,
+      "z": 9.3
+    },
+    {
+      "id": "spilt-sun-b-2",
+      "modelId": "spilt-sun-b",
+      "x": 5.48,
+      "yaw": 340,
+      "z": 9
+    },
+    {
+      "id": "roof-stones-a-1",
+      "modelId": "roof-stones-a",
+      "x": 1.38,
+      "z": 7.6
+    },
+    {
+      "id": "roof-stones-b-1",
+      "modelId": "roof-stones-b",
+      "x": 13.28,
+      "yaw": 40,
+      "z": 1.4
+    },
+    {
+      "id": "roof-stones-b-2",
+      "modelId": "roof-stones-b",
+      "x": 1.48,
+      "z": 1.8
+    },
+    {
+      "id": "gnawed-bones-b-1",
+      "modelId": "gnawed-bones-b",
+      "x": 10.28,
+      "z": 2.5
+    },
+    {
+      "id": "gnawed-bones-a-1",
+      "modelId": "gnawed-bones-a",
+      "x": 7.08,
+      "yaw": 20,
+      "z": 11
+    },
+    {
+      "id": "spilt-sun-c-1",
+      "modelId": "spilt-sun-c",
+      "x": 12.4,
+      "yaw": 20,
+      "z": 14.2
+    },
+    {
+      "id": "gnawed-bones-b-2",
+      "modelId": "gnawed-bones-b",
+      "x": 6.2,
+      "yaw": 320,
+      "z": 14
+    },
+    {
+      "id": "roof-stones-a-2",
+      "modelId": "roof-stones-a",
+      "x": 2,
+      "yaw": 15,
+      "z": 14.3
+    }
+  ],
+  "sights": [
+    {
+      "id": "collar-stake",
+      "line": "The chain hasn't been pulled tight in years. He always came home by himself.",
+      "placement": "collar-stake-1",
+      "title": "The old stake"
+    }
+  ],
+  "size": {
+    "depth": 15.36,
+    "width": 15.36
+  }
+}

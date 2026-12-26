@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as THREE from 'three';
+import { THING_GLINT_NAME } from '@/scene/thingGlints';
 import {
   SECTOR_BUDGET_MS,
   SECTOR_DISPOSAL_WAIT_FRAMES,
@@ -17,10 +18,10 @@ import type { ModelAssets, PrototypeMesh } from '@/scene/modelAssets';
 import { ORTHO_RIG, PLAYER_ZOOM, cameraPosition, frustumBounds, offsetDirection, scaleForZoomFactor } from '@/scene/cameraRig';
 import { BOSS_FIGHT_LIGHT, SUN_SHADOW, doorLightState, sunState } from '@/scene/dayNightSun';
 import { OUTDOOR_FLAME, PROP_LIGHT_COLOR, PROP_LIGHT_DECAY, PROP_LIGHT_DISTANCE, PROP_LIGHT_PRESETS, SKYLIGHT } from '@/scene/propLights';
-import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
+import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS } from '@/scene/sunSnapshots';
 import { CLIP_TRANSITION_DURATION, MAX_TICK_DELTA } from '@/scene/animation';
 import { MAX_SHAKE_METERS, STRIKE_AT } from '@/scene/combatEffects';
-import { ELITE_AURA_NAME, ELITE_AURA_POOL_SIZE, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
+import { ELITE_AURA_NAME, ELITE_TRAIT_COLORS } from '@/scene/eliteAuras';
 import { QUEST_MARKER_NAME, QUEST_MARKER_POOL_SIZE, QuestMarkers } from '@/scene/questMarkers';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import {
@@ -39,7 +40,7 @@ import { GrassSpring } from '@/scene/grassSpring';
 import { rasterizeGround } from '@/scene/groundField';
 import type { GroundFieldInputs } from '@/scene/groundField';
 import { groundProgramKey } from '@/scene/groundMaterials';
-import type { GroundMaterialId } from '@/scene/groundMaterials';
+import type { FloorMaterialId, GroundMaterialId } from '@/scene/groundMaterials';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
 import { PEBBLE_MODEL_ID, scatterSector } from '@/scene/scatter';
 import type { ScatterInputs } from '@/scene/scatter';
@@ -57,6 +58,7 @@ import type { PlacedBubble } from '@/scene/bubbleLayer';
 import { tailTip } from '@/scene/bubbleLayout';
 import type { ScreenPoint } from '@/scene/bubbleLayout';
 import {
+  BOSS_MOVES,
   OUTDOOR_SPACE_ID,
   PEOPLES,
   SOMNIO_CONSTANTS,
@@ -67,6 +69,7 @@ import {
   outdoorDoorIds,
   parseModelRegistry,
   sectorView,
+  WORLD_TIME_RATE,
 } from '@somnio/core';
 import type { Point } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
@@ -83,12 +86,14 @@ import { FIXED_LIGHTS, castDirection, drawnDirection } from './helpers/fixedLigh
 import type { RecordingRenderer } from './helpers/recordingRenderer';
 import { programVariants, recordingCompiler } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import { skinnedGLB } from './helpers/glb';
 import { stubModelAssets } from './helpers/modelAssets';
 import { setLocale } from '@/i18n';
 import { HEALTH_COLORS, LEVEL_COLORS, renderName } from '@/scene/nameplates';
 import { canvasOf, entityStateOf } from './helpers/entityState';
 import { lyingBody } from './helpers/lyingBody';
 import { recordCanvases } from './helpers/recordedCanvases';
+import { silentSink } from './helpers/silentSink';
 
 /**
  * Graph-level coverage. Pixels are not unit-testable without a GPU, but the placement, framing,
@@ -192,10 +197,10 @@ function weightTextures(mesh: THREE.Mesh): THREE.DataTexture[] {
 }
 
 /** The materials a ground mesh's channels carry, by the program it draws with. */
-function channelMaterials(mesh: THREE.Mesh): GroundMaterialId[] {
+function channelMaterials(mesh: THREE.Mesh): FloorMaterialId[] {
   const key = (mesh.material as THREE.Material).customProgramCacheKey();
-  const materials = key.slice(key.indexOf(':') + 1).split(',') as GroundMaterialId[];
-  expect(groundProgramKey(materials)).toBe(key);
+  const materials = key.slice(key.indexOf(':') + 1).split(',') as FloorMaterialId[];
+  expect(groundProgramKey(materials, false)).toBe(key);
   return materials;
 }
 
@@ -281,10 +286,10 @@ function sunIntensity(scene: WorldScene): number {
   return sunLights(scene).reduce((sum, light) => sum + light.intensity, 0);
 }
 
-/** Draws the sun's snapshots for eight frames, enough for nothing more to be due, and says how many renders that took. */
+/** Draws the sun's snapshots until nothing more can be due, and says how many renders that took. */
 function settleSun(scene: WorldScene, renderer: RecordingRenderer): number {
   const before = renderer.renders.length;
-  for (let frame = 0; frame < 8; frame += 1) scene.drawSunSnapshots(renderer);
+  for (let frame = 0; frame < 4 * STATIC_SHADOW_LAYERS.length; frame += 1) scene.drawSunSnapshots(renderer);
   return renderer.renders.length - before;
 }
 
@@ -294,9 +299,9 @@ function settleContacts(scene: WorldScene): void {
   for (let frame = 0; frame < 8; frame += 1) scene.drawContacts(renderer);
 }
 
-/** The shadow layers a mesh is on, layer 0 included: 4 and 9 hold the static casters, 5 the moving ones. */
+/** The shadow layers a mesh is on, layer 0 included: `STATIC_SHADOW_LAYERS` hold the static casters, `MOVING_SHADOW_LAYER` the moving ones. */
 function shadowLayers(mesh: THREE.Object3D): number[] {
-  return [0, 4, 5, 9].filter((layer) => mesh.layers.isEnabled(layer));
+  return [0, ...STATIC_SHADOW_LAYERS, MOVING_SHADOW_LAYER].filter((layer) => mesh.layers.isEnabled(layer)).sort((a, b) => a - b);
 }
 
 function hemisphere(scene: WorldScene): THREE.HemisphereLight {
@@ -449,6 +454,88 @@ describe('sectors', () => {
     scene.addSector(sector({ placements: [placement('dais-1', 'dais', { elevation: 0.4 })] }));
 
     expect(scene.placementNode('EdariaSquare', 'dais-1')!.position.y).toBe(0);
+  });
+
+  it('takes the smoke off a pot burning as its sector leaves', () => {
+    const scene = makeScene();
+    scene.addSector(sector({ placements: [placement('pot', 'smudge-pot-lit')] }));
+    const pot = scene.placementNode('EdariaSquare', 'pot')!;
+    const puffs = (): number => {
+      let count = 0;
+      pot.traverse((object) => (count += (object as THREE.Sprite).isSprite === true ? 1 : 0));
+      return count;
+    };
+    expect(puffs()).toBeGreaterThan(0);
+    scene.removeSector('EdariaSquare');
+    expect(puffs()).toBe(0);
+  });
+
+  it('draws a thing done for the player as its done model, glints on one open to them, and takes a press on that alone', () => {
+    const scene = makeScene();
+    const pot = { id: 'pot', placement: 'pot', group: 'smudge-pots', verb: 'light', doneModelId: 'rug' } as const;
+    const id = 'thing:EdariaSquare/pot';
+    scene.addSector(sector({ placements: [placement('pot', 'box')], things: [pot] }));
+    const glints = (): number => scene.scene.getObjectsByProperty('name', THING_GLINT_NAME).length;
+    const whole = scene.placementNode('EdariaSquare', 'pot')!;
+    expect(glints()).toBe(0);
+
+    scene.showThings(new Map([[id, 'open']]));
+    expect([glints(), scene.placementNode('EdariaSquare', 'pot')]).toEqual([1, whole]);
+
+    scene.showThings(new Map([[id, 'done']]));
+    const done = scene.placementNode('EdariaSquare', 'pot')!;
+    expect(done).not.toBe(whole);
+    expect([glints(), whole.parent]).toEqual([0, null]);
+
+    scene.showThings(new Map([[id, 'scenery']]));
+    expect(scene.placementNode('EdariaSquare', 'pot')).not.toBe(done);
+
+    scene.showThings(new Map([[id, 'done']]));
+    scene.addSector(sector({ placements: [placement('pot', 'box')], things: [pot] }));
+    expect(glints(), 'sent again, as at a crossing').toBe(0);
+  });
+
+  it('shows any placement a fight changes at once where no movement leads from one to the other', () => {
+    const scene = makeScene();
+    scene.addSector(sector({ placements: [placement('box-1', 'box'), placement('box-2', 'box')] }));
+    const drawn = (): THREE.Object3D[] => scene.placementNode('EdariaSquare', 'box-2')!.parent!.children;
+    const stood = scene.placementNode('EdariaSquare', 'box-1')!;
+    scene.changePlacements('EdariaSquare', [placement('box-1', 'rug')]);
+    const stands = scene.placementNode('EdariaSquare', 'box-1')!;
+    expect([drawn().length, stood.parent, stands.visible]).toEqual([2, null, true]);
+  });
+
+  it('sounds the rocks a fight brings down once, from between them as they begin to topple, and a crack or a rock stood up again not at all', () => {
+    const { whole, cracked, down } = BOSS_MOVES.sunmane.charge.rocks;
+    for (const reducedMotion of [false, true]) {
+      const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 16 / 9, reducedMotion);
+      const changed: unknown[][] = [];
+      scene.setSoundSink(silentSink({ chamberChanged: (...change) => changed.push(change) }));
+      const rocks = (modelId: string) => [placement('one', modelId, { x: 4, z: 6 }), placement('two', modelId, { x: 10, z: 8 })];
+      scene.addSector(sector({ placements: rocks(whole) }));
+      scene.changePlacements('EdariaSquare', rocks(cracked));
+      expect(changed).toEqual([]);
+      scene.changePlacements('EdariaSquare', rocks(down));
+      expect(changed).toEqual([['sunmane', 'rockfall', { x: 7, z: 7 }]]);
+      scene.changePlacements('EdariaSquare', rocks(whole));
+      expect(changed).toHaveLength(1);
+    }
+  });
+
+  it("sounds the tide as it begins to take more of a beach than a wave does, and not as a beach comes into view, for a wave's meter, or going out", () => {
+    const scene = makeScene();
+    const changed: unknown[][] = [];
+    scene.setSoundSink(silentSink({ chamberChanged: (...change) => changed.push(change) }));
+    const turn = (meters: number, to: number): void => scene.showTide({ sector: 'Heart', x: 50, z: 30, meters, to });
+    turn(16, 13);
+    turn(13, 12);
+    turn(12, 16);
+    expect(changed).toEqual([]);
+    turn(16, 13);
+    // The middle of the line it leaves from: 2 m north of the spot, then 16 m of sand.
+    expect(changed).toEqual([['aestas', 'tide', { x: 50, z: 44 }]]);
+    turn(13, 13);
+    expect(changed).toHaveLength(1);
   });
 
   it('finds a placement node by sector and id, and nothing for either unknown', () => {
@@ -945,8 +1032,8 @@ describe('sectors entering and leaving in play', () => {
       };
       return makeScene({ ...stubModelAssets(), prototypeMeshes: (id) => (id === 'box' ? [box] : undefined) });
     }
-    /** How far past its ground a sector's turf shows: 0.3375 m tall, seen from 45° up, 0.24 m out from its root, and as far again as it is tall, leaning over. */
-    const TURF_SHOWS = 0.3375 + 0.24 + 0.3375;
+    /** How far past its ground what grows on a sector shows, wheat the most: 0.4788 m tall, seen from 45° up, 0.176 m out from its root, and as far again as it is tall, leaning over. */
+    const TURF_SHOWS = 0.4788 + 0.176 + 0.4788;
     /** An outdoor sector 40 m from the player toward where the sun stands at `hour`, so its props' shadows fall back toward them under a low sun. */
     const towardLight = (hour: number): SectorView => {
       const { x, z } = sunState(hour, undefined).direction;
@@ -1303,6 +1390,35 @@ describe('the painted ground', () => {
     expect(compileAsync.mock.calls.filter(([root]) => root.name === 'somnio-ground')).toHaveLength(1);
   });
 
+  it("draws a ground's program once unseen as it has compiled, and keeps it", async () => {
+    const scene = makeScene(stubModelAssets());
+    const { renderer, compileAsync } = recordingCompiler();
+    await scene.prewarm(renderer);
+    scene.addSector(west([road]));
+    scene.tick(0.016);
+    await Promise.resolve();
+    const [keeper] = compileAsync.mock.calls.flatMap(([root]) => (root.name === 'somnio-ground' ? [root as THREE.Mesh] : []));
+    const freed = vi.fn();
+    (keeper!.material as THREE.Material).addEventListener('dispose', freed);
+
+    vi.spyOn(scene, 'drawSunSnapshots').mockReturnValue(undefined);
+    vi.spyOn(scene, 'drawContacts').mockReturnValue(undefined);
+    const gpu = { fenceSync: () => null } as unknown as WebGL2RenderingContext;
+    const drawing = { getContext: () => gpu, properties: { get: () => ({}) } } as unknown as THREE.WebGLRenderer;
+    const drawsIt = (): boolean => {
+      let found = false;
+      scene.scene.traverse((object) => (found ||= (object as THREE.Mesh).material === keeper!.material));
+      return found;
+    };
+    scene.unseen = true;
+    const drawn = [1, 2, 3].map(() => {
+      scene.drawCaptures(drawing);
+      return drawsIt();
+    });
+    expect(drawn).toEqual([true, false, false]);
+    expect(freed).not.toHaveBeenCalled();
+  });
+
   it('drops a field that arrives for a sector no longer drawn', () => {
     const held = heldJobs(rasterizeGround);
     const scene = makeScene(stubModelAssets(), undefined, { rasterize: held.run });
@@ -1577,7 +1693,10 @@ describe('the world clock', () => {
 
   /** The capture layers of each render the scene asked for. */
   const captured = (renderer: RecordingRenderer): number[] => renderer.renders.map((render) => render.shadows[0]!.layers);
-  const WHOLE = (1 << 4) | (1 << 9);
+  const WHOLE = STATIC_SHADOW_LAYERS.reduce((bits, layer) => bits | (1 << layer), 0);
+  /** Two snapshots' worth of captures, a part a frame, and the seconds of the world they take at 60 frames a second. */
+  const SETTLING_FRAMES = 2 * STATIC_SHADOW_LAYERS.length;
+  const SETTLING_SECONDS = (SETTLING_FRAMES / 60) * WORLD_TIME_RATE;
 
   /** A scene whose world clock runs on `wallNow`, with the page's monotonic clock standing still. */
   const clockedScene = (wallNow: () => number, assets: ModelAssets = stubModelAssets()): WorldScene =>
@@ -1598,7 +1717,7 @@ describe('the world clock', () => {
       scene.tick(ms / 1000);
       scene.drawSunSnapshots(renderer);
     };
-    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    for (let settling = 0; settling < SETTLING_FRAMES; settling += 1) frame(1000 / 60);
     renderer.renders.length = 0;
     return { scene, renderer, frame };
   }
@@ -1623,7 +1742,7 @@ describe('the world clock', () => {
     expect(suns()[0]).toBeCloseTo(sunState(hourOfDay(shot + 24 / 144), undefined).sunIntensity, 9);
     expect(suns()[1]).toBe(0);
 
-    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    for (let settling = 0; settling < SETTLING_FRAMES; settling += 1) frame(1000 / 60);
     expect(suns()[0]).toBeGreaterThan(0);
     expect(suns()[1]).toBeGreaterThan(0);
   });
@@ -1632,7 +1751,7 @@ describe('the world clock', () => {
     const { renderer, frame } = settledAt(at(9) + 48);
 
     frame(3000);
-    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    for (let settling = 0; settling < SETTLING_FRAMES; settling += 1) frame(1000 / 60);
     expect(captured(renderer)).not.toContain(WHOLE);
   });
 
@@ -1647,7 +1766,7 @@ describe('the world clock', () => {
     const { renderer, frame } = settledAt(at(23));
 
     frame(40_000);
-    for (let settling = 0; settling < 8; settling += 1) frame(1000 / 60);
+    for (let settling = 0; settling < SETTLING_FRAMES; settling += 1) frame(1000 / 60);
     expect(renderer.renders).toHaveLength(0);
   });
 
@@ -1757,18 +1876,18 @@ describe('the world clock', () => {
     const instants = [at(6) - 48, at(6) + 48, at(20) - 48, at(20) + 48];
     const swept = settledAt(at(17));
     for (const seconds of [...minutes(17, 21), ...minutes(4, 9), ...instants]) {
-      // Settled as `settledAt` settles, its eight frames running the clock on to `seconds`.
-      swept.scene.setClock(seconds - 3.2);
-      for (let settling = 0; settling < 8; settling += 1) {
+      // Settled as `settledAt` settles, its frames running the clock on to `seconds`.
+      swept.scene.setClock(seconds - SETTLING_SECONDS);
+      for (let settling = 0; settling < SETTLING_FRAMES; settling += 1) {
         swept.frame(1000 / 60);
         expectNoDarkerThanNight(swept.scene);
       }
     }
 
-    // Settled at 06:01:35.8, the next frame passes the 06:01:36 tick and captures half its next snapshot.
+    // Settled at 06:01:35.8, the next frame passes the 06:01:36 tick and captures a part of its next snapshot.
     // A frame just short of a span later finds both suns lighting the ground from where the sun stands at
     // 06:03:12.1, whatever snapshots they hold.
-    const delayed = settledAt(at(6) + 95.8 - 3.2);
+    const delayed = settledAt(at(6) + 95.8 - SETTLING_SECONDS);
     delayed.frame(400 / 24);
     expectNoDarkerThanNight(delayed.scene);
     delayed.frame(3995.8);
@@ -1793,7 +1912,7 @@ describe('the world clock', () => {
     for (const hour of [7, 19]) {
       const { scene } = settledAt(at(hour));
       expect(groundLight(scene)).toBeGreaterThan(NIGHT_GROUND_LIGHT);
-      expect(hemisphere(scene).intensity).toBeCloseTo(sunState(hourOfDay(at(hour) + 3.2), undefined).hemisphereIntensity, 9);
+      expect(hemisphere(scene).intensity).toBeCloseTo(sunState(hourOfDay(at(hour) + SETTLING_SECONDS), undefined).hemisphereIntensity, 9);
     }
   });
 
@@ -1955,6 +2074,21 @@ describe('prop lights', () => {
       { id: 'lamp', model: prop('Lamp'), footprint: { width: 0.4, depth: 0.4 }, light: { x: 0, y: 0.9, z: 0, kind: 'lamp' } },
       { id: 'torch', model: prop('Torch'), footprint: { width: 0.2, depth: 0.3 }, colliders: [], light: { x: 0, y: 0.4, z: 0.1, kind: 'torch' } },
       { id: 'dais', model: prop('Dais'), footprint: { width: 3, depth: 3 }, colliders: [], light: { x: 0, y: 3, z: 0, kind: 'skylight' } },
+      {
+        id: 'hatch',
+        model: prop('Hatch'),
+        footprint: { width: 1, depth: 1 },
+        colliders: [],
+        light: { x: 0, y: 2, z: 0, kind: 'daylight', color: '#9ccdeb', intensity: 8, distance: 4, night: 0.25 },
+      },
+      {
+        id: 'beam',
+        model: prop('Beam'),
+        footprint: { width: 1, depth: 1 },
+        colliders: [],
+        light: { x: 0, y: 2.8, z: 0, kind: 'daylight', color: '#fff0d2', intensity: 9, distance: 4.6, night: 0 },
+        byDay: true,
+      },
       {
         id: 'threshold',
         model: prop('Threshold'),
@@ -2199,6 +2333,39 @@ describe('prop lights', () => {
     expect(lit(outdoors)).toEqual([]);
   });
 
+  it('lights a window by the hour: whole by day, its share of it at night, cooler and steady', () => {
+    const shining = (hour: number): THREE.PointLight => {
+      const scene = sceneAt(hour);
+      scene.addSector(room('EdariaInn', { placements: [placement('hatch-1', 'hatch', { x: 5, z: 6 }), placement('candle-1', 'candle')] }));
+      scene.tick(0.2);
+      return lit(scene).find((light) => light.position.equals(new THREE.Vector3(5, 2, 6)))!;
+    };
+    const [noon, dusk, night] = [shining(12), shining(18.6), shining(23)];
+    expect([noon.intensity, noon.distance, noon.color.getHex()]).toEqual([8, 4, 0x9ccdeb]);
+    expect(night.intensity).toBe(2);
+    expect(night.color.getHex()).not.toBe(0x9ccdeb);
+    expect(dusk.intensity).toBeGreaterThan(night.intensity);
+    expect(dusk.intensity).toBeLessThan(noon.intensity);
+
+    const outdoors = sceneAt(12);
+    outdoors.addSector(sector({ placements: [placement('hatch-1', 'hatch', { x: 5, z: 6 })] }));
+    outdoors.tick(0.016);
+    expect(lit(outdoors)).toEqual([]);
+  });
+
+  it('draws a model of the daylight itself while the day lasts and not at night, and dims a daylit surface with it', () => {
+    const material = new THREE.MeshStandardMaterial({ name: 'HatchDaylight', emissive: 0xffffff, emissiveIntensity: 1, opacity: 1, transparent: true });
+    const assets = stubModelAssets({ object: (id) => (id === 'hatch' ? new THREE.Mesh(new THREE.PlaneGeometry(), material) : new THREE.Object3D()) });
+    const at = (hour: number): { beam: boolean; glow: number; opacity: number } => {
+      const scene = sceneAt(hour, { assets });
+      scene.addSector(room('EdariaInn', { placements: [placement('hatch-1', 'hatch', { x: 5, z: 6 }), placement('beam-1', 'beam', { x: 3, z: 3 })] }));
+      scene.tick(0.016);
+      return { beam: scene.placementNode('EdariaInn', 'beam-1')!.visible, glow: material.emissiveIntensity, opacity: material.opacity };
+    };
+    expect(at(12)).toEqual({ beam: true, glow: 1, opacity: 1 });
+    expect(at(23)).toEqual({ beam: false, glow: 0.6, opacity: 0.7 });
+  });
+
   it("gives the flames of a room the flames' own light where a skylight lit the last one", () => {
     const scene = litScene({ reducedMotion: true });
     scene.enterSpace(world('QueensCell'));
@@ -2228,6 +2395,41 @@ describe('prop lights', () => {
 
     expect(scene._placeholderObjectCount()).toBe(0);
     expect(halo.parent).toBe(scene.placementNode('EdariaInn', 'lamp-1'));
+  });
+
+  it.each(['thing', 'sight'])('takes a press on a lamp that is a %s by its body, not by its halo alone, however late its model came', async (kind) => {
+    const pressed = async (late: boolean): Promise<unknown[]> => {
+      const assets = stubModelAssets();
+      const warm = resolvingAssets();
+      const load = (): void => void (assets.object = (id) => warm.object(id));
+      if (!late) load();
+      const scene = litScene({ assets });
+      const id = 'thing:EdariaSquare/lamp';
+      const lamp =
+        kind === 'thing'
+          ? { things: [{ id: 'lamp', placement: 'lamp-1', group: 'lamps', verb: 'light', doneModelId: 'candle' } as const] }
+          : { sights: [{ id: 'lamp', placement: 'lamp-1', title: 'Lamp', line: 'It burns.' }] };
+      const lampSector = sector({ placements: [placement('lamp-1', 'lamp', { x: 10, z: 10 })], ...lamp });
+      const entered = new ClientWorld('outdoors', registry);
+      scene.enterSpace(entered);
+      entered.addSector(lampSector);
+      scene.addSector(lampSector);
+      scene.showThings(new Map([[id, 'open']]));
+      scene.placeEntity(player({ position: { x: 14, z: 14 } }));
+      load();
+      await scene.prewarm();
+      scene.tick(0.01);
+      scene.camera.updateMatrixWorld();
+      // The model is a box 1 m wide about its placement's foot, its near corner well below the halo at 0.9 m.
+      return [new THREE.Vector3(10.45, 0, 10.45), new THREE.Vector3(12, 0, 12)].map((at) => {
+        const { x, y } = at.project(scene.camera);
+        return scene.pressTargetAt(x, y)?.kind;
+      });
+    };
+    expect([await pressed(false), await pressed(true)]).toEqual([
+      [kind, 'ground'],
+      [kind, 'ground'],
+    ]);
   });
 
   it("takes a moved lamp's halo along, and its pool on the next tick", () => {
@@ -2378,6 +2580,34 @@ describe('prop lights', () => {
 
     scene.placeEntity(player({ position: { x: 5, z: 5 } }));
     expect(lit(scene)).toHaveLength(3);
+  });
+
+  it("keeps the held room's light as it is until the reveal, whichever of the two rooms a body carrying its own stands in", () => {
+    const candlelit = (name: string): SectorView =>
+      room(name, { placements: room(name).placements.filter((each) => each.id === 'candle-1' || each.id === 'door-1') });
+    const bossOf = (scene: WorldScene): void =>
+      scene.placeEntity(player({ id: 'monster:1', kind: 'monster', people: undefined, characterModelId: 'sunmane', position: { x: 6, z: 6 } }));
+    const shining = (scene: WorldScene): number[][] => lit(scene).map((light) => [...light.position.toArray(), light.color.getHex(), light.distance]);
+    for (const carriesHere of [true, false]) {
+      const scene = litScene({ reducedMotion: true });
+      scene.addSector(candlelit('EdariaInn'));
+      scene.placeEntity(player({ position: { x: 5, z: 5 } }));
+      if (carriesHere) bossOf(scene);
+      scene.tick(0.016);
+      const held = shining(scene);
+      expect(held).toHaveLength(carriesHere ? 2 : 1);
+
+      scene.enterSpace(world('EdariaShop'));
+      scene.tick(0.016);
+      expect(shining(scene)).toEqual(held);
+      scene.addSector(room('EdariaShop'));
+      if (!carriesHere) bossOf(scene);
+      scene.tick(0.016);
+      expect(shining(scene)).toEqual(held);
+
+      scene.placeEntity(player({ position: { x: 5, z: 5 } }));
+      expect(shining(scene)).toHaveLength(carriesHere ? 3 : 4);
+    }
   });
 });
 
@@ -2868,18 +3098,15 @@ describe('the model pack', () => {
 
     await assets.prewarm();
     await assets.wear('WearCapT1Vigils');
-    assets.retryWear(['WearCapT1Vigils']);
-    await new Promise((resolve) => setTimeout(resolve, 0));
 
     expect(requested[0]).toEqual({ url: '/assets/Models/manifest.json', cache: 'no-cache' });
-    expect(requested.slice(1).map(({ url }) => new URL(url).pathname + new URL(url).search)).toEqual([
+    expect(requested.slice(1).map(({ url }) => url)).toEqual([
       '/assets/Models/Hero.glb?h=a1',
       '/assets/Models/Sword.glb?h=b2',
       '/assets/Models/GroundDagger.glb?h=c3',
       // A model the manifest does not name keeps its plain URL.
       '/assets/Models/GroundTunic.glb',
       '/assets/Models/WearCapT1Vigils.glb?h=d4',
-      '/assets/Models/WearCapT1Vigils.glb?h=d4&retry=1',
     ]);
   });
 
@@ -2913,21 +3140,26 @@ describe('the model pack', () => {
     }
   });
 
-  it("loads a worn piece again under a URL of its own on a retry, and answers every wait for it with the newer load's model, however late the first comes", async () => {
+  it("starts a worn piece's load over on a retry, ending the request that stalled, and answers every wait for it with the newer load's model, however late the first comes", async () => {
     const requested: string[] = [];
+    const signals: (AbortSignal | null | undefined)[] = [];
     let answerFirst!: () => void;
-    vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
       if (url.endsWith('/manifest.json')) return Promise.resolve(new Response(null, { status: 404 }));
       requested.push(url);
+      signals.push(init?.signal);
       if (requested.length > 1) return Promise.resolve(new Response(skinnedGLB()));
       return new Promise<Response>((resolve) => (answerFirst = () => resolve(new Response(skinnedGLB()))));
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const assets = new HttpModelAssets(TEST_REGISTRY);
+    let ms = 0;
+    const assets = new HttpModelAssets(TEST_REGISTRY, { now: () => ms });
 
     const first = assets.wear('WearCapT1Vigils');
-    assets.retryWear(['WearCapT1Vigils']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    ms = 3000;
+    assets.retry(['WearCapT1Vigils']);
     // The first request still stalls: the wait asked for before the retry is answered by the retry.
     const retried = await first;
     answerFirst();
@@ -2935,8 +3167,9 @@ describe('the model pack', () => {
 
     expect(requested).toEqual([
       expect.stringMatching(/\/assets\/Models\/WearCapT1Vigils\.glb$/),
-      expect.stringMatching(/\/assets\/Models\/WearCapT1Vigils\.glb\?retry=1$/),
+      expect.stringMatching(/\/assets\/Models\/WearCapT1Vigils\.glb$/),
     ]);
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false]);
     expect(retried).toBeInstanceOf(THREE.Object3D);
     expect(await assets.wear('WearCapT1Vigils')).toBe(retried);
   });
@@ -2949,10 +3182,13 @@ describe('the model pack', () => {
       return new Promise<Response>((resolve) => answers.push(() => resolve(failing ? new Response('', { status: 404 }) : new Response(skinnedGLB()))));
     });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const assets = new HttpModelAssets(TEST_REGISTRY);
+    let ms = 0;
+    const assets = new HttpModelAssets(TEST_REGISTRY, { now: () => ms });
 
     const wait = assets.wear('WearCapT1Vigils');
-    assets.retryWear(['WearCapT1Vigils']);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    ms = 3000;
+    assets.retry(['WearCapT1Vigils']);
     await new Promise((resolve) => setTimeout(resolve, 0));
     answers[0]!();
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -2970,63 +3206,6 @@ describe('the model pack', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('"WearCapT1Vigils" unavailable'));
   });
 });
-
-/**
- * A binary glTF of one bone and three meshes over one triangle: a body skinned to the bone, a
- * helmet that is not, sharing the body's material, and a skinned cape whose material cuts out.
- */
-function skinnedGLB(): ArrayBuffer {
-  const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, 1, 0]);
-  const joints = new Uint8Array(12);
-  const weights = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]);
-  const inverseBind = new Float32Array(new THREE.Matrix4().toArray());
-  const binary = new Uint8Array(positions.byteLength + joints.byteLength + weights.byteLength + inverseBind.byteLength);
-  const views = [positions, joints, weights, inverseBind].map((array) => new Uint8Array(array.buffer));
-  let offset = 0;
-  const bufferViews = views.map((view) => {
-    binary.set(view, offset);
-    const entry = { buffer: 0, byteOffset: offset, byteLength: view.byteLength };
-    offset += view.byteLength;
-    return entry;
-  });
-  const skinned = { attributes: { POSITION: 0, JOINTS_0: 1, WEIGHTS_0: 2 } };
-  const document = {
-    asset: { version: '2.0' },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ children: [1, 2, 3, 4] }, { name: 'bone' }, { mesh: 0, skin: 0 }, { mesh: 1 }, { mesh: 2, skin: 0 }],
-    meshes: [
-      { primitives: [{ ...skinned, material: 0 }] },
-      { primitives: [{ attributes: { POSITION: 0 }, material: 0 }] },
-      { primitives: [{ ...skinned, material: 1 }] },
-    ],
-    materials: [{ name: 'body' }, { name: 'cape', alphaMode: 'MASK' }],
-    skins: [{ joints: [1], inverseBindMatrices: 3 }],
-    accessors: [
-      { bufferView: 0, componentType: 5126, count: 3, type: 'VEC3', min: [0, 0, 0], max: [1, 1, 0] },
-      { bufferView: 1, componentType: 5121, count: 3, type: 'VEC4' },
-      { bufferView: 2, componentType: 5126, count: 3, type: 'VEC4' },
-      { bufferView: 3, componentType: 5126, count: 1, type: 'MAT4' },
-    ],
-    bufferViews,
-    buffers: [{ byteLength: binary.byteLength }],
-  };
-  // A chunk's length is a multiple of 4 bytes, the JSON padded with spaces.
-  const text = JSON.stringify(document);
-  const json = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4, ' '));
-  const glb = new Uint8Array(12 + 8 + json.byteLength + 8 + binary.byteLength);
-  const header = new DataView(glb.buffer);
-  header.setUint32(0, 0x46546c67, true);
-  header.setUint32(4, 2, true);
-  header.setUint32(8, glb.byteLength, true);
-  header.setUint32(12, json.byteLength, true);
-  header.setUint32(16, 0x4e4f534a, true);
-  glb.set(json, 20);
-  header.setUint32(20 + json.byteLength, binary.byteLength, true);
-  header.setUint32(24 + json.byteLength, 0x004e4942, true);
-  glb.set(binary, 28 + json.byteLength);
-  return glb.buffer;
-}
 
 describe('an entity placed again', () => {
   /** Where every entity placeholder reachable from the scene's root stands. */
@@ -3429,6 +3608,34 @@ describe('what a pointer is over, and the target', () => {
       const face = scene._viewportPointOfFixture(BOARD)!;
       scene.removeSector('EdariaSquare');
       expect(scene.fixtureAt(face.x, face.y)).toBeUndefined();
+    });
+  });
+
+  describe('a sight', () => {
+    /** Two posts, `apart` between their middles, with nothing in the gap. */
+    const posts = (apart: number) => (): THREE.Object3D =>
+      new THREE.Group().add(...[-apart / 2, apart / 2].map((x) => new THREE.Mesh(new THREE.BoxGeometry(0.4, 1, 0.4).translate(x, 0.5, 0))));
+    const wreck = sector({
+      placements: [placement('wreck', 'box', { x: 6, z: 6 })],
+      sights: [{ id: 'wreck', placement: 'wreck', title: 'Wreck', line: 'She took the bar at low water.' }],
+    });
+
+    it.each([
+      [4, 'ground'],
+      [1.6, 'sight'],
+    ])('of two posts %d m apart takes a press on a post, and one in the gap as the %s', (apart, inGap) => {
+      const scene = makeScene({ ...stubModelAssets(), object: posts(apart) });
+      const entered = world();
+      scene.enterSpace(entered);
+      entered.addSector(wreck);
+      scene.addSector(wreck);
+      scene.placeEntity(player());
+      scene.scene.updateMatrixWorld();
+      const pressed = (x: number): string | undefined => {
+        const at = viewportOf(scene, x, 0.5, 6);
+        return scene.pressTargetAt(at.x, at.y)?.kind;
+      };
+      expect([pressed(6 - apart / 2), pressed(6), pressed(6 + apart / 2)]).toEqual(['sight', inGap, 'sight']);
     });
   });
 
@@ -3989,10 +4196,12 @@ describe('what a pointer is over, and the target', () => {
     const spaces = [committed.filter((each) => each.kind === 'outdoor'), ...rooms.map((room) => [room])];
     /** The outdoor doors turned away from the camera: the Honey Loft's shed turns its door west, and in Troll Village the Horn Watch's and the Reed Cradle's huts theirs west and the Bridgewrights' its north. */
     const turnedAway = ['Orchards/to-honeyloft', 'TrollVillage/to-hornwatch', 'TrollVillage/to-reedcradle', 'TrollVillage/to-bridgewrights'];
-    /** A room's door in a wall the camera sees: the crypt's to the burial chamber, the Hive Combs' to the Queen's Cell, and the way out of each room whose hut turns its door away. */
+    /** A room's door in a wall the camera sees: the crypt's to the burial chamber, the Hive Combs' to the Queen's Cell, the Gnawed Hall's to the Sunmane, the Drowned Nave's back up to the temple, and the way out of each room whose hut turns its door away. */
     const roomDoorsSeen = [
       'GraveyardCrypt/to-graveyardburialchamber',
       'HiveCombs/royal',
+      'DrownedNave/exit',
+      'GnawedHall/to-sunmanesrest',
       'HoneyLoft/exit',
       'HornWatch/exit',
       'ReedCradle/exit',
@@ -4066,7 +4275,7 @@ describe('what a pointer is over, and the target', () => {
           if ((arrival.x - doorway.x) * toward.x + (arrival.z - doorway.z) * toward.z > 0) facing.push(`${door.sector}/${door.doorId}`);
         }
       }
-      expect(doors).toHaveLength(42);
+      expect(doors).toHaveLength(62);
       expect(facing).toEqual(doors.filter(facingCamera).map((door) => `${door.sector}/${door.doorId}`));
     });
 
@@ -4777,18 +4986,19 @@ describe('shadow casting survives every path a model can reach the scene by', ()
     expect(boxes(scene).map(shadowLayers)).toEqual([[0, 5]]);
   });
 
-  it('casts every other placement of a sector on each static layer, so a snapshot is captured in two halves', () => {
+  it('casts the placements of a sector on the static layers by turns, so a snapshot is captured in parts of about one size', () => {
+    const ids = ['box-1', 'box-2', 'box-3', 'box-4', 'box-5'];
     const scene = makeScene(resolvingAssets());
-    scene.addSector(sector({ placements: ['box-1', 'box-2', 'box-3'].map((id, index) => placement(id, 'box', { x: 4 + 2 * index })) }));
+    scene.addSector(sector({ placements: ids.map((id, index) => placement(id, 'box', { x: 4 + 2 * index })) }));
 
-    const layers = ['box-1', 'box-2', 'box-3'].map((id) => {
+    const layers = ids.map((id) => {
       const meshes: THREE.Object3D[] = [];
       scene.placementNode('EdariaSquare', id)!.traverse((object) => {
         if ((object as THREE.Mesh).isMesh) meshes.push(object);
       });
       return meshes.map(shadowLayers);
     });
-    expect(layers).toEqual([[[0, 4]], [[0, 9]], [[0, 4]]]);
+    expect(layers).toEqual([...STATIC_SHADOW_LAYERS, STATIC_SHADOW_LAYERS[0]].map((layer) => [[0, layer]]));
   });
 
   it('enrolls a placement model that resolves through the heal, not only on a cold load', async () => {
@@ -4808,6 +5018,40 @@ describe('shadow casting survives every path a model can reach the scene by', ()
 });
 
 describe("the sun's snapshots follow what the static casters do", () => {
+  it('casts the props of a land the view reaches none of, but leaves them out of the world until the view comes near', () => {
+    /** The player standing `x` meters east in the west land, 2 m beyond whose border the east land's one box stands. */
+    const standingAt = (x: number): WorldScene => {
+      const measured = [{ geometry: new THREE.BoxGeometry(1, 1, 1), material: new THREE.MeshBasicMaterial(), matrix: new THREE.Matrix4() }];
+      const scene = makeScene({ ...resolvingAssets(), prototypeMeshes: () => measured });
+      scene.addSector(outdoorSector('West', { x: 0, z: 0 }));
+      scene.addSector(outdoorSector('East', { x: 40.96, z: 0 }, { placements: [placement('box-1', 'box', { x: 2, z: 20 })] }));
+      scene.placeEntity(player({ position: { x, z: 20 } }));
+      scene.tick(0.016);
+      return scene;
+    };
+    const renderer = recordingRenderer();
+    /** Whether the world's render goes through the east land's props. */
+    const drawsEast = (scene: WorldScene): boolean => {
+      const props = scene.placementNode('East', 'box-1')!.parent!;
+      const cull = scene.scene.onBeforeRender.bind(scene.scene);
+      let shown = false;
+      scene.scene.onBeforeRender = (...args) => {
+        cull(...args);
+        shown = props.visible;
+      };
+      renderer.render(scene.scene, scene.camera);
+      expect(props.visible).toBe(true);
+      return shown;
+    };
+
+    const far = standingAt(20);
+    settleSun(far, renderer);
+    const [box] = boxes(far);
+    expect(renderer.renders.some(({ shadows }) => shadows.some(({ casters }) => casters.includes(box!)))).toBe(true);
+    expect(drawsEast(far)).toBe(false);
+    expect(drawsEast(standingAt(38))).toBe(true);
+  });
+
   it('captures both snapshots whole on the first frame of a space started at once, as the splash and the editor start one', () => {
     const scene = makeScene(resolvingAssets());
     scene.showSplash();
@@ -5315,17 +5559,18 @@ describe('elite auras', () => {
     expect([at.x, at.z]).toEqual([4, 6]);
   });
 
-  it('goes when the elite leaves or loses its trait, and serves the next elite then', () => {
+  it('stands round each of the many elites the lands around hold, and goes when one leaves or loses its trait', () => {
     const scene = makeScene();
-    for (let index = 0; index < ELITE_AURA_POOL_SIZE + 1; index += 1) scene.placeEntity(elite(`monster:${index}`, 'stony', index));
-    const pool = auras(scene);
-    expect(pool).toHaveLength(ELITE_AURA_POOL_SIZE);
+    for (let index = 0; index < 20; index += 1) scene.placeEntity(elite(`monster:${index}`, 'stony', index));
+    expect(auras(scene)).toHaveLength(20);
+    scene.placeEntity(elite('monster:19', 'stony', 25));
+    expect(auras(scene)).toHaveLength(20);
     scene.removeEntity('monster:0');
     scene.placeEntity(elite('monster:1', undefined));
-    expect(auras(scene)).toHaveLength(ELITE_AURA_POOL_SIZE - 2);
-    scene.placeEntity(elite('monster:20', 'stony', 20));
-    scene.placeEntity(elite('monster:21', 'stony', 21));
-    expect(new Set(auras(scene))).toEqual(new Set(pool));
+    expect(auras(scene).map((aura) => Math.round(aura.getWorldPosition(new THREE.Vector3()).x))).toEqual([
+      ...Array.from({ length: 17 }, (_, index) => index + 2),
+      25,
+    ]);
   });
 
   it('goes as the elite is driven off', () => {
@@ -5339,6 +5584,34 @@ describe('elite auras', () => {
     const scene = makeScene();
     scene.placeEntity({ ...elite('monster:1', 'stony'), condition: 'fallen' });
     expect(auras(scene)).toEqual([]);
+  });
+
+  it('fades to nothing at its foot, over its head, and toward the sides the camera sees', () => {
+    const scene = makeScene();
+    scene.placeEntity(elite('monster:1', 'stony'));
+    const [aura] = auras(scene);
+    const { data, width, height } = (aura!.material.map as THREE.DataTexture).image as { data: Uint8Array; width: number; height: number };
+    const rising = Array.from({ length: height }, (_, row) => data[row * width * 4 + 3]!);
+    expect([rising[0]! < 6, rising.at(-1)! < 6, Math.max(...rising) > 150]).toEqual([true, true, true]);
+    expect(rising.indexOf(Math.max(...rising))).toBeLessThan(height / 4);
+    const { vertexShader, fragmentShader } = patchedShader(aura!.material, THREE.ShaderLib.basic);
+    expect(vertexShader).toContain('vAcross = normalize( normalMatrix * normal ).x;');
+    expect(fragmentShader).toContain('diffuseColor.a *= pow( max( 0.0, 1.0 - vAcross * vAcross ), 1.2 );');
+  });
+
+  it('shows round no elite that lies in wait until it comes out', () => {
+    const clips = ['Idle', 'Buried', 'Emerge'].map((name) => new THREE.AnimationClip(name, 1, []));
+    const scene = makeScene({ ...stubModelAssets(), character: () => skinnedModel().root, clipsFor: () => clips });
+    scene.placeEntity({ ...elite('monster:1', 'stony'), characterModelId: 'horned-viper', gait: 'walk' });
+    scene.tick(0.1);
+    expect(auras(scene)[0]!.visible).toBe(false);
+    scene.updateGait('monster:1', 'run');
+    scene.tick(0.1);
+    const [aura] = auras(scene);
+    const rising = aura!.scale.y;
+    expect([aura!.visible, rising > 0]).toEqual([true, true]);
+    for (let ticks = 0; ticks < 10; ticks += 1) scene.tick(0.1);
+    expect(aura!.scale.y).toBeGreaterThan(rising);
   });
 
   it.each([
@@ -5399,35 +5672,40 @@ describe('quest marks', () => {
     onTestFinished(() => void vi.restoreAllMocks());
 
     const scene = makeScene();
-    const kinds = ['offer', 'turnIn', 'inProgress'] as const;
+    const kinds = ['offer', 'turnIn', 'bountyTurnIn', 'inProgress'] as const;
     kinds.forEach((kind, index) => scene.placeEntity(npc(`npc:Hall/${kind}`, 4 * index)));
     scene.showQuestMarkers(new Map(kinds.map((kind) => [`npc:Hall/${kind}`, kind])));
     const textures = marks(scene).map((mesh) => (mesh.material as THREE.MeshBasicMaterial).map!);
     await scene.prewarm(recordingCompiler().renderer);
     const uploads = textures.map((texture) => texture.version);
 
-    /** What is painted on each canvas from here on: a picture by its file with how it is blended, or a flat blend. */
+    /** What is painted on each canvas from here on: a picture by its file, or by what a canvas was painted with, with how it is blended, or a flat blend with its color. */
     const painted = new Map<HTMLCanvasElement, string[]>();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
       const strokes: string[] = [];
       painted.set(this, strokes);
       const context = {
+        canvas: this,
+        fillStyle: '',
         globalCompositeOperation: 'source-over',
-        drawImage: (picture: string) => strokes.push(`${context.globalCompositeOperation} ${picture}`),
-        fillRect: () => strokes.push(context.globalCompositeOperation),
+        drawImage: (picture: string | HTMLCanvasElement) =>
+          strokes.push(`${context.globalCompositeOperation} ${typeof picture === 'string' ? picture : `[${painted.get(picture)!.join(', ')}]`}`),
+        fillRect: () => strokes.push(`${context.globalCompositeOperation} ${context.fillStyle}`),
       };
       return context as unknown as CanvasRenderingContext2D;
     });
     for (const arrive of arrivals) arrive();
-    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(1));
+    // A quest's offer and a bounty's are painted from the one that failed.
+    await vi.waitFor(() => expect(logged).toHaveBeenCalledTimes(2));
 
     expect(textures.map((texture) => painted.get(texture.image as HTMLCanvasElement))).toEqual([
       undefined,
       ['source-over quest-ready.png'],
-      ['source-over quest-ready.png', 'saturation', 'destination-in quest-ready.png'],
+      ['source-over [source-over quest-ready.png, hue #5ccfff, destination-in quest-ready.png]'],
+      ['source-over [source-over quest-ready.png, saturation #808080, destination-in quest-ready.png]'],
     ]);
     // Each is uploaded again, from the texture its marks already drew with.
-    expect(textures.map((texture, index) => texture.version - uploads[index]!)).toEqual([0, 1, 1]);
+    expect(textures.map((texture, index) => texture.version - uploads[index]!)).toEqual([0, 1, 1, 1]);
   });
 
   it("stands over the top of a fixture's model the session marks, unturned with it, and goes with its sector", () => {
@@ -5949,6 +6227,76 @@ describe('overlay art keeps a readable size', () => {
   });
 });
 
+describe('a body where water lies', () => {
+  const lake: SectorView['ground']['marks'][number] = {
+    id: 'lake',
+    materialId: 'still-water',
+    opacity: 1,
+    shape: {
+      kind: 'polygon',
+      points: [
+        { x: 2, z: 2 },
+        { x: 12, z: 2 },
+        { x: 12, z: 12 },
+        { x: 2, z: 12 },
+      ],
+    },
+  };
+  /** A body a meter tall whose root is named, over which a flier's hangs. */
+  const bodied = (lifted = 0): ModelAssets => ({
+    ...stubModelAssets(),
+    character: () => {
+      const root = new THREE.Group();
+      root.name = 'body-root';
+      root.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 1, 0.3).translate(0, 0.5 + lifted, 0), new THREE.MeshStandardMaterial()));
+      return root;
+    },
+  });
+  function standing(at: Point, assets = bodied()): { scene: WorldScene; root: () => number } {
+    const scene = makeScene(assets);
+    scene.addSector(sector({ ground: { backgroundMaterialId: 'grass-meadow', marks: [lake] } }));
+    scene.tick(0.016);
+    scene.placeEntity(player({ id: 'peer-1', kind: 'peer', position: at }));
+    for (let frame = 0; frame < 90; frame += 1) scene.tick(1 / 60);
+    return {
+      scene,
+      root: () => {
+        scene.scene.updateMatrixWorld(true);
+        return scene.scene.getObjectByName('body-root')!.getWorldPosition(new THREE.Vector3()).y;
+      },
+    };
+  }
+  const marks = (scene: WorldScene): THREE.InstancedMesh => scene.scene.getObjectByName('somnio-wading') as THREE.InstancedMesh;
+
+  it('stands down in it, its node on the surface and its head as much lower', () => {
+    const [wet, dry] = [standing({ x: 7, z: 7 }), standing({ x: 16, z: 16 })];
+    expect(wet.root()).toBeCloseTo(-0.2, 3);
+    expect(dry.root()).toBe(0);
+    expect(wet.scene._positionFor('peer-1')!.y).toBe(0);
+    expect(marks(wet.scene).visible).toBe(true);
+    expect(marks(dry.scene).visible).toBe(false);
+    wet.scene.updatePosition('peer-1', { x: 16, z: 16 }, 0, undefined);
+    for (let frame = 0; frame < 90; frame += 1) wet.scene.tick(1 / 60);
+    expect(wet.root()).toBe(0);
+  });
+
+  it('is measured as tall as it stands on land, though its model comes in while it wades', () => {
+    let assets: ModelAssets = stubModelAssets();
+    const arriving: ModelAssets = { ...stubModelAssets(), character: (id) => assets.character(id) };
+    const { scene } = standing({ x: 7, z: 7 }, arriving);
+    assets = bodied();
+    scene.placeEntity(player({ id: 'peer-1', kind: 'peer', position: { x: 7, z: 7 }, characterModelId: 'other' }));
+    for (let frame = 0; frame < 90; frame += 1) scene.tick(1 / 60);
+    const shown = scene._viewportPointFor('peer-1')!;
+    const expected = standing({ x: 7, z: 7 }).scene._viewportPointFor('peer-1')!;
+    expect(shown.y).toBeCloseTo(expected.y, 5);
+  });
+
+  it('stays over it on the wing', () => {
+    expect(standing({ x: 7, z: 7 }, bodied(0.4)).root()).toBe(0);
+  });
+});
+
 describe('scatter', () => {
   /** A prop under a scaled, moved parent, as the pipeline's `SomnioNormalize` node stands over every prop `normalize_props.py` stages. */
   function pebbleModel(): THREE.Object3D {
@@ -6165,6 +6513,19 @@ describe('scatter', () => {
     const { renderer, compileAsync, unused } = recordingCompiler();
     await scene.prewarm(renderer);
     expect(compileAsync).toHaveBeenCalled();
+    expect(unused()).toEqual([]);
+  });
+
+  /** The first use of a program still linking stands until it has, up to 0.3 s on a first visit. */
+  it('leaves a program still linking to a later first use', async () => {
+    const scene = makeScene(scatterAssets());
+    const { renderer, unused, linking } = recordingCompiler();
+    for (const variant of programVariants(scene.scene)) linking.add(variant);
+    await scene.prewarm(renderer);
+    expect(unused().length).toBeGreaterThan(0);
+    expect(unused().filter((variant) => !linking.has(variant))).toEqual([]);
+    linking.clear();
+    await scene.prewarm(renderer);
     expect(unused()).toEqual([]);
   });
 
@@ -6686,6 +7047,36 @@ describe('scatter', () => {
 });
 
 describe('GPU resource disposal', () => {
+  /** The textures of its own a ground's shader reads, by their uniforms. The noise's lattice every ground shares for good, and a contact map goes with its render target. */
+  function groundTextures(ground: THREE.Mesh): Map<string, THREE.Texture> {
+    const textures = new Map<string, THREE.Texture>();
+    for (const [name, { value }] of Object.entries(patchedShader(ground.material as THREE.Material, THREE.ShaderLib.standard).uniforms)) {
+      if (value instanceof THREE.Texture && name !== 'uNoiseLattice' && name !== 'uGroundContacts') textures.set(name, value as THREE.Texture);
+    }
+    return textures;
+  }
+
+  /** A pool in the north of a sector and the sea along its south, whose shores two textures of the ground's hold. */
+  const waters = sector({
+    ground: {
+      backgroundMaterialId: 'grass-meadow',
+      marks: [['still-water', 4, 4, 8, 4] as const, ['sea', -1, 16, 22, 5] as const].map(([materialId, x, z, width, depth]) => ({
+        id: materialId,
+        materialId,
+        opacity: 1,
+        shape: {
+          kind: 'polygon',
+          points: [
+            { x, z },
+            { x: x + width, z },
+            { x: x + width, z: z + depth },
+            { x, z: z + depth },
+          ],
+        },
+      })),
+    },
+  });
+
   it.each([
     ['its sector leaves the draw set', (scene: WorldScene) => scene.removeSector('EdariaSquare')],
     [
@@ -6696,13 +7087,15 @@ describe('GPU resource disposal', () => {
       },
     ],
     ['the splash takes the space down', (scene: WorldScene) => scene.showSplash()],
-  ])('disposes the ground and its weight textures when %s', (_name, leave) => {
+  ])('disposes the ground and every texture of its own when %s', (_name, leave) => {
     const scene = makeScene();
-    scene.addSector(sector());
+    scene.addSector(waters);
     scene.tick(0.016);
 
     const [ground] = groundMeshes(scene);
-    const disposes = [ground!.geometry, ground!.material as THREE.Material, ...weightTextures(ground!)].map((resource) => vi.spyOn(resource, 'dispose'));
+    const textures = groundTextures(ground!);
+    expect([...textures.keys()].toSorted()).toEqual(['uGroundBorders', 'uGroundShore', 'uGroundWeights0', 'uGroundWeights1', 'uSeaLine']);
+    const disposes = [ground!.geometry, ground!.material as THREE.Material, ...textures.values()].map((resource) => vi.spyOn(resource, 'dispose'));
 
     leave(scene);
 
@@ -6861,6 +7254,28 @@ describe('a nightmare fading out', () => {
     scene.tick(0.01);
     expect(inScene(scene, models[0]!)).toBe(false);
     expect(cloneDispose).toHaveBeenCalled();
+  });
+
+  it('breaks an egg open as its hatchling comes, with none of the straining a blow brings first', () => {
+    const { root } = skinnedModel();
+    const cap = Object.assign(new THREE.Object3D(), { name: 'Cap' });
+    root.add(cap);
+    const lift = new THREE.VectorKeyframeTrack('Cap.position', [0, 0.42, 0.6, 1.25], [0, 0, 0, 0, 0, 0, 0, 0.3, 0, 0, 0.3, 0]);
+    const clips = [
+      new THREE.AnimationClip('Idle', 5, [new THREE.VectorKeyframeTrack('Cap.position', [0, 5], [0, 0, 0, 0, 0, 0])]),
+      new THREE.AnimationClip('Death', 1.25, [lift]),
+    ];
+    const scene = new WorldScene({ ...stubModelAssets(), character: () => root, clipsFor: () => clips }, TEST_REGISTRY, 1, false, () => 0);
+    scene.placeEntity(player({ id: 'monster:1', kind: 'monster', name: 'Brood Egg', characterModelId: 'ghost' }));
+    for (let ticks = 0; ticks < 10; ticks += 1) scene.tick(0.05);
+    expect(cap.position.y).toBe(0);
+    scene.hatchEntity('monster:1');
+    scene.tick(0.05);
+    expect(cap.position.y).toBeCloseTo(0.3 * (0.05 / 0.18), 3);
+    for (let ticks = 0; ticks < 15; ticks += 1) scene.tick(0.05);
+    expect(inScene(scene, root)).toBe(true);
+    scene.tick(0.05);
+    expect(inScene(scene, root)).toBe(false);
   });
 
   it("disposes its clones as a new space starts, and leaves the prototype's material and map", () => {

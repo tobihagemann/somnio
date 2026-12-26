@@ -1,0 +1,435 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-caravanserai",
+        "sector": "Oasis"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "clay-paving"
+  },
+  "kind": "interior",
+  "npcs": [
+    {
+      "characterModelId": "viator",
+      "dialog": [
+        {
+          "text": "My bales! All four? Let me count. Four. One moment. Let me count again.",
+          "when": {
+            "quest": "viators-lost-load",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Good cloth, $name. Smells of camel. I tell people it's well traveled and charge more.",
+          "when": {
+            "quest": "viators-lost-load",
+            "state": "done"
+          }
+        },
+        {
+          "text": "I carry what Mercus carries. He has a roof and a town. I have a camel. I had a camel."
+        },
+        {
+          "text": "The road goes no farther, so neither do I. I buy, too. Don't look so pleased."
+        },
+        {
+          "text": "Our people give their light away, $name. Very noble. Somebody has to sell the lamp oil.",
+          "when": {
+            "people": "lumina"
+          }
+        }
+      ],
+      "facing": 5,
+      "greeting": "All the way from Edaria, $name? On foot? Let me see what you carry.",
+      "greetings": [
+        {
+          "people": "lumina",
+          "text": "One of ours, $name! Family pays the same as everyone. But I'll sigh when I take it."
+        }
+      ],
+      "id": "viator",
+      "name": "Viator",
+      "service": "shopkeeper",
+      "x": 8.45,
+      "z": 1.45
+    }
+  ],
+  "placements": [
+    {
+      "id": "clay-room-wall-1",
+      "modelId": "clay-room-wall",
+      "x": 0.64,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-1",
+      "modelId": "clay-room-wall-low",
+      "x": 0.64,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-window-wall-1",
+      "modelId": "clay-room-window-wall",
+      "x": 1.92,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-2",
+      "modelId": "clay-room-wall-low",
+      "x": 1.92,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-wall-2",
+      "modelId": "clay-room-wall",
+      "x": 3.2,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-3",
+      "modelId": "clay-room-wall",
+      "x": 4.48,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-4",
+      "modelId": "clay-room-wall",
+      "x": 5.76,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-3",
+      "modelId": "clay-room-wall-low",
+      "x": 5.76,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-niche-wall-1",
+      "modelId": "clay-room-niche-wall",
+      "x": 7.04,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-4",
+      "modelId": "clay-room-wall-low",
+      "x": 7.04,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-wall-5",
+      "modelId": "clay-room-wall",
+      "x": 8.32,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-5",
+      "modelId": "clay-room-wall-low",
+      "x": 8.32,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-wall-6",
+      "modelId": "clay-room-wall",
+      "x": 9.6,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-6",
+      "modelId": "clay-room-wall-low",
+      "x": 9.6,
+      "z": 7.8
+    },
+    {
+      "id": "clay-room-wall-7",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-low-7",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-8",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-wall-low-8",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-window-wall-2",
+      "modelId": "clay-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-low-9",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-window-wall-3",
+      "modelId": "clay-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-low-10",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-9",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "clay-room-wall-low-11",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "clay-room-wall-10",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "clay-room-wall-low-12",
+      "modelId": "clay-room-wall-low",
+      "x": 10.36,
+      "yaw": 90,
+      "z": 7.04
+    },
+    {
+      "id": "clay-room-post-1",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-2",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": 7.82
+    },
+    {
+      "id": "clay-room-post-3",
+      "modelId": "clay-room-post",
+      "x": 10.38,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-low-1",
+      "modelId": "clay-room-post-low",
+      "x": 10.38,
+      "z": 7.82
+    },
+    {
+      "id": "clay-room-post-low-2",
+      "modelId": "clay-room-post-low",
+      "x": 2.56,
+      "z": 7.82
+    },
+    {
+      "id": "clay-room-post-low-3",
+      "modelId": "clay-room-post-low",
+      "x": 5.12,
+      "z": 7.82
+    },
+    {
+      "id": "exit",
+      "modelId": "clay-room-threshold",
+      "x": 3.84,
+      "z": 7.8
+    },
+    {
+      "id": "lumina-rug-1",
+      "modelId": "lumina-rug",
+      "x": 5.42,
+      "z": 4.5
+    },
+    {
+      "id": "oasis-table-1",
+      "modelId": "oasis-table",
+      "x": 5.4,
+      "z": 4.5
+    },
+    {
+      "id": "pouf-ochre-1",
+      "modelId": "pouf-ochre",
+      "x": 4.45,
+      "yaw": 90,
+      "z": 4.45
+    },
+    {
+      "id": "pouf-blue-1",
+      "modelId": "pouf-blue",
+      "x": 5.1,
+      "yaw": 180,
+      "z": 5.35
+    },
+    {
+      "id": "pouf-ochre-2",
+      "modelId": "pouf-ochre",
+      "x": 5.75,
+      "yaw": 180,
+      "z": 5.3
+    },
+    {
+      "id": "pouf-blue-2",
+      "modelId": "pouf-blue",
+      "x": 5.3,
+      "z": 3.68
+    },
+    {
+      "id": "pouf-ochre-3",
+      "modelId": "pouf-ochre",
+      "x": 6.4,
+      "yaw": 270,
+      "z": 4.75
+    },
+    {
+      "id": "divan-1",
+      "modelId": "divan",
+      "x": 3.42,
+      "z": 0.3
+    },
+    {
+      "id": "divan-2",
+      "modelId": "divan",
+      "x": 5,
+      "z": 0.3
+    },
+    {
+      "elevation": 0.78,
+      "id": "saddle-rail-1",
+      "modelId": "saddle-rail",
+      "x": 4.2,
+      "z": 0.13
+    },
+    {
+      "id": "tea-brazier-1",
+      "modelId": "tea-brazier",
+      "x": 4.25,
+      "z": 1.75
+    },
+    {
+      "id": "caravan-load-1",
+      "modelId": "caravan-load",
+      "x": 8.72,
+      "z": 0.42
+    },
+    {
+      "id": "trade-cloth-1",
+      "modelId": "trade-cloth",
+      "x": 8.45,
+      "z": 2.85
+    },
+    {
+      "id": "lumina-lamp-1",
+      "modelId": "lumina-lamp",
+      "x": 7.28,
+      "z": 2.5
+    },
+    {
+      "id": "caravan-bales-1",
+      "modelId": "caravan-bales",
+      "x": 9.45,
+      "yaw": 70,
+      "z": 5.35
+    },
+    {
+      "id": "rope-bed-1",
+      "modelId": "rope-bed",
+      "x": 0.48,
+      "yaw": 90,
+      "z": 1.35
+    },
+    {
+      "id": "rope-bed-2",
+      "modelId": "rope-bed",
+      "x": 0.48,
+      "yaw": 90,
+      "z": 6.6
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 1.45,
+      "yaw": 180,
+      "z": 7.2
+    },
+    {
+      "id": "lamp-stand-1",
+      "modelId": "lamp-stand",
+      "x": 1.2,
+      "z": 2.3
+    },
+    {
+      "id": "oasis-rug-1",
+      "modelId": "oasis-rug",
+      "x": 1.8,
+      "yaw": 90,
+      "z": 4.3
+    },
+    {
+      "id": "lamp-stand-2",
+      "modelId": "lamp-stand",
+      "x": 7.3,
+      "z": 6.9
+    },
+    {
+      "id": "lamp-stand-3",
+      "modelId": "lamp-stand",
+      "x": 0.35,
+      "z": 5.45
+    },
+    {
+      "id": "cloth-bolts-1",
+      "modelId": "cloth-bolts",
+      "x": 9.6,
+      "yaw": 20,
+      "z": 7
+    },
+    {
+      "id": "syrup-jars-1",
+      "modelId": "syrup-jars",
+      "x": 6.75,
+      "z": 0.32
+    }
+  ],
+  "size": {
+    "depth": 7.68,
+    "width": 10.24
+  }
+}

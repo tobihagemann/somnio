@@ -300,12 +300,12 @@ describe('WorldRouter board day', () => {
     const bounty = offered(DAY)[0]!;
     attachPlayer(router.space(OUTDOOR_SPACE_ID)!, { x: 10, z: 10 }, 'alice', {
       outbox: outside.outbox,
-      character: { quests: { active: [], done: [bountyIdOf(bounty)] } },
+      character: { quests: { active: [], done: [bountyIdOf(bounty)], bounties: [] } },
     });
     attachPlayer(router.space(STARTER_SECTOR)!, { x: 5, z: 6 }, 'bob', {
       outbox: inside.outbox,
       spaceId: STARTER_SECTOR,
-      character: { quests: { active: [{ questId: bountyIdOf(bounty), progress: [0], definition: bounty }], done: [] } },
+      character: { quests: { active: [{ questId: bountyIdOf(bounty), progress: [0], definition: bounty }], done: [], bounties: [] } },
     });
     outside.sent.length = 0;
     inside.sent.length = 0;

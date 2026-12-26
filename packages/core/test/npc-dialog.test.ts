@@ -21,10 +21,11 @@ const NAME = SOMNIO_PROTOCOL_CONSTANTS.maxIdentifierUTF8Bytes;
 describe('whom a dialog step is for', () => {
   const fighter: Progression = { ...NO_PROGRESSION, role: 'fighter' };
   const healer: Progression = { ...NO_PROGRESSION, role: 'healer' };
-  const holding = (questId: 'fighter-trial' | 'healer-trial'): QuestLog => ({ active: [{ questId, progress: [0] }], done: [] });
+  const holding = (questId: 'fighter-trial' | 'healer-trial'): QuestLog => ({ active: [{ questId, progress: [0] }], done: [], bounties: [] });
   const fullLog: QuestLog = {
     active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'restless-graves' as const, progress: [0] })),
     done: [],
+    bounties: [],
   };
   const conditions: DialogCondition[] = [
     { role: 'none' },
@@ -37,8 +38,8 @@ describe('whom a dialog step is for', () => {
 
   it.each([
     ['no role', NO_PROGRESSION, NO_QUESTS, [true, false, false, true, false, false]],
-    ['a Fighter, their trial done', fighter, { active: [], done: ['fighter-trial'] }, [false, true, false, false, false, true]],
-    ['a Healer, their trial done', healer, { active: [], done: ['healer-trial'] }, [false, false, true, false, false, false]],
+    ['a Fighter, their trial done', fighter, { active: [], done: ['fighter-trial'], bounties: [] }, [false, true, false, false, false, true]],
+    ['a Healer, their trial done', healer, { active: [], done: ['healer-trial'], bounties: [] }, [false, false, true, false, false, false]],
     ['no role, holding the trial', NO_PROGRESSION, holding('fighter-trial'), [true, false, false, false, true, false]],
     ['no role, holding another trial', NO_PROGRESSION, holding('healer-trial'), [true, false, false, false, false, false]],
     ['no role, the quest log full', NO_PROGRESSION, fullLog, [true, false, false, false, false, false]],
@@ -92,7 +93,7 @@ describe('the committed scripts', () => {
     const npc = npcs.get(entityId)!;
     return npc.dialog.filter((step) => dialogStepFits(step.when, { progression, quests, people: undefined }, npc.service)).map((step) => step.text);
   };
-  const log = (active: QuestId[], done: QuestId[] = []): QuestLog => ({ active: active.map((questId) => ({ questId, progress: [0] })), done });
+  const log = (active: QuestId[], done: QuestId[] = []): QuestLog => ({ active: active.map((questId) => ({ questId, progress: [0] })), done, bounties: [] });
   const fighter: Progression = { ...NO_PROGRESSION, role: 'fighter' };
   const healer: Progression = { ...NO_PROGRESSION, role: 'healer' };
   const mystic: Progression = { ...NO_PROGRESSION, role: 'mystic' };
@@ -141,6 +142,8 @@ describe('the committed scripts', () => {
     bring: 'Bring me some, and I will learn what wakes them.',
     crypt: 'Below the tomb lies the crypt, and past it the chamber of the Necromancer.',
     alone: 'He keeps the dead from rest. Do not go down alone.',
+    sigil: 'His sigil holds the names he stole. Bring it to me, and I will write them back.',
+    names: 'Eleven names were in it, $name. They are back in the book.',
     gone: 'The Necromancer is gone, for now. The names here sleep easier, $name.',
   };
   const broughtWord: QuestId[] = ['fighter-trial', 'word-for-memor-fighter'];
@@ -342,13 +345,13 @@ describe('the committed scripts', () => {
       'a Fighter who brought word, the skulls done',
       fighter,
       log([], [...broughtWord, 'restless-graves', 'cracked-skulls']),
-      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.crypt, memor.alone] },
+      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.crypt, memor.alone, memor.sigil] },
     ],
     [
       'a Fighter who brought word, the crypt done',
       fighter,
       log([], [...broughtWord, 'restless-graves', 'cracked-skulls', 'into-the-crypt']),
-      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.gone] },
+      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.gone, memor.names] },
     ],
   ] satisfies [string, Progression, QuestLog, Record<keyof typeof SCRIPTED, string[]>][])(
     'says to %s exactly the steps that fit them',
@@ -364,27 +367,27 @@ describe("Edaria's townsfolk", () => {
     [NO_PROGRESSION, NO_QUESTS],
     [
       { ...NO_PROGRESSION, role: 'healer' },
-      { active: [], done: ['healer-trial', 'newcomer-errand'] },
+      { active: [], done: ['healer-trial', 'newcomer-errand'], bounties: [] },
     ],
   ];
 
-  it('greets anyone, and says every step of theirs to anyone who asks', () => {
+  it('greets anyone, and says to anyone who asks every step but those of a quest', () => {
     expect(square.npcs.map((npc) => npc.id)).toEqual(['oriens', 'unda', 'nuntius', 'lapis']);
     for (const npc of square.npcs) {
       expect(npc.greeting, npc.id).toBeDefined();
       expect(npc.dialog.length, npc.id).toBeGreaterThan(0);
       for (const [progression, quests] of listeners) {
         expect(npc.dialog.filter((step) => dialogStepFits(step.when, { progression, quests, people: undefined }, npc.service)).length, npc.id).toBe(
-          npc.dialog.length,
+          npc.dialog.filter((step) => step.when === undefined).length,
         );
       }
     }
   });
 });
 
-describe("spring's keepers", () => {
+describe("the seasons' keepers", () => {
   const npcs = new Map(loadSectorFixtures().flatMap((sector) => sector.npcs.map((npc) => [npcEntityId(sector.name, npc.id), npc] as const)));
-  /** Each keeper by the entity id it goes by, with their own people: most of them Vigils, spring's own folk. */
+  /** Each keeper by the entity id it goes by, with their own people: most of them their season's own folk. */
   const KEEPERS: [string, People][] = [
     [npcEntityId('BlossomMeadow', 'verna'), 'vigils'],
     [npcEntityId('BeeFields', 'mellita'), 'vigils'],
@@ -396,6 +399,17 @@ describe("spring's keepers", () => {
     [npcEntityId('OvergrownRuin', 'vetus'), 'umbrae'],
     [npcEntityId('Jungle', 'semita'), 'vigils'],
     [npcEntityId('VersHeart', 'custos'), 'vigils'],
+    [npcEntityId('EarlySummer', 'faenia'), 'vigils'],
+    [npcEntityId('PoppyMeadow', 'flammea'), 'lumina'],
+    [npcEntityId('Savanna', 'venator'), 'lumina'],
+    [npcEntityId('WheatFields', 'messor'), 'umbrae'],
+    [npcEntityId('LionDen', 'domitor'), 'lumina'],
+    [npcEntityId('Desert', 'harena'), 'lumina'],
+    [npcEntityId('Oasis', 'fontana'), 'lumina'],
+    [npcEntityId('Wastes', 'salinus'), 'sopors'],
+    [npcEntityId('SunkenTemple', 'candela'), 'lumina'],
+    [npcEntityId('PirateShore', 'nauta'), 'vigils'],
+    [npcEntityId('AestasHeart', 'litora'), 'lumina'],
   ];
   const ownLines = (entityId: string, people: People): string[] =>
     npcs

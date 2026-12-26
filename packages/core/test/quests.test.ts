@@ -7,7 +7,6 @@ import {
   NO_QUESTS,
   QUEST_IDS,
   advancedQuests,
-  bountiesTaken,
   collectsTrophy,
   drivesOff,
   forbidsStriking,
@@ -17,7 +16,6 @@ import {
   neededQuests,
   objectiveGoal,
   objectiveLines,
-  unofferedBounties,
   quest,
   questComplete,
   questsMessage,
@@ -32,14 +30,16 @@ import {
   withAccepted,
   withAcceptedBounty,
   withBoardDay,
+  withFall,
   withTurnedIn,
   withoutQuest,
 } from '../src/quests.ts';
-import type { QuestId, QuestLog, QuestObjective, QuestOrBountyId } from '../src/quests.ts';
+import type { QuestId, QuestLog, QuestObjective, SharedQuest } from '../src/quests.ts';
 import { bountyIdOf } from '../src/bounties.ts';
 import type { Bounty } from '../src/bounties.ts';
 import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
 import { rectContains } from '../src/geometry.ts';
+import { LAND_TABLE } from '../src/lands.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
 import { fixtureCarrierId, npcEntityId, sectorPointInSpace, sectorRect } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
@@ -53,7 +53,7 @@ function ofRole(role: Progression['role']): typeof NOBODY {
 }
 
 function holding(...active: [QuestId, number[]][]): QuestLog {
-  return { active: active.map(([questId, progress]) => ({ questId, progress })), done: [] };
+  return { active: active.map(([questId, progress]) => ({ questId, progress })), done: [], bounties: [] };
 }
 
 describe('the quest table', () => {
@@ -146,6 +146,75 @@ describe('the quest table', () => {
     }
   });
 
+  it('threads Soothing Ver through summer to Aestas, each quest given where the one before is turned in, or needing it', () => {
+    const thread: QuestId[] = [
+      'soothing-ver',
+      'the-warmth-goes-south',
+      'south-of-the-gate',
+      'the-red-sleep',
+      'show-it-your-back',
+      'the-lion-who-ate-the-sun',
+      'an-old-collar',
+      'open-the-sluices',
+      'salt-and-silence',
+      'what-the-salt-keeps',
+      'the-last-lamp',
+      'the-song-below',
+      'light-for-the-shore',
+      'where-the-tide-stopped',
+      'the-last-dry-path',
+      'soothing-aestas',
+    ];
+    for (const [index, questId] of thread.entries()) {
+      if (index === 0) continue;
+      const before = thread[index - 1]!;
+      expect(quest(questId).giver === quest(before).turnIn || neededQuests(quest(questId).needs ?? {}).includes(before), questId).toBe(true);
+    }
+    expect(quest('the-red-sleep').needs, 'whoever walks out of the south gate first finds it waiting').toBeUndefined();
+    expect(
+      [...neededBefore('soothing-aestas')].filter((questId) => !thread.includes(questId)),
+      'side quests on the way to the Heart',
+    ).toEqual([]);
+  });
+
+  /** A fall takes back only what was done, so a load lost on the way has to be taken up again where it was given. */
+  it('has a dreamer who carries something without a fall take it up first, at whom they take the quest on', () => {
+    const carried = QUEST_IDS.filter((questId) => quest(questId).withoutFalling === true && quest(questId).turnIn !== quest(questId).giver);
+    expect(carried).toEqual(['bread-before-dark', 'water-for-the-road', 'light-for-the-shore']);
+    for (const questId of carried) {
+      const { giver, turnIn } = quest(questId);
+      const taken = advancedQuests(withAccepted(NO_QUESTS, questId), visiting(giver));
+      expect(taken.active[0]!.progress, questId).toEqual([1, 0]);
+      const fallen = withFall(taken);
+      expect(turnInFor(questId, advancedQuests(fallen, visiting(turnIn)), NO_PROGRESSION), questId).toBeUndefined();
+      expect(turnInFor(questId, advancedQuests(taken, visiting(turnIn)), NO_PROGRESSION), questId).toBeDefined();
+    }
+  });
+
+  it('asks for no place without a point in it that a dreamer can stand at inside its land', () => {
+    const sectors = loadSectorFixtures();
+    const outdoors = { id: OUTDOOR_SPACE_ID, sectors: sectors.filter((sector) => sector.kind === 'outdoor') };
+    const registry = bundledModelRegistry();
+    const outdoorCollision = buildSpaceCollision(outdoors, registry);
+    for (const questId of QUEST_IDS) {
+      for (const objective of quest(questId).objectives) {
+        if ((objective.kind !== 'reach' && objective.kind !== 'stay') || objective.place === undefined) continue;
+        const { place } = objective;
+        const land = sectors.find((sector) => sector.name === objective.sector)!;
+        const space = land.kind === 'outdoor' ? outdoors : { id: land.name, sectors: [land] };
+        const collision = land.kind === 'outdoor' ? outdoorCollision : buildSpaceCollision(space, registry);
+        const steps = [-0.7, -0.35, 0, 0.35, 0.7].map((share) => share * place.radius);
+        const stands = steps.some((x) =>
+          steps.some((z) => {
+            const point = sectorPointInSpace(land, { x: place.x + x, z: place.z + z });
+            return rectContains(sectorRect(land), point) && canStand(collision, point, npcBodies(space));
+          }),
+        );
+        expect(stands, `${questId} at (${place.x}, ${place.z}) of ${land.name}`).toBe(true);
+      }
+    }
+  });
+
   /**
    * A dreamer of the people, holding the role or none, takes on every quest they may, turns each in,
    * and goes on until nothing more opens.
@@ -153,7 +222,7 @@ describe('the quest table', () => {
   function playedThrough(people: (typeof PEOPLES)[number], role: Progression['role']): QuestId[] {
     const done: QuestId[] = [];
     for (;;) {
-      const open = QUEST_IDS.filter((questId) => mayAccept(questId, { active: [], done }, { ...NOBODY, role, people }));
+      const open = QUEST_IDS.filter((questId) => mayAccept(questId, { ...NO_QUESTS, done }, { ...NOBODY, role, people }));
       if (open.length === 0) return done;
       done.push(...open);
     }
@@ -168,8 +237,68 @@ describe('the quest table', () => {
     expect(QUEST_IDS.filter((questId) => !reached.has(questId))).toEqual([]);
   });
 
+  /** Every quest a quest needs turned in before it, through each one's own needs. */
+  function neededBefore(questId: QuestId): Set<QuestId> {
+    const before = new Set<QuestId>();
+    for (const needed of neededQuests(quest(questId).needs ?? {})) for (const each of [needed, ...neededBefore(needed)]) before.add(each);
+    return before;
+  }
+
+  /** The most of the quests a dreamer can have open at once, offered or held: the largest group in which none needs another. */
+  function mostOpenAtOnce(questIds: readonly QuestId[]): QuestId[] {
+    let most: QuestId[] = [];
+    const extend = (open: readonly QuestId[], from: number): void => {
+      if (open.length > most.length) most = [...open];
+      for (const [index, questId] of questIds.entries()) {
+        if (index < from || open.some((other) => neededBefore(other).has(questId) || neededBefore(questId).has(other))) continue;
+        extend([...open, questId], index + 1);
+      }
+    };
+    extend([], 0);
+    return most;
+  }
+
+  /** Whether the quest is brought to the carrier from another, with nothing left to do but arrive. */
+  function broughtTo(carrier: string, questId: QuestId): boolean {
+    const { giver, turnIn, objectives } = quest(questId);
+    return giver !== carrier && turnIn === carrier && objectives.every(({ kind }) => kind === 'visit');
+  }
+
+  /** A trial stands in its master's own part of the window, and only one of them can be held. */
+  const inAWindow = QUEST_IDS.filter((questId) => trialRole(questId) === undefined);
+
+  it('lets nobody have more than three quests open at one carrier, but for one brought there finished', () => {
+    const carriers = new Set(inAWindow.flatMap((questId) => [quest(questId).giver, quest(questId).turnIn]));
+    for (const people of PEOPLES) {
+      for (const role of [undefined, ...ROLES]) {
+        const played = playedThrough(people, role);
+        for (const carrier of carriers) {
+          const shown = inAWindow.filter((questId) => played.includes(questId) && [quest(questId).giver, quest(questId).turnIn].includes(carrier));
+          const toDo = mostOpenAtOnce(shown.filter((questId) => !broughtTo(carrier, questId)));
+          expect(toDo.length, `${carrier} has ${toDo.join(', ')} open for ${people}, ${role}`).toBeLessThanOrEqual(3);
+          const all = mostOpenAtOnce(shown);
+          expect(all.length, `${carrier} shows ${all.join(', ')} to ${people}, ${role}`).toBeLessThanOrEqual(4);
+        }
+      }
+    }
+  });
+
+  it('has a quest at every keeper for a dreamer who comes there first, but at the Heart of spring', () => {
+    const keepers = new Set(Object.values(LAND_TABLE).map(({ keeper }) => keeper));
+    const silent = [...keepers].filter((keeper) => !QUEST_IDS.some((questId) => quest(questId).giver === keeper && mayAccept(questId, NO_QUESTS, NOBODY)));
+    expect(silent).toEqual(['npc:VersHeart/custos']);
+  });
+
+  it('keeps and pays a quest held from before it needed another', () => {
+    const held: QuestLog = { active: [{ questId: 'the-fattest-rat', progress: [1] }], done: [], bounties: [] };
+    expect(mayAccept('the-fattest-rat', NO_QUESTS, NOBODY)).toBe(false);
+    expect(questsOf(questsMessage(held))).toEqual(held);
+    expect(turnInFor('the-fattest-rat', held, NOBODY)).toEqual(held.active[0]);
+    expect(markerFor({ id: quest('the-fattest-rat').turnIn }, held, NOBODY)).toBe('turnIn');
+  });
+
   it('offers Half-Remembered to a Vigil alone once A Word to the Orchards is turned in, needed by no other quest, each place one a dreamer can stand at inside its land', () => {
-    const sent: QuestLog = { active: [], done: ['a-word-to-the-orchards'] };
+    const sent: QuestLog = { active: [], done: ['a-word-to-the-orchards'], bounties: [] };
     expect(PEOPLES.filter((people) => mayAccept('half-remembered', sent, { ...NOBODY, people }))).toEqual(['vigils']);
     expect(mayAccept('half-remembered', NO_QUESTS, { ...NOBODY, people: 'vigils' })).toBe(false);
     expect(QUEST_IDS.filter((questId) => neededQuests(quest(questId).needs ?? {}).includes('half-remembered'))).toEqual([]);
@@ -184,8 +313,13 @@ describe('the quest table', () => {
     }
   });
 
-  it('forbids striking under the Healer trial alone', () => {
-    expect(QUEST_IDS.filter((questId) => forbidsStriking([{ questId }]))).toEqual(['healer-trial']);
+  it('forbids striking under the Healer trial and the three crossings of summer alone', () => {
+    expect(QUEST_IDS.filter((questId) => forbidsStriking([{ questId }]))).toEqual([
+      'healer-trial',
+      'do-not-lie-down',
+      'barefoot-past-the-pride',
+      'follow-no-water',
+    ]);
     expect(forbidsStriking([])).toBe(false);
   });
 });
@@ -233,14 +367,20 @@ describe('taking a quest on', () => {
     ['a trial with a role', 'healer-trial', NO_QUESTS, ofRole('fighter'), false],
     ["a trial while another master's is held", 'healer-trial', holding(['fighter-trial', [0]]), NOBODY, false],
     ['a quest already held', 'fighter-trial', holding(['fighter-trial', [0]]), NOBODY, false],
-    ['a quest turned in before', 'follow-through-task', { active: [], done: ['follow-through-task'] }, ofRole('fighter'), false],
+    ['a quest turned in before', 'follow-through-task', { active: [], done: ['follow-through-task'], bounties: [] }, ofRole('fighter'), false],
     ["a master's task to a dreamer of the role, whatever talents they hold", 'follow-through-task', NO_QUESTS, ofRole('fighter'), true],
     ["a master's task to a dreamer of another role", 'drawing-back-task', NO_QUESTS, ofRole('fighter'), false],
     ["the first of the priest's chain, which needs nothing", 'restless-graves', NO_QUESTS, NOBODY, true],
     ['a quest whose needed quest is held, its objectives met', 'cracked-skulls', holding(['restless-graves', [4]]), NOBODY, false],
-    ['a quest whose needed quest is turned in', 'cracked-skulls', { active: [], done: ['restless-graves'] }, NOBODY, true],
-    ['a quest whose needed quest needs one turned in itself', 'into-the-crypt', { active: [], done: ['restless-graves'] }, NOBODY, false],
-    ["the last of the priest's chain, once the rest is turned in", 'into-the-crypt', { active: [], done: ['restless-graves', 'cracked-skulls'] }, NOBODY, true],
+    ['a quest whose needed quest is turned in', 'cracked-skulls', { active: [], done: ['restless-graves'], bounties: [] }, NOBODY, true],
+    ['a quest whose needed quest needs one turned in itself', 'into-the-crypt', { active: [], done: ['restless-graves'], bounties: [] }, NOBODY, false],
+    [
+      "the last of the priest's chain, once the rest is turned in",
+      'into-the-crypt',
+      { active: [], done: ['restless-graves', 'cracked-skulls'], bounties: [] },
+      NOBODY,
+      true,
+    ],
   ])('is %s: %s', (_label, questId, log, held, accepted) => {
     expect(mayAccept(questId, log, held)).toBe(accepted);
   });
@@ -249,6 +389,7 @@ describe('taking a quest on', () => {
     const full: QuestLog = {
       active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'restless-graves' as const, progress: [0] })),
       done: [],
+      bounties: [],
     };
     expect(mayAccept('fighter-trial', full, NOBODY)).toBe(false);
     expect(mayAccept('fighter-trial', { ...full, active: full.active.slice(1) }, NOBODY)).toBe(true);
@@ -258,7 +399,7 @@ describe('taking a quest on', () => {
     const taken = withAccepted(NO_QUESTS, 'mystic-trial');
     expect(taken).toEqual(holding(['mystic-trial', [0, 0, 0]]));
     expect(withoutQuest(taken, 'mystic-trial')).toEqual(NO_QUESTS);
-    expect(withTurnedIn(taken, 'mystic-trial')).toEqual({ active: [], done: ['mystic-trial'] });
+    expect(withTurnedIn(taken, 'mystic-trial')).toEqual({ active: [], done: ['mystic-trial'], bounties: [] });
   });
 });
 
@@ -309,41 +450,33 @@ describe('sharing a quest', () => {
   const full: QuestLog = {
     active: Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => ({ questId: 'into-the-crypt' as const, progress: [0] })),
     done: [],
+    bounties: [],
   };
 
-  // A bounty of the same day that the board, rolled again, no longer offers.
-  const stray: Bounty = { ...bounty, monsterKind: 'ghost' };
-
-  it('is open for any quest held but a trial, and a bounty only while it is offered somewhere today', () => {
-    for (const role of ROLES) expect(mayShare(TRIAL_QUESTS[role], undefined), role).toBe(false);
-    expect([mayShare('restless-graves', undefined), mayShare('follow-through-task', undefined), mayShare(bountyIdOf(bounty), bounty)]).toEqual([
-      true,
-      true,
-      true,
-    ]);
-    expect(mayShare(bountyIdOf(stray), undefined)).toBe(false);
+  it('is open for any quest held but a trial', () => {
+    for (const role of ROLES) expect(mayShare(TRIAL_QUESTS[role]), role).toBe(false);
+    expect([mayShare('restless-graves'), mayShare('follow-through-task'), mayShare(bountyIdOf(bounty))]).toEqual([true, true, true]);
   });
 
-  it("finds the bounties held that are offered nowhere today, by what each was taken on as, in the log's order", () => {
-    const later: Bounty = { ...stray, land: 'NorthWood' };
-    const log = withAcceptedBounty(withAcceptedBounty(withAcceptedBounty(holding(['restless-graves', [0]]), later), bounty), stray);
-    expect(unofferedBounties(log, [bounty])).toStrictEqual([later, stray]);
-    expect(unofferedBounties(withAcceptedBounty(NO_QUESTS, bounty), [bounty])).toStrictEqual([]);
-  });
+  /** A dreamer's own bounties of the day, and a log holding or having turned in every one of them. */
+  const own = (['NorthWood', 'EdariaArena', 'WestMeadow'] as const).map((land): Bounty => ({ ...bounty, land }));
+  const allTaken: QuestLog = { ...withAcceptedBounty(withAcceptedBounty({ ...NO_QUESTS, bounties: own }, own[0]!), own[1]!), done: [bountyIdOf(own[2]!)] };
 
-  it.each<[string, QuestOrBountyId, Bounty | undefined, QuestLog, QuestShareOutcome | undefined]>([
-    ['takes a quest they may take on', 'restless-graves', undefined, NO_QUESTS, undefined],
-    ['holds it', 'restless-graves', undefined, holding(['restless-graves', [0]]), 'holds'],
-    ['holds it in a full log', 'into-the-crypt', undefined, full, 'holds'],
-    ['turned it in before', 'restless-graves', undefined, { active: [], done: ['restless-graves'] }, 'done'],
-    ['has a full log', 'restless-graves', undefined, full, 'logFull'],
-    ['has not met its needs', 'cracked-skulls', undefined, NO_QUESTS, 'cannotYet'],
-    ["takes one of the day's bounties", bountyIdOf(bounty), bounty, NO_QUESTS, undefined],
-    ['holds the bounty', bountyIdOf(bounty), bounty, withAcceptedBounty(NO_QUESTS, bounty), 'holds'],
-    ['turned the bounty in before', bountyIdOf(bounty), bounty, { active: [], done: [bountyIdOf(bounty)] }, 'done'],
-    ['is offered a bounty no longer up', bountyIdOf(bounty), undefined, NO_QUESTS, 'cannotYet'],
-  ])('answers a dreamer who %s', (_label, questId, offered, log, outcome) => {
-    expect(shareOutcomeFor(questId, offered, log, NOBODY)).toBe(outcome);
+  const shared: SharedQuest = { questId: bountyIdOf(bounty), definition: bounty };
+
+  it.each<[string, SharedQuest, QuestLog, QuestShareOutcome | undefined]>([
+    ['takes a quest they may take on', { questId: 'restless-graves' }, NO_QUESTS, undefined],
+    ['holds it', { questId: 'restless-graves' }, holding(['restless-graves', [0]]), 'holds'],
+    ['holds it in a full log', { questId: 'into-the-crypt' }, full, 'holds'],
+    ['turned it in before', { questId: 'restless-graves' }, { active: [], done: ['restless-graves'], bounties: [] }, 'done'],
+    ['has a full log', { questId: 'restless-graves' }, full, 'logFull'],
+    ['has not met its needs', { questId: 'cracked-skulls' }, NO_QUESTS, 'cannotYet'],
+    ['takes a bounty with one of their own left', shared, { ...NO_QUESTS, bounties: own.slice(0, 1) }, undefined],
+    ['holds or turned in each of their own', shared, allTaken, 'bountiesTaken'],
+    ['holds the bounty', shared, withAcceptedBounty(NO_QUESTS, bounty), 'holds'],
+    ['turned the bounty in before', shared, { active: [], done: [bountyIdOf(bounty)], bounties: [] }, 'done'],
+  ])('answers a dreamer who %s', (_label, offered, log, outcome) => {
+    expect(shareOutcomeFor(offered, log, NOBODY)).toBe(outcome);
   });
 });
 
@@ -373,11 +506,12 @@ describe('progress', () => {
 
 describe('the quests frame', () => {
   it('carries the log and reads it back without a quest this build does not know', () => {
-    const log: QuestLog = { active: [{ questId: 'mystic-trial', progress: [1, 0, 1] }], done: ['fighter-trial'] };
-    expect(questsOf(questsMessage(log, []))).toEqual(log);
+    const log: QuestLog = { active: [{ questId: 'mystic-trial', progress: [1, 0, 1] }], done: ['fighter-trial'], bounties: [] };
+    expect(questsOf(questsMessage(log))).toEqual(log);
     expect(questsOf({ active: [{ questId: 'bounty-hunt', progress: [0] }], done: ['bounty-hunt', 'fighter-trial'], bounties: [] })).toEqual({
       active: [],
       done: ['fighter-trial'],
+      bounties: [],
     });
   });
 });
@@ -386,7 +520,9 @@ describe("the board's day", () => {
   const today: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120 } };
   const yesterday: Bounty = { ...today, day: 2 };
 
-  it('drops the bounties of every other day, held or turned in, and counts the held ones that ran out', () => {
+  const dreamer = { id: 'ada', level: 1 };
+
+  it('drops the bounties of every other day, held, turned in, or left, and counts the held ones that ran out', () => {
     const log: QuestLog = {
       active: [
         { questId: 'restless-graves', progress: [1] },
@@ -394,23 +530,15 @@ describe("the board's day", () => {
         { questId: bountyIdOf(today), progress: [0], definition: today },
       ],
       done: ['fighter-trial', bountyIdOf({ ...today, day: 1 }), bountyIdOf({ ...today, land: 'NorthWood' })],
+      bounties: [yesterday, today],
     };
-    const onDay = withBoardDay(log, 3);
-    expect(onDay).toEqual({ log: { active: [log.active[0], log.active[2]], done: ['fighter-trial', bountyIdOf({ ...today, land: 'NorthWood' })] }, ranOut: 1 });
-    expect(withBoardDay(log, 4).ranOut).toBe(2);
-    const again = withBoardDay(onDay.log, 3);
-    expect([again.log === onDay.log, again.ranOut]).toEqual([true, 0]);
-  });
-});
-
-describe("the day's bounties taken", () => {
-  const bounty = (land: string, day = 3): Bounty => ({ day, land, monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } });
-
-  it("count one held from the board, one held from a keeper, and one turned in, and neither one given up nor another day's", () => {
-    const [arena, barrow, north, west] = [bounty('EdariaArena'), bounty('Barrow'), bounty('NorthWood'), bounty('WestMeadow')] as const;
-    const taken = [arena, barrow, north, west, bounty('EdariaArena', 2)].reduce(withAcceptedBounty, withAccepted(NO_QUESTS, 'restless-graves'));
-    const log = withTurnedIn(withoutQuest(taken, bountyIdOf(west)), bountyIdOf(north));
-    expect([3, 2, 4].map((day) => bountiesTaken(day, log))).toEqual([3, 1, 0]);
+    const onDay = withBoardDay(log, 3, [], dreamer);
+    expect(onDay).toEqual({
+      log: { active: [log.active[0], log.active[2]], done: ['fighter-trial', bountyIdOf({ ...today, land: 'NorthWood' })], bounties: [today] },
+      ranOut: 1,
+    });
+    expect(withBoardDay(log, 4, [], dreamer)).toEqual({ log: { active: [log.active[0]], done: ['fighter-trial'], bounties: [] }, ranOut: 2 });
+    expect(withBoardDay(onDay.log, 3, [], dreamer)).toEqual({ log: onDay.log, ranOut: 0 });
   });
 });
 
@@ -438,58 +566,58 @@ describe('the marker over a carrier', () => {
   const vernasDone = (log: QuestLog): QuestLog => ({ ...log, done: [...log.done, 'the-first-green', 'a-word-to-the-orchards', 'hares-on-the-road'] });
 
   it('offers what the carrier gives a dreamer who may take it on', () => {
-    expect(markerFor(pugnax, NO_QUESTS, NOBODY, [])).toBe('offer');
-    expect(markerFor(pugnax, wordPassed(NO_QUESTS), ofRole('fighter'), [])).toBe('offer');
-    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), ofRole('fighter'), [])).toBeUndefined();
-    expect(markerFor(pugnax, NO_QUESTS, ofRole('healer'), [])).toBeUndefined();
-    expect(markerFor(pugnax, holding(['healer-trial', [0]]), NOBODY, [])).toBeUndefined();
+    expect(markerFor(pugnax, NO_QUESTS, NOBODY)).toBe('offer');
+    expect(markerFor(pugnax, wordPassed(NO_QUESTS), ofRole('fighter'))).toBe('offer');
+    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), ofRole('fighter'))).toBeUndefined();
+    expect(markerFor(pugnax, NO_QUESTS, ofRole('healer'))).toBeUndefined();
+    expect(markerFor(pugnax, holding(['healer-trial', [0]]), NOBODY)).toBeUndefined();
   });
 
   it('asks for the turn-in once every objective of a quest held is met, before any offer', () => {
-    expect(markerFor(pugnax, holding(['fighter-trial', [1]]), NOBODY, [])).toBe('turnIn');
-    expect(markerFor(pugnax, holding(['follow-through-task', [3]]), ofRole('fighter'), [])).toBe('turnIn');
+    expect(markerFor(pugnax, holding(['fighter-trial', [1]]), NOBODY)).toBe('turnIn');
+    expect(markerFor(pugnax, holding(['follow-through-task', [3]]), ofRole('fighter'))).toBe('turnIn');
   });
 
   it('shows where to return a quest held that is not finished yet', () => {
-    expect(markerFor(pugnax, holding(['fighter-trial', [0]]), NOBODY, [])).toBe('inProgress');
-    expect(markerFor(pugnax, wordPassed(holding(['follow-through-task', [1]])), ofRole('fighter'), [])).toBe('inProgress');
-    expect(markerFor({ id: quest('healer-trial').turnIn }, holding(['fighter-trial', [0]]), NOBODY, [])).toBeUndefined();
+    expect(markerFor(pugnax, holding(['fighter-trial', [0]]), NOBODY)).toBe('inProgress');
+    expect(markerFor(pugnax, wordPassed(holding(['follow-through-task', [1]])), ofRole('fighter'))).toBe('inProgress');
+    expect(markerFor({ id: quest('healer-trial').turnIn }, holding(['fighter-trial', [0]]), NOBODY)).toBeUndefined();
   });
 
   it("hands a master's word on to Verna, where it is turned in", () => {
     const fighter = ofRole('fighter');
     const verna = { id: quest('word-for-memor-fighter').turnIn };
-    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBe('turnIn');
-    expect(markerFor(verna, vernasDone(NO_QUESTS), fighter, [])).toBeUndefined();
-    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [1]])), fighter, [])).toBe('turnIn');
+    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter)).toBe('turnIn');
+    expect(markerFor(verna, vernasDone(NO_QUESTS), fighter)).toBeUndefined();
+    expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [1]])), fighter)).toBe('turnIn');
     expect(
-      markerFor(memor, { ...holding(['word-for-memor-fighter', [1]]), done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] }, fighter, []),
+      markerFor(memor, { ...holding(['word-for-memor-fighter', [1]]), done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] }, fighter),
     ).toBeUndefined();
-    expect(markerFor(pugnax, NO_QUESTS, fighter, [])).toBe('offer');
-    expect(markerFor(pugnax, taskDone(holding(['word-for-memor-fighter', [0]])), fighter, [])).toBeUndefined();
-    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), fighter, [])).toBeUndefined();
-    expect(markerFor({ id: quest('healer-trial').giver }, NO_QUESTS, fighter, [])).toBeUndefined();
+    expect(markerFor(pugnax, NO_QUESTS, fighter)).toBe('offer');
+    expect(markerFor(pugnax, taskDone(holding(['word-for-memor-fighter', [0]])), fighter)).toBeUndefined();
+    expect(markerFor(pugnax, taskDone(wordPassed(NO_QUESTS)), fighter)).toBeUndefined();
+    expect(markerFor({ id: quest('healer-trial').giver }, NO_QUESTS, fighter)).toBeUndefined();
   });
 
   it("hands Libus's word on to Verna, where it is turned in", () => {
     const libus = { id: quest('newcomer-errand').giver };
     const verna = { id: quest('east-of-the-gate').turnIn };
-    const errandDone: QuestLog = vernasDone({ active: [], done: ['newcomer-errand'] });
-    expect(markerFor(libus, holding(['newcomer-errand', [1, 1, 1, 1, 0]]), NOBODY, [])).toBe('inProgress');
+    const errandDone: QuestLog = vernasDone({ active: [], done: ['newcomer-errand'], bounties: [] });
+    expect(markerFor(libus, holding(['newcomer-errand', [1, 1, 1, 1, 0]]), NOBODY)).toBe('inProgress');
     // A visit still owed to Mercus is not one asking at Libus counts.
-    expect(markerFor(libus, holding(['newcomer-errand', [0, 1, 1, 1, 1]]), NOBODY, [])).toBe('inProgress');
-    expect(markerFor(libus, errandDone, NOBODY, [])).toBe('offer');
-    expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY, [])).toBeUndefined();
-    const sent: QuestLog = vernasDone({ active: [{ questId: 'east-of-the-gate', progress: [0] }], done: ['newcomer-errand'] });
+    expect(markerFor(libus, holding(['newcomer-errand', [0, 1, 1, 1, 1]]), NOBODY)).toBe('inProgress');
+    expect(markerFor(libus, errandDone, NOBODY)).toBe('offer');
+    expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY)).toBeUndefined();
+    const sent: QuestLog = vernasDone({ active: [{ questId: 'east-of-the-gate', progress: [0] }], done: ['newcomer-errand'], bounties: [] });
     // Speaking to Verna is all that is left, and the turn-in counts it, so she asks for the turn-in already.
-    expect([markerFor(libus, sent, NOBODY, []), markerFor(verna, sent, NOBODY, [])]).toEqual([undefined, 'turnIn']);
+    expect([markerFor(libus, sent, NOBODY), markerFor(verna, sent, NOBODY)]).toEqual([undefined, 'turnIn']);
     const met = advancedQuests(sent, visiting(verna.id));
     expect(met.active).toEqual([{ questId: 'east-of-the-gate', progress: [1] }]);
-    expect([markerFor(verna, met, NOBODY, []), turnInFor('east-of-the-gate', met, NOBODY)]).toEqual(['turnIn', { questId: 'east-of-the-gate', progress: [1] }]);
-    expect(markerFor(libus, vernasDone({ active: [], done: ['newcomer-errand', 'east-of-the-gate'] }), NOBODY, [])).toBeUndefined();
+    expect([markerFor(verna, met, NOBODY), turnInFor('east-of-the-gate', met, NOBODY)]).toEqual(['turnIn', { questId: 'east-of-the-gate', progress: [1] }]);
+    expect(markerFor(libus, vernasDone({ active: [], done: ['newcomer-errand', 'east-of-the-gate'], bounties: [] }), NOBODY)).toBeUndefined();
   });
 
   it('shows nothing over a carrier that gives and takes nothing', () => {
-    expect(markerFor({ id: 'npc:EdariaShop/mercus', service: 'shopkeeper' }, NO_QUESTS, NOBODY, [])).toBeUndefined();
+    expect(markerFor({ id: 'npc:EdariaShop/mercus', service: 'shopkeeper' }, NO_QUESTS, NOBODY)).toBeUndefined();
   });
 });

@@ -8,17 +8,23 @@ import { OVERLAY_PIXELS_PER_CSS_PIXEL, OVERLAY_RASTER_SCALE, measureTextWidth, r
 import type { RasterArt } from './overlayArt';
 
 /**
- * What a body is told by: a name over the head of the few a player looks at, and a bar of their Health
- * under the feet of anyone hurt. A body with neither draws nothing.
+ * What a body is told by: a name over the head of the few a player looks at and of one whose model is
+ * still to come, and a bar of their Health under the feet of anyone hurt. A body with neither draws nothing.
  */
 
 /** Which of the two a body shows. The player's own and a nightmare driven off show neither, and a speaker's bubble stands where their name would. */
-export function plaquesOf(body: { kind: WorldEntityKind; condition: Condition; own: boolean; targeted: boolean; pointed: boolean; speaking: boolean }): {
-  name: boolean;
-  bar: boolean;
-} {
+export function plaquesOf(body: {
+  kind: WorldEntityKind;
+  condition: Condition;
+  own: boolean;
+  targeted: boolean;
+  pointed: boolean;
+  speaking: boolean;
+  /** Whether its model is still to come, so its name stands in for it. */
+  bodiless: boolean;
+}): { name: boolean; bar: boolean } {
   if (body.own || drivenOff(body)) return { name: false, bar: false };
-  return { name: (body.targeted || body.pointed) && !body.speaking, bar: body.kind !== 'npc' && body.condition !== 'hale' };
+  return { name: (body.targeted || body.pointed || body.bodiless) && !body.speaking, bar: body.kind !== 'npc' && body.condition !== 'hale' };
 }
 
 /** The color of a Health bar by the band its share stands in. A fallen body's bar is empty, so its color never shows. */

@@ -4,14 +4,23 @@
  * lands) is identical wherever it is computed.
  */
 
-/** A 32-bit hash of a string (FNV-1a), for turning a name into a seed. */
-export function hashString(text: string): number {
+function fnv1a(length: number, unitAt: (index: number) => number): number {
   let hash = 0x811c9dc5;
-  for (let index = 0; index < text.length; index += 1) {
-    hash ^= text.charCodeAt(index);
+  for (let index = 0; index < length; index += 1) {
+    hash ^= unitAt(index);
     hash = Math.imul(hash, 0x01000193);
   }
   return hash >>> 0;
+}
+
+/** A 32-bit hash of a string (FNV-1a), for turning a name into a seed. */
+export function hashString(text: string): number {
+  return fnv1a(text.length, (index) => text.charCodeAt(index));
+}
+
+/** A 32-bit hash of bytes (FNV-1a). */
+export function hashBytes(bytes: Uint8Array): number {
+  return fnv1a(bytes.length, (index) => bytes[index]!);
 }
 
 /** A number in `[0, 1)` for an integer lattice point and a seed. */

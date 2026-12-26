@@ -98,7 +98,8 @@ export class HttpSoundClips {
   /** The effects `prewarmEffects` has yet to read, which its readers take from. */
   private readonly warmQueue: string[] = [];
   private warmReaders = 0;
-  /** Settles once every reader started so far has found the queue empty. */
+  private held = false;
+  /** Settles once every reader started so far has stopped: the queue empty, or the prewarming held. */
   private warmed: Promise<void> = Promise.resolve();
   /** When the earliest read the network failed may be tried again, which `keepWarm` waits for. */
   private rewarmAt = Infinity;
@@ -138,6 +139,13 @@ export class HttpSoundClips {
     await this.warmed;
   }
 
+  /** Holds the prewarming, whose reads would take the connection from what the player waits for, or goes on with it. An ask for a clip still reads it at once. */
+  holdPrewarm(held: boolean): void {
+    if (held === this.held) return;
+    this.held = held;
+    if (!held && this.warmQueue.length > 0) void this.prewarmEffects();
+  }
+
   /** Each frame: once a read the network failed may be tried again, prewarms the effects again, so none waits on an ask that is dropped. */
   keepWarm(): void {
     const now = this.now();
@@ -146,10 +154,12 @@ export class HttpSoundClips {
     void this.prewarmEffects();
   }
 
-  /** One reader: reads queued effects one by one until it finds the queue empty. It passes over a clip whose read is under way, so it never waits on a read it did not start. */
+  /** One reader: reads queued effects one by one until it finds the queue empty or the prewarming held. It passes over a clip whose read is under way, so it never waits on a read it did not start. */
   private async readWarmQueue(): Promise<void> {
     this.warmReaders += 1;
-    for (let clipId = this.warmQueue.shift(); clipId !== undefined; clipId = this.warmQueue.shift()) {
+    while (!this.held) {
+      const clipId = this.warmQueue.shift();
+      if (clipId === undefined) break;
       if (!this.loads.has(clipId)) await this.load(clipId);
     }
     this.warmReaders -= 1;

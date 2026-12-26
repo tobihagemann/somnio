@@ -1,9 +1,14 @@
 import type { NightmareRank, TelegraphKind } from '@somnio/protocol';
 import type { EffectId } from './effects.ts';
-import { rectCenter, worldToModel } from './geometry.ts';
+import { clamp, rectCenter, worldToModel } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
 import type { Heading } from './heading.ts';
 import type { Tier } from './items.ts';
+import { isNamedEliteId, namedElite } from './namedElites.ts';
+
+/** What a nightmare that lies in wait lies hidden in: `sand`, buried, or `water`, sunk in a pool. */
+export const HIDING_PLACES = ['sand', 'water'] as const;
+export type HidingPlace = (typeof HIDING_PLACES)[number];
 
 export interface MonsterKind {
   /** The name an entity of this kind carries: a core catalog key, which the client translates. */
@@ -23,6 +28,10 @@ export interface MonsterKind {
   chaseMetersPerSecond: number;
   /** How fast it wanders. */
   strollMetersPerSecond: number;
+  /** Set on a kind that lies in wait: at rest it lies hidden where it stands and never wanders, and comes out before it does anything (see `COMING_OUT_SECONDS`). */
+  hidesIn?: HidingPlace;
+  /** Set on a kind that swims: water too deep to wade (`Blocker.deepWater`), which stops every other body, does not stop it. */
+  swims?: true;
   /** How close a player has to come for the monster to give chase. */
   aggroRadius: number;
   /**
@@ -48,17 +57,24 @@ export interface MonsterKind {
 }
 
 /**
- * Every nightmare kind, by id: those a monster spawn can name, and those only a boss brings into its
- * fight (`SUMMONED_KINDS`). The Ghost and spring's nightmares are of the first tier. Spring's grow harder ring by ring out from the square, each ring's kinds having more health
- * and striking harder than any of the rings within it, so within a ring a quick, frail kind and a
- * slow, heavy one differ by pace, aim, and the balance they take. The Hive Queen and Ver, spring's
- * bosses, hold where they rest, and the Nurse Bee and the Thornling come only at their call (see
- * `SUMMONED_KINDS`); a Nurse Bee never strikes. The beasts of the second tier are a
- * quick, frail Wolf that runs in packs, a tough Boar that knocks the balance out of a dreamer, and a
- * rare, slow, heavy Bogey. The skeletons of the third tier hit harder than a
- * Ghost, to meet the third tier's gear: a Skeleton is quick and frail, a Skeleton Warrior slow and
- * hard to drive off, and the Necromancer, a boss, outlasts any of them by far and comes back only
- * long after it is driven off.
+ * Every nightmare kind, by id: those a monster spawn can name, and those only a boss brings into its fight
+ * (`SUMMONED_KINDS`).
+ *
+ * The Ghost and spring's nightmares are of the first tier. Spring's grow harder ring by ring out from the
+ * square, each ring's kinds having more health and striking harder than any of the rings within it. So within a
+ * ring a quick, frail kind and a slow, heavy one differ by pace, aim, and the balance they take. The Swarm
+ * Scout, the Briar Fox, and the Dusk Chafer, Early Summer's, are of the first tier at spring's last level. The
+ * Hive Queen and Ver, spring's bosses, hold where they rest, and the Nurse Bee and the Thornling come only in
+ * their fights. A Nurse Bee never strikes.
+ *
+ * Summer's, from the Scythe Cricket to the Surf Stallion, are of the second tier and grow harder ring by ring
+ * the same way. The Sunmane, the boss of summer's lair, chases between his moves, and Aestas, the Heart of
+ * summer, stands on her beach. The second tier's other beasts are a quick, frail Wolf that runs in packs, a
+ * tough Boar that knocks the balance out of a dreamer, and a rare, slow, heavy Bogey.
+ *
+ * The skeletons of the third tier hit harder than a Ghost, to meet the third tier's gear. A Skeleton is quick
+ * and frail, a Skeleton Warrior slow and hard to drive off, and the Necromancer, a boss, outlasts either by far
+ * and comes back only long after it is driven off.
  */
 export const MONSTER_KINDS = {
   ghost: {
@@ -530,6 +546,532 @@ export const MONSTER_KINDS = {
     balanceDamage: 6,
     bounty: 300,
   },
+  'swarm-scout': {
+    name: 'Swarm Scout',
+    tier: 1,
+    level: 6,
+    characterModelId: 'swarm-scout',
+    radius: 0.25,
+    chaseMetersPerSecond: 3.5,
+    strollMetersPerSecond: 1.4,
+    aggroRadius: 4.5,
+    leashMeters: 12,
+    respawnSeconds: 50,
+    health: 245,
+    strikeSeconds: 1.3,
+    hitChance: 0.6,
+    damage: 11,
+    balanceDamage: 4,
+    bounty: 35,
+  },
+  'briar-fox': {
+    name: 'Briar Fox',
+    tier: 1,
+    level: 6,
+    characterModelId: 'briar-fox',
+    radius: 0.3,
+    chaseMetersPerSecond: 3.6,
+    strollMetersPerSecond: 1.3,
+    aggroRadius: 4.5,
+    leashMeters: 13,
+    respawnSeconds: 60,
+    health: 260,
+    strikeSeconds: 1.4,
+    hitChance: 0.65,
+    damage: 11,
+    balanceDamage: 6,
+    bounty: 37,
+  },
+  'dusk-chafer': {
+    name: 'Dusk Chafer',
+    tier: 1,
+    level: 6,
+    characterModelId: 'dusk-chafer',
+    radius: 0.35,
+    chaseMetersPerSecond: 2.6,
+    strollMetersPerSecond: 1.1,
+    aggroRadius: 4.5,
+    leashMeters: 13,
+    respawnSeconds: 70,
+    health: 280,
+    strikeSeconds: 1.9,
+    hitChance: 0.65,
+    damage: 12,
+    balanceDamage: 12,
+    bounty: 40,
+  },
+  'brood-egg': {
+    name: 'Brood Egg',
+    tier: 1,
+    level: 6,
+    characterModelId: 'brood-egg',
+    radius: 0.25,
+    chaseMetersPerSecond: 0,
+    strollMetersPerSecond: 0,
+    aggroRadius: 0,
+    leashMeters: 0,
+    respawnSeconds: 90,
+    health: 60,
+    strikeSeconds: 1,
+    hitChance: 0,
+    damage: 0,
+    balanceDamage: 0,
+    bounty: 0,
+  },
+  'brood-grub': {
+    name: 'Brood Grub',
+    tier: 1,
+    level: 6,
+    characterModelId: 'brood-grub',
+    radius: 0.25,
+    chaseMetersPerSecond: 0.96,
+    strollMetersPerSecond: 0.39,
+    aggroRadius: 4,
+    leashMeters: 10,
+    respawnSeconds: 90,
+    health: 90,
+    strikeSeconds: 1.8,
+    hitChance: 0.6,
+    damage: 6,
+    balanceDamage: 5,
+    bounty: 0,
+  },
+  'scythe-cricket': {
+    name: 'Scythe Cricket',
+    tier: 2,
+    level: 7,
+    characterModelId: 'scythe-cricket',
+    radius: 0.3,
+    chaseMetersPerSecond: 3.5,
+    strollMetersPerSecond: 1.2,
+    aggroRadius: 4.2,
+    leashMeters: 13,
+    respawnSeconds: 50,
+    health: 280,
+    strikeSeconds: 1.3,
+    hitChance: 0.6,
+    damage: 12,
+    balanceDamage: 5,
+    bounty: 45,
+  },
+  'poppy-sleeper': {
+    name: 'Poppy Sleeper',
+    tier: 2,
+    level: 7,
+    characterModelId: 'poppy-sleeper',
+    radius: 0.3,
+    chaseMetersPerSecond: 1.9,
+    strollMetersPerSecond: 0.5,
+    aggroRadius: 3.4,
+    leashMeters: 13,
+    respawnSeconds: 70,
+    health: 330,
+    strikeSeconds: 2,
+    hitChance: 0.65,
+    damage: 12,
+    balanceDamage: 12,
+    bounty: 49,
+  },
+  'grass-hyena': {
+    name: 'Grass Hyena',
+    tier: 2,
+    level: 8,
+    characterModelId: 'grass-hyena',
+    radius: 0.35,
+    chaseMetersPerSecond: 3.6,
+    strollMetersPerSecond: 1.3,
+    aggroRadius: 4.8,
+    leashMeters: 14,
+    respawnSeconds: 60,
+    health: 350,
+    strikeSeconds: 1.3,
+    hitChance: 0.62,
+    damage: 13,
+    balanceDamage: 6,
+    bounty: 50,
+  },
+  'dust-rhino': {
+    name: 'Dust Rhino',
+    tier: 2,
+    level: 8,
+    characterModelId: 'dust-rhino',
+    radius: 0.47,
+    chaseMetersPerSecond: 2.8,
+    strollMetersPerSecond: 1,
+    aggroRadius: 4.5,
+    leashMeters: 15,
+    respawnSeconds: 110,
+    health: 400,
+    strikeSeconds: 2.4,
+    hitChance: 0.68,
+    damage: 14,
+    balanceDamage: 18,
+    bounty: 54,
+  },
+  'chaff-rat': {
+    name: 'Chaff Rat',
+    tier: 2,
+    level: 8,
+    characterModelId: 'chaff-rat',
+    radius: 0.25,
+    chaseMetersPerSecond: 3.4,
+    strollMetersPerSecond: 1.3,
+    aggroRadius: 4,
+    leashMeters: 12,
+    respawnSeconds: 45,
+    health: 340,
+    strikeSeconds: 1.2,
+    hitChance: 0.6,
+    damage: 13,
+    balanceDamage: 4,
+    bounty: 50,
+  },
+  'noon-witch': {
+    name: 'Noon Witch',
+    tier: 2,
+    level: 8,
+    characterModelId: 'noon-witch',
+    radius: 0.3,
+    chaseMetersPerSecond: 1.8,
+    strollMetersPerSecond: 0.55,
+    aggroRadius: 4,
+    leashMeters: 13,
+    respawnSeconds: 90,
+    health: 385,
+    strikeSeconds: 1.9,
+    hitChance: 0.66,
+    damage: 14,
+    balanceDamage: 10,
+    bounty: 53,
+  },
+  'den-lioness': {
+    name: 'Den Lioness',
+    tier: 2,
+    level: 8,
+    characterModelId: 'den-lioness',
+    radius: 0.4,
+    chaseMetersPerSecond: 3.8,
+    strollMetersPerSecond: 1.4,
+    aggroRadius: 5,
+    leashMeters: 15,
+    respawnSeconds: 80,
+    health: 370,
+    strikeSeconds: 1.4,
+    hitChance: 0.65,
+    damage: 14,
+    balanceDamage: 9,
+    bounty: 52,
+  },
+  'pride-guard': {
+    name: 'Pride Guard',
+    tier: 2,
+    level: 9,
+    characterModelId: 'pride-guard',
+    radius: 0.45,
+    chaseMetersPerSecond: 2.7,
+    strollMetersPerSecond: 1.1,
+    aggroRadius: 4,
+    leashMeters: 14,
+    respawnSeconds: 80,
+    health: 410,
+    strikeSeconds: 1.7,
+    hitChance: 0.66,
+    damage: 14,
+    balanceDamage: 12,
+    bounty: 55,
+  },
+  sunmane: {
+    name: 'Sunmane',
+    tier: 2,
+    level: 9,
+    characterModelId: 'sunmane',
+    radius: 0.5,
+    chaseMetersPerSecond: 2.6,
+    strollMetersPerSecond: 1,
+    aggroRadius: 6.5,
+    leashMeters: 0,
+    respawnSeconds: 600,
+    health: 9700,
+    strikeSeconds: 2,
+    hitChance: 0.6,
+    damage: 11,
+    balanceDamage: 6,
+    bounty: 225,
+  },
+  'horned-viper': {
+    name: 'Horned Viper',
+    tier: 2,
+    level: 10,
+    characterModelId: 'horned-viper',
+    radius: 0.3,
+    chaseMetersPerSecond: 2.2,
+    strollMetersPerSecond: 0.7,
+    hidesIn: 'sand',
+    aggroRadius: 3.2,
+    leashMeters: 12,
+    respawnSeconds: 70,
+    health: 450,
+    strikeSeconds: 1.7,
+    hitChance: 0.68,
+    damage: 15,
+    balanceDamage: 6,
+    bounty: 58,
+  },
+  'dust-devil': {
+    name: 'Dust Devil',
+    tier: 2,
+    level: 10,
+    characterModelId: 'dust-devil',
+    radius: 0.35,
+    chaseMetersPerSecond: 3.3,
+    strollMetersPerSecond: 1.2,
+    aggroRadius: 4.8,
+    leashMeters: 14,
+    respawnSeconds: 60,
+    health: 440,
+    strikeSeconds: 1.3,
+    hitChance: 0.62,
+    damage: 15,
+    balanceDamage: 12,
+    bounty: 57,
+  },
+  'moon-scorpion': {
+    name: 'Moon Scorpion',
+    tier: 2,
+    level: 10,
+    characterModelId: 'moon-scorpion',
+    radius: 0.4,
+    chaseMetersPerSecond: 2.5,
+    strollMetersPerSecond: 1,
+    aggroRadius: 4.5,
+    leashMeters: 13,
+    respawnSeconds: 80,
+    health: 500,
+    strikeSeconds: 1.6,
+    hitChance: 0.6,
+    damage: 16,
+    balanceDamage: 8,
+    bounty: 62,
+  },
+  'reed-crocodile': {
+    name: 'Reed Crocodile',
+    tier: 2,
+    level: 10,
+    characterModelId: 'reed-crocodile',
+    radius: 0.45,
+    chaseMetersPerSecond: 1.8,
+    strollMetersPerSecond: 0.6,
+    hidesIn: 'water',
+    swims: true,
+    aggroRadius: 3.4,
+    leashMeters: 9,
+    respawnSeconds: 100,
+    health: 530,
+    strikeSeconds: 2.2,
+    hitChance: 0.68,
+    damage: 16,
+    balanceDamage: 16,
+    bounty: 64,
+  },
+  'waste-vulture': {
+    name: 'Waste Vulture',
+    tier: 2,
+    level: 11,
+    characterModelId: 'waste-vulture',
+    radius: 0.35,
+    chaseMetersPerSecond: 2.7,
+    strollMetersPerSecond: 1.1,
+    aggroRadius: 5.5,
+    leashMeters: 14,
+    respawnSeconds: 70,
+    health: 570,
+    strikeSeconds: 1.4,
+    hitChance: 0.58,
+    damage: 17,
+    balanceDamage: 6,
+    bounty: 67,
+  },
+  mirage: {
+    name: 'Mirage',
+    tier: 2,
+    level: 11,
+    characterModelId: 'mirage',
+    radius: 0.3,
+    chaseMetersPerSecond: 3.4,
+    strollMetersPerSecond: 1.2,
+    aggroRadius: 5.5,
+    leashMeters: 14,
+    respawnSeconds: 80,
+    health: 560,
+    strikeSeconds: 1.3,
+    hitChance: 0.56,
+    damage: 17,
+    balanceDamage: 5,
+    bounty: 66,
+  },
+  'salt-husk': {
+    name: 'Salt Husk',
+    tier: 2,
+    level: 11,
+    characterModelId: 'salt-husk',
+    radius: 0.4,
+    chaseMetersPerSecond: 1.9,
+    strollMetersPerSecond: 0.4,
+    aggroRadius: 4,
+    leashMeters: 14,
+    respawnSeconds: 110,
+    health: 660,
+    strikeSeconds: 2.2,
+    hitChance: 0.62,
+    damage: 18,
+    balanceDamage: 16,
+    bounty: 74,
+  },
+  'sun-scarab': {
+    name: 'Sun Scarab',
+    tier: 2,
+    level: 11,
+    characterModelId: 'sun-scarab',
+    radius: 0.35,
+    chaseMetersPerSecond: 2.3,
+    strollMetersPerSecond: 0.9,
+    aggroRadius: 4,
+    leashMeters: 13,
+    respawnSeconds: 70,
+    health: 580,
+    strikeSeconds: 1.6,
+    hitChance: 0.6,
+    damage: 17,
+    balanceDamage: 8,
+    bounty: 68,
+  },
+  'bronze-sentinel': {
+    name: 'Bronze Sentinel',
+    tier: 2,
+    level: 11,
+    characterModelId: 'bronze-sentinel',
+    radius: 0.4,
+    chaseMetersPerSecond: 2.1,
+    strollMetersPerSecond: 0.4,
+    aggroRadius: 4.4,
+    leashMeters: 14,
+    respawnSeconds: 110,
+    health: 670,
+    strikeSeconds: 2.1,
+    hitChance: 0.62,
+    damage: 18,
+    balanceDamage: 14,
+    bounty: 74,
+  },
+  'drowned-cantor': {
+    name: 'Drowned Cantor',
+    tier: 2,
+    level: 11,
+    characterModelId: 'drowned-cantor',
+    radius: 0.35,
+    chaseMetersPerSecond: 2.4,
+    strollMetersPerSecond: 0.45,
+    aggroRadius: 4.2,
+    leashMeters: 13,
+    respawnSeconds: 80,
+    health: 610,
+    strikeSeconds: 1.5,
+    hitChance: 0.57,
+    damage: 17,
+    balanceDamage: 8,
+    bounty: 70,
+  },
+  wrecker: {
+    name: 'Wrecker',
+    tier: 2,
+    level: 12,
+    characterModelId: 'wrecker',
+    radius: 0.35,
+    chaseMetersPerSecond: 2.7,
+    strollMetersPerSecond: 0.6,
+    aggroRadius: 5,
+    leashMeters: 14,
+    respawnSeconds: 90,
+    health: 710,
+    strikeSeconds: 1.5,
+    hitChance: 0.6,
+    damage: 19,
+    balanceDamage: 8,
+    bounty: 77,
+  },
+  'reef-crab': {
+    name: 'Reef Crab',
+    tier: 2,
+    level: 12,
+    characterModelId: 'reef-crab',
+    radius: 0.45,
+    chaseMetersPerSecond: 2.4,
+    strollMetersPerSecond: 0.9,
+    aggroRadius: 4,
+    leashMeters: 13,
+    respawnSeconds: 100,
+    health: 790,
+    strikeSeconds: 2.2,
+    hitChance: 0.64,
+    damage: 21,
+    balanceDamage: 16,
+    bounty: 83,
+  },
+  'drowned-deckhand': {
+    name: 'Drowned Deckhand',
+    tier: 2,
+    level: 12,
+    characterModelId: 'drowned-deckhand',
+    radius: 0.35,
+    chaseMetersPerSecond: 2,
+    strollMetersPerSecond: 0.5,
+    aggroRadius: 4.5,
+    leashMeters: 13,
+    respawnSeconds: 90,
+    health: 750,
+    strikeSeconds: 1.8,
+    hitChance: 0.6,
+    damage: 20,
+    balanceDamage: 10,
+    bounty: 80,
+  },
+  'surf-stallion': {
+    name: 'Surf Stallion',
+    tier: 2,
+    level: 12,
+    characterModelId: 'surf-stallion',
+    radius: 0.45,
+    chaseMetersPerSecond: 3.9,
+    strollMetersPerSecond: 1.2,
+    aggroRadius: 5.2,
+    leashMeters: 15,
+    respawnSeconds: 100,
+    health: 730,
+    strikeSeconds: 1.5,
+    hitChance: 0.57,
+    damage: 20,
+    balanceDamage: 12,
+    bounty: 79,
+  },
+  aestas: {
+    name: 'Aestas',
+    properName: true,
+    tier: 2,
+    level: 12,
+    characterModelId: 'aestas',
+    radius: 0.8,
+    chaseMetersPerSecond: 1.8,
+    strollMetersPerSecond: 0.9,
+    aggroRadius: 7,
+    leashMeters: 0,
+    respawnSeconds: 900,
+    health: 15_000,
+    strikeSeconds: 2.2,
+    hitChance: 0.7,
+    damage: 14,
+    balanceDamage: 8,
+    bounty: 450,
+  },
 
   wolf: {
     name: 'Wolf',
@@ -661,19 +1203,46 @@ export function monsterKind(id: MonsterKindId): MonsterKind {
 export const NIGHTMARE_AWARENESS = { radiusMeters: 4, delaySeconds: 1 } as const;
 
 /**
+ * How long a nightmare that lies in wait (`MonsterKind.hidesIn`) takes to come out: from when it
+ * notices someone, or its neighbor stirs, it neither moves nor strikes for as long. It holds the
+ * bodies' clips of coming out, 22 frames at 24 fps, and is the time a pack's awareness takes, so one
+ * its neighbor stirs is out as it sets off.
+ */
+export const COMING_OUT_SECONDS = NIGHTMARE_AWARENESS.delaySeconds;
+
+/**
  * How a nightmare at rest moves while some dreamer sees its sector: every `everySeconds`, a random
  * span between `min` and `max`, it walks at its kind's stroll speed to a random point of its spawn
- * area. A boss and its summons never wander.
+ * area. A boss and its summons never wander, nor does a kind that lies in wait.
  */
 export const NIGHTMARE_WANDER = { everySeconds: { min: 6, max: 15 } } as const;
 
 /**
  * Where a telegraphed move strikes, laid at its origin and heading as it is cast: a `circle` of
- * `radius` round the origin; a `ring` from `innerRadius` out to `radius`, whose middle is safe; or a
- * `line` from the origin `length` along the heading, `halfWidth` to either side of it.
+ * `radius` round the origin; a `ring` from `innerRadius` out to `radius`, whose middle is safe; a
+ * `line` from the origin `length` along the heading, `halfWidth` to either side of it; or some of the
+ * `lanes` of a beach (`LanesArea`).
  */
 export type TelegraphArea =
-  { shape: 'circle'; radius: number } | { shape: 'ring'; innerRadius: number; radius: number } | { shape: 'line'; length: number; halfWidth: number };
+  | { shape: 'circle'; radius: number }
+  | { shape: 'ring'; innerRadius: number; radius: number }
+  | { shape: 'line'; length: number; halfWidth: number }
+  | LanesArea;
+
+/**
+ * A beach laid round the spot its boss stands on, whatever the heading: `lanes` side by side from west
+ * to east, each `laneMeters` wide, the spot in the middle of them and `northMeters` south of where they
+ * begin. They run `depth` meters south over the sand to the tide line and on into the sea, `reachMeters`
+ * in all.
+ */
+export interface LanesArea {
+  shape: 'lanes';
+  lanes: number;
+  laneMeters: number;
+  northMeters: number;
+  depth: number;
+  reachMeters: number;
+}
 
 /**
  * A move a nightmare telegraphs on the ground before it strikes there. Once `seconds` have run it
@@ -684,7 +1253,21 @@ export interface Telegraph {
   seconds: number;
   damage: number;
   balanceDamage: number;
+  /**
+   * Set on a line its caster runs down once its seconds have run: how fast, and how far its front is
+   * ahead of its middle. It strikes each dreamer as the caster reaches them (`runReaches`), not all at
+   * once.
+   */
+  runs?: { metersPerSecond: number; frontMeters: number };
+  /**
+   * Set on lanes a wave rolls up once its seconds have run: how fast, from the tide line on. It
+   * strikes each dreamer as its water reaches them (`waveReaches`), not all at once.
+   */
+  rolls?: { metersPerSecond: number };
 }
+
+/** Aestas' beach: 20 by 16 m of sand, five lanes wide. */
+const BEACH: LanesArea = { shape: 'lanes', lanes: 5, laneMeters: 4, northMeters: 2, depth: 16, reachMeters: 25 };
 
 /**
  * Each telegraphed move by its kind, which both sides read: the client draws its area and fills it
@@ -698,13 +1281,36 @@ export const TELEGRAPHS = {
   choke: { area: { shape: 'circle', radius: 3.5 }, seconds: 4, damage: 40, balanceDamage: 15 },
   bloom: { area: { shape: 'ring', innerRadius: 2.5, radius: 8 }, seconds: 3.5, damage: 45, balanceDamage: 15 },
   bud: { area: { shape: 'circle', radius: 1.5 }, seconds: 11, damage: 0, balanceDamage: 0 },
+  charge: { area: { shape: 'line', length: 10, halfWidth: 1.2 }, seconds: 2.5, damage: 34, balanceDamage: 14, runs: { metersPerSecond: 7, frontMeters: 1 } },
+  roar: { area: { shape: 'circle', radius: 6 }, seconds: 4.5, damage: 38, balanceDamage: 15 },
+  wave: { area: BEACH, seconds: 4.2, damage: 55, balanceDamage: 20, rolls: { metersPerSecond: 5 } },
+  pull: { area: BEACH, seconds: 3, damage: 40, balanceDamage: 20 },
+  noon: { area: { shape: 'circle', radius: 6.5 }, seconds: 3.6, damage: 90, balanceDamage: 20 },
 } as const satisfies Record<TelegraphKind, Telegraph>;
 
-/** Where a telegraphed move was cast: its origin and the heading it was cast along, which only a line reads. */
+/**
+ * Where a telegraphed move was cast: its origin and the heading it was cast along, which only a line
+ * reads. `reach` is how far a line runs where something stops it short of its length, or how far the
+ * sand of a beach reached to the tide line. `lanes` are the lanes of a beach it strikes, from 0 in the west.
+ */
 export interface TelegraphCast {
   x: number;
   z: number;
   heading: Heading;
+  reach?: number;
+  lanes?: readonly number[];
+}
+
+/** The lane of a beach laid round `spot` that the point lies in, from 0 in the west, or `undefined` beside or past the ends of them all. */
+export function laneAt(area: LanesArea, spot: Point, point: Point): number | undefined {
+  const lane = Math.floor((point.x - spot.x) / area.laneMeters + area.lanes / 2);
+  const along = shoreMeters(area, spot, point);
+  return lane < 0 || lane >= area.lanes || along < 0 || along > area.reachMeters ? undefined : lane;
+}
+
+/** How far down a beach laid round `spot` the point lies, from its north end toward the sea and on into it. */
+export function shoreMeters(area: LanesArea, spot: Point, point: Point): number {
+  return point.z - spot.z + area.northMeters;
 }
 
 /** Whether `point` lies inside `area` cast at `cast`, its edge included. */
@@ -722,6 +1328,10 @@ export function telegraphCovers(area: TelegraphArea, cast: TelegraphCast, point:
       const { x: across, z: along } = worldToModel({ x: cast.x, z: cast.z, yaw: cast.heading }, point);
       return along >= 0 && along <= area.length && Math.abs(across) <= area.halfWidth;
     }
+    case 'lanes': {
+      const lane = laneAt(area, cast, point);
+      return lane !== undefined && cast.lanes?.includes(lane) === true;
+    }
   }
 }
 
@@ -736,6 +1346,27 @@ export type SummonedKindId = (typeof SUMMONED_KINDS)[number];
 export function isSummonedKindId(value: string): value is SummonedKindId {
   return (SUMMONED_KINDS as readonly string[]).includes(value);
 }
+
+/**
+ * The kinds of a wild comb: the egg, which lies where it stands and strikes no one, and the grub it
+ * hatches (`MonsterSpawn.hatches`). Driven off, or broken, one pays and drops nothing, leaves no trophy,
+ * and is never an elite or a bounty, though a quest that names it counts it.
+ */
+export const BROOD_KINDS = ['brood-egg', 'brood-grub'] as const satisfies readonly MonsterKindId[];
+export type BroodKindId = (typeof BROOD_KINDS)[number];
+
+export function isBroodKindId(value: string): value is BroodKindId {
+  return (BROOD_KINDS as readonly string[]).includes(value);
+}
+
+/** The kinds that pay and drop nothing: a boss's summons, and a comb's brood. */
+export type UnpaidKindId = SummonedKindId | BroodKindId;
+
+/**
+ * How an egg hatches. A dreamer who comes `withinMeters` of it, or a neighbor that sets off to fight, stirs it.
+ * It breaks open `seconds` later, once fewer than `maxStanding` of what its sector's eggs hatched stand there.
+ */
+export const HATCHING = { withinMeters: 5, seconds: 12, maxStanding: 3 } as const;
 
 /**
  * One of a boss's telegraphed moves under the `due` schedule. It is cast `firstSeconds` into a fight
@@ -756,15 +1387,56 @@ interface BossLines {
 }
 
 /**
+ * What each dreamer after the first adds to a boss, as a share of what it has for one. It adds to the boss's
+ * health, and to the harm of its strikes and of each telegraphed move, which grows no further than for
+ * `HARM_GROWS_TO` dreamers. How many it counts is its party (`bossParty`). One move of each season's last boss,
+ * Ver's `bloom` and Aestas' `noon`, fells a healthy dreamer of its level from a party of three on, and the
+ * Necromancer's `wail` does from four on. Every other move leaves them standing, whatever the party.
+ */
+export interface BossGrowth {
+  health: number;
+  moves: Partial<Record<TelegraphKind, number>>;
+  strikes: number;
+}
+
+/** The most dreamers a boss's harm grows for, since more of them fall no slower to one strike than so many do. */
+const HARM_GROWS_TO = 4;
+/** How many levels below a boss a dreamer no longer counts in its party. */
+const LEVELS_UNCOUNTED = 5;
+
+/**
+ * How many dreamers a boss counts those of the `levels` as: one of its level or above as one, and
+ * each level below it a fifth less, so a friend who can hardly hurt it hardly strengthens it. It counts
+ * one at the least.
+ */
+export function bossParty(bossLevel: number, levels: Iterable<number>): number {
+  let fifths = 0;
+  for (const level of levels) fifths += clamp(LEVELS_UNCOUNTED + level - bossLevel, 0, LEVELS_UNCOUNTED);
+  return Math.max(1, fifths / LEVELS_UNCOUNTED);
+}
+
+/** The most health a boss of the kind has against the party. */
+export function bossHealth(kind: MonsterKind, { health }: BossGrowth, party: number): number {
+  return Math.round(kind.health * (1 + health * (party - 1)));
+}
+
+/** How many times its harm against one a boss's moves, or its strikes, deal against the party. */
+export function bossHarm(perDreamer: number, party: number): number {
+  return 1 + perDreamer * (Math.min(party, HARM_GROWS_TO) - 1);
+}
+
+/**
  * A boss that casts each of its `moves` when it is due, one at a time, holding still until it
  * strikes. Every `callEverySeconds`, from the start of a fight, it calls up to `perCall` minions of
- * the kind `minions.kind` round it, within `withinMeters`, while fewer than `maxAlive` stand.
+ * the kind `minions.kind` round it, within `withinMeters`, while fewer than `maxAlive` stand, both by
+ * its party (`byDreamers`).
  */
 export interface DueBossMoves {
   schedule: 'due';
   giveUpSeconds: number;
+  perDreamer: BossGrowth;
   moves: readonly BossMove[];
-  minions: { kind: MonsterKindId; maxAlive: number; perCall: number; callEverySeconds: number; withinMeters: number };
+  minions: { kind: MonsterKindId; maxAlive: readonly number[]; perCall: readonly number[]; callEverySeconds: number; withinMeters: number };
   lines: BossLines;
 }
 
@@ -773,23 +1445,35 @@ export interface DueBossMoves {
  * of the cycle's flight fills: the boss calls up its summons (`call`), flings its buds (`fling`), or
  * casts a telegraphed move (`cast`). It says `line` as it does.
  */
-export type BossBeat = { at: number | { afterFlight: number }; line: string } & (
-  { act: 'call' } | { act: 'fling' } | { act: 'cast'; telegraph: TelegraphKind }
-);
+export type BossBeat = { at: number | { afterFlight: number }; line: string } & ({ act: 'call' } | { act: 'fling' } | BossCastBeat);
 
 /**
- * A rotation boss's summons, who fly from fixed points to feed it. A call brings `perCall` of the
- * kind, by the dreamers in its chamber as the fight began, at `releaseSeconds` into the call, from
- * `points`, offsets from its chamber's center wherever it stands (`callPoints`). The sector reader
- * refuses a spawn with a point off its sector. A point may lie in a wall. In a call for one dreamer each further
- * summon leaves the free point nearest the one before, and a fight's first call starts from the
- * point farthest from the boss. A summon flies straight at it through every body, never turned by
- * threat, and one that comes within `feedWithinMeters` of it feeds it: it gives the boss
- * `healShare` of its health and the next of the `gorged` stacks, and leaves. A summon driven off
- * puts `royal-jelly` on the dreamer who drove it off and on each standing dreamer within
- * `jellyMeters` of them, and takes the top `gorged` stack off. A call whose every summon was driven
- * off costs the boss `hungerShare` of its health at once, credited to those who drove them off, and
- * puts `hungry` on it.
+ * A beat that casts a telegraphed move, toward the dreamer the boss chases, or the one of its chamber
+ * `farthest` from it. One that lands `byTurns` falls on the dreamer farthest from the boss and round
+ * the boss itself in turn, the dreamer first, and on the dreamer again where no one stands round the
+ * boss. Once the boss has entered a phase it warns for `rousedSeconds` in place of its
+ * telegraph's seconds.
+ */
+interface BossCastBeat {
+  act: 'cast';
+  telegraph: TelegraphKind;
+  toward?: 'farthest';
+  lands?: 'byTurns';
+  rousedSeconds?: number;
+}
+
+/**
+ * A rotation boss's summons, who fly from fixed points to feed it. A call brings `perCall` of the kind, by its
+ * party as the call begins (`byDreamers`), at `releaseSeconds` into the call, from `points`, offsets from its
+ * chamber's center wherever it stands (`callPoints`). The sector reader refuses a spawn with a point off its
+ * sector. A point may lie in a wall. In a call against a party of one each further summon leaves the free point
+ * nearest the one before, and a fight's first call starts from the point farthest from the boss. A summon flies
+ * straight at it through every body, never turned by threat, and one that comes within `feedWithinMeters` of it
+ * feeds it: it gives the boss `healShare` of its health for one and the next of the `gorged` stacks, and
+ * leaves. A summon driven off puts `royal-jelly` on the dreamer who drove it off and on each standing dreamer
+ * within `jellyMeters` of them, and takes the top `gorged` stack off. A call whose every summon was driven off
+ * costs the boss `hungerShare` of its health at once, credited to those who drove them off, and puts `hungry`
+ * on it.
  */
 export interface BossCall {
   kind: SummonedKindId;
@@ -808,17 +1492,19 @@ export function callPoints(call: BossCall, area: Rect): Point[] {
   return call.points.map((offset) => ({ x: center.x + offset.x, z: center.z + offset.z }));
 }
 
+/** The character model a boss's bud is drawn as, at its point for its warning. */
+export const BUD_MODEL_ID = 'ver-bud';
+
 /**
- * A rotation boss's buds. A fling lays `perFling` buds, by the dreamers in its chamber as the fight
- * began, each a `bud` telegraph between `nearestMeters` and `farthestMeters` from the boss toward a
- * dreamer in the chamber, a tender first and a Fighter last. A further bud toward a dreamer one
- * already lies toward lands `besideDegrees` beside it, either side in turn. A bud fills over its
- * telegraph's seconds, each further bud `staggerSeconds` later than the one before. The boss holds
- * its strikes until the fling's `releaseSeconds`. A bud with a dreamer inside as it fills opens: it
- * soothes the boss by `sootheShare` of its health, credited to those inside, and gives each of them
- * `health` and `balance`. A flight whose every bud opened puts `spent` on the boss for
- * `fullBloomSeconds`. A bud no one tends bursts: it gives the boss `burstShare` of its health back and
- * raises a summon of `burstKind` at its point while fewer than `maxStanding` of the boss's stand.
+ * A rotation boss's buds. A fling lays `perFling` of them, by its party then (`byDreamers`). Each is a `bud`
+ * telegraph between `nearestMeters` and `farthestMeters` from the boss toward a dreamer in the chamber, a
+ * tender first and a Fighter last. A further bud toward a dreamer one already lies toward lands `besideDegrees`
+ * beside it, either side in turn. A bud fills over its telegraph's seconds, each further bud `staggerSeconds`
+ * later than the one before. The boss holds its strikes until the fling's `releaseSeconds`. A bud with a
+ * dreamer inside as it fills opens: it soothes the boss by `sootheShare` of its health for one, credited to
+ * those inside, and gives each of them `health` and `balance`. A flight whose every bud opened puts `spent` on
+ * the boss for `fullBloomSeconds`. A bud no one tends bursts: it gives the boss `burstShare` of its health for
+ * one back and raises a summon of `burstKind` at its point while fewer than `maxStanding` of the boss's stand.
  * While `overgrownAt` or more stand, the boss holds `overgrown`.
  */
 export interface BossBuds {
@@ -839,33 +1525,95 @@ export interface BossBuds {
 }
 
 /**
- * A boss that holds where it rests and never chases, running its `beats` every `cycleSeconds`, the
- * first cycle `firstCycleSeconds` into a fight, each move cast on its beat whether or not anyone
- * stands in it, though a beat waits while a move that harms is under way, or while a call or a fling
- * winds up. Its health as a fight
- * begins is `healthByDreamers`, by the dreamers in its chamber then, from one, the last for any more.
- * Each of its `phases` it enters once a fight, the first time its health falls to `belowShare` of
- * its maximum, saying the phase's `line`, and each phase entered brings one more summon to a call
- * and one more bud to a fling. A move's first cast in a fight warns and harms as `FIRST_CAST` says,
- * and a move that had a dreamer in its area as it was cast and catches no one as it strikes leaves
- * the boss `spent`.
+ * A boss's charge: the cast of a line it runs down itself (`Telegraph.runs`), through every body, to the first
+ * thing that stops it (`chargeRun`). One that struck a dreamer is done at its line's end. One that struck no
+ * one and ends at a standing rock of `rocks` crashes. That costs the boss `crashShare` of its health, credited
+ * to the dreamers of its chamber, cracks the rock, and leaves the boss lying `spent` for `crashSeconds`. After
+ * any other the boss walks back to where it rests, striking no one on its way, until its next beat.
+ */
+export interface BossCharge {
+  crashShare: number;
+  crashSeconds: number;
+  rocks: BossRocks;
+}
+
+/**
+ * The rocks of a boss's chamber, by the models of the placements that stand for them: `whole`,
+ * `cracked` once the boss ran into it, and `down`, which stands in no one's way and stops no charge.
+ * The `down` model lies along its own x from its stump, which it carries at `stump` and which stands
+ * where the rock stood.
+ */
+export interface BossRocks {
+  whole: string;
+  cracked: string;
+  down: string;
+  stump: Point;
+}
+
+/**
+ * The tide on a boss's `beach`, its chamber, with the sea along its south side.
+ *
+ * The wave floods every lane but `dryLanes` of them, never the one most dreamers stand in and as far as may be
+ * none out of a dreamer's reach (`dryLanes` in `tide.ts`), and its Pull runs back out through those that stayed
+ * dry. A wave that catches no one breaks on the boss. That costs it `breakShare` of its health, credited to the
+ * dreamers of its beach, leaves it `spent`, and gives each of them `health` as cool water. After one that
+ * catches anyone the tide takes `fedMeters` of sand. For each dreamer a move catches, the boss gets the move's
+ * `fedShares` of its health for one back, and of its maximum at the most.
+ *
+ * The tide never leaves less than `leastMeters` and comes and goes at `metersPerSecond`. It stays where it came
+ * until the boss is out of its fight with no dreamer on the sand. While the fight runs, whoever stands more
+ * than `wadeMeters` past the tide line loses `seaHarm` Health a second.
+ */
+export interface BossTide {
+  beach: LanesArea;
+  dryLanes: number;
+  breakShare: number;
+  health: number;
+  fedShares: Partial<Record<TelegraphKind, number>>;
+  fedMeters: number;
+  leastMeters: number;
+  metersPerSecond: number;
+  wadeMeters: number;
+  seaHarm: number;
+}
+
+/**
+ * A boss that holds where it rests and never chases, or that `chases` between its beats. It runs its `beats`
+ * every `cycleSeconds`, the first cycle `firstCycleSeconds` into a fight. Each move is cast on its beat whether
+ * or not anyone stands in it, though a beat waits while a move that harms is under way, or while a call or a
+ * fling winds up. The boss grows by `perDreamer` with its party.
+ *
+ * It enters each of its `phases` once a fight, the first time its health falls to `belowShare` of its maximum,
+ * saying the phase's `line` where it has one. Each phase entered brings one more summon to a call and one more
+ * bud to a fling. It may bring `rocksDown` more of the chamber's rocks down, have the tide take `tideMeters` of
+ * the beach, and leave only `dryLanes` of its lanes dry from then on.
+ *
+ * A move's first cast in a fight warns and harms as `FIRST_CAST` says. A move that had a dreamer in its area as
+ * it was cast and catches no one as it strikes leaves the boss `spent`. A charge ends as `BossCharge` says
+ * instead, and of the moves of a boss with a `tide` only the wave leaves it so (`BossTide`). One that chases
+ * lies open while it is spent, neither moving nor striking. For each dreamer one of its moves catches, a boss
+ * with a `bloodShare` takes that share of its health for one back and the next of the `blood` stacks.
  */
 export interface RotationBossMoves {
   schedule: 'rotation';
+  chases?: true;
   giveUpSeconds: number;
   cycleSeconds: number;
   firstCycleSeconds: number;
   beats: readonly BossBeat[];
-  healthByDreamers: readonly number[];
-  phases: readonly { belowShare: number; line?: string }[];
+  perDreamer: BossGrowth;
+  bloodShare?: number;
+  phases: readonly { belowShare: number; line?: string; rocksDown?: number; tideMeters?: number; dryLanes?: number }[];
   call?: BossCall;
   buds?: BossBuds;
+  charge?: BossCharge;
+  tide?: BossTide;
   lines: BossLines;
 }
 
 /**
  * What a boss does besides striking, once it has a dreamer to chase: its moves on a `due` schedule,
- * as the Necromancer's, or on a `rotation`, as spring's bosses'. Its fight ends once it has had no
+ * as the Necromancer's, or on a `rotation`, as the seasons' bosses'. Its fight ends once it has had no
  * one to chase for `giveUpSeconds` and no telegraph of its, a move or a bud, is under way.
  */
 export type BossMoves = DueBossMoves | RotationBossMoves;
@@ -896,11 +1644,11 @@ export const BOSS_MOVES = {
       { at: 8, act: 'cast', telegraph: 'sting', line: 'Hold still. One sting, and you sleep.' },
       { at: 12, act: 'cast', telegraph: 'wing-gust', line: 'Down, all of you. Feel the hive breathe.' },
     ],
-    healthByDreamers: [3800, 3850, 3900, 4750, 5850],
+    perDreamer: { health: 0.75, moves: { sting: 0.6, 'wing-gust': 0.6 }, strikes: 1 },
     phases: [{ belowShare: 0.5, line: 'You cut my comb. Now every cell wakes.' }],
     call: {
       kind: 'nurse-bee',
-      perCall: [1, 2, 2, 3, 3],
+      perCall: [1, 2, 2, 3, 3, 4, 4, 5],
       releaseSeconds: 2,
       points: QUEENS_NICHES,
       feedWithinMeters: 0.85,
@@ -923,7 +1671,7 @@ export const BOSS_MOVES = {
       { at: 3, act: 'cast', telegraph: 'choke', line: 'Breathe it in. Breathe until you sleep.' },
       { at: { afterFlight: 3 }, act: 'cast', telegraph: 'bloom', line: 'Come close. The bloom is gentlest at its heart.' },
     ],
-    healthByDreamers: [6500, 7500, 8200, 11000, 13000],
+    perDreamer: { health: 0.5, moves: { choke: 0.65, bloom: 1.4 }, strikes: 1 },
     phases: [{ belowShare: 0.66 }, { belowShare: 0.33 }],
     buds: {
       perFling: [1, 2, 2, 3, 3],
@@ -946,11 +1694,68 @@ export const BOSS_MOVES = {
       drivenOff: 'Quiet now... I remember the thaw. The first green. Let me rest.',
     },
   },
+  sunmane: {
+    schedule: 'rotation',
+    chases: true,
+    giveUpSeconds: 5,
+    cycleSeconds: 24,
+    firstCycleSeconds: 3,
+    beats: [
+      { at: 0, act: 'cast', telegraph: 'charge', toward: 'farthest', line: 'Run, little one. Give me something to chase.' },
+      { at: 11, act: 'cast', telegraph: 'roar', rousedSeconds: 3.4, line: 'Hear what the dark hears.' },
+    ],
+    perDreamer: { health: 0.35, moves: { charge: 0.8, roar: 0.8 }, strikes: 1 },
+    bloodShare: 0.05,
+    phases: [{ belowShare: 0.5, rocksDown: 2, line: 'Even the rock kneels to me.' }],
+    charge: {
+      crashShare: 0.07,
+      crashSeconds: 6,
+      rocks: { whole: 'rest-pillar', cracked: 'rest-pillar-cracked', down: 'rest-pillar-down', stump: { x: -0.127, z: -0.009 } },
+    },
+    lines: {
+      begin: 'You brought me no sun. Then I will take what light you have.',
+      drivenOff: 'It is dim in here... Domitor? Is it evening?',
+    },
+  },
+  aestas: {
+    schedule: 'rotation',
+    giveUpSeconds: 5,
+    cycleSeconds: 36,
+    firstCycleSeconds: 3,
+    beats: [
+      { at: 0, act: 'cast', telegraph: 'wave', line: 'It left me once. Watch how it comes home.' },
+      { at: 9, act: 'cast', telegraph: 'pull', line: 'Do not trust the quiet water.' },
+      { at: 20, act: 'cast', telegraph: 'noon', lands: 'byTurns', line: 'Look up. There is no evening here.' },
+    ],
+    perDreamer: { health: 0.45, moves: { wave: 0.65, pull: 0.75, noon: 1 }, strikes: 1 },
+    phases: [
+      { belowShare: 0.75, tideMeters: 3 },
+      { belowShare: 0.5, tideMeters: 3, dryLanes: 1 },
+      { belowShare: 0.25, tideMeters: 3 },
+    ],
+    tide: {
+      beach: BEACH,
+      dryLanes: 2,
+      breakShare: 0.07,
+      health: 30,
+      fedShares: { wave: 0.05, noon: 0.1 },
+      fedMeters: 1,
+      leastMeters: 7,
+      metersPerSecond: 1.5,
+      wadeMeters: 0.15,
+      seaHarm: 6,
+    },
+    lines: {
+      begin: 'Stay. The day is not over. I will not let it be over.',
+      drivenOff: 'Oh... the shadows are long. How cool it is. Let it set.',
+    },
+  },
   necromancer: {
     schedule: 'due',
     giveUpSeconds: 5,
+    perDreamer: { health: 0.75, moves: { wail: 1.8 }, strikes: 1 },
     moves: [{ telegraph: 'wail', firstSeconds: 4, everySeconds: 10, line: 'Hear my dead wail! Let the dream forget your names!' }],
-    minions: { kind: 'skeleton-minion', maxAlive: 2, perCall: 1, callEverySeconds: 20, withinMeters: 3 },
+    minions: { kind: 'skeleton-minion', maxAlive: [2, 2, 4, 4, 6], perCall: [1, 1, 2, 2, 3], callEverySeconds: 20, withinMeters: 3 },
     lines: {
       begin: 'Who walks among my dead? Stay, then. The graves have room for all of you.',
       drivenOff: 'No grave holds me. The dream frays, and I rise again.',
@@ -971,9 +1776,15 @@ export function bossMoves(id: MonsterKindId): BossMoves | undefined {
   return moves[id];
 }
 
-/** The entry of a table by dreamers, from one, for the count given: the first for none, and the last for more than it lists. */
-export function byDreamers<T>(table: readonly T[], dreamers: number): T {
-  return table[Math.min(Math.max(dreamers, 1), table.length) - 1]!;
+/** The boss's moves of a kind on the `rotation` schedule, or `undefined` for any other kind. */
+export function rotationMoves(id: MonsterKindId): RotationBossMoves | undefined {
+  const moves = bossMoves(id);
+  return moves?.schedule === 'rotation' ? moves : undefined;
+}
+
+/** The entry of a table by dreamers, from one, for the party given, a part of a dreamer left out: the last for more than it lists. */
+export function byDreamers<T>(table: readonly T[], party: number): T {
+  return table[Math.min(Math.floor(party), table.length) - 1]!;
 }
 
 /** Every telegraph a boss lays: its moves', and a fling's buds. */
@@ -1017,79 +1828,20 @@ export function bossSummons(moves: BossMoves): MonsterKindId[] {
 export interface EliteTrait {
   effectId: EffectId;
   renewSeconds?: number;
-  /**
-   * An elite's name for each kind it may be: a core catalog key, whole rather than a prefix, since
-   * a German adjective takes the noun's gender.
-   */
-  names: Record<Exclude<MonsterKindId, BossKindId | SummonedKindId>, string>;
+  /** What stands before the name of its kind in an elite's name (`eliteLabelKey`). */
+  adjective: string;
 }
 
 /** The traits an elite rolls one of as it spawns, by id. An id travels the wire, so it is kebab-case like an effect id. */
 export const ELITE_TRAITS = {
   stony: {
     effectId: 'stony',
-    names: {
-      ghost: 'Stony Ghost',
-      'petal-wisp': 'Stony Petal Wisp',
-      'meadow-hare': 'Stony Meadow Hare',
-      'field-bee': 'Stony Field Bee',
-      'bloom-mantis': 'Stony Bloom Mantis',
-      'nettle-sprite': 'Stony Nettle Sprite',
-      'blossom-stag': 'Stony Blossom Stag',
-      werewolf: 'Stony Werewolf',
-      'hive-guard': 'Stony Hive Guard',
-      'wax-golem': 'Stony Wax Golem',
-      'comb-drone': 'Stony Comb Drone',
-      'orchard-crow': 'Stony Orchard Crow',
-      'melt-newt': 'Stony Melt Newt',
-      'mud-toad': 'Stony Mud Toad',
-      'bud-shaman': 'Stony Bud Shaman',
-      'lantern-moth': 'Stony Lantern Moth',
-      'troll-raider': 'Stony Troll Raider',
-      'thorn-warden': 'Stony Thorn Warden',
-      'moss-troll': 'Stony Moss Troll',
-      'plume-warden': 'Stony Plume Warden',
-      'bloom-thrall': 'Stony Bloom Thrall',
-      'strangler-vine': 'Stony Strangler Vine',
-      wolf: 'Stony Wolf',
-      boar: 'Stony Boar',
-      bogey: 'Stony Bogey',
-      'skeleton-minion': 'Stony Skeleton',
-      'skeleton-warrior': 'Stony Skeleton Warrior',
-    },
+    adjective: 'Stony',
   },
   shielded: {
     effectId: 'shielded',
     renewSeconds: 8,
-    names: {
-      ghost: 'Shielded Ghost',
-      'petal-wisp': 'Shielded Petal Wisp',
-      'meadow-hare': 'Shielded Meadow Hare',
-      'field-bee': 'Shielded Field Bee',
-      'bloom-mantis': 'Shielded Bloom Mantis',
-      'nettle-sprite': 'Shielded Nettle Sprite',
-      'blossom-stag': 'Shielded Blossom Stag',
-      werewolf: 'Shielded Werewolf',
-      'hive-guard': 'Shielded Hive Guard',
-      'wax-golem': 'Shielded Wax Golem',
-      'comb-drone': 'Shielded Comb Drone',
-      'orchard-crow': 'Shielded Orchard Crow',
-      'melt-newt': 'Shielded Melt Newt',
-      'mud-toad': 'Shielded Mud Toad',
-      'bud-shaman': 'Shielded Bud Shaman',
-      'lantern-moth': 'Shielded Lantern Moth',
-      'troll-raider': 'Shielded Troll Raider',
-      'thorn-warden': 'Shielded Thorn Warden',
-      'moss-troll': 'Shielded Moss Troll',
-      'plume-warden': 'Shielded Plume Warden',
-      'bloom-thrall': 'Shielded Bloom Thrall',
-      'strangler-vine': 'Shielded Strangler Vine',
-      wolf: 'Shielded Wolf',
-      boar: 'Shielded Boar',
-      bogey: 'Shielded Bogey',
-      'skeleton-minion': 'Shielded Skeleton',
-      'skeleton-warrior': 'Shielded Skeleton Warrior',
-    },
+    adjective: 'Shielded',
   },
 } as const satisfies Record<string, EliteTrait>;
 export type EliteTraitId = keyof typeof ELITE_TRAITS;
@@ -1104,13 +1856,23 @@ export function eliteTrait(id: EliteTraitId): EliteTrait {
   return ELITE_TRAITS[id];
 }
 
+/**
+ * The name of an elite of the kind with the trait: a core catalog key, whole, since a German adjective
+ * takes the noun's gender. A kind that is never an elite, a boss, a summons, or a comb's brood, keeps
+ * its own.
+ */
+function eliteLabelKey(id: MonsterKindId, trait: EliteTraitId): string {
+  const { name } = MONSTER_KINDS[id];
+  return isBossKindId(id) || isSummonedKindId(id) || isBroodKindId(id) ? name : `${eliteTrait(trait).adjective} ${name}`;
+}
+
 /** How many times its kind's health an elite has. */
 export const ELITE_HEALTH_SHARE = 2.8;
 
 /**
  * The health a nightmare of the kind spawns with, and heals back up to after giving up: more for an
- * elite. A rotation boss's maximum is set again for the dreamers in its chamber as each fight begins
- * (`healthByDreamers`), and it heals back up to that maximum after giving up.
+ * elite. A boss's maximum is set again for its party as each fight begins and as it grows
+ * (`bossHealth`), and it heals back up to that maximum after giving up.
  */
 export function nightmareHealth(kind: MonsterKind, rank: NightmareRank | undefined): number {
   return rank === 'elite' ? Math.round(kind.health * ELITE_HEALTH_SHARE) : kind.health;
@@ -1122,23 +1884,25 @@ export function monsterKindIdNamed(kindName: string): MonsterKindId | undefined 
 }
 
 /**
- * The catalog key a nightmare is named by, from its kind's name and the trait it carries: an elite
- * by its trait's name for its kind, and any other by its kind's name.
+ * The catalog key a nightmare is named by, from its kind's name, the trait it carries, and the named
+ * elite it is: one with a name of its own by that, any other elite by its trait's name for its kind,
+ * and any other by its kind's name.
  */
-export function nightmareLabelKey(kindName: string, trait: EliteTraitId | undefined): string {
+export function nightmareLabelKey(kindName: string, trait: EliteTraitId | undefined, named?: string): string {
+  if (named !== undefined && isNamedEliteId(named)) return namedElite(named).name;
   const kindId = monsterKindIdNamed(kindName);
   if (kindId === undefined || trait === undefined) return kindName;
-  const names: Partial<Record<MonsterKindId, string>> = eliteTrait(trait).names;
-  return names[kindId] ?? kindName;
+  return eliteLabelKey(kindId, trait);
 }
 
 /**
  * The catalog key a nightmare is named by as whom a line is aimed at, in its definite form ("the
  * Ghost", "dem Gespenst"): one whole key per label `nightmareLabelKey` gives, since German declines
- * the article and the adjective, and a kind with a person's name by its name alone. `undefined` for
- * a kind this build does not know.
+ * the article and the adjective, a kind with a person's name by its name alone, and a named elite by
+ * its own. `undefined` for a kind this build does not know.
  */
-export function nightmareTargetKey(kindName: string, trait: EliteTraitId | undefined): string | undefined {
+export function nightmareTargetKey(kindName: string, trait: EliteTraitId | undefined, named?: string): string | undefined {
+  if (named !== undefined && isNamedEliteId(named)) return namedElite(named).target;
   const kindId = monsterKindIdNamed(kindName);
   if (kindId === undefined) return undefined;
   const kind: MonsterKind = MONSTER_KINDS[kindId];
@@ -1160,7 +1924,7 @@ export function nightmareSubjectKey(monsterKind: MonsterKindId): string {
  * Ghost", "auf das Gespenst"), since German puts it in the accusative there where `nightmareTargetKey`
  * gives the dative. `undefined` for a kind this build does not know.
  */
-export function nightmarePointedAtKey(kindName: string, trait: EliteTraitId | undefined): string | undefined {
-  const key = nightmareTargetKey(kindName, trait);
+export function nightmarePointedAtKey(kindName: string, trait: EliteTraitId | undefined, named?: string): string | undefined {
+  const key = nightmareTargetKey(kindName, trait, named);
   return key === undefined ? undefined : `at ${key}`;
 }

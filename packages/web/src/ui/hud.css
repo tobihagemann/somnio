@@ -366,7 +366,8 @@
 }
 
 .hud-unit--target[data-con] > .hud-unit__plate > .hud-unit__name,
-.hud-tip__line[data-con] {
+.hud-tip__line[data-con],
+.hud-tip__way-level[data-con] {
   color: var(--hud-con);
 }
 
@@ -987,9 +988,9 @@
 }
 
 /*
- * White, with the counts and titles in the gold of the markers over the carriers. Each spans the
- * column and clips its band at the column's sides, so a band never frosts the tracker beside it,
- * while the prompt above keeps its own width.
+ * White, with the counts and titles in gold. Each spans the column and clips its band at the
+ * column's sides, so a band never frosts the tracker beside it, while the prompt above keeps its own
+ * width.
  */
 .hud-under-target > :is(.hud-quest-line, .hud-quest-banner) {
   display: flex;
@@ -1198,9 +1199,10 @@
   display: none;
 }
 
+/* It ends under a whole row (`keepRowsWhole`), which a fade would dim. */
 .hud-tracker__list {
   --somnio-scroll-reach: 10px;
-  --somnio-scroll-fade-depth: 14px;
+  --somnio-scroll-fade-depth: 0px;
 }
 
 .hud-tracker__quest + .hud-tracker__quest {
@@ -1240,7 +1242,6 @@
   color: var(--hud-quest-gold);
 }
 
-/* The quest that just moved flashes its title gold. */
 .hud-tracker__quest--moved .hud-tracker__title {
   animation: hud-tracker-moved 0.9s ease-out;
 }
@@ -1747,7 +1748,11 @@
 .chat-line {
   margin: 0;
   line-height: 1.34;
-  text-shadow: 0 1px 2px #000;
+  /* Dark enough round each letter to read over white salt at noon. */
+  text-shadow:
+    0 0 2px #000,
+    0 1px 2px #000,
+    0 0 5px #000;
 }
 
 .chat-line--ownMessage {
@@ -2260,7 +2265,6 @@
   margin-top: 10px;
 }
 
-/* A quest done, in the gold of the ? over whoever takes it. */
 .quest-card--done {
   box-shadow: inset 0 0 0 2px var(--hud-quest-gold);
 }
@@ -2295,7 +2299,7 @@
   margin-top: 9px;
 }
 
-/* A quest's picture (`questPictures.ts`): a trophy on a square plate, a nightmare or a quest's giver in a ring. The plate's frame is drawn inside its square, so the plate and the ring are equally wide and line up in a list. */
+/* A quest's picture (`questPictures.ts`): a thing in a square frame, a nightmare or a person in a ring. The square's frame is drawn inside it, so the square and the ring are equally wide and line up in a list. */
 .quest-picture {
   --quest-picture: 70px;
 
@@ -2306,7 +2310,7 @@
   height: var(--quest-picture);
 }
 
-.quest-picture--trophy {
+.quest-picture--square {
   background: radial-gradient(#8d84a4, #4b445c);
   box-shadow:
     inset 0 0 0 1px var(--somnio-edge),
@@ -2314,28 +2318,25 @@
     inset 0 0 0 5px rgb(20 18 28 / 0.8);
 }
 
-.quest-picture--trophy > .hud-picture {
+.quest-picture--square > .hud-picture {
   width: 89%;
   height: 89%;
   filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45));
 }
 
-.quest-picture--nightmare,
-.quest-picture--giver {
+.quest-picture--ring {
   position: relative;
   overflow: hidden;
   border-radius: 50%;
   background: radial-gradient(#c9c0dc, #8a7fa6 72%);
 }
 
-.quest-picture--nightmare > .hud-picture,
-.quest-picture--giver > .hud-picture {
+.quest-picture--ring > .hud-picture {
   width: 100%;
   height: 100%;
 }
 
-.quest-picture--nightmare::after,
-.quest-picture--giver::after {
+.quest-picture--ring::after {
   position: absolute;
   inset: 0;
   background: url('/assets/UI/Kit/ring.png') center / calc(100% + 2px) calc(100% + 2px);
@@ -2746,10 +2747,33 @@
   hyphens: auto;
 }
 
-/* A filled place: its icon, under a line in `--hud-item-edge`, its rarity's color unless set, that glows into the slot. */
-.hud-item {
+/* What an item stands in takes the slot's frame in `--hud-item-edge`, its rarity's color unless set. */
+.hud-item,
+.hud-item-slot {
   --hud-item-edge: var(--hud-rarity);
+}
 
+:is(.hud-item, .hud-item-slot, .hud-place--refuse, .hud-place--shake)::after {
+  position: absolute;
+  inset: 0;
+  background:
+    url('/assets/UI/Kit/slot-rim.png') center / 100% 100%,
+    var(--hud-item-edge);
+  background-blend-mode: multiply;
+  mask: url('/assets/UI/Kit/slot-rim.png') center / 100% 100%;
+  pointer-events: none;
+  content: '';
+}
+
+/* A common item keeps the slot's own iron, so the other rarities stand out in a full bag. An item in a lit
+   place keeps the place's gold. */
+.hud-rarity--common:not(.hud-item--idle)::after,
+:is(.hud-place--fits, .hud-place--over) > .hud-item::after {
+  content: none;
+}
+
+/* An item in its place: its icon, with the place's frame in the item's color. */
+.hud-item {
   position: absolute;
   inset: 0;
   display: block;
@@ -2759,20 +2783,6 @@
   touch-action: none;
   user-select: none;
   -webkit-touch-callout: none;
-}
-
-.hud-item::after {
-  position: absolute;
-  inset: 11%;
-  box-shadow:
-    inset 0 0 0 2px var(--hud-item-edge),
-    inset 0 0 10px var(--hud-item-edge);
-  content: '';
-}
-
-/* Common stands back in a full bag, where the other rarities are looked for. */
-.hud-item.hud-rarity--common {
-  --hud-item-edge: rgb(255 255 255 / 0.28);
 }
 
 /* A worn item whose level the reader has not reached, which adds nothing yet. */
@@ -2785,7 +2795,7 @@
   pointer-events: none;
 }
 
-.hud-item .hud-item-icon {
+:is(.hud-item, .hud-item-slot) > .hud-item-icon {
   display: block;
   width: 100%;
   height: 100%;
@@ -2824,7 +2834,7 @@
 
 .hud-place--refuse,
 .hud-place--shake {
-  box-shadow: inset 0 0 0 3px var(--somnio-warning);
+  --hud-item-edge: var(--somnio-warning);
 }
 
 .hud-place--shake {
@@ -2979,11 +2989,12 @@
 
 /* What the card says scrolls in a short window, so its buttons stay in view under it, as on a phone on its side. */
 .hud-item-card__lines {
+  --somnio-scroll-reach: 8px;
+  --somnio-scroll-fade-depth: 32px;
+
   display: flex;
   flex-direction: column;
   gap: 4px;
-  min-height: 0;
-  overflow-y: auto;
 }
 
 /* An item's name in its rarity's color: in its tip and card, and in a row of Mercus's panel. */
@@ -2992,37 +3003,26 @@
   color: var(--hud-rarity, inherit);
 }
 
-/* An item's tip and card lead with its icon, edged in its rarity's color, beside its name and facts. */
+/* An item's tip and card lead with its icon in its slot beside its name and facts. */
 .hud-tip__top {
   display: flex;
   gap: 10px;
   align-items: center;
 }
 
-/* An item's picture in a slot, edged inside in its rarity's color: in its tip and card, and in a row of Mercus's panel. */
-.hud-tip__top > .hud-item-icon,
-.ware-icon {
+/* An item's picture in a slot of its own, `--hud-item-slot-size` wide: in its tip and card, and in a row of Mercus's panel. */
+.hud-item-slot {
+  position: relative;
   flex: none;
+  box-sizing: border-box;
+  width: var(--hud-item-slot-size, 48px);
+  height: var(--hud-item-slot-size, 48px);
   padding: 6px;
-  outline: 2px solid var(--hud-rarity, transparent);
-  outline-offset: -7px;
   background: url('/assets/UI/Kit/slot.png') center / 100% 100%;
-  object-fit: contain;
 }
 
-.hud-tip__top > .hud-item-icon {
-  width: 48px;
-  height: 48px;
-}
-
-.ware-icon {
-  width: 44px;
-  height: 44px;
-}
-
-/* Common stands back here too, as in the bag. */
-.ware-icon.hud-rarity--common {
-  outline-color: rgb(255 255 255 / 0.28);
+.ware-row > .hud-item-slot {
+  --hud-item-slot-size: 44px;
 }
 
 .hud-tip__titles {
@@ -3927,6 +3927,36 @@
   opacity: 1;
 }
 
+/* Where something of the world is drawn, for a tip about it. */
+.hud > .hud-tip-anchor {
+  position: absolute;
+  pointer-events: none;
+}
+
+/* A land a sign names, behind an arrow that points the way the sign's arm does on the screen. */
+.hud-tip__way {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--somnio-ink);
+}
+
+.hud-tip__arrow {
+  flex: none;
+  width: 16px;
+  height: 14px;
+  background: var(--hud-key);
+  clip-path: polygon(0 36%, 52% 36%, 52% 0, 100% 50%, 52% 100%, 52% 64%, 0 64%);
+}
+
+/* The levels at home there, at the line's far end, in the color the highest reads in. */
+.hud-tip__way-level {
+  margin-left: auto;
+  padding-left: 10px;
+  font-variant-numeric: var(--somnio-figures);
+}
+
 /* How to act on the part, last. */
 .hud-tip__hint {
   margin: 2px 0 0;
@@ -4320,6 +4350,23 @@
 
 .hud--coarse .hud-tracker__title {
   font-size: var(--somnio-text-body);
+}
+
+/* A line wraps where a phone shows its first row alone, so its count stands at that row's end. */
+.hud--coarse .hud-tracker__line {
+  position: relative;
+  padding-right: 34px;
+}
+
+.hud--coarse .hud-tracker__count {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+
+/* Apart from its line, the count follows no colon. */
+.hud--coarse .hud-tracker__colon {
+  display: none;
 }
 
 .hud--coarse .hud-tracker__fold {

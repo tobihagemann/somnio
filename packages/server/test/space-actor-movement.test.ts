@@ -42,7 +42,7 @@ async function corrections(outbox: ConnectionOutbox): Promise<Point[]> {
   return (await collectMessages(outbox)).flatMap((message) => (message.tag === 'correction' ? [message.payload] : []));
 }
 
-const wall = (id: string, z: number, depth: number) => ({ id, x: 9.9, z, width: 0.2, depth });
+const wall = (id: string, z: number, depth: number) => ({ id, x: 9.9, z, width: 0.2, depth, yaw: 0 });
 
 describe('SpaceActor.handleMove', () => {
   it('accepts a clear move and relays it to the peers in the next flush, not to the mover', async () => {
@@ -183,7 +183,7 @@ describe('SpaceActor.handleMove', () => {
    * straight line cuts through the box.
    */
   it('charges the report after a waypoint the allowance refused, which cuts the corner the waypoint went round', async () => {
-    const { clock, space } = field({ blockers: [{ id: 'box', x: 8, z: 8, width: 4, depth: 2 }] });
+    const { clock, space } = field({ blockers: [{ id: 'box', x: 8, z: 8, width: 4, depth: 2, yaw: 0 }] });
     const mover = attachPlayer(space, { x: 7.6, z: 15.6 });
     // 24 reports of 0.3 m spend 7.2 m of the 7.5 m, up to 0.4 m short of the corner's latitude.
     for (let report = 1; report <= 24; report += 1) space.handleMove(move(7.6, 15.6 - 0.3 * report, 180, 'run'), mover.entityId);
@@ -566,7 +566,7 @@ describe("SpaceActor.handleMove over Lunge's leap", () => {
    * charged past what is left and corrected.
    */
   it('spends the leap on a move into the slack that a blocker refuses', async () => {
-    const blockers = [{ id: 'blocker-1', x: 10.45, z: 5.8, width: 0.35, depth: 0.8 }];
+    const blockers = [{ id: 'blocker-1', x: 10.45, z: 5.8, width: 0.35, depth: 0.8, yaw: 0 }];
     const world = arena({ size: { width: 30, depth: 30 }, blockers });
     const fighter = attachPlayer(world.space, { x: LUNGE_FROM.x - 7.5, z: LUNGE_FROM.z }, 'fighter', {
       character: { progression: progression('fighter', { strike: 2, lunge: 1 }), energy: energy({ balanceCurrent: 100 }) },
@@ -654,7 +654,7 @@ describe('a corner slide reported by an honest client', () => {
   const cases = (['jog', 'run'] as const).flatMap((gait) => [16, 50, 99, 150].map((frameMs) => ({ gait, frameMs })));
 
   it.each(cases)('is accepted at a $gait with $frameMs ms frames', async ({ gait, frameMs }) => {
-    const { clock, world, space } = field({ blockers: [{ id: 'box', x: 8, z: 8, width: 4, depth: 2 }] });
+    const { clock, world, space } = field({ blockers: [{ id: 'box', x: 8, z: 8, width: 4, depth: 2, yaw: 0 }] });
     const collision = buildSpaceCollision(world.spaces.get(OUTDOOR_SPACE_ID)!, world.registry);
     let position: Point = { x: 7.5, z: 9.5 };
     const mover = attachPlayer(space, position);

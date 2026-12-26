@@ -220,10 +220,10 @@ describe('character repository', () => {
   it('leaves the quest rows alone when a checkpoint is skipped as stale', async () => {
     const account = await accounts.create('stale-quests@example.com', 'stub');
     const original = await characters.create(account.id, 'StaleQuests', 'vigils', NOTHING);
-    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [3] }], done: ['fighter-trial'] };
+    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [3] }], done: ['fighter-trial'], bounties: [] };
     const fresh = { ...original, quests, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
     expect(await characters.persistCheckpoint(fresh, NOTHING)).toBe(true);
-    const older: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [1, 0, 0, 0, 0] }], done: [] };
+    const older: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [1, 0, 0, 0, 0] }], done: [], bounties: [] };
     expect(await characters.persistCheckpoint({ ...original, quests: older, lastSeen: original.lastSeen }, NOTHING)).toBe(false);
     expect(await new PostgresQuestRepository(harness.db).load(original.id)).toEqual({ quests, retired: 0 });
   });
@@ -329,7 +329,7 @@ describe('character repository', () => {
     const grown = {
       ...doomed,
       progression: { ...NO_PROGRESSION, role: 'fighter' as const, talents: [{ talentId: 'strike', rank: 1 }] },
-      quests: { active: [{ questId: 'follow-through-task' as const, progress: [1] }], done: ['fighter-trial' as const] },
+      quests: { active: [{ questId: 'follow-through-task' as const, progress: [1] }], done: ['fighter-trial' as const], bounties: [] },
       lastSeen: new Date(),
     };
     expect(await characters.persistCheckpoint(grown, { coins: 100, equipped: {}, bag: bagOf([commonInstance('dagger')]) })).toBe(true);

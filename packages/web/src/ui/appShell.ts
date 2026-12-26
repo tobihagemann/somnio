@@ -4,8 +4,10 @@ import {
   bundledModelRegistry,
   bundledSoundRegistry,
   clamp,
+  heading,
   hourOfDay,
   isMoveKind,
+  pointAhead,
   poolShare,
   sunIsUp,
 } from '@somnio/core';
@@ -27,9 +29,11 @@ import { paintBubbles } from '@/scene/bubbleLayer';
 import { PORTRAIT_SLOTS, portraitViewport, visiblePart } from '@/scene/portraits';
 import type { PageRect, PortraitSlot } from '@/scene/portraits';
 import { HttpModelAssets } from '@/scene/modelAssets';
+import { ModelPlan } from '@/scene/modelPlan';
 import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
 import { SplashDirector } from '@/splash/director';
 import { DreamerStage } from '@/splash/dreamerStage';
+import { committedSectors } from '@/splash/sectors';
 import { SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
 import { PlaceSound, TITLE } from '@/audio/placeSound';
 import { GameSounds } from '@/audio/gameSounds';
@@ -42,7 +46,7 @@ import { cursorFor, hideFist, preloadCursors, showFist } from './cursors';
 import type { CursorName } from './cursors';
 import { FallenNotice } from './fallenNotice';
 import { FallVeil } from './fallVeil';
-import { LoadingCover } from './loadingCover';
+import { LoadingCover, LoadingNote } from './loadingCover';
 import { PortraitHoles } from './portraitHoles';
 import type { PortraitPlace } from './portraitHoles';
 import { QuestOfferPrompt } from './questOfferPrompt';
@@ -58,7 +62,9 @@ import type { ScreenPortrait, StageScreen } from './dreamerScreens';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
 import type { FramedEntity, FramedTargetOfTarget } from './unitFrames';
+import type { Tip } from './hudTooltip';
 import { placeName } from './placeNames';
+import { boardTip, sightTip } from './sightText';
 import { screenOccluders, viewportPoint } from './occluders';
 import { element, prefersReducedMotion, setHidden } from './dom';
 
@@ -153,6 +159,9 @@ function browserAudioContext(): AudioContext | undefined {
 /** The camera's screen-right along the ground, which its fixed yaw never turns, so a sound is panned by where it is on screen. */
 const SCREEN_RIGHT: Point = { x: worldMovement(1, 0).dx, z: worldMovement(1, 0).dz };
 
+/** How often where and in what the player stands is saved for their next resume, besides as they leave the page. */
+const DREAMER_SAVED_EVERY_MS = 5000;
+
 /** The presses inside which a browser lets the page start its sound. A touch is activated on its release. */
 const UNLOCKING_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
 
@@ -165,6 +174,15 @@ const STAGE_SCREENS: Partial<Record<OverlayKind['kind'], 'dreamers' | 'newDreame
   newCharacter: 'newDreamer',
   deleteCharacter: 'dreamers',
 };
+
+/** How long a finger's tap on a sight shows what it says. */
+const SIGHT_SHOWN_MS = 5000;
+
+/** Past this on the page either way, a sight's tip stands by the pointer rather than over all of it. */
+const LARGE_SIGHT_PX = 200;
+
+/** What of the land may have a tip. */
+type SpeakingTarget = Extract<PressTarget, { kind: 'sight' | 'fixture' }>;
 
 /** A phone held upright, which is asked to turn: a tablet upright has room to play, and a phone on its side plays. */
 export const UPRIGHT_PHONE_QUERY = '(pointer: coarse) and (orientation: portrait) and (max-width: 600px)';
@@ -253,6 +271,8 @@ export class AppShell {
   private readonly splashWordmark: HTMLElement;
   private readonly wordmarkImage: HTMLImageElement;
   private readonly wordmarkStatus: HTMLElement;
+  /** Under the wordmark, while a resume waits for the models where the dreamer stands. */
+  private readonly resumeLoading: LoadingNote;
   private readonly transport: GameplayTransport;
   readonly sound: SoundEngine;
   readonly placeSound: PlaceSound;
@@ -262,7 +282,7 @@ export class AppShell {
   private soundSector: string | undefined;
   /** The volume settings, kept per browser. */
   private soundSettings: SoundSettings;
-  /** Whether the session's sound plays: from the player's own body placed until the session ends. */
+  /** Whether the session's sound plays: from the world first shown to the player until the session ends. */
   private soundLive = false;
   /** Whether the pre-login screens hear the title: once a pre-login card has shown, so a resume at page load, which shows none, hears none. */
   private hearsTitle = false;
@@ -283,10 +303,17 @@ export class AppShell {
   private lastBeside = false;
   private lastSteppedAside = false;
   private lastFrameMs: number | undefined;
+  /** When a frame last asked to save where and in what the player stands. */
+  private dreamerSavedMs = 0;
   /** The timer that ticks the session while the tab is hidden, since a hidden tab draws no frames. */
   private hiddenTicker: ReturnType<typeof setInterval> | undefined;
   /** The timestamp of the last tick that timer ran. */
   private hiddenTickMs = 0;
+  /** What of the land a mouse rests on that may say something, and the sight a finger tapped, shown until `untilMs`. */
+  private pointedAt: SpeakingTarget | undefined;
+  private tappedSight: { on: SpeakingTarget; at: PagePoint | undefined; untilMs: number } | undefined;
+  /** Where the last press landed on the play field, for the tip of a sight a finger taps. */
+  private tapPoint: PagePoint | undefined;
   /** The pointer of the press in progress on the play field: a mouse's left button, a finger, or a pen. */
   private pressPointerId: number | undefined;
   /** Where on the page that pointer is while its button is down. */
@@ -341,6 +368,8 @@ export class AppShell {
     if (this.scene !== undefined) {
       const scene = this.scene;
       scene.coarsePointer = coarsePointer;
+      // First of all, so the bodies are on their way while the rest of the page is built.
+      if (options.startRendering ?? true) scene.streamModels(new ModelPlan(committedSectors, registry));
       scene.spreadSectors = true;
       // The splash shares the scene, so its moments reach the engine too, whose live gate keeps them silent.
       scene.setSoundSink(new GameSounds(this.sound, soundRegistry, (entityId) => scene.soundSubject(entityId)));
@@ -440,7 +469,7 @@ export class AppShell {
     this.hud.standCarrierPanel(this.servicePanel.root);
     this.hud.standFallenNotice(this.fallenNotice.root);
     this.portraitPlaces = { ...this.hud.portraits, carrier: this.servicePanel.portrait };
-    this.loadingCover = new LoadingCover([this.hud.root], () => this.scene?.retryOwnOutfit());
+    this.loadingCover = new LoadingCover([this.hud.root], () => this.scene?.retryEntry());
 
     this.overlays = new Overlays({
       // The overlay stays up until the world actually arrives: `submitLogin` does not touch
@@ -469,6 +498,8 @@ export class AppShell {
         this.controller.logOut();
         this.placeSound.stop();
       },
+      onRetryLoading: () => this.scene?.retryEntry(),
+      onChooseCharacter: (characterId) => this.controller.prepareCharacter(characterId),
       onPlay: (characterId) => {
         this.overlays.dreamers.showError(undefined);
         this.controller.selectCharacter(characterId);
@@ -512,7 +543,8 @@ export class AppShell {
       attributes: { alt: t('Somnio'), src: '/assets/Branding/somnio-wordmark.png' },
     });
     this.wordmarkStatus = element('p', { className: 'splash-wordmark__status' });
-    this.splashWordmark = element('div', { className: 'splash-wordmark', children: [this.wordmarkImage, this.wordmarkStatus] });
+    this.resumeLoading = new LoadingNote(() => this.scene?.retryEntry());
+    this.splashWordmark = element('div', { className: 'splash-wordmark', children: [this.wordmarkImage, this.wordmarkStatus, this.resumeLoading.root] });
     this.container.classList.add('somnio-prelogin');
     this.hud.setShown(false);
 
@@ -553,6 +585,9 @@ export class AppShell {
       this.render();
     };
     this.session.onStateChanged = () => this.render();
+    this.session.onSightTapped = (sightId) => {
+      this.tappedSight = { on: { kind: 'sight', sightId }, at: this.tapPoint, untilMs: performance.now() + SIGHT_SHOWN_MS };
+    };
     this.session.onQuestNews = (news) => this.hud.showQuestNews(news);
     this.session.onInterfaceSound = (cue) => this.sound.play(cue);
     this.session.onBalanceGivenBack = () => this.hud.flashBalanceGivenBack();
@@ -789,6 +824,7 @@ export class AppShell {
       },
       { signal },
     );
+    window.addEventListener('pagehide', () => this.controller.rememberDreamer(), { signal });
     // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
     if (document.visibilityState === 'hidden') this.hideSound();
     window.addEventListener(
@@ -871,18 +907,21 @@ export class AppShell {
 
   /**
    * A right press of a mouse: on a body it makes it the target without walking; on the ground, the
-   * player's own body's included, it clears the target. On a drop, a fixture, a seat, or a door it does nothing.
+   * player's own body's and a sight's included, it clears the target. On anything else, such as a drop, a
+   * thing, or a door, it does nothing.
    */
   private pressSecondary(event: PointerEvent): void {
     if (this.controller.loadingCovered) return;
     const target = this.pressTargetUnder(event);
     if (target?.kind === 'entity') this.session.selectEntity(target.entityId);
-    else if (target === undefined || target.kind === 'ground') this.session.clearTarget();
+    else if (target === undefined || target.kind === 'ground' || target.kind === 'sight') this.session.clearTarget();
   }
 
   /** A press of a mouse's left button, a finger, or a pen. With Shift, a mouse's press on a nightmare queues it instead. */
   private pressPrimary(event: PointerEvent): void {
     if (this.controller.loadingCovered) return;
+    this.tappedSight = undefined;
+    this.tapPoint = pagePoint(event);
     // A primary pointer begins a new gesture, so any pointer still recorded as down lost its `pointerup`.
     if (event.isPrimary && this.downPointers.size > 0) {
       this.forgetDownPointers();
@@ -915,11 +954,19 @@ export class AppShell {
         return;
       case 'loot':
       case 'fixture':
+      case 'thing':
       case 'seat':
       case 'door':
         if (resolvesLater) this.session.holdPress(target, performance.now());
         else this.session.pressOn(target);
         return;
+      case 'sight': {
+        // A mouse reads a sight by resting on it, so its press walks there as a press on the ground would.
+        const ground = resolvesLater ? undefined : this.groundUnder(event);
+        if (resolvesLater) this.session.holdPress(target, performance.now());
+        else if (ground !== undefined) this.session.pressGround(ground, performance.now());
+        return;
+      }
       case 'ground':
         if (resolvesLater) this.session.holdGround(target.point, performance.now());
         else this.session.pressGround(target.point, performance.now());
@@ -988,6 +1035,7 @@ export class AppShell {
   private followPointer(): void {
     if (this.pointedDue) this.showPointed(this.pointedTarget());
     this.pointedDue = !this.pointedDue;
+    this.showWorldTip();
     if (this.cursorPoint !== undefined) this.faceCursorUnder(this.cursorPoint);
     const ground = this.pressPoint === undefined ? undefined : this.groundUnder(this.pressPoint);
     if (ground !== undefined) this.session.moveHold(ground);
@@ -1004,9 +1052,66 @@ export class AppShell {
   private showPointed(target: PressTarget | undefined): void {
     const entityId = target?.kind === 'entity' ? target.entityId : undefined;
     this.scene?.showPointed(entityId);
+    this.pointedAt = target?.kind === 'sight' || target?.kind === 'fixture' ? target : undefined;
     const cursor = cursorFor(target, entityId === undefined ? undefined : this.controller.entities.get(entityId)?.kind);
     this.canvas.classList.replace(`cursor-${this.shownCursor}`, `cursor-${cursor}`);
     this.shownCursor = cursor;
+  }
+
+  /**
+   * Shows, over where it is drawn, what a sight says that a mouse rests on or a finger tapped, or what the
+   * bounty board says that a mouse rests on. A press puts it away. While slot 1 acts, what a mouse passes
+   * over keeps quiet, so only a tap brings anything up over a fight.
+   */
+  private showWorldTip(): void {
+    if (this.tappedSight !== undefined && performance.now() >= this.tappedSight.untilMs) this.tappedSight = undefined;
+    const pointedAt = this.session.engaged ? undefined : this.pointedAt;
+    const pointed = this.pressPointerId === undefined ? (pointedAt ?? this.tappedSight?.on) : undefined;
+    const at = pointedAt === undefined ? this.tappedSight?.at : this.mousePoint;
+    const box = pointed === undefined ? undefined : this.pageBoxOf(pointed, at);
+    this.hud.showWorldTip(box === undefined ? undefined : this.worldTip(pointed!), box);
+  }
+
+  /** What a sight says, and the bounty board. No other fixture says anything. */
+  private worldTip(on: SpeakingTarget): Tip | undefined {
+    const { world } = this.controller;
+    if (on.kind === 'fixture') {
+      const board = world?.fixtures.find(({ id }) => id === on.carrierId)?.fixture.service === 'bountyBoard';
+      return board ? boardTip(this.session.quests, Date.now()) : undefined;
+    }
+    const placed = world?.sights.find(({ id }) => id === on.sightId);
+    const foot = placed === undefined ? undefined : this.pagePointOfGround(placed.position);
+    if (world === undefined || placed === undefined || foot === undefined) return undefined;
+    const way = (facing: number): number => {
+      const ahead = this.pagePointOfGround(pointAhead(placed.position, heading(facing), 1)) ?? foot;
+      return (Math.atan2(ahead.y - foot.y, ahead.x - foot.x) * 180) / Math.PI;
+    };
+    return sightTip(placed, way, world.landLevels, this.session.progression.level);
+  }
+
+  /** Where on the page a sight or a fixture is drawn, in CSS pixels: of one as large as a wreck, only what lies under the pointer `at`, so its tip stands by it. */
+  private pageBoxOf(on: SpeakingTarget, at: PagePoint | undefined): { left: number; top: number; width: number; height: number } | undefined {
+    const box = on.kind === 'sight' ? this.scene?.viewportBoxOfSight(on.sightId) : this.scene?.viewportBoxOfFixture(on.carrierId);
+    const from = this.pagePointAt(box && { x: box.left, y: box.top });
+    const to = this.pagePointAt(box && { x: box.right, y: box.bottom });
+    if (from === undefined || to === undefined) return undefined;
+    if (at !== undefined && Math.max(to.x - from.x, to.y - from.y) > LARGE_SIGHT_PX)
+      return { left: at.clientX - 8, top: at.clientY - 8, width: 16, height: 48 };
+    return { left: from.x, top: from.y, width: to.x - from.x, height: to.y - from.y };
+  }
+
+  /** Where on the page a sight says what it has to under a mouse or a tap, in CSS pixels, for an agent: `undefined` for one not drawn, silent, or covered at every point tried. */
+  pagePointOfSight(id: string): { x: number; y: number } | undefined {
+    const box = this.scene?.viewportBoxOfSight(id);
+    if (box === undefined) return undefined;
+    for (const down of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+      for (const across of [0.5, 0.35, 0.65, 0.2, 0.8]) {
+        const point = { x: box.left + (box.right - box.left) * across, y: box.top + (box.bottom - box.top) * down };
+        const picked = this.scene?.pressTargetAt(point.x, point.y);
+        if (picked?.kind === 'sight' && picked.sightId === id) return this.pagePointAt(point);
+      }
+    }
+    return undefined;
   }
 
   /** Where on the page an entity's body is drawn, in CSS pixels: the inverse of `entityUnder`, for an agent that has to click one. */
@@ -1022,6 +1127,11 @@ export class AppShell {
   /** Where on the page a fixture's model is drawn, in CSS pixels, for an agent that has to press it. */
   pagePointOfFixture(carrierId: string): { x: number; y: number } | undefined {
     return this.pagePointAt(this.scene?._viewportPointOfFixture(carrierId));
+  }
+
+  /** Where on the page a thing a quest asks the player to handle is drawn, in CSS pixels, for an agent that has to press it. */
+  pagePointOfThing(thingId: string): { x: number; y: number } | undefined {
+    return this.pagePointAt(this.scene?._viewportPointOfThing(thingId));
   }
 
   /** Where on the page a place to sit is drawn, in CSS pixels, for an agent that has to press it. */
@@ -1128,7 +1238,7 @@ export class AppShell {
     if (overlay === undefined) {
       // Nothing to resume to without a session, so Esc is inert rather than opening a menu whose
       // Resume would drop the player onto the splash.
-      if (this.controller.connectionState === 'disconnected') return;
+      if (this.controller.connectionState === 'disconnected' && !this.controller.awaitingModels) return;
       // What the loading cover hides stays as it is, so only the menu opens over it.
       if (this.controller.loadingCovered) {
         this.present({ kind: 'gameMenu' });
@@ -1336,7 +1446,7 @@ export class AppShell {
     void context?.suspend().then(() => (document.visibilityState === 'visible' ? context.resume() : undefined));
   }
 
-  /** The session's sound is live once the pre-login screens give way, so the reel and the cards play no effect, and stops as the session ends. */
+  /** The session's sound is live once the world has opened, so the reel and the cards play no effect, and stops as the session ends. */
   private followSessionSound(inWorld: boolean): void {
     if (inWorld === this.soundLive) return;
     this.soundLive = inWorld;
@@ -1454,6 +1564,7 @@ export class AppShell {
     this.fallVeil.setNight(this.nightShare());
     this.fallenNotice.tick(performance.now());
     this.loadingCover.tick(performance.now());
+    this.renderJoinWait(performance.now());
     this.questOfferPrompt.tick(performance.now());
     this.servicePanel.tick();
     const hud = lap();
@@ -1462,12 +1573,20 @@ export class AppShell {
       this.shownDipOpacity = dipOpacity;
       this.splashDip.style.opacity = String(dipOpacity);
     }
-    this.scene?.tick(clamp(delta, 0, MAX_TICK_DELTA));
+    if (this.scene !== undefined) {
+      this.scene.unseen = this.controller.loadingCovered || this.notices.standing || dipOpacity === 1;
+      this.scene.tick(clamp(delta, 0, MAX_TICK_DELTA));
+    }
     if (this.scene !== undefined) this.followListener(this.scene);
     this.followPlace(performance.now());
     // The player's body starts and ends dressing, and the models finish warming, with no frame from the server to
     // repaint for, as on a resume, so the cover and the HUD come and go in the frame that draws them.
-    this.controller.settleLoadingCover();
+    this.controller.settleLoadingCover(this.session.inFight);
+    this.controller.settleJoin();
+    if (timestamp - this.dreamerSavedMs >= DREAMER_SAVED_EVERY_MS) {
+      this.dreamerSavedMs = timestamp;
+      this.controller.rememberDreamer();
+    }
     if (this.controller.loadingCovered !== this.loadingCover.shown || this.hud.shown !== this.hudShown) this.render();
     const scene = lap();
     if (this.scene !== undefined && this.renderer !== undefined) {
@@ -1505,7 +1624,7 @@ export class AppShell {
     // Deliberately not re-rendering the DOM here beyond what moves with time or the camera: the HUD's
     // clock, its seconds left on cooldowns and effects, and its tip, the open wheel's and Emotes
     // window's moves, the chat's fading, the fallen notice's countdown, the loading cover's word that
-    // the gear is still loading, and the sensed markers. The one full render here is the cover's and
+    // the world is still loading, and the sensed markers. The one full render here is the cover's and
     // the HUD's coming and going above. The controller's and the session's state hooks cover every
     // other path that changes what the rest shows.
   }
@@ -1532,6 +1651,10 @@ export class AppShell {
       return stage.dipOpacity;
     }
     if (stage.on && (!this.attached || this.controller.inWorld)) this.endStage();
+    // A resume goes from the dark straight into the world. The reel is not staged meanwhile, since its models
+    // would load ahead of the player's own.
+    const { presentedOverlay, inWorld } = this.controller;
+    if (!inWorld && presentedOverlay === undefined && splash.currentShotId === undefined && !stage.on) return 1;
     splash.update(delta);
     return stage.on ? stage.dipOpacity : splash.dipOpacity;
   }
@@ -1804,6 +1927,16 @@ export class AppShell {
     return this.controller.inWorld && this.scene?.warming !== true;
   }
 
+  /**
+   * Each frame shows, while a join waits for its models, that the world is loading: on Your Dreamers, or
+   * under the wordmark for a resume.
+   */
+  private renderJoinWait(nowMs: number): void {
+    const { awaitingModels, presentedOverlay } = this.controller;
+    this.overlays.dreamers.renderLoading(awaitingModels && presentedOverlay !== undefined, nowMs);
+    this.resumeLoading.render(awaitingModels && presentedOverlay === undefined, nowMs);
+  }
+
   private renderPass(): void {
     const overlay = this.controller.presentedOverlay;
     this.overlays.present(overlay);
@@ -1816,15 +1949,19 @@ export class AppShell {
     setHidden(this.splashWordmark, inWorld);
     this.container.classList.toggle('somnio-prelogin', !inWorld);
     this.container.classList.toggle('somnio-stage', this.overStage);
-    this.followSessionSound(inWorld);
     this.hud.setShown(this.hudShown);
     const covered = this.controller.loadingCovered;
+    // The world first opens as its cover lowers, or at once with no cover, and nothing of it sounds before.
+    // While a cover stands or a join waits, no effect is loaded beside the models waited for.
+    const opening = !this.soundLive;
+    this.followSessionSound(inWorld && (!covered || !opening));
+    this.sound.clips?.holdPrewarm(covered || this.controller.awaitingModels);
     // A press held as the cover rises lets go, so it does not steer on once the cover lowers.
     if (covered && !this.loadingCover.shown) {
       this.forgetDownPointers();
       this.session.letGo();
     }
-    this.loadingCover.render(covered, performance.now(), this.nothingOverWorld);
+    this.loadingCover.render(covered, performance.now(), this.nothingOverWorld, opening);
     // The wheel follows how the player's own body stands and what they target, and closes, choosing nothing, once the world loses the keyboard.
     const emotePlaces = this.emotePlaces();
     if (this.worldHasKeys) this.emoteWheel.render(emotePlaces);
@@ -1874,7 +2011,6 @@ export class AppShell {
       this.session.progression,
       this.controller.selfPeople,
       this.session.quests,
-      this.session.bounties,
       this.session.inventory,
       this.session.tradeLocked(),
       this.session.buyBackItems,
@@ -1913,7 +2049,7 @@ export class AppShell {
       inFight: this.session.inFight,
       unplaced: this.session.unplacedAbility,
     });
-    this.hud.renderQuests(this.session.quests, this.session.bounties, this.session.progression.level, this.session.progression.role);
+    this.hud.renderQuests(this.session.quests, this.session.progression.level, this.session.progression.role);
     this.hud.renderEmotes(emotePlaces);
     this.hud.tick(performance.now(), this.clock());
   }

@@ -1,10 +1,21 @@
 import { SOMNIO_CONSTANTS } from './constants.ts';
-import { EDGE_TOLERANCE, clamp, closestOnRect, closestOnSegment, distance, distanceToRect, modelToWorld, rectContains, worldToModel } from './geometry.ts';
+import {
+  EDGE_TOLERANCE,
+  clamp,
+  closestOnRect,
+  closestOnSegment,
+  distance,
+  distanceToRect,
+  modelToWorld,
+  rectCenter,
+  rectContains,
+  worldToModel,
+} from './geometry.ts';
 import type { Point, Rect, Segment, Transform } from './geometry.ts';
 import { buildModelGrid, someModelNear } from './modelGrid.ts';
 import type { ModelGrid } from './modelGrid.ts';
-import { isObstacle, objectModel } from './modelRegistry.ts';
-import type { ModelRegistry, ObjectModelRule, WalkSurface } from './modelRegistry.ts';
+import { isObstacle, moundHeightAt, objectModel, placementElevation } from './modelRegistry.ts';
+import type { ModelRegistry, Mound, ObjectModelRule, WalkSurface } from './modelRegistry.ts';
 import { sectorOrigin, sectorPointInSpace, sectorRect } from './sector.ts';
 import type { Sector } from './sector.ts';
 import type { Space, WorldIssue } from './world.ts';
@@ -17,7 +28,7 @@ import type { Space, WorldIssue } from './world.ts';
  *
  * A placement is evaluated in its model's space: the point is taken through the placement's
  * inverse position and yaw and tested against the registry's axis-aligned rects there, so any
- * yaw works.
+ * yaw works. A blocker is evaluated the same way, in the space of its own center and yaw.
  */
 
 /** The longest stretch a move is checked or taken in one piece. */
@@ -47,13 +58,26 @@ export interface Body extends Point {
 export interface PlacedModel {
   sector: string;
   placement: string;
+  modelId: string;
   /** Where the model stands in the space. */
   transform: Transform;
   /** How far from the model's origin its geometry reaches. */
   reach: number;
   colliders: readonly Rect[];
   walkSurfaces: readonly WalkSurface[];
+  /** The soft rise a body walks over, on a model that is one. */
+  mound: Mound | undefined;
   ledges: readonly Segment[];
+}
+
+/** One blocker, in the space of its own center and yaw. */
+export interface PlacedBlocker {
+  transform: Transform;
+  /** How far from the center its corners reach. */
+  reach: number;
+  rect: Rect;
+  /** Whether it is water too deep to wade, which a body that swims crosses (`forSwimmers`). */
+  deepWater: boolean;
 }
 
 export interface SpaceCollision {
@@ -61,9 +85,10 @@ export interface SpaceCollision {
   sectors: Rect[];
   /** The stretches of sector edge with no neighboring sector, which block. */
   edges: Segment[];
-  blockers: Rect[];
+  blockers: PlacedBlocker[];
   models: PlacedModel[];
-  /** `models` filed by where they reach, built with them, so a check visits only the models near it. */
+  /** `blockers` and `models` filed by where they reach, built with them, so a check visits only those near it. */
+  blockerGrid: ModelGrid<PlacedBlocker>;
   modelGrid: ModelGrid<PlacedModel>;
   /** What the space's content gets wrong; none of it stops the space from loading. */
   issues: WorldIssue[];
@@ -71,14 +96,21 @@ export interface SpaceCollision {
 
 export function buildSpaceCollision(space: Space, registry: ModelRegistry): SpaceCollision {
   const sectors = space.sectors.map(sectorRect);
-  const blockers: Rect[] = [];
+  const blockers: PlacedBlocker[] = [];
   const models: PlacedModel[] = [];
   const issues: WorldIssue[] = [];
   const geometries = new Map<ObjectModelRule, Pick<PlacedModel, 'reach' | 'ledges'>>();
   for (const sector of space.sectors) {
     const origin = sectorOrigin(sector);
     for (const blocker of sector.blockers) {
-      blockers.push({ x: origin.x + blocker.x, z: origin.z + blocker.z, width: blocker.width, depth: blocker.depth });
+      const { width, depth, yaw } = blocker;
+      const center = rectCenter(blocker);
+      blockers.push({
+        transform: { x: origin.x + center.x, z: origin.z + center.z, yaw },
+        reach: Math.hypot(width, depth) / 2,
+        rect: { x: -width / 2, z: -depth / 2, width, depth },
+        deepWater: blocker.deepWater === true,
+      });
     }
     for (const placement of sector.placements) {
       const rule = objectModel(registry, placement.modelId);
@@ -87,8 +119,9 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
         continue;
       }
       if (!isObstacle(rule)) continue;
-      if (placement.elevation !== 0 && rule.walkSurfaces.length > 0) {
-        issues.push(placementIssue(sector.name, placement.id, `elevation ${placement.elevation} is ignored: model "${rule.id}" has walk surfaces`));
+      if (placement.elevation !== 0 && placementElevation(placement, rule) === 0) {
+        const carrier = rule.mound === undefined ? 'has walk surfaces' : 'is a mound';
+        issues.push(placementIssue(sector.name, placement.id, `elevation ${placement.elevation} is ignored: model "${rule.id}" ${carrier}`));
       }
       let geometry = geometries.get(rule);
       if (geometry === undefined) {
@@ -98,9 +131,11 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
       models.push({
         sector: sector.name,
         placement: placement.id,
+        modelId: placement.modelId,
         transform: { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw },
         colliders: rule.colliders,
         walkSurfaces: rule.walkSurfaces,
+        mound: rule.mound,
         ...geometry,
       });
     }
@@ -123,7 +158,21 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
       }
     }
   });
-  return { sectors, edges: sectors.flatMap((rect) => openEdges(rect, sectors, () => true)), blockers, models, modelGrid: buildModelGrid(models), issues };
+  return {
+    sectors,
+    edges: sectors.flatMap((rect) => openEdges(rect, sectors, () => true)),
+    blockers,
+    models,
+    blockerGrid: buildModelGrid(blockers),
+    modelGrid: buildModelGrid(models),
+    issues,
+  };
+}
+
+/** The collision as a body that swims meets it: water too deep to wade does not stop it. */
+export function forSwimmers(collision: SpaceCollision): SpaceCollision {
+  const blockers = collision.blockers.filter(({ deepWater }) => !deepWater);
+  return blockers.length === collision.blockers.length ? collision : { ...collision, blockers, blockerGrid: buildModelGrid(blockers) };
 }
 
 function placementIssue(sector: string, id: string, message: string): WorldIssue {
@@ -132,7 +181,10 @@ function placementIssue(sector: string, id: string, message: string): WorldIssue
 
 function modelReach(rule: ObjectModelRule): number {
   let reach = 0;
-  for (const rect of [...rule.colliders, ...rule.walkSurfaces]) {
+  const { mound } = rule;
+  const rises =
+    mound === undefined ? [] : [{ x: mound.x, z: mound.z, width: (mound.rows[0]!.length - 1) * mound.cell, depth: (mound.rows.length - 1) * mound.cell }];
+  for (const rect of [...rule.colliders, ...rule.walkSurfaces, ...rises]) {
     reach = Math.max(reach, Math.hypot(Math.max(Math.abs(rect.x), Math.abs(rect.x + rect.width)), Math.max(Math.abs(rect.z), Math.abs(rect.z + rect.depth))));
   }
   return reach;
@@ -307,9 +359,15 @@ function someFeatureTouched(collision: SpaceCollision, point: Point, radius: num
   for (const edge of collision.edges) {
     if (distanceToSegment(point, edge) < reach && visit(segmentFeature(edge))) return true;
   }
-  for (const rect of collision.blockers) {
-    if (distanceToRect(point, rect) < reach && visit(rectFeature(rect))) return true;
-  }
+  if (
+    someModelNear(
+      collision.blockerGrid,
+      pointRect(point),
+      radius,
+      ({ transform, rect }) => distanceToRect(worldToModel(transform, point), rect) < reach && visit(inModel(transform, rectFeature(rect))),
+    )
+  )
+    return true;
   return someModelNear(collision.modelGrid, pointRect(point), radius, (model) => {
     if (distance(point, model.transform) > model.reach + radius) return false;
     const local = worldToModel(model.transform, point);
@@ -323,6 +381,17 @@ function someFeatureTouched(collision: SpaceCollision, point: Point, radius: num
   });
 }
 
+/** The placed models a circle of `radius` centered on the point touches a collider of. */
+export function modelsTouched(collision: SpaceCollision, point: Point, radius: number): PlacedModel[] {
+  const touched: PlacedModel[] = [];
+  someModelNear(collision.modelGrid, pointRect(point), radius, (model) => {
+    const local = worldToModel(model.transform, point);
+    if (model.colliders.some((rect) => distanceToRect(local, rect) < radius - CONTACT_TOLERANCE)) touched.push(model);
+    return false;
+  });
+  return touched;
+}
+
 function pointRect(point: Point): Rect {
   return { x: point.x, z: point.z, width: 0, depth: 0 };
 }
@@ -334,16 +403,22 @@ function pointRect(point: Point): Rect {
 export function collisionNear(collision: SpaceCollision, rect: Rect, reach: number): SpaceCollision {
   const near = (minX: number, minZ: number, maxX: number, maxZ: number): boolean =>
     minX <= rect.x + rect.width + reach && maxX >= rect.x - reach && minZ <= rect.z + rect.depth + reach && maxZ >= rect.z - reach;
-  const models: PlacedModel[] = [];
-  someModelNear(collision.modelGrid, rect, reach, (model) => {
-    if (distanceToRect(model.transform, rect) <= model.reach + reach) models.push(model);
-    return false;
-  });
+  const nearRect = <M extends PlacedBlocker | PlacedModel>(grid: ModelGrid<M>): M[] => {
+    const kept: M[] = [];
+    someModelNear(grid, rect, reach, (model) => {
+      if (distanceToRect(model.transform, rect) <= model.reach + reach) kept.push(model);
+      return false;
+    });
+    return kept;
+  };
+  const blockers = nearRect(collision.blockerGrid);
+  const models = nearRect(collision.modelGrid);
   return {
     sectors: collision.sectors,
     edges: collision.edges.filter(({ a, b }) => near(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z))),
-    blockers: collision.blockers.filter((blocker) => near(blocker.x, blocker.z, blocker.x + blocker.width, blocker.z + blocker.depth)),
+    blockers,
     models,
+    blockerGrid: buildModelGrid(blockers),
     modelGrid: buildModelGrid(models),
     issues: [],
   };
@@ -373,20 +448,42 @@ export function isStripClear(collision: SpaceCollision, at: Point, ahead: Point,
 }
 
 /**
- * The height of the walk surface under the point, else 0. Where surfaces of two placements
- * overlap the higher one wins, so the result never depends on record order.
+ * The height of the walk surface or the mound under the point, else 0. Where those of two placements
+ * overlap the higher one wins, so the result never depends on record order, and two mounds running into
+ * each other are walked over as one.
  */
 export function groundHeightAt(collision: SpaceCollision, point: Point): number {
   let height = 0;
   someModelNear(collision.modelGrid, pointRect(point), EDGE_TOLERANCE, (model) => {
-    if (model.walkSurfaces.length === 0 || distance(point, model.transform) > model.reach + EDGE_TOLERANCE) return false;
+    if ((model.walkSurfaces.length === 0 && model.mound === undefined) || distance(point, model.transform) > model.reach + EDGE_TOLERANCE) return false;
     const local = worldToModel(model.transform, point);
+    if (model.mound !== undefined) height = Math.max(height, moundHeightAt(model.mound, local));
     for (const surface of model.walkSurfaces) {
       if (surface.height > height && rectContains(surface, local, EDGE_TOLERANCE)) height = surface.height;
     }
     return false;
   });
   return height;
+}
+
+/** How far out the ground is read for the way it slopes, about a body's foot. */
+const SLOPE_REACH = 0.1;
+
+/**
+ * How steeply the ground rises toward +X and +Z at a point, in meters a meter: a mound's slope there, and
+ * level on the floor and on a walk surface, whose steps are no slope.
+ */
+export function groundSlopeAt(collision: SpaceCollision, point: Point): Point {
+  const onMound = someModelNear(
+    collision.modelGrid,
+    pointRect(point),
+    EDGE_TOLERANCE,
+    (model) => model.mound !== undefined && moundHeightAt(model.mound, worldToModel(model.transform, point)) > 0,
+  );
+  if (!onMound) return { x: 0, z: 0 };
+  const rise = (dx: number, dz: number): number =>
+    (groundHeightAt(collision, { x: point.x + dx, z: point.z + dz }) - groundHeightAt(collision, { x: point.x - dx, z: point.z - dz })) / (2 * SLOPE_REACH);
+  return { x: rise(SLOPE_REACH, 0), z: rise(0, SLOPE_REACH) };
 }
 
 function touches(point: Point, radius: number, bodies: readonly Body[]): boolean {

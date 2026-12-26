@@ -19,6 +19,7 @@ import {
   AVOIDANCES,
   LANDED_KINDS,
   RAISING_STATES,
+  HANDLING_STATES,
   RARITIES,
   ABILITY_PHASES,
   BOUNTY_OBJECTIVES,
@@ -28,6 +29,7 @@ import {
   SPECS,
   SECTOR_KINDS,
   SERVICES,
+  THING_VERBS,
   SPEECH_KINDS,
   TELEGRAPH_KINDS,
   TRADE_KINDS,
@@ -199,6 +201,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['an over-cap character id', 'deleteCharacter', { characterId: overCapEntityId }, /characterId: exceeds 320 UTF-8 bytes/],
     ['an over-cap character name', 'characters', { characters: [{ ...character, name: overCapId }] }, /name: exceeds 64 UTF-8 bytes/],
     ['a people outside the id alphabet', 'characters', { characters: [{ ...character, people: 'Vigils' }] }, /people: expected an id/],
+    ['a character without a place', 'characters', { characters: [{ ...character, outfit: [] }] }, /place: expected an object/],
     ['an unknown role on a character', 'characters', { characters: [{ ...character, role: 'bard' }] }, /role: unknown value "bard"/],
     ['a character without a level', 'characters', { characters: [{ ...character, level: undefined }] }, /level: expected Int32, got nothing/],
     ['a character without an outfit', 'characters', { characters: [{ ...character, outfit: undefined }] }, /outfit: expected an array, got nothing/],
@@ -519,6 +522,7 @@ describe('runtime validation the erased types cannot do', () => {
     ['an over-cap leaving entity id', 'leave', { entityId: overCapEntityId, leftGame: true }, /entityId: exceeds 320 UTF-8 bytes/],
     ['a crumble that is no bool', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: 1 }, /crumbled: expected a bool/],
     ['a summon both crumbled and fed', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: true, fedId: 'monster:3' }, /fedId: expected no fedId/],
+    ['an egg both hatched and crumbled', 'leave', { entityId: 'monster:8', leftGame: false, crumbled: true, hatched: true }, /hatched: expected no hatched/],
     ['a feeding that names no entity', 'leave', { entityId: 'monster:8', leftGame: false, fedId: 7 }, /fedId: expected a string/],
     ['a leave through a door that is no object', 'leave', { entityId: 'a', leftGame: false, door: 'gate' }, /door: expected an object/],
     [
@@ -542,10 +546,17 @@ describe('runtime validation the erased types cannot do', () => {
     ['negative experience', 'progression', { ...progression, experience: -1 }, /experience: expected a non-negative number/],
     ['a level up without its dreamer', 'levelUp', { level: 2 }, /entityId: expected a string, got nothing/],
     ['a nightmare kind that is no id', 'noExperience', { monsterKind: 'Wolf' }, /monsterKind: expected an id/],
-    ['an unknown telegraph kind', 'telegraph', { ...telegraph, kind: 'roar' }, /kind: unknown value "roar"/],
+    ['an unknown telegraph kind', 'telegraph', { ...telegraph, kind: 'howl' }, /kind: unknown value "howl"/],
     ['a telegraph id outside the id alphabet', 'telegraph', { ...telegraph, id: 'Wail 1' }, /id: expected an id/],
     ['a telegraph without its caster', 'telegraph', { ...telegraph, casterId: undefined }, /casterId: expected a string, got nothing/],
     ['a telegraph without its heading', 'telegraph', { ...telegraph, heading: undefined }, /heading: expected/],
+    ['a telegraph reaching nowhere', 'telegraph', { ...telegraph, reach: 0 }, /reach: expected a positive/],
+    ['a telegraph striking a lane past the last', 'telegraph', { ...telegraph, lanes: [0, 8] }, /lanes\[1\]: expected a lane from 0 to 7/],
+    ['a telegraph striking a lane twice', 'telegraph', { ...telegraph, lanes: [2, 2] }, /lanes\[1\]: expected a lane/],
+    ['a telegraph striking more lanes than a beach has', 'telegraph', { ...telegraph, lanes: [0, 1, 2, 3, 4, 5, 6, 7, 0] }, /exceeds 8 lanes/],
+    ['a telegraph rolling in while it still warns', 'telegraph', { ...telegraph, ran: 0.5 }, /ran: expected none with 2.5 seconds/],
+    ['a tide with no sand left', 'tide', { sector: 'AestasHeart', x: 4, z: 6, meters: 0, to: 13 }, /meters: expected a positive/],
+    ['changed placements without their sector', 'placements', { placements: [] }, /sector: expected/],
     ['a telegraph with negative time left', 'telegraph', { ...telegraph, seconds: -1 }, /seconds: expected a non-negative number/],
     ['a telegraph without its whole warning', 'telegraph', { ...telegraph, totalSeconds: undefined }, /totalSeconds: expected/],
     [
@@ -559,6 +570,12 @@ describe('runtime validation the erased types cannot do', () => {
     ['an unknown boss moment', 'bossMoment', { bossId: 'monster:3', moment: 'dance' }, /moment: unknown value "dance"/],
     ['a boss moment naming no boss', 'bossMoment', { moment: 'call' }, /bossId: expected a string, got nothing/],
     ['a telegraph past the meter cap', 'telegraph', { ...telegraph, x: 1e9 }, /x: /],
+    [
+      'levels of a land that run the wrong way',
+      'sector',
+      { sector: room, landLevels: [{ land: 'Savanna', lowest: 8, highest: 7 }] },
+      /landLevels\[0\]: expected levels/,
+    ],
     ['an outdoor door id outside the id alphabet', 'sector', { sector: room, outdoorDoorIds: ['Exit'] }, /outdoorDoorIds\[0\]: expected an id/],
     [
       'more outdoor doors than a sector holds doors',
@@ -781,7 +798,7 @@ describe('runtime validation the erased types cannot do', () => {
       'more bounties than the cap',
       'quests',
       { active: [], done: [], bounties: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBounties }, () => bounty)] },
-      /bounties: exceeds 64 records \(got 65\)/,
+      /bounties: exceeds 3 records \(got 4\)/,
     ],
     ['a quest to share outside the id alphabet', 'shareQuest', { questId: 'Fighter Trial' }, /questId: expected an id/],
     ['a share of no quest', 'shareQuest', {}, /questId: expected a string, got nothing/],
@@ -1031,6 +1048,8 @@ describe('runtime validation the erased types cannot do', () => {
       ...character,
       id: `c${index}`,
       name: atCapId,
+      outfit: [],
+      place: { spaceId: 'outdoors', x: 1, z: 2 },
     }));
     expect(() => decodeSomnioMessage(frame('characters', { characters: atCapCharacters }))).not.toThrow();
     const atCapEffects = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxEntityEffects }, (_, index) => ({ effectId: `e${index}`, seconds: 1 }));
@@ -1373,6 +1392,14 @@ describe('string literal sets', () => {
     expect(RAISING_STATES).toEqual(['holding', 'broken', 'done']);
   });
 
+  it('pins ThingVerb', () => {
+    expect(THING_VERBS).toEqual(['light', 'douse', 'open', 'dig', 'ring', 'pick', 'brush', 'turn', 'cut', 'set', 'search']);
+  });
+
+  it('pins HandlingState', () => {
+    expect(HANDLING_STATES).toEqual(['begun', 'done', 'broken']);
+  });
+
   it('pins AbilityPhase', () => {
     expect(ABILITY_PHASES).toEqual(['start', 'channel', 'done', 'broken']);
   });
@@ -1406,15 +1433,15 @@ describe('string literal sets', () => {
   });
 
   it('pins QuestShareOutcome', () => {
-    expect(QUEST_SHARE_OUTCOMES).toEqual(['took', 'didNotTake', 'logFull', 'holds', 'done', 'cannotYet']);
+    expect(QUEST_SHARE_OUTCOMES).toEqual(['took', 'didNotTake', 'logFull', 'holds', 'done', 'bountiesTaken', 'cannotYet']);
   });
 
   it('pins TelegraphKind', () => {
-    expect(TELEGRAPH_KINDS).toEqual(['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud']);
+    expect(TELEGRAPH_KINDS).toEqual(['wail', 'sting', 'wing-gust', 'choke', 'bloom', 'bud', 'charge', 'roar', 'wave', 'pull', 'noon']);
   });
 
   it('pins BossMoment', () => {
-    expect(BOSS_MOMENTS).toEqual(['call', 'rouse', 'fullBloom']);
+    expect(BOSS_MOMENTS).toEqual(['call', 'rouse', 'fullBloom', 'crash']);
   });
 
   it('pins BudOutcome', () => {
@@ -1428,7 +1455,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(44);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(45);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1452,6 +1479,9 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorBlockers).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorDoors).toBe(4096);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorFixtures).toBe(4096);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorThings).toBe(4096);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorSights).toBe(256);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSightArms).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorGroundMarks).toBe(512);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSectorGroundPoints).toBe(8192);
     expect(SOMNIO_PROTOCOL_CONSTANTS.markFeatherMeters).toBe(0.6);
@@ -1463,8 +1493,9 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxQuestObjectives).toBe(8);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxHandledThings).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxDoneQuests).toBe(256);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBounties).toBe(64);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBounties).toBe(3);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxTalents).toBe(128);
     expect(SOMNIO_PROTOCOL_CONSTANTS.barPlaces).toBe(5);

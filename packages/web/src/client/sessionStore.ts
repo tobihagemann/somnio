@@ -1,5 +1,5 @@
 /**
- * Browser storage for the resumable session token.
+ * Browser storage for the resumable session token, and beside it the dreamer last played, where and in what they stood.
  *
  * `localStorage` rather than `sessionStorage`, and gated on the login form's "remember me"
  * box, so persistence across restarts stays an explicit choice rather than something the client
@@ -11,8 +11,10 @@
  * storage. That rule is enforced at the rendering surface, not here.
  */
 
-import { PROTOCOL_BYTE_CAPS, utf8ByteLength } from '@somnio/protocol';
+import { PROTOCOL_BYTE_CAPS, decodeJoiningDreamer, utf8ByteLength } from '@somnio/protocol';
+import type { JoiningDreamer } from '@somnio/protocol';
 const STORAGE_KEY = 'somnio.sessionToken';
+const DREAMER_KEY = 'somnio.sessionDreamer';
 
 export interface StoredSession {
   token: string;
@@ -97,9 +99,29 @@ export class SessionStore {
     // at module top level through `AppShell` and renders a blank page.
     try {
       this.storage?.removeItem(STORAGE_KEY);
+      this.storage?.removeItem(DREAMER_KEY);
     } catch {
       // Nothing actionable: the token stays until it expires, and the caller has already dropped
       // its in-memory copy.
+    }
+  }
+
+  /** The dreamer the player of the stored session last played, where and in what they stood, or `undefined` for none saved or one that does not read. */
+  dreamer(): JoiningDreamer | undefined {
+    try {
+      const raw = this.storage?.getItem(DREAMER_KEY) ?? null;
+      return raw === null ? undefined : decodeJoiningDreamer(JSON.parse(raw) as Record<string, unknown>, 'dreamer');
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Only a hint of what to load first, so one that cannot be saved is no failure. */
+  saveDreamer(dreamer: JoiningDreamer): void {
+    try {
+      this.storage?.setItem(DREAMER_KEY, JSON.stringify(dreamer));
+    } catch {
+      // The next resume joins without it.
     }
   }
 

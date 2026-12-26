@@ -60,7 +60,8 @@ const REGISTRY: SoundRegistry = {
   monsters: {},
   flights: {},
   falls: {},
-  footsteps: { models: [], contacts: {} },
+  movements: {},
+  footsteps: { models: [], contacts: {}, grounds: {}, bodies: {}, silent: [] },
   title: 'music-title',
   places: {
     square: { ambience: { day: 'ambience-square', night: 'ambience-square-night' }, music: { day: 'music-square-day', night: 'music-square-night' } },

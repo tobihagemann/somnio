@@ -55,8 +55,13 @@ export interface SoundRequest {
   landsIn?: number;
   /** Starts the clip at the moment rather than landing its impact there. */
   fromStart?: boolean;
-  /** The entity it sounds at, faded by distance and panned, and silent until it is located; without one, it plays centered at full level. */
+  /**
+   * The entity it sounds at, faded by distance and panned, and silent until it is located. With neither this
+   * nor `at`, it plays centered at full level.
+   */
   subject?: string;
+  /** Where it sounds instead, for one at no entity's body. */
+  at?: Point;
   /** dB off the take's level. */
   gainDb?: number;
 }
@@ -228,7 +233,7 @@ export class SoundEngine {
     const landsAt = now + (request.landsIn ?? 0);
     const due = landsAt - (interfaceCue || request.fromStart === true ? 0 : (clip.impact - clip.start) / MANIFEST_FRAME_RATE / rate);
     const startAt = Math.max(due, now);
-    const voice = new Voice(this.graph.context, this.graph.effects, buffer, rate, dbGain(gainDb), interfaceCue ? undefined : request.subject);
+    const voice = new Voice(this.graph.context, this.graph.effects, buffer, rate, dbGain(gainDb), interfaceCue ? undefined : request.subject, request.at);
     const heard = this.heard(voice);
     voice.hear(heard);
     voice.start(startAt, clip.start / MANIFEST_FRAME_RATE + (startAt - due) * rate, clip.start > 0);
@@ -262,10 +267,10 @@ export class SoundEngine {
     this.drags?.silence();
   }
 
-  /** Stops every voice that sounds at a body, scheduled or playing, as the player leaves the space they were asked for in. */
+  /** Stops every voice that sounds at a body or a point, scheduled or playing, as the player leaves the space they were asked for in. */
   silenceSpace(fadeSeconds = CAST_FADE): void {
     for (const voice of this.voices) {
-      if (voice.subject === undefined) continue;
+      if (voice.subject === undefined && voice.lastPosition === undefined) continue;
       voice.stop(fadeSeconds);
       this.voices.delete(voice);
     }
@@ -303,14 +308,15 @@ export class SoundEngine {
   }
 
   /**
-   * A voice at no body, or at the player's own, plays centered at full level. A subject gone from view
+   * A voice at no body and no point, or at the player's own body, plays centered at full level. A subject gone from view
    * is heard where it was last located. One never located, or asked for before the listener is known,
    * is silent until it is.
    */
   private heard(voice: Voice): { gain: number; pan: number } {
-    if (voice.subject === undefined || voice.subject === this.listener?.self) return CENTERED;
+    const { subject } = voice;
+    if (subject === undefined ? voice.lastPosition === undefined : subject === this.listener?.self) return CENTERED;
     if (this.listener === undefined) return UNHEARD;
-    const at = this.locate(voice.subject) ?? voice.lastPosition;
+    const at = (subject === undefined ? undefined : this.locate(subject)) ?? voice.lastPosition;
     if (at === undefined) return UNHEARD;
     voice.lastPosition = at;
     return hearing(this.listener, at);
@@ -331,16 +337,17 @@ class Voice implements VoiceHandle {
   private endAt = Infinity;
   private stopped = false;
 
-  constructor(context: BaseAudioContext, bus: AudioNode, buffer: AudioBuffer, rate: number, level: number, subject: string | undefined) {
+  constructor(context: BaseAudioContext, bus: AudioNode, buffer: AudioBuffer, rate: number, level: number, subject: string | undefined, at: Point | undefined) {
     this.context = context;
     this.subject = subject;
+    this.lastPosition = at;
     this.duration = buffer.duration;
     this.rate = rate;
     this.source = context.createBufferSource();
     this.source.buffer = buffer;
     this.source.playbackRate.value = rate;
     this.fader = new Fader(context.createGain(), level, context.currentTime);
-    if (subject === undefined) {
+    if (subject === undefined && at === undefined) {
       this.output = this.fader.node;
     } else {
       this.placing = { gain: context.createGain(), panner: context.createStereoPanner() };

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import type { Point } from '@somnio/core';
+import type { OneShot } from '@/scene/animation';
 import type { WorldScene } from '@/scene/worldScene';
 
 /** A name or a Health bar: its frame, and the mesh in it that shows its picture. */
@@ -25,6 +26,8 @@ interface EntityState {
   readonly mixer: THREE.AnimationMixer | undefined;
   /** The action the body's own layer last took up, what it plays now. */
   readonly action: THREE.AnimationAction | undefined;
+  /** The one-shot the body plays, `undefined` while it plays its looping pose. */
+  readonly oneShot: { readonly kind: OneShot } | undefined;
   /** Where the entity stands on the ground plane. */
   readonly position: Point;
   /** The name over the head and the Health bar at the feet. */

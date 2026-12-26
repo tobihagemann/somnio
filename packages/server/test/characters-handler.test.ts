@@ -100,13 +100,13 @@ describe('a character created', () => {
     const healer: Character = { ...makeCharacter({ x: 5, z: 5 }, 'Mira'), progression: { ...progression('healer'), level: 6 } };
     const characters = new OneReadCharacterRepository(new Map([[accountId, [healer]]]));
     const { logger, records } = recordingLogger();
-    const dependencies = makeStubConnectionDependencies({ characters, items: itemsFor(healer), logger });
+    const dependencies = makeStubConnectionDependencies({ characters, items: itemsFor(healer), sectors: fieldAndStarter(), logger });
     const connection = new ConnectionActor(dependencies);
     await handleCreateCharacter({ ...valid, name: 'Zed' }, accountId, connection, dependencies);
     return { healer, messages: await collectMessages(connection.outbox), warnings: records.filter(({ level }) => level === 40) };
   }
 
-  it('is listed beside the others, each with their level and what they wear', async () => {
+  it('is listed beside the others, each with their level, what they wear, and where they would join', async () => {
     const equipped = { chest: commonInstance('tunic'), mainHand: commonInstance('mace') };
     const { healer, messages, warnings } = await createBesideHealer(({ id }) => new WornItemRepository(new Map([[id, equipped]])));
     expect(messages).toEqual([
@@ -124,8 +124,16 @@ describe('a character created', () => {
                 { slot: 'mainHand', baseId: 'mace', tier: 1 },
                 { slot: 'chest', baseId: 'tunic', tier: 1 },
               ],
+              place: { spaceId: healer.space, x: 5, z: 5 },
             },
-            { id: expect.any(String), name: 'Zed', people: 'umbrae', level: 1, outfit: [] },
+            {
+              id: expect.any(String),
+              name: 'Zed',
+              people: 'umbrae',
+              level: 1,
+              outfit: [],
+              place: { spaceId: STARTER_SPAWN.space, ...STARTER_SPAWN.position },
+            },
           ],
         },
       },
@@ -150,7 +158,7 @@ describe('a character created', () => {
     const played = makeCharacter({ x: 5, z: 5 }, 'Saibot');
     const unplayed = newCharacter(crypto.randomUUID(), 'ida', 'sopors');
     const characters = new OneReadCharacterRepository(new Map([[accountId, [played, unplayed]]]));
-    const dependencies = makeStubConnectionDependencies({ characters });
+    const dependencies = makeStubConnectionDependencies({ characters, sectors: fieldAndStarter() });
     const connection = new ConnectionActor(dependencies);
 
     await handleCreateCharacter({ ...valid, name: 'Zed' }, accountId, connection, dependencies);
@@ -159,6 +167,12 @@ describe('a character created', () => {
     expect(characterResults(messages)).toEqual(['ok']);
     const listed = messages.find((message) => message.tag === 'characters');
     expect(listed?.tag === 'characters' ? listed.payload.characters.map((character) => character.name) : undefined).toEqual(['Saibot', 'Zed', 'ida']);
+    // Each with where it would join: where it stands, or the starter spawn for one never played.
+    expect(listed?.tag === 'characters' ? listed.payload.characters.map((character) => character.place) : undefined).toEqual([
+      { spaceId: played.space, x: 5, z: 5 },
+      { spaceId: STARTER_SPAWN.space, ...STARTER_SPAWN.position },
+      { spaceId: STARTER_SPAWN.space, ...STARTER_SPAWN.position },
+    ]);
   });
 });
 
@@ -166,8 +180,11 @@ const STARTER_SPAWN = { space: STARTER_SECTOR, position: { x: 3, z: 4 }, facing:
 
 /** A world of one outdoor sector and a starter sector whose spawn is at (3, 4), facing east. */
 function router(field: Partial<Sector> = {}) {
-  const starter = interiorSector(STARTER_SECTOR, { spawn: { x: 3, z: 4, facing: headingFromCardinal('east') } });
-  return makeStubConnectionDependencies({ sectors: [makeSector('Field', field), starter] }).worldRouter;
+  return makeStubConnectionDependencies({ sectors: fieldAndStarter(field) }).worldRouter;
+}
+
+function fieldAndStarter(field: Partial<Sector> = {}): Sector[] {
+  return [makeSector('Field', field), interiorSector(STARTER_SECTOR, { spawn: { x: 3, z: 4, facing: headingFromCardinal('east') } })];
 }
 
 describe('resolvedSpawn', () => {
@@ -182,7 +199,7 @@ describe('resolvedSpawn', () => {
 
   it.each<[string, Partial<Sector>]>([
     ['inside a collider', { placements: [{ id: 'box-1', modelId: 'box', x: 5, z: 5, yaw: 0, elevation: 0 }] }],
-    ['inside a blocker', { blockers: [{ id: 'slab', x: 4, z: 4, width: 2, depth: 2 }] }],
+    ['inside a blocker', { blockers: [{ id: 'slab', x: 4, z: 4, width: 2, depth: 2, yaw: 0 }] }],
     ['on an NPC', { npcs: [makeNPC('guard', { x: 5.2, z: 5 }, {})] }],
   ])('falls back to the starter spawn from a saved position %s', (_label, field) => {
     expect(resolvedSpawn(makeCharacter({ x: 5, z: 5 }), router(field))).toEqual(STARTER_SPAWN);
@@ -221,8 +238,9 @@ describe('a join', () => {
       { questId: 'into-the-crypt', progress: [0] },
     ],
     done: [],
+    bounties: [],
   };
-  const cleaned: QuestLog = { active: [{ questId: 'into-the-crypt', progress: [0] }], done: [] };
+  const cleaned: QuestLog = { active: [{ questId: 'into-the-crypt', progress: [0] }], done: [], bounties: [] };
 
   async function joinGivingUp(replaceFails: boolean) {
     const loaded = { quests: held, retired: 1 };

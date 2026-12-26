@@ -26,7 +26,7 @@ import type { Outfit } from '@somnio/protocol';
 import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
 import { HEALTH_COLORS, barFill, renderHealthBar } from '@/scene/nameplates';
 import { OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification } from '@/scene/overlayArt';
-import { splashSectors } from '@/splash/sectors';
+import { committedSectors } from '@/splash/sectors';
 import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, shotSweep, stageReel } from '@/splash/reel';
 import type { StagedActor, StagedShot, Viewport } from '@/splash/reel';
 import type { ViewSweep } from '@/scene/worldScene';
@@ -39,7 +39,7 @@ import { SECTOR_FIXTURES_DIRECTORY } from '../../core/test/support/sectorFixture
  */
 
 const registry = bundledModelRegistry();
-const sectors = splashSectors();
+const sectors = committedSectors();
 const world = buildWorld(sectors, registry);
 const reel = stageReel(SPLASH_REEL, sectors, registry);
 

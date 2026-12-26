@@ -1,5 +1,5 @@
 import type { ModelRegistry, Sector } from '@somnio/core';
-import type { SessionRepository } from '@somnio/data';
+import type { ItemRepository, SessionRepository } from '@somnio/data';
 import { DEFAULT_CARD_DEADLINE_MS, DEFAULT_LOGIN_DEADLINE_MS } from '../../src/config.ts';
 import { AttemptLimiter, PRELOGIN_BUDGETS } from '../../src/connection/attemptLimiter.ts';
 import type { AttemptKind } from '../../src/connection/attemptLimiter.ts';
@@ -28,7 +28,7 @@ export interface StubDependencyOptions {
   /** The registry of the router built when `worldRouter` is not given; the test registry unless given. */
   registry?: ModelRegistry | undefined;
   characters?: StubCharacterRepository;
-  items?: StubItemRepository;
+  items?: ItemRepository;
   quests?: StubQuestRepository;
   accounts?: StubAccountRepository;
   /**

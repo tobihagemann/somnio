@@ -1,9 +1,10 @@
-import { boardTurnsAt, bountiesClosed, bountyKeeper, heldQuest, isQuestId, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
-import type { ActiveQuest, BountiesClosed, Bounty, ObjectiveLine, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
+import { boardTurnsAt, bountiesLeft, bountyKeeper, heldQuest, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
+import type { ActiveQuest, Bounty, ObjectiveLine, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import type { QuestTurnedIn } from '@/client';
 import { bountyTitleIn, itemName, t, wholeNumber } from '@/i18n';
+import { GAZE_LOCK_KEY } from './belt';
 import { element, picture } from './dom';
 import { placeName } from './placeNames';
 import type { QuestAccepted, QuestTurnIn } from './questFeedback';
@@ -22,8 +23,8 @@ function questHeading(said: QuestTerms, bounty?: Bounty): string {
 
 /**
  * A quest's card, as the Quest log and a carrier's bounties list it: its picture beside its heading and
- * `body`, and at its end the buttons in `side`, if any. A quest with nothing to picture shows whoever
- * gives it. One that is done has a gold edge.
+ * `body`, and at its end the buttons in `side`, if any. A quest with nothing to picture has no picture.
+ * One that is done has a gold edge.
  */
 export function questCard(
   questId: QuestOrBountyId,
@@ -37,7 +38,7 @@ export function questCard(
     className: `quest-card${done ? ' quest-card--done' : ''}`,
     attributes: { 'data-quest': questId },
     children: [
-      ...questPlate(said, isQuestId(questId) ? quest(questId).giver : undefined),
+      ...questPlate(questId, said),
       element('div', {
         className: 'quest-card__text',
         children: [element('h3', { className: 'quest-card__heading', text: questHeading(said, bounty) }), ...body],
@@ -83,14 +84,20 @@ function countedLine(text: string, { done, goal }: ObjectiveLine, className = ''
   return line;
 }
 
-/** A line of a quest held and how far it has come, as the tracker and the line over the world say it: "Visit Mercus in his shop: 0/1". */
+/** A line of a quest held and how far it has come, which the tracker and the line over the world say as "Visit Mercus in his shop: 0/1". */
 export function objectiveCount({ labelKey, done, goal }: ObjectiveLine): { text: string; count: string } {
   // The line's own sentence, its stop giving way to the count.
-  return { text: `${withoutStop(t(labelKey, String(goal)))}:`, count: `${done}/${goal}` };
+  return { text: withoutStop(t(labelKey, String(goal))), count: `${done}/${goal}` };
 }
 
 function withoutStop(sentence: string): string {
   return sentence.replace(/\.$/, '');
+}
+
+/** How to turn round and run from a nightmare the facing is held on: by the lock's key, or its button for a finger. */
+export function freeFacingLine(coarse: boolean): string {
+  if (coarse) return t('You are too slow walking backward. Tap the lock to turn round, then run.');
+  return t('You are too slow walking backward. Press %@ to turn round, then run.', GAZE_LOCK_KEY.toUpperCase());
 }
 
 /** Whether a line of a quest held is met, which a run is only once every objective of it is. */
@@ -165,30 +172,30 @@ function rewardItem(reward: QuestReward | undefined, role: Role | undefined): st
   return t('a piece of gear');
 }
 
-/**
- * Why the dreamer cannot take on a quest offered them, said beside a grayed-out Take, or `undefined`
- * when neither of these holds it back. For a bounty (`bounty`) that is the day's three taken
- * (`bountiesClosed`), else a full log. When both hold, only the cap's line is said, since making
- * room in the log would not lift it.
- */
-export function takeRefusal(bounty: Bounty | undefined, quests: QuestLog): string | undefined {
-  const closed = bounty === undefined ? undefined : bountiesClosed(bounty.day, quests);
-  if (closed !== undefined) return bountyClosedText(closed);
+/** That a full quest log keeps the dreamer from taking on a quest offered them, said beside a grayed-out Take, or `undefined` while it has room. */
+export function logFullRefusal(quests: QuestLog): string | undefined {
   return questLogFull(quests) ? t('Your quest log is full. Give up a quest to take this one.') : undefined;
 }
 
-function bountyClosedText(closed: BountiesClosed): string {
-  switch (closed) {
-    case 'giveUpOne':
-      return t('You have taken three bounties today. Give up one you hold to take this one.');
-    case 'nextDay':
-      return t('You have taken three bounties today. New ones go up at 00:00 UTC.');
-  }
+/**
+ * Why the dreamer cannot take on a quest shared with them, or `undefined` when nothing holds it back:
+ * for a bounty (`bounty`) that none of theirs of the day is left for it to take the place of, else a
+ * full log. When both hold, only the first is said, since making room in the log would not lift it.
+ */
+export function shareRefusal(bounty: Bounty | undefined, quests: QuestLog): string | undefined {
+  if (bounty !== undefined && bountiesLeft(quests).length === 0) return t('You have already taken your three bounties for today.');
+  return logFullRefusal(quests);
 }
 
 /** How full the quest log is, the quests held against its room, as the tracker and the Quest log say it: "4/10". */
 export function questLogCount(held: number): string {
   return `${held}/${SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests}`;
+}
+
+/** How many of their bounties of the day the player has taken, wherever they took them: "1 of 3 taken today". */
+export function takenToday(quests: QuestLog): string {
+  const ofDay = quests.bounties.length;
+  return t('%1$@ of %2$@ taken today', String(ofDay - bountiesLeft(quests).length), String(ofDay));
 }
 
 /** When the board turns on a bounty held, in epoch milliseconds; `undefined` for any other quest. */
@@ -197,7 +204,7 @@ export function runsOutAt(held: ActiveQuest): number | undefined {
 }
 
 /** How long until `untilMs`, both in epoch milliseconds, as the board's turn is counted down: whole hours, and under an hour whole minutes, both rounded down. */
-function timeLeft(untilMs: number, nowMs: number): string {
+export function timeLeft(untilMs: number, nowMs: number): string {
   const minutes = Math.floor(Math.max(0, untilMs - nowMs) / 60_000);
   return minutes < 60 ? t('%@ min', String(minutes)) : t('%@ h', String(Math.floor(minutes / 60)));
 }

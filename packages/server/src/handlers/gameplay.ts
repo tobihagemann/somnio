@@ -14,6 +14,7 @@ import type {
   EquipMessage,
   FollowMessage,
   ForcedMoveMessage,
+  HandleMessage,
   InteractMessage,
   MoveItemMessage,
   MoveMessage,
@@ -157,6 +158,10 @@ export function handlePickUp(message: PickUpMessage, entityId: string, spaceId: 
 
 export function handleInteract(message: InteractMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
   dependencies.worldRouter.space(spaceId)?.handleInteract(message.carrierId, entityId);
+}
+
+export function handleHandle(message: HandleMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleHandle(message.thingId, entityId);
 }
 
 export function handleTarget(message: TargetMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {

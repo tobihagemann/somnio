@@ -26,7 +26,7 @@ import { confusableSkeleton } from '../namePolicy/namePolicy.ts';
 import type { Database } from '../schema.ts';
 import { RepositoryDecodingError, isUniqueViolation } from './errors.ts';
 import { insertItems } from './items.ts';
-import { insertQuests } from './quests.ts';
+import { replaceQuests } from './quests.ts';
 
 /** Surfaced from the unique-name constraint race, so the handler answers `nameExists`. */
 export class CharacterNameTakenError extends Error {
@@ -50,12 +50,12 @@ export interface CharacterRepository {
    */
   snapshot(character: Character): Promise<boolean>;
   /**
-   * Atomically persists the character with its coins and replaces its talent, bar, luck, item, and quest rows in
-   * one transaction, gated by the same `last_seen` skip-if-stale guard. Returns `false` (touching
-   * neither) when the character update was skipped as stale.
+   * Atomically persists the character with its coins and replaces its talent, bar, luck, item, quest, and
+   * bounty rows in one transaction, gated by the same `last_seen` skip-if-stale guard. Returns `false`
+   * (touching neither) when the character update was skipped as stale.
    */
   persistCheckpoint(character: Character, inventory: Inventory): Promise<boolean>;
-  /** Deletes one of the account's characters with its talent, bar, luck, item, and quest rows; `false` when the account has no such character. */
+  /** Deletes one of the account's characters with its talent, bar, luck, item, quest, and bounty rows; `false` when the account has no such character. */
   delete(accountId: string, characterId: string): Promise<boolean>;
 }
 
@@ -388,8 +388,7 @@ export class PostgresCharacterRepository implements CharacterRepository {
       await transaction.updateTable('characters').set({ coins: inventory.coins }).where('id', '=', character.id).execute();
       await transaction.deleteFrom('items').where('character_id', '=', character.id).execute();
       await insertItems(transaction, character.id, inventory);
-      await transaction.deleteFrom('character_quests').where('character_id', '=', character.id).execute();
-      await insertQuests(transaction, character.id, character.quests);
+      await replaceQuests(transaction, character.id, character.quests);
       return true;
     });
   }

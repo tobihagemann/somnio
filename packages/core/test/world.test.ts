@@ -103,7 +103,7 @@ describe('buildWorld', () => {
   });
 
   it('reports a door whose arrival point is blocked, and its counterpart with it', () => {
-    const sectors = [town(), room({ blockers: [{ id: 'crate', x: 4.5, z: 8.6, width: 1, depth: 1 }] })];
+    const sectors = [town(), room({ blockers: [{ id: 'crate', x: 4.5, z: 8.6, width: 1, depth: 1, yaw: 0 }] })];
     expect(buildWorld(sectors, TEST_REGISTRY).issues).toEqual([
       { sector: 'Town', record: 'door', id: 'to-room', message: 'target door "exit" in Room is inert' },
       { sector: 'Room', record: 'door', id: 'exit', message: 'the arrival point (5.00, 9.10) is not clear' },
@@ -159,7 +159,7 @@ describe('buildWorld', () => {
 
   it("reports each leg of a spawn's route a body of its kind cannot walk straight, its leg back to the first point included", () => {
     // A wall along x = 10 from z = 4 to z = 16, which the route walks round.
-    const wall = { id: 'wall', x: 9.9, z: 4, width: 0.2, depth: 12 };
+    const wall = { id: 'wall', x: 9.9, z: 4, width: 0.2, depth: 12, yaw: 0 };
     const issues = (route: Point[]): string[] => {
       const spawn: MonsterSpawn = { id: 'spawn-1', kind: 'wolf', x: 2, z: 2, width: 16, depth: 16, maxAlive: 1, eliteChance: 0, route };
       const field = outdoorSector('Field', { x: 0, z: 0 }, { blockers: [wall], monsterSpawns: [spawn] });
@@ -183,8 +183,8 @@ describe('buildWorld', () => {
     const issueCount = (gap: number): number => {
       const depth = 8 - gap / 2;
       const blockers = [
-        { id: 'north', x: 9.9, z: 2, width: 0.2, depth },
-        { id: 'south', x: 9.9, z: 18 - depth, width: 0.2, depth },
+        { id: 'north', x: 9.9, z: 2, width: 0.2, depth, yaw: 0 },
+        { id: 'south', x: 9.9, z: 18 - depth, width: 0.2, depth, yaw: 0 },
       ];
       const route = [
         { x: 2, z: 8 },

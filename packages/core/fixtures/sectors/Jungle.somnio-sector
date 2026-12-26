@@ -3,16 +3,16 @@
     {
       "depth": 40.96,
       "id": "bloom-wall",
-      "width": 12.8,
-      "x": 28.16,
+      "width": 11.56,
+      "x": 29.4,
       "z": 0
     },
     {
-      "depth": 7.18,
+      "depth": 5.86,
       "id": "south-band",
-      "width": 28.16,
+      "width": 29.4,
       "x": 0,
-      "z": 33.78
+      "z": 35.1
     }
   ],
   "ground": {
@@ -368,22 +368,22 @@
         {
           "baseId": "shoulders",
           "slot": "shoulders",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "trousers",
           "slot": "legs",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "boots",
           "slot": "feet",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "gloves",
           "slot": "hands",
-          "tier": 2
+          "tier": 5
         },
         {
           "slot": "head",
@@ -998,9 +998,9 @@
     {
       "id": "p85",
       "modelId": "rim-spire-c",
-      "x": 1.5228,
+      "x": 1.173,
       "yaw": -1,
-      "z": 34.4898
+      "z": 34.49
     },
     {
       "id": "p86",
@@ -2134,6 +2134,146 @@
       "x": 5.6139,
       "yaw": 34,
       "z": 0.931
+    },
+    {
+      "id": "rim-1",
+      "modelId": "rim-rose-a",
+      "x": 28.374,
+      "yaw": 299,
+      "z": 3.757
+    },
+    {
+      "id": "rim-2",
+      "modelId": "rim-spire-a",
+      "x": 28.442,
+      "yaw": 114,
+      "z": 4.858
+    },
+    {
+      "id": "rim-3",
+      "modelId": "jungle-root-a",
+      "x": 28.774,
+      "yaw": 297,
+      "z": 8.787
+    },
+    {
+      "id": "rim-4",
+      "modelId": "rim-rose-b",
+      "x": 29.293,
+      "yaw": 347,
+      "z": 13.018
+    },
+    {
+      "id": "rim-5",
+      "modelId": "rim-rose-a",
+      "x": 29.42,
+      "yaw": 47,
+      "z": 13.998
+    },
+    {
+      "id": "rim-6",
+      "modelId": "rim-spire-b",
+      "x": 29.173,
+      "yaw": 37,
+      "z": 17.34
+    },
+    {
+      "id": "rim-7",
+      "modelId": "rim-rose-c",
+      "x": 29.199,
+      "yaw": 353,
+      "z": 20.349
+    },
+    {
+      "id": "rim-8",
+      "modelId": "rim-rose-c",
+      "x": 29.548,
+      "yaw": 81,
+      "z": 22.971
+    },
+    {
+      "id": "rim-9",
+      "modelId": "rim-rose-a",
+      "x": 29.198,
+      "yaw": 327,
+      "z": 24.512
+    },
+    {
+      "id": "rim-10",
+      "modelId": "rim-rose-a",
+      "x": 28.285,
+      "yaw": 274,
+      "z": 26.923
+    },
+    {
+      "id": "rim-11",
+      "modelId": "rim-rose-b",
+      "x": 27.788,
+      "yaw": 28,
+      "z": 29.425
+    },
+    {
+      "id": "rim-12",
+      "modelId": "rim-rose-a",
+      "x": 28.321,
+      "yaw": 285,
+      "z": 31.927
+    },
+    {
+      "id": "rim-13",
+      "modelId": "rim-rose-a",
+      "x": 3.042,
+      "yaw": 59,
+      "z": 34.73
+    },
+    {
+      "id": "rim-14",
+      "modelId": "rim-rose-c",
+      "x": 5.931,
+      "yaw": 44,
+      "z": 34.45
+    },
+    {
+      "id": "rim-15",
+      "modelId": "rim-rose-a",
+      "x": 8.571,
+      "yaw": 76,
+      "z": 34.583
+    },
+    {
+      "id": "rim-16",
+      "modelId": "jungle-root-a",
+      "x": 11.764,
+      "yaw": 200,
+      "z": 34.78
+    },
+    {
+      "id": "rim-17",
+      "modelId": "rim-spire-c",
+      "x": 16.044,
+      "yaw": 31,
+      "z": 34.757
+    },
+    {
+      "id": "rim-18",
+      "modelId": "rim-rose-b",
+      "x": 19.378,
+      "yaw": 46,
+      "z": 34.549
+    },
+    {
+      "id": "rim-19",
+      "modelId": "jungle-root-b",
+      "x": 23.06,
+      "yaw": 356,
+      "z": 34.538
+    },
+    {
+      "id": "rim-20",
+      "modelId": "rim-rose-a",
+      "x": 27.119,
+      "yaw": 126,
+      "z": 33.826
     }
   ],
   "size": {

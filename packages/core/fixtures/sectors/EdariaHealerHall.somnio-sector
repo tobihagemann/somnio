@@ -53,6 +53,20 @@
           }
         },
         {
+          "text": "From Flammea? One drop of this, $name, and never two. The poppy takes what it gives.",
+          "when": {
+            "quest": "red-for-sana",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Quieta's guests sleep again, $name. They also get up again. I count them every morning.",
+          "when": {
+            "quest": "red-for-sana",
+            "state": "done"
+          }
+        },
+        {
           "text": "Only a Healer draws back the fallen. Leave no one lying."
         }
       ],

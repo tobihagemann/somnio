@@ -10,16 +10,23 @@
     {
       "depth": 40.96,
       "id": "bloom-wall",
-      "width": 12.8,
-      "x": 28.16,
+      "width": 10.86,
+      "x": 30.1,
       "z": 0
     },
     {
-      "depth": 6.1,
+      "depth": 5.3,
       "id": "north-band",
-      "width": 23.04,
+      "width": 24.88,
       "x": 5.12,
       "z": 0
+    },
+    {
+      "depth": 0.55,
+      "id": "rim-back",
+      "width": 0.7,
+      "x": 27.4,
+      "z": 6.05
     }
   ],
   "ground": {
@@ -216,6 +223,41 @@
           "when": {
             "quest": "soothing-ver",
             "state": "done"
+          }
+        },
+        {
+          "text": "When she rests, a bloom falls from her. We keep one, so next spring knows how to begin.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Wait until she is quiet, $name. She lets it fall by herself.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "held"
+          }
+        },
+        {
+          "text": "It has not faded, $name. Look, it still turns toward her.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        },
+        {
+          "text": "The warmth she held back is moving on, to the south. Unda at Edaria's south gate should know.",
+          "when": {
+            "quest": "the-warmth-goes-south",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Unda, $name, by the south gate in Edaria. The warmth will be there before you.",
+          "when": {
+            "quest": "the-warmth-goes-south",
+            "state": "held"
           }
         }
       ],
@@ -1331,6 +1373,160 @@
       "x": 26.0361,
       "yaw": 26,
       "z": 14.1643
+    },
+    {
+      "id": "rim-1",
+      "modelId": "rim-rose-a",
+      "x": 6.257,
+      "yaw": 28,
+      "z": 5.838
+    },
+    {
+      "id": "rim-2",
+      "modelId": "rim-rose-b",
+      "x": 7.344,
+      "yaw": 118,
+      "z": 6.066
+    },
+    {
+      "id": "rim-3",
+      "modelId": "jungle-root-a",
+      "x": 11.008,
+      "yaw": 350,
+      "z": 6.015
+    },
+    {
+      "id": "rim-4",
+      "modelId": "rim-rose-c",
+      "x": 15.423,
+      "yaw": 72,
+      "z": 6.043
+    },
+    {
+      "id": "rim-5",
+      "modelId": "rim-rose-a",
+      "x": 17.004,
+      "yaw": 12,
+      "z": 5.983
+    },
+    {
+      "id": "rim-6",
+      "modelId": "rim-rose-a",
+      "x": 19.456,
+      "yaw": 126,
+      "z": 5.468
+    },
+    {
+      "id": "rim-7",
+      "modelId": "rim-rose-c",
+      "x": 22.363,
+      "yaw": 182,
+      "z": 5.949
+    },
+    {
+      "id": "rim-8",
+      "modelId": "rim-rose-a",
+      "x": 24.189,
+      "yaw": 37,
+      "z": 5.548
+    },
+    {
+      "id": "rim-9",
+      "modelId": "rim-rose-b",
+      "x": 27.065,
+      "yaw": 349,
+      "z": 6.3
+    },
+    {
+      "id": "rim-10",
+      "modelId": "rim-rose-a",
+      "x": 28.22,
+      "yaw": 54,
+      "z": 7.315
+    },
+    {
+      "id": "rim-11",
+      "modelId": "rim-spire-a",
+      "x": 29.659,
+      "yaw": 290,
+      "z": 10.924
+    },
+    {
+      "id": "rim-12",
+      "modelId": "rim-rose-a",
+      "x": 28.808,
+      "yaw": 304,
+      "z": 14.284
+    },
+    {
+      "id": "rim-13",
+      "modelId": "rim-rose-b",
+      "x": 29.14,
+      "yaw": 88,
+      "z": 16.757
+    },
+    {
+      "id": "rim-14",
+      "modelId": "rim-rose-a",
+      "x": 29.252,
+      "yaw": 254,
+      "z": 19.463
+    },
+    {
+      "id": "rim-15",
+      "modelId": "jungle-root-b",
+      "x": 28.57,
+      "yaw": 277,
+      "z": 23.036
+    },
+    {
+      "id": "rim-16",
+      "modelId": "rim-rose-c",
+      "x": 28.233,
+      "yaw": 345,
+      "z": 27.213
+    },
+    {
+      "id": "rim-17",
+      "modelId": "rim-rose-a",
+      "x": 29.876,
+      "yaw": 355,
+      "z": 30.137
+    },
+    {
+      "id": "rim-18",
+      "modelId": "rim-rose-c",
+      "x": 29.85,
+      "yaw": 52,
+      "z": 32.313
+    },
+    {
+      "id": "rim-19",
+      "modelId": "rim-rose-a",
+      "x": 29.902,
+      "yaw": 283,
+      "z": 35.935
+    },
+    {
+      "id": "rim-20",
+      "modelId": "rim-rose-b",
+      "x": 29.951,
+      "yaw": 8,
+      "z": 36.904
+    },
+    {
+      "id": "rim-21",
+      "modelId": "rim-rose-b",
+      "x": 28.727,
+      "yaw": 281,
+      "z": 39.877
+    },
+    {
+      "id": "rim-22",
+      "modelId": "rim-rose-a",
+      "x": 28.64,
+      "yaw": 341,
+      "z": 41.264
     }
   ],
   "size": {

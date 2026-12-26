@@ -17,9 +17,13 @@ import { down as specsDown, up as specsUp } from './migrations/0012_specs.ts';
 import { down as luckDown, up as luckUp } from './migrations/0013_luck.ts';
 import { down as steadinessPoolDown, up as steadinessPoolUp } from './migrations/0014_steadiness_pool.ts';
 import { down as requiredLevelDown, up as requiredLevelUp } from './migrations/0015_required_level.ts';
+import { down as southMeadowRemovedDown, up as southMeadowRemovedUp } from './migrations/0016_south_meadow_removed.ts';
+import { down as handledThingsDown, up as handledThingsUp } from './migrations/0017_handled_things.ts';
+import { down as dayBountiesDown, up as dayBountiesUp } from './migrations/0018_day_bounties.ts';
+import { down as bossTrophiesDown, up as bossTrophiesUp } from './migrations/0019_boss_trophies.ts';
 
 /** The migration list, in order. In memory rather than a filesystem walk: nothing compiles the tree. */
-const MIGRATIONS: Record<string, Migration> = {
+export const MIGRATIONS: Record<string, Migration> = {
   '0001_dreamers': { up: dreamersUp, down: dreamersDown },
   '0002_items': { up: itemsUp, down: itemsDown },
   '0003_quests': { up: questsUp, down: questsDown },
@@ -35,6 +39,10 @@ const MIGRATIONS: Record<string, Migration> = {
   '0013_luck': { up: luckUp, down: luckDown },
   '0014_steadiness_pool': { up: steadinessPoolUp, down: steadinessPoolDown },
   '0015_required_level': { up: requiredLevelUp, down: requiredLevelDown },
+  '0016_south_meadow_removed': { up: southMeadowRemovedUp, down: southMeadowRemovedDown },
+  '0017_handled_things': { up: handledThingsUp, down: handledThingsDown },
+  '0018_day_bounties': { up: dayBountiesUp, down: dayBountiesDown },
+  '0019_boss_trophies': { up: bossTrophiesUp, down: bossTrophiesDown },
 };
 
 const provider: MigrationProvider = {

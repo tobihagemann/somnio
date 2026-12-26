@@ -9,6 +9,7 @@ import { TURN_PER_PX } from './characterWindow';
 import { hideFist, showFist } from './cursors';
 import { button, element, prefersReducedMotion, replaceChildren, setHidden, smallButton } from './dom';
 import { statLine } from './itemText';
+import { LoadingNote } from './loadingCover';
 import { peopleTraitSays, roleName } from './talentText';
 import { portraitSlot } from './unitFrames';
 
@@ -126,7 +127,11 @@ function nameOver(): { root: HTMLElement; name: HTMLElement; line: HTMLElement }
 }
 
 export interface DreamersScreenCallbacks {
+  /** Another dreamer stands before the player, or none does. */
+  onChoose: (characterId: string | undefined) => void;
   onPlay: (characterId: string) => void;
+  /** The player asks to load the world again, after a long wait for it before a join. */
+  onRetryLoading: () => void;
   onDelete: (character: CharacterSummaryMessage) => void;
   onNewDreamer: () => void;
   onLogOut: () => void;
@@ -151,7 +156,8 @@ export class DreamersScreen implements StageScreen {
   private readonly play: HTMLButtonElement;
   private readonly remove: HTMLButtonElement;
   private readonly error: HTMLElement;
-  private readonly onPlay: (characterId: string) => void;
+  private readonly loading: LoadingNote;
+  private readonly callbacks: DreamersScreenCallbacks;
   private characters: readonly CharacterSummaryMessage[] | undefined;
   private chosenId: string | undefined;
   private locked = false;
@@ -159,7 +165,8 @@ export class DreamersScreen implements StageScreen {
 
   constructor(callbacks: DreamersScreenCallbacks, now: () => number = () => performance.now()) {
     this.turning = new TurningRoom(t('Your dreamer, wearing what is equipped. Drag to turn.'), now);
-    this.onPlay = callbacks.onPlay;
+    this.callbacks = callbacks;
+    this.loading = new LoadingNote(() => callbacks.onRetryLoading());
     this.list = element('div', { className: 'fantasy-scroll dreamer-list', attributes: { role: 'group', 'aria-label': t('Your Dreamers') } });
     this.none = element('p', { className: 'service-text hidden', text: t('No dreamers yet. Create one to enter the world.') });
     this.full = element('p', { className: 'form-note hidden', text: t('Delete a dreamer to make room for a new one.') });
@@ -182,7 +189,7 @@ export class DreamersScreen implements StageScreen {
     );
     const foot = element('div', {
       className: 'dreamer-screen__foot',
-      children: [element('div', { className: 'dreamer-screen__middle', children: [this.error, this.play] })],
+      children: [element('div', { className: 'dreamer-screen__middle', children: [this.error, this.loading.root, this.play] })],
     });
     const corners = [
       cornerOf(smallButton(t('Log Out'), () => callbacks.onLogOut())),
@@ -232,6 +239,7 @@ export class DreamersScreen implements StageScreen {
       this.characters = characters;
       if (made !== undefined) this.choose(made.id);
       else if (this.chosen === undefined) this.choose(characters?.[0]?.id);
+      else this.callbacks.onChoose(this.chosenId);
       this.rows = (characters ?? []).slice(0, SCREEN_SLOTS.length).map((character) => this.row(character));
       replaceChildren(
         this.list,
@@ -247,9 +255,15 @@ export class DreamersScreen implements StageScreen {
     setHidden(this.error, message === undefined);
   }
 
+  /** Shows that the world is loading while the join waits for it, and hides it otherwise. */
+  renderLoading(loading: boolean, nowMs: number): void {
+    this.loading.render(loading, nowMs);
+  }
+
   private choose(characterId: string | undefined): void {
     if (characterId !== this.chosenId) this.turning.face();
     this.chosenId = characterId;
+    this.callbacks.onChoose(characterId);
   }
 
   private row(character: CharacterSummaryMessage): (typeof this.rows)[number] {
@@ -272,7 +286,7 @@ export class DreamersScreen implements StageScreen {
       this.choose(character.id);
       this.paint();
     });
-    row.addEventListener('dblclick', () => this.onPlay(character.id));
+    row.addEventListener('dblclick', () => this.callbacks.onPlay(character.id));
     return { characterId: character.id, button: row, portrait };
   }
 

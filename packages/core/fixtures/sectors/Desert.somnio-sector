@@ -1,0 +1,1428 @@
+{
+  "blockers": [
+    {
+      "depth": 20,
+      "id": "dunes-1",
+      "width": 1.75,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 20.96,
+      "id": "dunes-2",
+      "width": 3.2,
+      "x": 0,
+      "z": 20
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "desert-sand",
+    "marks": [
+      {
+        "id": "gen-road-desert",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.067,
+              "z": 0.325
+            },
+            {
+              "x": 20,
+              "z": 0.325
+            }
+          ],
+          "radius": 1.15
+        }
+      },
+      {
+        "id": "gen-road-oasis",
+        "materialId": "pale-sand",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.9,
+              "z": 1.8
+            },
+            {
+              "x": 19.775,
+              "z": 2.6
+            },
+            {
+              "x": 19.65,
+              "z": 3.4
+            },
+            {
+              "x": 19.525,
+              "z": 4.2
+            },
+            {
+              "x": 19.4,
+              "z": 5
+            },
+            {
+              "x": 19.08,
+              "z": 5.92
+            },
+            {
+              "x": 18.76,
+              "z": 6.84
+            },
+            {
+              "x": 18.44,
+              "z": 7.76
+            },
+            {
+              "x": 18.12,
+              "z": 8.68
+            },
+            {
+              "x": 17.8,
+              "z": 9.6
+            },
+            {
+              "x": 17.72,
+              "z": 10.52
+            },
+            {
+              "x": 17.64,
+              "z": 11.44
+            },
+            {
+              "x": 17.56,
+              "z": 12.36
+            },
+            {
+              "x": 17.48,
+              "z": 13.28
+            },
+            {
+              "x": 17.4,
+              "z": 14.2
+            },
+            {
+              "x": 17.733,
+              "z": 14.967
+            },
+            {
+              "x": 18.067,
+              "z": 15.733
+            },
+            {
+              "x": 18.4,
+              "z": 16.5
+            },
+            {
+              "x": 18.733,
+              "z": 17.267
+            },
+            {
+              "x": 19.067,
+              "z": 18.033
+            },
+            {
+              "x": 19.4,
+              "z": 18.8
+            },
+            {
+              "x": 20.067,
+              "z": 19.4
+            },
+            {
+              "x": 20.733,
+              "z": 20
+            },
+            {
+              "x": 21.4,
+              "z": 20.6
+            },
+            {
+              "x": 22.067,
+              "z": 21.2
+            },
+            {
+              "x": 22.733,
+              "z": 21.8
+            },
+            {
+              "x": 23.4,
+              "z": 22.4
+            },
+            {
+              "x": 24.233,
+              "z": 22.767
+            },
+            {
+              "x": 25.067,
+              "z": 23.133
+            },
+            {
+              "x": 25.9,
+              "z": 23.5
+            },
+            {
+              "x": 26.733,
+              "z": 23.867
+            },
+            {
+              "x": 27.567,
+              "z": 24.233
+            },
+            {
+              "x": 28.4,
+              "z": 24.6
+            },
+            {
+              "x": 29.286,
+              "z": 24.743
+            },
+            {
+              "x": 30.171,
+              "z": 24.886
+            },
+            {
+              "x": 31.057,
+              "z": 25.029
+            },
+            {
+              "x": 31.943,
+              "z": 25.171
+            },
+            {
+              "x": 32.829,
+              "z": 25.314
+            },
+            {
+              "x": 33.714,
+              "z": 25.457
+            },
+            {
+              "x": 34.6,
+              "z": 25.6
+            },
+            {
+              "x": 35.509,
+              "z": 25.6
+            },
+            {
+              "x": 36.417,
+              "z": 25.6
+            },
+            {
+              "x": 37.326,
+              "z": 25.6
+            },
+            {
+              "x": 38.234,
+              "z": 25.6
+            },
+            {
+              "x": 39.143,
+              "z": 25.6
+            },
+            {
+              "x": 40.051,
+              "z": 25.6
+            },
+            {
+              "x": 40.635,
+              "z": 25.6
+            }
+          ],
+          "radius": 1.15
+        }
+      },
+      {
+        "id": "gen-road-temple",
+        "materialId": "pale-sand",
+        "opacity": 0.35,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.4,
+              "z": 18.8
+            },
+            {
+              "x": 19.65,
+              "z": 19.6
+            },
+            {
+              "x": 19.9,
+              "z": 20.4
+            },
+            {
+              "x": 20.15,
+              "z": 21.2
+            },
+            {
+              "x": 20.4,
+              "z": 22
+            },
+            {
+              "x": 20.65,
+              "z": 22.8
+            },
+            {
+              "x": 20.9,
+              "z": 23.6
+            },
+            {
+              "x": 20.883,
+              "z": 24.5
+            },
+            {
+              "x": 20.867,
+              "z": 25.4
+            },
+            {
+              "x": 20.85,
+              "z": 26.3
+            },
+            {
+              "x": 20.833,
+              "z": 27.2
+            },
+            {
+              "x": 20.817,
+              "z": 28.1
+            },
+            {
+              "x": 20.8,
+              "z": 29
+            },
+            {
+              "x": 20.7,
+              "z": 29.857
+            },
+            {
+              "x": 20.6,
+              "z": 30.714
+            },
+            {
+              "x": 20.5,
+              "z": 31.571
+            },
+            {
+              "x": 20.4,
+              "z": 32.429
+            },
+            {
+              "x": 20.3,
+              "z": 33.286
+            },
+            {
+              "x": 20.2,
+              "z": 34.143
+            },
+            {
+              "x": 20.1,
+              "z": 35
+            },
+            {
+              "x": 20.117,
+              "z": 35.993
+            },
+            {
+              "x": 20.133,
+              "z": 36.987
+            },
+            {
+              "x": 20.15,
+              "z": 37.98
+            },
+            {
+              "x": 20.167,
+              "z": 38.973
+            },
+            {
+              "x": 20.183,
+              "z": 39.967
+            },
+            {
+              "x": 20.2,
+              "z": 40.784
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "gen-road-wastes",
+        "materialId": "desert-sand",
+        "opacity": 0.6,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 40.685,
+              "z": 25.6
+            },
+            {
+              "x": 40.685,
+              "z": 25.65
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "gen-road-pirate-shore",
+        "materialId": "desert-sand",
+        "opacity": 0.55,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.2,
+              "z": 40.685
+            },
+            {
+              "x": 20.375,
+              "z": 40.685
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "red-in",
+        "materialId": "red-earth",
+        "opacity": 0.7,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20,
+              "z": 0.6
+            },
+            {
+              "x": 19.8,
+              "z": 1.8
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "red-out",
+        "materialId": "red-earth",
+        "opacity": 0.4,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 19.8,
+              "z": 1.4
+            },
+            {
+              "x": 19.5,
+              "z": 4.2
+            }
+          ],
+          "radius": 0.8
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 1.6,
+      "eliteChance": 0.05,
+      "id": "viper-north",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 24.4,
+      "z": 15.6
+    },
+    {
+      "depth": 0.8,
+      "eliteChance": 0.05,
+      "id": "viper-east",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "width": 1.6,
+      "x": 35.8,
+      "z": 20
+    },
+    {
+      "depth": 1.4,
+      "eliteChance": 0.05,
+      "id": "viper-middle",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 25.2,
+      "z": 29.6
+    },
+    {
+      "depth": 1.4,
+      "eliteChance": 0.05,
+      "id": "viper-west",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 13.3,
+      "z": 21.4
+    },
+    {
+      "depth": 1.4,
+      "eliteChance": 0.05,
+      "id": "viper-northeast",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "width": 1.8,
+      "x": 33,
+      "z": 13
+    },
+    {
+      "depth": 3,
+      "eliteChance": 0.05,
+      "id": "devils-north",
+      "kind": "dust-devil",
+      "maxAlive": 2,
+      "width": 3.8,
+      "x": 32.2,
+      "z": 5.2
+    },
+    {
+      "depth": 3,
+      "eliteChance": 0.05,
+      "id": "devils-south",
+      "kind": "dust-devil",
+      "maxAlive": 2,
+      "width": 3.6,
+      "x": 32.4,
+      "z": 33
+    },
+    {
+      "depth": 8.9,
+      "eliteChance": 0.05,
+      "id": "devils-dunes",
+      "kind": "dust-devil",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 1.7,
+          "z": 0.5
+        },
+        {
+          "x": 1.9,
+          "z": 3.1
+        },
+        {
+          "x": 1.5,
+          "z": 5.9
+        },
+        {
+          "x": 1.9,
+          "z": 7.9
+        },
+        {
+          "x": 1.2,
+          "z": 8.4
+        },
+        {
+          "x": 0.6,
+          "z": 7.3
+        },
+        {
+          "x": 0.9,
+          "z": 5.1
+        },
+        {
+          "x": 0.5,
+          "z": 2.5
+        }
+      ],
+      "width": 2.4,
+      "x": 7.1,
+      "z": 18.5
+    },
+    {
+      "depth": 3.2,
+      "eliteChance": 0.05,
+      "hours": "night",
+      "id": "scorpions-north",
+      "kind": "moon-scorpion",
+      "maxAlive": 3,
+      "width": 3.6,
+      "x": 8,
+      "z": 4.6
+    },
+    {
+      "depth": 2.6,
+      "eliteChance": 0.05,
+      "hours": "night",
+      "id": "scorpions-south",
+      "kind": "moon-scorpion",
+      "maxAlive": 3,
+      "width": 3,
+      "x": 9.4,
+      "z": 31.2
+    },
+    {
+      "depth": 1.6,
+      "id": "caravan-snake",
+      "kind": "horned-viper",
+      "maxAlive": 1,
+      "named": "caravan-snake",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 10.9,
+      "z": 12.9
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "A cool night, $name. I put the shovel down. Then I picked it up again. Good digging weather.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "She drank it, $name? What did she say? No, slowly. That's worth two sips to me.",
+          "when": {
+            "quest": "water-for-the-road",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Three wells. Two dry, one damp. Damp, $name! I stood in it for an hour.",
+          "when": {
+            "quest": "dig-out-the-well",
+            "state": "done"
+          }
+        },
+        {
+          "text": "The wells sank, one by one, and the road after them. I dig. The sand slides back. I dig."
+        },
+        {
+          "text": "Talking makes you thirsty. A short question costs a sip. A long one costs two."
+        },
+        {
+          "text": "Our people carried fire up this road once, $name. I carry buckets. Same road, same work.",
+          "when": {
+            "people": "lumina"
+          }
+        },
+        {
+          "text": "The rain gauge is empty. My well isn't! Fontana swore it was dry. Take her a skin. Don't drink it.",
+          "when": {
+            "quest": "water-for-the-road",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "South, then east, $name. If you fall, the sand drinks it. Then come back for more.",
+          "when": {
+            "quest": "water-for-the-road",
+            "state": "held"
+          }
+        },
+        {
+          "text": "So there is still a road. I'll mark it. Two horns in the sand, those aren't twigs. Bring me four.",
+          "when": {
+            "quest": "horns-in-the-sand",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four horns, $name. Look where you step. They've been looking at you since you came.",
+          "when": {
+            "quest": "horns-in-the-sand",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One well is open. Three are still under. I have one shovel and one back. You have a back.",
+          "when": {
+            "quest": "dig-out-the-well",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "One south-east, one south-west, one far south, $name. Dig until it sounds hollow.",
+          "when": {
+            "quest": "dig-out-the-well",
+            "state": "held"
+          }
+        },
+        {
+          "text": "They're filling the wells again. Dust Devils. Drive off five, before I waste breath on them.",
+          "when": {
+            "quest": "the-wind-with-teeth",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Five, $name. North-east, south-east, and two in the west. Keep your mouth shut out there.",
+          "when": {
+            "quest": "the-wind-with-teeth",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The old road ran from cairn to cairn. Three still stand. Walk it once, so somebody has.",
+          "when": {
+            "quest": "from-well-to-well",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The first is south-east, $name. Then south, then west. Getting lost is an answer, too.",
+          "when": {
+            "quest": "from-well-to-well",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Now my road is marked, and at night it glows, too. Pretty. Those are scorpions. Drive off four.",
+          "when": {
+            "quest": "lights-under-the-sand",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "After dark, $name. West of here and far south-west. Where it glows, don't sit.",
+          "when": {
+            "quest": "lights-under-the-sand",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The wind is gone. It left with lightning, and not a drop. Typical. But there's glass now. Fetch it?",
+          "when": {
+            "quest": "glass-where-lightning-fell",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "One close by, one east, one far south, $name. I'm making a rain gauge. Don't laugh.",
+          "when": {
+            "quest": "glass-where-lightning-fell",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Small horns, all four. The Snake Under the Caravan has bigger ones. She thinks the wagons are hers.",
+          "when": {
+            "quest": "the-snake-under-the-caravan",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "West, by the buried wagons, $name. If she's gone, wait. Not in the shade. That's hers too.",
+          "when": {
+            "quest": "the-snake-under-the-caravan",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 290,
+      "greeting": "Drink first, $name. Then we talk.",
+      "greetings": [
+        {
+          "people": "lumina",
+          "text": "One of ours, $name. Good. Whoever carries light can carry a shovel."
+        }
+      ],
+      "id": "harena",
+      "name": "Harena",
+      "outfit": [
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 3
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 4
+        },
+        {
+          "slot": "head",
+          "wearId": "harena-wrap"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "harena-shovel"
+        }
+      ],
+      "x": 24,
+      "z": 8.3
+    }
+  ],
+  "origin": {
+    "x": 0,
+    "z": 122.88
+  },
+  "placements": [
+    {
+      "id": "road-paving-b-1",
+      "modelId": "road-paving-b",
+      "x": 19.54,
+      "yaw": 261,
+      "z": 4.1
+    },
+    {
+      "id": "road-paving-a-1",
+      "modelId": "road-paving-a",
+      "x": 18.84,
+      "yaw": 71,
+      "z": 6.61
+    },
+    {
+      "id": "road-paving-a-2",
+      "modelId": "road-paving-a",
+      "x": 18,
+      "yaw": 293,
+      "z": 15.58
+    },
+    {
+      "id": "road-paving-a-3",
+      "modelId": "road-paving-a",
+      "x": 20.2,
+      "yaw": 134,
+      "z": 19.52
+    },
+    {
+      "id": "road-paving-b-2",
+      "modelId": "road-paving-b",
+      "x": 22.98,
+      "yaw": 318,
+      "z": 22.22
+    },
+    {
+      "id": "road-paving-b-3",
+      "modelId": "road-paving-b",
+      "x": 30.57,
+      "yaw": 171,
+      "z": 24.95
+    },
+    {
+      "id": "road-paving-a-4",
+      "modelId": "road-paving-a",
+      "x": 35.24,
+      "z": 25.6
+    },
+    {
+      "id": "road-paving-b-4",
+      "modelId": "road-paving-b",
+      "x": 20.85,
+      "yaw": 89,
+      "z": 26.3
+    },
+    {
+      "id": "road-paving-a-5",
+      "modelId": "road-paving-a",
+      "x": 20.28,
+      "yaw": 263,
+      "z": 33.5
+    },
+    {
+      "id": "road-paving-b-5",
+      "modelId": "road-paving-b",
+      "x": 20.14,
+      "yaw": 271,
+      "z": 37.38
+    },
+    {
+      "id": "road-stone-a-1",
+      "modelId": "road-stone-a",
+      "x": 22.1,
+      "yaw": 35,
+      "z": 3.6
+    },
+    {
+      "id": "road-stone-b-1",
+      "modelId": "road-stone-b",
+      "x": 21.6,
+      "yaw": 20,
+      "z": 18.4
+    },
+    {
+      "id": "road-stone-a-2",
+      "modelId": "road-stone-a",
+      "x": 35.4,
+      "yaw": 40,
+      "z": 28
+    },
+    {
+      "id": "road-stone-b-2",
+      "modelId": "road-stone-b",
+      "x": 18,
+      "yaw": 60,
+      "z": 37.2
+    },
+    {
+      "id": "caravan",
+      "modelId": "buried-caravan",
+      "x": 10.6,
+      "yaw": 39,
+      "z": 11.6
+    },
+    {
+      "id": "lost-bale-1",
+      "modelId": "lost-bale",
+      "x": 15.3,
+      "yaw": 21,
+      "z": 16.6
+    },
+    {
+      "id": "lost-bale-2",
+      "modelId": "lost-bale",
+      "x": 22.9,
+      "yaw": 300,
+      "z": 20.3
+    },
+    {
+      "id": "lost-bale-3",
+      "modelId": "lost-bale",
+      "x": 28.2,
+      "yaw": 35,
+      "z": 21.6
+    },
+    {
+      "id": "lost-bale-4",
+      "modelId": "lost-bale",
+      "x": 36.8,
+      "yaw": 60,
+      "z": 28.4
+    },
+    {
+      "id": "sand-well-cleared-1",
+      "modelId": "sand-well-cleared",
+      "x": 26,
+      "yaw": 27,
+      "z": 7
+    },
+    {
+      "id": "sand-well-buried-1",
+      "modelId": "sand-well-buried",
+      "x": 33,
+      "yaw": 20,
+      "z": 17.8
+    },
+    {
+      "id": "sand-well-buried-2",
+      "modelId": "sand-well-buried",
+      "x": 27.6,
+      "yaw": 40,
+      "z": 35
+    },
+    {
+      "id": "sand-well-buried-3",
+      "modelId": "sand-well-buried",
+      "x": 14.6,
+      "yaw": 25,
+      "z": 27
+    },
+    {
+      "id": "oasis-lantern-1",
+      "modelId": "oasis-lantern",
+      "x": 28.5,
+      "yaw": 35,
+      "z": 8.4
+    },
+    {
+      "id": "road-cairn-1",
+      "modelId": "road-cairn",
+      "x": 29.6,
+      "yaw": 35,
+      "z": 12.4
+    },
+    {
+      "id": "road-cairn-2",
+      "modelId": "road-cairn",
+      "x": 30.5,
+      "yaw": 25,
+      "z": 28.4
+    },
+    {
+      "id": "road-cairn-3",
+      "modelId": "road-cairn",
+      "x": 17,
+      "yaw": 45,
+      "z": 32.2
+    },
+    {
+      "id": "sand-glass-1",
+      "modelId": "sand-glass",
+      "x": 38,
+      "yaw": 35,
+      "z": 13.6
+    },
+    {
+      "id": "wind-rock-a-1",
+      "modelId": "wind-rock-a",
+      "x": 38.6,
+      "yaw": 30,
+      "z": 11.9
+    },
+    {
+      "id": "sand-glass-2",
+      "modelId": "sand-glass",
+      "x": 22.4,
+      "yaw": 35,
+      "z": 11.8
+    },
+    {
+      "id": "dry-fennel-1",
+      "modelId": "dry-fennel",
+      "x": 21.6,
+      "yaw": 35,
+      "z": 11.1
+    },
+    {
+      "id": "sand-glass-3",
+      "modelId": "sand-glass",
+      "x": 24,
+      "yaw": 35,
+      "z": 39.2
+    },
+    {
+      "id": "wind-rock-b-1",
+      "modelId": "wind-rock-b",
+      "x": 30,
+      "yaw": 15,
+      "z": 4
+    },
+    {
+      "id": "wind-rock-b-2",
+      "modelId": "wind-rock-b",
+      "x": 12.6,
+      "yaw": 20,
+      "z": 37.4
+    },
+    {
+      "id": "wind-rock-a-2",
+      "modelId": "wind-rock-a",
+      "x": 36.8,
+      "yaw": 25,
+      "z": 38.4
+    },
+    {
+      "id": "sand-dune-c-5",
+      "modelId": "sand-dune-c",
+      "x": 33.4,
+      "yaw": 62,
+      "z": 2
+    },
+    {
+      "id": "sand-dune-c-1",
+      "modelId": "sand-dune-c",
+      "x": 13.4,
+      "yaw": 70,
+      "z": 4
+    },
+    {
+      "id": "sand-dune-b-1",
+      "modelId": "sand-dune-b",
+      "x": 24.6,
+      "yaw": 55,
+      "z": 14
+    },
+    {
+      "id": "sand-dune-b-2",
+      "modelId": "sand-dune-b",
+      "x": 36,
+      "yaw": 60,
+      "z": 31.4
+    },
+    {
+      "id": "sand-dune-c-2",
+      "modelId": "sand-dune-c",
+      "x": 23.8,
+      "yaw": 57,
+      "z": 34
+    },
+    {
+      "id": "sand-dune-c-3",
+      "modelId": "sand-dune-c",
+      "x": 38.6,
+      "yaw": 66,
+      "z": 34
+    },
+    {
+      "id": "sand-dune-b-3",
+      "modelId": "sand-dune-b",
+      "x": 12,
+      "yaw": 62,
+      "z": 33.6
+    },
+    {
+      "id": "sand-dune-c-4",
+      "modelId": "sand-dune-c",
+      "x": 38.8,
+      "yaw": 58,
+      "z": 5.4
+    },
+    {
+      "id": "sand-dune-b-4",
+      "modelId": "sand-dune-b",
+      "x": 31.8,
+      "yaw": 52,
+      "z": 38.8
+    },
+    {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 17.9,
+      "z": 20.3
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 18.023,
+      "yaw": 88,
+      "z": 20.084
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 18.067,
+      "yaw": 340,
+      "z": 20.483
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 17.867,
+      "yaw": 290,
+      "z": 20.546
+    },
+    {
+      "id": "gen-sand-dune-a-1",
+      "modelId": "sand-dune-a",
+      "x": 4.3,
+      "yaw": 60,
+      "z": 39.922
+    },
+    {
+      "id": "gen-sand-dune-a-2",
+      "modelId": "sand-dune-a",
+      "x": 4.695,
+      "yaw": 114,
+      "z": 34.98
+    },
+    {
+      "id": "gen-sand-dune-a-3",
+      "modelId": "sand-dune-a",
+      "x": 3.124,
+      "yaw": 79,
+      "z": 30.211
+    },
+    {
+      "id": "gen-sand-dune-a-4",
+      "modelId": "sand-dune-a",
+      "x": 3.603,
+      "yaw": 102,
+      "z": 20.529
+    },
+    {
+      "id": "gen-sand-dune-a-5",
+      "modelId": "sand-dune-a",
+      "x": 2.57,
+      "yaw": 103,
+      "z": 5.919
+    },
+    {
+      "id": "gen-sand-dune-a-6",
+      "modelId": "sand-dune-a",
+      "x": 3.303,
+      "yaw": 67,
+      "z": 0.814
+    },
+    {
+      "id": "gen-sand-dune-a-7",
+      "modelId": "sand-dune-a",
+      "x": 0.149,
+      "yaw": 57,
+      "z": 41.938
+    },
+    {
+      "id": "gen-sand-dune-a-8",
+      "modelId": "sand-dune-a",
+      "x": 2.11,
+      "yaw": 75,
+      "z": 37.219
+    },
+    {
+      "id": "gen-sand-dune-a-9",
+      "modelId": "sand-dune-a",
+      "x": 1.893,
+      "yaw": 112,
+      "z": 34.292
+    },
+    {
+      "id": "gen-sand-dune-a-10",
+      "modelId": "sand-dune-a",
+      "x": 1.547,
+      "yaw": 64,
+      "z": 28.042
+    },
+    {
+      "id": "gen-sand-dune-a-11",
+      "modelId": "sand-dune-a",
+      "x": 2.177,
+      "yaw": 107,
+      "z": 24.746
+    },
+    {
+      "id": "gen-sand-dune-a-12",
+      "modelId": "sand-dune-a",
+      "x": 0.97,
+      "yaw": 112,
+      "z": 19.753
+    },
+    {
+      "id": "gen-sand-dune-a-13",
+      "modelId": "sand-dune-a",
+      "x": 1.259,
+      "yaw": 75,
+      "z": 13.425
+    },
+    {
+      "id": "gen-sand-dune-a-14",
+      "modelId": "sand-dune-a",
+      "x": 1.786,
+      "yaw": 102,
+      "z": 9.803
+    },
+    {
+      "id": "gen-sand-dune-a-15",
+      "modelId": "sand-dune-a",
+      "x": 0.508,
+      "yaw": 73,
+      "z": 3.765
+    },
+    {
+      "id": "gen-sand-dune-a-16",
+      "modelId": "sand-dune-a",
+      "x": 1.823,
+      "yaw": 71,
+      "z": -1.176
+    },
+    {
+      "id": "gen-sand-dune-b-1",
+      "modelId": "sand-dune-b",
+      "x": 6.024,
+      "yaw": 77,
+      "z": 38.931
+    },
+    {
+      "id": "gen-sand-dune-c-1",
+      "modelId": "sand-dune-c",
+      "x": 6.69,
+      "yaw": 61,
+      "z": 35.407
+    },
+    {
+      "id": "gen-strap-leaf-1",
+      "modelId": "strap-leaf",
+      "x": 10.731,
+      "yaw": 211,
+      "z": 28.875
+    },
+    {
+      "id": "gen-strap-leaf-2",
+      "modelId": "strap-leaf",
+      "x": 6.593,
+      "yaw": 346,
+      "z": 16.006
+    },
+    {
+      "id": "gen-strap-leaf-3",
+      "modelId": "strap-leaf",
+      "x": 24.083,
+      "yaw": 131,
+      "z": 1.247
+    },
+    {
+      "id": "gen-strap-leaf-4",
+      "modelId": "strap-leaf",
+      "x": 25.665,
+      "yaw": 164,
+      "z": 27.789
+    },
+    {
+      "id": "gen-strap-leaf-5",
+      "modelId": "strap-leaf",
+      "x": 15.646,
+      "yaw": 76,
+      "z": 38.272
+    },
+    {
+      "id": "gen-strap-leaf-6",
+      "modelId": "strap-leaf",
+      "x": 33.687,
+      "yaw": 30,
+      "z": 30.877
+    },
+    {
+      "id": "gen-strap-leaf-7",
+      "modelId": "strap-leaf",
+      "x": 7.428,
+      "yaw": 230,
+      "z": 31.657
+    },
+    {
+      "id": "gen-strap-leaf-8",
+      "modelId": "strap-leaf",
+      "x": 38.7,
+      "yaw": 115,
+      "z": 16.864
+    },
+    {
+      "id": "gen-dry-fennel-1",
+      "modelId": "dry-fennel",
+      "x": 9.847,
+      "yaw": 290,
+      "z": 1.172
+    },
+    {
+      "id": "gen-dry-fennel-2",
+      "modelId": "dry-fennel",
+      "x": 12.655,
+      "yaw": 335,
+      "z": 19.081
+    },
+    {
+      "id": "gen-dry-fennel-3",
+      "modelId": "dry-fennel",
+      "x": 36.983,
+      "yaw": 172,
+      "z": 7.366
+    },
+    {
+      "id": "gen-dry-fennel-4",
+      "modelId": "dry-fennel",
+      "x": 26.623,
+      "yaw": 107,
+      "z": 18.416
+    },
+    {
+      "id": "gen-dry-fennel-5",
+      "modelId": "dry-fennel",
+      "x": 7.59,
+      "yaw": 74,
+      "z": 28.561
+    }
+  ],
+  "sights": [
+    {
+      "arms": [
+        {
+          "land": "Savanna",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "Oasis",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "SunkenTemple",
+          "placement": "way-arm-3"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
+    },
+    {
+      "id": "caravan",
+      "line": "They stopped for a night. The sand didn't. Something under the wagons thinks they are hers.",
+      "placement": "caravan",
+      "title": "The buried caravan"
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "sand-well-cleared",
+      "group": "buried-wells",
+      "id": "buried-well-1",
+      "placement": "sand-well-buried-1",
+      "verb": "dig"
+    },
+    {
+      "doneModelId": "sand-well-cleared",
+      "group": "buried-wells",
+      "id": "buried-well-2",
+      "placement": "sand-well-buried-2",
+      "verb": "dig"
+    },
+    {
+      "doneModelId": "sand-well-cleared",
+      "group": "buried-wells",
+      "id": "buried-well-3",
+      "placement": "sand-well-buried-3",
+      "verb": "dig"
+    },
+    {
+      "doneModelId": "sand-glass-taken",
+      "group": "sand-glass",
+      "id": "sand-glass-1",
+      "placement": "sand-glass-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "sand-glass-taken",
+      "group": "sand-glass",
+      "id": "sand-glass-2",
+      "placement": "sand-glass-2",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "sand-glass-taken",
+      "group": "sand-glass",
+      "id": "sand-glass-3",
+      "placement": "sand-glass-3",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "lost-bale-taken",
+      "group": "lost-bales",
+      "id": "lost-bale-1",
+      "placement": "lost-bale-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "lost-bale-taken",
+      "group": "lost-bales",
+      "id": "lost-bale-2",
+      "placement": "lost-bale-2",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "lost-bale-taken",
+      "group": "lost-bales",
+      "id": "lost-bale-3",
+      "placement": "lost-bale-3",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "lost-bale-taken",
+      "group": "lost-bales",
+      "id": "lost-bale-4",
+      "placement": "lost-bale-4",
+      "verb": "pick"
+    }
+  ]
+}

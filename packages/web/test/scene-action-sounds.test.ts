@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as THREE from 'three';
 import { bundledSoundRegistry } from '@somnio/core';
 import type { ClientEntity } from '@/client';
@@ -10,6 +10,7 @@ import { WorldScene } from '@/scene/worldScene';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { stubModelAssets } from './helpers/modelAssets';
 import { clientEntity, outfit } from './helpers/worldFixture';
+import { silentSink } from './helpers/silentSink';
 
 /**
  * The moments a dreamer's own actions sound: their people's voice on the beat of its clip, what their
@@ -31,6 +32,7 @@ const CLIP_SECONDS = {
   Draw: 15 / 24,
   Death_A: FALL_SECONDS,
   Throw: 1,
+  Dualwield_Chop_Main: 14 / 24,
 };
 const CLIPS = Object.entries(CLIP_SECONDS).map(
   ([name, seconds]) => new THREE.AnimationClip(name, seconds, [new THREE.QuaternionKeyframeTrack('chest.quaternion', [0, seconds], [0, 0, 0, 1, 0, 0, 0, 1])]),
@@ -55,19 +57,19 @@ function meadow(overrides: Partial<ClientEntity> = {}, reducedMotion = false) {
     clientEntity({ id: 'peer', kind: 'peer', position: { x: 8, z: 5 }, ...overrides, ...more });
   const ear = { audible: true, heard: [] as Heard[], dragged: [] as readonly Drag[] };
   let seconds = 0;
-  scene.setSoundSink({
-    footsteps: bundledSoundRegistry().footsteps,
-    sound: (event) => {
-      const heard: Heard = { event, at: seconds, stopped: undefined };
-      ear.heard.push(heard);
-      const voice: VoiceHandle = { status: 'playing', stop: (fade) => (heard.stopped ??= fade), cutIn: () => {} };
-      return voice;
-    },
-    standing: () => {},
-    dragged: (drags) => (ear.dragged = drags),
-    audible: () => ear.audible,
-    silenceSpace: () => {},
-  });
+  scene.setSoundSink(
+    silentSink({
+      footsteps: bundledSoundRegistry().footsteps,
+      sound: (event) => {
+        const heard: Heard = { event, at: seconds, stopped: undefined };
+        ear.heard.push(heard);
+        const voice: VoiceHandle = { status: 'playing', stop: (fade) => (heard.stopped ??= fade), cutIn: () => {} };
+        return voice;
+      },
+      dragged: (drags) => (ear.dragged = drags),
+      audible: () => ear.audible,
+    }),
+  );
   scene.placeEntity(peerAt());
   const run = (length: number): void => {
     for (let frame = Math.round(length / FRAME); frame > 0; frame -= 1) {
@@ -160,6 +162,21 @@ describe('a dreamer’s voice', () => {
     stalled.clock.ms += 5000;
     stalled.run(3);
     expect(stalled.kinds()).toEqual([]);
+  });
+});
+
+describe('a branch cut', () => {
+  it.each([60, 120])('takes two chops at %i frames a second, the second landing before it comes away, and none after', (framesPerSecond) => {
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    onTestFinished(() => play.mockRestore());
+    const { scene, clock } = meadow();
+    scene.showHandling({ entityId: 'peer', thingId: 'thing:Meadow/bush', verb: 'cut', state: 'begun' });
+    for (let frame = 0; frame < 3 * framesPerSecond; frame += 1) {
+      clock.ms += 1000 / framesPerSecond;
+      scene.tick(1 / framesPerSecond);
+    }
+    const chops = (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getClip().name === 'Dualwield_Chop_Main');
+    expect(chops).toHaveLength(2);
   });
 });
 

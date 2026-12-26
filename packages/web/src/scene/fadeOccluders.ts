@@ -112,8 +112,20 @@ interface OpenedMesh {
   inSpots: THREE.Mesh[];
 }
 
-/** What a placement's mesh draws with. Every object model's meshes are rigid and have one lit material each, which the spots' copies of both rely on. */
+/** What a placement's mesh draws with. Every object model's meshes have one lit material each, which the spots' copies rely on. */
 const materialOf = (mesh: THREE.Mesh): THREE.Material => mesh.material as THREE.Material;
+
+/** A mesh drawn as `mesh` is, with another material. One on bones, as a movement's joined parts are, goes by the same bones. */
+function sameShape(mesh: THREE.Mesh, material: THREE.Material): THREE.Mesh {
+  const { isSkinnedMesh, skeleton, bindMatrix, boundingSphere } = mesh as THREE.SkinnedMesh;
+  if (isSkinnedMesh !== true) return new THREE.Mesh(mesh.geometry, material);
+  const part = new THREE.SkinnedMesh(mesh.geometry, material);
+  part.bind(skeleton, bindMatrix);
+  part.boundingSphere = boundingSphere;
+  part.frustumCulled = false;
+  return part;
+}
+
 const CAMERA_BEARING = new THREE.Vector2(TOWARD_CAMERA.x, TOWARD_CAMERA.z).normalize();
 const onView = (point: THREE.Vector3, into = new THREE.Vector2()): THREE.Vector2 => into.set(point.dot(ACROSS_VIEW), point.dot(UP_VIEW));
 const towardCamera = ({ x, z }: THREE.Vector3): number => x * CAMERA_BEARING.x + z * CAMERA_BEARING.y;
@@ -161,6 +173,8 @@ export class FadeOccluders {
   private spots: Spot[] = [];
   private readonly opened = new Map<THREE.Object3D, OpenedMesh[]>();
   private readonly occluders = new WeakMap<THREE.Object3D, Occluder>();
+  /** By a placement, what moves in its place while it is still measured as it stood (`carry`). */
+  private readonly movers = new WeakMap<THREE.Object3D, THREE.Object3D>();
   /** The spots' materials for each material, never freed, so their programs stay compiled. */
   private readonly materials = new WeakMap<THREE.Material, SpotMaterials>();
   /** What every spot material draws by, a place for each spot, with `spotOpen` 0 where there is none. */
@@ -230,10 +244,17 @@ export class FadeOccluders {
     Object.defineProperty(object, 'renderOrder', { get: () => this.overSpots(0) });
   };
 
+  /** Has the spots open in `mover`, which is drawn in the placement's stead from now, wherever they would in the placement as it stood. */
+  carry(node: THREE.Object3D, mover: THREE.Object3D): void {
+    this.close(node);
+    this.movers.set(node, mover);
+  }
+
   /** Forgets a placement about to go or to take another model, drawn as it was again at once. */
   forget(node: THREE.Object3D): void {
     this.close(node);
     this.occluders.delete(node);
+    this.movers.delete(node);
   }
 
   /** Draws everything as it was again, and casts every ray at the next step. */
@@ -319,7 +340,7 @@ export class FadeOccluders {
   /** Has the meshes under `node` leave the spots out, and hangs on each the three that draw it in them. */
   private openMeshes(node: THREE.Object3D): OpenedMesh[] {
     const opened: OpenedMesh[] = [];
-    for (const mesh of this.occluderAt(node).meshes) {
+    for (const mesh of this.occluderAt(this.movers.get(node) ?? node).meshes) {
       const material = materialOf(mesh);
       const { around, overTurf, depth, veil } = this.spotMaterials(material);
       const inSpots = [
@@ -327,7 +348,7 @@ export class FadeOccluders {
         { drawn: depth, order: SPOT_ORDER.depth },
         { drawn: veil, order: SPOT_ORDER.veil },
       ].map(({ drawn, order }) => {
-        const part = new THREE.Mesh(mesh.geometry, drawn);
+        const part = sameShape(mesh, drawn);
         part.receiveShadow = mesh.receiveShadow;
         part.renderOrder = order;
         return part;
@@ -351,7 +372,7 @@ export class FadeOccluders {
     return entry(this.materials, material, () => {
       const inSpots = 'left == 1.0';
       // Not transparent, so it draws among the solid things. With `NoBlending` three gives it the depth's program rather than one of its own.
-      const overTurf = this.spotMaterial(material, inSpots);
+      const overTurf = this.spotMaterial(material, inSpots, false);
       Object.assign(overTurf, {
         blending: THREE.NoBlending,
         colorWrite: false,
@@ -365,22 +386,32 @@ export class FadeOccluders {
       const veil = this.spotMaterial(material, inSpots);
       // Both faces of a sheet in one draw: its nearest alone passes the depth drawn before it.
       Object.assign(veil, { ...besideBlades, transparent: true, forceSinglePass: true });
-      const depth = this.spotMaterial(material, inSpots);
+      const depth = this.spotMaterial(material, inSpots, false);
       Object.assign(depth, { ...besideBlades, transparent: true, forceSinglePass: true, colorWrite: false });
       return { around: this.spotMaterial(material, 'left < 1.0'), overTurf, depth, veil };
     });
   }
 
-  /** A copy of `material` that draws nothing where `leavesOut` holds, and the rest as thin as the spots leave it. */
-  private spotMaterial(material: THREE.Material, leavesOut: string): THREE.Material {
+  /**
+   * A copy of `material` that draws nothing where `leavesOut` holds, and the rest as thin as the spots leave
+   * it. One not `lit` is for a draw that keeps no color, so it works none out: the light is most of what a
+   * first spot waits for as the graphics driver builds its pipelines.
+   */
+  private spotMaterial(material: THREE.Material, leavesOut: string, lit = true): THREE.Material {
     const copy = material.clone();
-    copy.onBeforeCompile = (shader) => {
+    // three's `clone` leaves out the defines a material was given.
+    copy.defines = { ...material.defines };
+    copy.onBeforeCompile = (shader, renderer) => {
+      material.onBeforeCompile(shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);
       shader.fragmentShader = shader.fragmentShader
         .replace('void main() {', `${SPOT_FUNCTIONS}\nvoid main() {\n\tfloat left = leftBySpots();\n\tif ( ${leavesOut} ) discard;`)
-        .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n\tdiffuseColor.a = left;');
+        .replace(
+          '#include <alphatest_fragment>',
+          `#include <alphatest_fragment>\n\t${lit ? 'diffuseColor.a = left;' : 'gl_FragColor = vec4( 1.0 );\n\treturn;'}`,
+        );
     };
-    copy.customProgramCacheKey = () => `somnio-spot ${leavesOut}`;
+    copy.customProgramCacheKey = () => `somnio-spot ${lit ? 'lit' : 'unlit'} ${leavesOut} ${material.customProgramCacheKey()}`;
     return copy;
   }
 

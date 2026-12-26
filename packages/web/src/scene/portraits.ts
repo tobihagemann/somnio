@@ -28,18 +28,20 @@ export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2
 
 /**
  * How a portrait frames its body, in shares of the body's standing height: `frame` from the top of
- * the circle to its bottom, the top of the head `headroom` below the circle's top. A dreamer's head
- * is framed by itself instead, in shares of its own height from its bone to the top of what it
- * wears: `headFrame` across the circle, and the top `headHeadroom` below the circle's top, which
- * leaves room for a brim the camera sees from above. As the head comes down to the ground, both grow
- * up to `lyingHeadScale` times, since a head lying across the view reaches wider than it stands
- * tall. The camera looks from `sideDegrees` round from the body's front, the side that turns the
- * face to the right of the circle, and `elevationDegrees` above, or from `lyingElevationDegrees`
- * above a body that lies, from `distance` meters off.
+ * the circle to its bottom, the top of the body `headroom` below the circle's top. A head carried
+ * low, under a back that stands over it, is held at most `lowHead` under the circle's middle, and
+ * the back is cut instead. A dreamer's head is framed by itself instead, in shares of its own height
+ * from its bone to the top of what it wears: `headFrame` across the circle, and the top
+ * `headHeadroom` below the circle's top, which leaves room for a brim the camera sees from above. As
+ * the head comes down to the ground, both grow up to `lyingHeadScale` times, since a head lying across
+ * the view reaches wider than it stands tall. The camera looks from `sideDegrees` round from the
+ * body's front, the side that turns the face to the right of the circle, and `elevationDegrees` above,
+ * or from `lyingElevationDegrees` above a body that lies, from `distance` meters off.
  */
 export const PORTRAIT = {
   frame: 0.85,
   headroom: 0.06,
+  lowHead: 0.2,
   headFrame: 1.6,
   headHeadroom: 0.25,
   lyingHeadScale: 1.35,
@@ -80,6 +82,8 @@ export interface PortraitSubject {
   feet: Vector;
   height: number;
   yaw: number;
+  /** How high the head's bone stands over the feet at rest; not given for a body without one. */
+  headBone?: number;
   /** For a dreamer, how tall their head stands, from its bone to the top of what it wears, which the frame circles show alone. */
   headSpan?: number;
   /** For a dreamer, the way their head points as it is posed now, from its bone toward `head`; straight up by how far the body stands where not given. */
@@ -131,7 +135,8 @@ export function portraitFraming(subject: PortraitSubject): PortraitFraming {
     span === undefined
       ? { across: PORTRAIT.frame * height, headroom: PORTRAIT.headroom * height }
       : { across: PORTRAIT.headFrame * span, headroom: PORTRAIT.headHeadroom * span };
-  const down = shown.across / 2 - shown.headroom;
+  const lowest = subject.headBone === undefined || span !== undefined ? 0 : height - subject.headBone - PORTRAIT.lowHead * height;
+  const down = Math.max(shown.across / 2 - shown.headroom, lowest);
   const up = subject.headUp ?? { x: 0, y: upright, z: 0 };
   const focus = { x: subject.head.x - up.x * down, y: subject.head.y - up.y * down, z: subject.head.z - up.z * down };
   return {

@@ -1,0 +1,286 @@
+{
+  "brightness": 78,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-waterhouse",
+        "sector": "Oasis"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "clay-paving"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "clay-room-wall-1",
+      "modelId": "clay-room-wall",
+      "x": 0.64,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-1",
+      "modelId": "clay-room-wall-low",
+      "x": 0.64,
+      "z": 6.52
+    },
+    {
+      "id": "clay-room-window-wall-1",
+      "modelId": "clay-room-window-wall",
+      "x": 1.92,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-2",
+      "modelId": "clay-room-wall-low",
+      "x": 1.92,
+      "z": 6.52
+    },
+    {
+      "id": "clay-room-wall-2",
+      "modelId": "clay-room-wall",
+      "x": 3.2,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-3",
+      "modelId": "clay-room-wall",
+      "x": 4.48,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-window-wall-2",
+      "modelId": "clay-room-window-wall",
+      "x": 5.76,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-3",
+      "modelId": "clay-room-wall-low",
+      "x": 5.76,
+      "z": 6.52
+    },
+    {
+      "id": "clay-room-wall-4",
+      "modelId": "clay-room-wall",
+      "x": 7.04,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-4",
+      "modelId": "clay-room-wall-low",
+      "x": 7.04,
+      "z": 6.52
+    },
+    {
+      "id": "clay-room-wall-5",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-low-5",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-window-wall-3",
+      "modelId": "clay-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-wall-low-6",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-wall-6",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-low-7",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-niche-wall-1",
+      "modelId": "clay-room-niche-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-low-8",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-7",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "clay-room-wall-low-9",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 5.76
+    },
+    {
+      "id": "clay-room-post-1",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-2",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": 6.54
+    },
+    {
+      "id": "clay-room-post-3",
+      "modelId": "clay-room-post",
+      "x": 7.82,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-low-1",
+      "modelId": "clay-room-post-low",
+      "x": 7.82,
+      "z": 6.54
+    },
+    {
+      "id": "clay-room-post-low-2",
+      "modelId": "clay-room-post-low",
+      "x": 2.56,
+      "z": 6.54
+    },
+    {
+      "id": "clay-room-post-low-3",
+      "modelId": "clay-room-post-low",
+      "x": 5.12,
+      "z": 6.54
+    },
+    {
+      "id": "exit",
+      "modelId": "clay-room-threshold",
+      "x": 3.84,
+      "z": 6.52
+    },
+    {
+      "id": "spring-basin-1",
+      "modelId": "spring-basin",
+      "x": 5.13,
+      "z": 2.78
+    },
+    {
+      "id": "pitcher-shelf-1",
+      "modelId": "pitcher-shelf",
+      "x": 3.84,
+      "z": 0.19
+    },
+    {
+      "id": "palm-mat-1",
+      "modelId": "palm-mat",
+      "x": 3.84,
+      "z": 5.55
+    },
+    {
+      "id": "syrup-jars-1",
+      "modelId": "syrup-jars",
+      "x": 0.3,
+      "yaw": 90,
+      "z": 0.78
+    },
+    {
+      "id": "lattice-screen-1",
+      "modelId": "lattice-screen",
+      "x": 0.78,
+      "z": 3.42
+    },
+    {
+      "id": "rope-bed-1",
+      "modelId": "rope-bed",
+      "x": 0.48,
+      "yaw": 90,
+      "z": 4.95
+    },
+    {
+      "id": "lamp-stand-1",
+      "modelId": "lamp-stand",
+      "x": 1.22,
+      "z": 4.1
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 0.45,
+      "yaw": 180,
+      "z": 6.02
+    },
+    {
+      "id": "oasis-table-1",
+      "modelId": "oasis-table",
+      "x": 6.55,
+      "z": 1.35
+    },
+    {
+      "id": "pouf-blue-1",
+      "modelId": "pouf-blue",
+      "x": 5.72,
+      "yaw": 90,
+      "z": 1.4
+    },
+    {
+      "id": "pouf-ochre-1",
+      "modelId": "pouf-ochre",
+      "x": 6.55,
+      "yaw": 180,
+      "z": 2.1
+    },
+    {
+      "id": "lamp-stand-2",
+      "modelId": "lamp-stand",
+      "x": 0.95,
+      "z": 1.95
+    },
+    {
+      "id": "potted-plant-1",
+      "modelId": "potted-plant",
+      "x": 7.2,
+      "z": 5.9
+    },
+    {
+      "id": "date-baskets-1",
+      "modelId": "date-baskets",
+      "x": 6.2,
+      "yaw": 180,
+      "z": 5.92
+    }
+  ],
+  "size": {
+    "depth": 6.4,
+    "width": 7.68
+  }
+}

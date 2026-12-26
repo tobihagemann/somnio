@@ -33,6 +33,8 @@ export interface SetBonuses {
   driveOffSpirit: number;
   /** Every how many swings of slot 1 that land one hits twice as hard; 0 for none. */
   doubledEvery: number;
+  /** The share of its harm the wearer's first swing of slot 1 after each Lunge lands for. */
+  lungeSwing: number;
   /** The Spirit each dreamer the wearer's Shield Wall covered gets back as it ends. */
   wallEndSpirit: number;
   /** Whether each nightmare the wearer hits while their own Shield Wall holds on them turns on them for as long as it holds. */
@@ -41,10 +43,14 @@ export interface SetBonuses {
   wallSoftenSeconds: number;
   /** The seconds of Shield Wall a Challenge of the wearer's also raises; 0 for none. */
   challengeWallSeconds: number;
+  /** The Balance each nightmare a Challenge of the wearer's turns gives them. */
+  challengeBalance: number;
   /** Whether the first swing of each hand in each Flurry lands without a roll. */
   flurryFirstSwingsLand: boolean;
   /** The seconds each Lunge takes off Flurry's cooldown. */
   lungeReadiesFlurry: number;
+  /** The Balance each Flurry gives the wearer as it begins. */
+  flurryBalance: number;
   /** Every how many touches of slot 1's mend one costs no Spirit; 0 for none. */
   freeTouchEvery: number;
   /** The share the first touch of slot 1's mend on a dreamer below half their Health mends. */
@@ -56,10 +62,16 @@ export interface SetBonuses {
   sharedLightSpirit: number;
   /** Whether Shared Light also starts a Renewal on its recipient. */
   sharedLightRenews: boolean;
+  /** The seconds of Renewal Radiance starts on each dreamer it mends; 0 for none. */
+  radianceRenewSeconds: number;
+  /** How many dreamers more Shared Light finds beside its target. */
+  sharedLightMore: number;
   /** Whether Moonstrike lands without a roll. */
   moonstrikeLands: boolean;
   /** The seconds of Renewal Moonstrike starts on each dreamer it mends; 0 for none. */
   moonstrikeRenewSeconds: number;
+  /** Every how many Moonstrikes one costs no Spirit; 0 for none. */
+  freeMoonstrikeEvery: number;
   /** The share of Moonlit Edge's mend that lands. */
   moonlitEdgeMend: number;
   /** Whether a swing of slot 1 that lands gives back all the Balance it cost, not part. */
@@ -76,6 +88,10 @@ export interface SetBonuses {
   secondDarkFree: boolean;
   /** Whether a nightmare driven off under the wearer's Creeping Dark gives back the Spirit it cost. */
   darkKillRefund: boolean;
+  /** Whether a Bind of the wearer's that runs its time on a standing nightmare gives back the Spirit it cost. */
+  bindRefund: boolean;
+  /** The seconds longer the wearer's Creeping Dark on a nightmare holds for each Dream-Bolt of theirs that lands on it. */
+  boltDarkSeconds: number;
   /** The seconds sooner Call Shade is ready after the wearer's Shade falls. */
   shadeCallSooner: number;
   /** The harm the Ward the wearer's Shade meets each fight behind takes; 0 for none. */
@@ -86,6 +102,8 @@ export interface SetBonuses {
   shadeHarm: number;
   /** Whether the wearer's Shade takes no harm from the ground a boss marks. */
   shadeIgnoresMarks: boolean;
+  /** The share of its shield a Ward the wearer puts up while their Shade stands holds. */
+  shadeStandsWard: number;
 }
 
 /** What a dreamer with no step of a set reached has: nothing changed. */
@@ -103,20 +121,26 @@ export const NO_SET_BONUSES: SetBonuses = {
   firstSwingLands: false,
   driveOffSpirit: 0,
   doubledEvery: 0,
+  lungeSwing: 1,
   wallEndSpirit: 0,
   wallTurnsStruck: false,
   wallSoftenSeconds: 0,
   challengeWallSeconds: 0,
+  challengeBalance: 0,
   flurryFirstSwingsLand: false,
   lungeReadiesFlurry: 0,
+  flurryBalance: 0,
   freeTouchEvery: 0,
   lowFirstTouch: 1,
   lingerHealth: 0,
   lingerSeconds: 0,
   sharedLightSpirit: 0,
   sharedLightRenews: false,
+  radianceRenewSeconds: 0,
+  sharedLightMore: 0,
   moonstrikeLands: false,
   moonstrikeRenewSeconds: 0,
+  freeMoonstrikeEvery: 0,
   moonlitEdgeMend: 1,
   swingRefund: false,
   renewedSwingDamage: 0,
@@ -125,11 +149,14 @@ export const NO_SET_BONUSES: SetBonuses = {
   firstBoltFree: false,
   secondDarkFree: false,
   darkKillRefund: false,
+  bindRefund: false,
+  boltDarkSeconds: 0,
   shadeCallSooner: 0,
   shadeWard: 0,
   shadeFirstStrike: 1,
   shadeHarm: 1,
   shadeIgnoresMarks: false,
+  shadeStandsWard: 1,
 };
 
 /** How far from a Moonblade wearing The Votive Flame's last step, center to center, Moonstrike mends every other dreamer. */
@@ -150,7 +177,8 @@ export type SetLine = Role | Spec;
  * reached. A dreamer with no path reads the role's line and one with a path that path's, so a role's
  * set gives each of its paths steps of its own. The first tier's steps for a role strengthen what its
  * trial and first talents give, since a dreamer wearing spring's set may not own Cleave or Lunge.
- * Each bonus is set by one step of a line alone.
+ * Each bonus is set by one step of a line alone, as are the seconds of each effect in `longerSeconds`
+ * and of each ability in `readySooner`.
  */
 export const SET_BONUSES: Record<SetTier, Record<SetLine, readonly SetStep[]>> = {
   1: {
@@ -198,6 +226,53 @@ export const SET_BONUSES: Record<SetTier, Record<SetLine, readonly SetStep[]>> =
       { pieces: 2, textKey: 'After your Shade falls, you can call it 10 s sooner.', sets: { shadeCallSooner: 10 } },
       { pieces: 4, textKey: 'Your Shade meets each fight behind a Ward that holds 10 harm.', sets: { shadeWard: 10 } },
       { pieces: 6, textKey: "Your Shade's first strike at each nightmare hits twice as hard.", sets: { shadeFirstStrike: 2 } },
+    ],
+  },
+  2: {
+    fighter: [
+      { pieces: 2, textKey: 'Lunge is ready 3 s sooner.', sets: { readySooner: { lunge: 3 } } },
+      { pieces: 4, textKey: 'Cleave is ready half a second sooner.', sets: { readySooner: { cleave: 0.5 } } },
+      { pieces: 6, textKey: 'Your first swing after a Lunge hits twice as hard.', sets: { lungeSwing: 2 } },
+    ],
+    'fighter-tank': [
+      { pieces: 2, textKey: 'Challenge is ready 5 s sooner.', sets: { readySooner: { challenge: 5 } } },
+      { pieces: 4, textKey: 'Shield Wall lasts 4 s longer.', sets: { longerSeconds: { 'shield-walled': 4 } } },
+      { pieces: 6, textKey: 'Each nightmare your Challenge turns on you gives you 20 Balance.', sets: { challengeBalance: 20 } },
+    ],
+    'fighter-blades': [
+      { pieces: 2, textKey: 'Lunge is ready 3 s sooner.', sets: { readySooner: { lunge: 3 } } },
+      { pieces: 4, textKey: 'As a Flurry begins, you get 40 Balance back.', sets: { flurryBalance: 40 } },
+      { pieces: 6, textKey: 'Every sixth swing that lands hits twice as hard.', sets: { doubledEvery: 6 } },
+    ],
+    healer: [
+      { pieces: 2, textKey: 'Radiance is ready 5 s sooner.', sets: { readySooner: { radiance: 5 } } },
+      { pieces: 4, textKey: 'Deep Mend is ready 2 s sooner.', sets: { readySooner: { 'deep-mend': 2 } } },
+      { pieces: 6, textKey: 'Radiance also starts a Renewal for 5 s on everyone it mends.', sets: { radianceRenewSeconds: 5 } },
+    ],
+    'healer-mender': [
+      { pieces: 2, textKey: 'Shared Light is ready 2 s sooner.', sets: { readySooner: { 'shared-light': 2 } } },
+      { pieces: 4, textKey: 'Radiance is ready 4 s sooner.', sets: { readySooner: { radiance: 4 } } },
+      { pieces: 6, textKey: 'Shared Light finds one more dreamer.', sets: { sharedLightMore: 1 } },
+    ],
+    'healer-warden': [
+      { pieces: 2, textKey: 'Moonstrike is ready 1 s sooner.', sets: { readySooner: { moonstrike: 1 } } },
+      { pieces: 4, textKey: 'Renewal lasts 4 s longer.', sets: { longerSeconds: { renewing: 4 } } },
+      { pieces: 6, textKey: 'Every third Moonstrike costs no Spirit.', sets: { freeMoonstrikeEvery: 3 } },
+    ],
+    mystic: [
+      { pieces: 2, textKey: 'Dream-Bolt is ready 1 s sooner.', sets: { readySooner: { 'dream-bolt': 1 } } },
+      { pieces: 4, textKey: 'Weaken lasts 3 s longer.', sets: { longerSeconds: { weakened: 3 } } },
+      { pieces: 6, textKey: 'A Bind that runs its time gives you back the Spirit it cost.', sets: { bindRefund: true } },
+    ],
+    'mystic-shadow': [
+      { pieces: 2, textKey: 'Weaken lasts 3 s longer.', sets: { longerSeconds: { weakened: 3 } } },
+      { pieces: 4, textKey: 'Dream-Bolt harms a sixth more.', sets: { boltHarm: 7 / 6 } },
+      { pieces: 6, textKey: 'Each Dream-Bolt makes your Creeping Dark last 2 s longer.', sets: { boltDarkSeconds: 2 } },
+    ],
+    'mystic-summoner': [
+      { pieces: 2, textKey: 'Recall Shade is ready 4 s sooner.', sets: { readySooner: { 'recall-shade': 4 } } },
+      { pieces: 4, textKey: 'Your Shade strikes a tenth harder.', sets: { shadeHarm: 1.1 } },
+      { pieces: 6, textKey: 'While your Shade stands, your Ward holds a third more.', sets: { shadeStandsWard: 4 / 3 } },
     ],
   },
   3: {
@@ -254,9 +329,9 @@ export const SET_SIZE = 6;
 
 /** The catalog key of the title of each role's set at each tier, its name. */
 export const SET_TITLE_KEYS: Record<Role, Record<SetTier, string>> = {
-  fighter: { 1: 'The Dawn Watch', 3: 'The Crypt Warden' },
-  healer: { 1: 'The First Garden', 3: 'The Votive Flame' },
-  mystic: { 1: 'The Green Oracle', 3: 'The Marsh Witch' },
+  fighter: { 1: 'The Dawn Watch', 2: 'The Salt Corsair', 3: 'The Crypt Warden' },
+  healer: { 1: 'The First Garden', 2: 'The Turning Tide', 3: 'The Votive Flame' },
+  mystic: { 1: 'The Green Oracle', 2: 'The Broken Moon', 3: 'The Marsh Witch' },
 };
 
 /** How many worn pieces are of the line's set at the tier, up to one in each armor and jewelry slot. */
@@ -305,9 +380,19 @@ export function countingSetBonuses(equipment: Equipment, reader: { role: Role | 
   if (role === undefined || tier === undefined) return NO_SET_BONUSES;
   const pieces = setPieces(countingEquipment(equipment, level), role, tier);
   return SET_BONUSES[tier][setLineFor(role, { role, spec })].reduce<SetBonuses>(
-    (bonuses, step) => (pieces >= step.pieces ? { ...bonuses, ...step.sets } : bonuses),
+    (bonuses, step) => (pieces >= step.pieces ? withStep(bonuses, step) : bonuses),
     NO_SET_BONUSES,
   );
+}
+
+/** The bonuses with those a step sets, its seconds by effect and by ability beside those of the steps before it. */
+function withStep(bonuses: SetBonuses, { sets }: SetStep): SetBonuses {
+  return {
+    ...bonuses,
+    ...sets,
+    longerSeconds: { ...bonuses.longerSeconds, ...sets.longerSeconds },
+    readySooner: { ...bonuses.readySooner, ...sets.readySooner },
+  };
 }
 
 /** The seconds an effect put on at the rank given lasts, longer by the set bonuses given (`longerSeconds`). */

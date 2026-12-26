@@ -6,6 +6,7 @@ import { installDebugAPI } from '@/debugApi';
 import { SOMNIO_BUILD_STAMP } from '@/buildInfo';
 import { resolveLocale } from '@/i18n';
 import { loadGameFonts } from '@/ui/fonts';
+import { preloadFrames } from '@/ui/framePictures';
 
 const container = document.querySelector<HTMLElement>('#somnio-root');
 if (container === null) throw new Error('#somnio-root is missing from index.html');
@@ -19,6 +20,8 @@ document.documentElement.dataset.somnioBuild = SOMNIO_BUILD_STAMP;
 // German table when the browser asks for German, and a stale `lang="en"` makes a screen reader
 // pronounce them with English phonetics.
 document.documentElement.lang = resolveLocale();
+
+preloadFrames();
 
 // Before the shell, which measures and draws text in them the moment it is made. The page stays dark until then.
 await loadGameFonts();

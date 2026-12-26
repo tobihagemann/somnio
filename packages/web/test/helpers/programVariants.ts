@@ -89,9 +89,12 @@ export function recordingCompiler(): {
   unheld: (variants: Iterable<string>) => string[];
   /** Those compiled whose first use is still to come. */
   unused: () => string[];
+  /** The variants compiled that have not linked yet, which the test adds and takes out. */
+  linking: Set<string>;
 } {
   const holders = new Map<string, Set<THREE.Material>>();
   const used = new Set<string>();
+  const linking = new Set<string>();
   let target: THREE.WebGLRenderTarget | null = null;
   const compileAsync = vi.fn((root: THREE.Object3D, _camera: THREE.Camera, scene?: THREE.Scene | null) => {
     const surroundings = surroundingsIn(scene);
@@ -116,7 +119,9 @@ export function recordingCompiler(): {
       },
       info: {
         get programs() {
-          return [...holders.keys()].map((variant) => ({ getUniforms: () => used.add(variant) }) as unknown as THREE.WebGLProgram);
+          return [...holders.keys()].map(
+            (variant) => ({ isReady: () => !linking.has(variant), getUniforms: () => used.add(variant) }) as unknown as THREE.WebGLProgram,
+          );
         },
       },
     },
@@ -124,6 +129,7 @@ export function recordingCompiler(): {
     uncompiled: (...roots) => drawn(roots).filter((variant) => !holders.has(variant)),
     unheld: (variants) => [...variants].filter((variant) => (holders.get(variant)?.size ?? 0) === 0),
     unused: () => [...holders.keys()].filter((variant) => !used.has(variant)),
+    linking,
   };
 }
 

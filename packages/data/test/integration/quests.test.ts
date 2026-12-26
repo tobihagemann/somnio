@@ -30,6 +30,7 @@ const HELD: QuestLog = {
     { questId: 'drawing-back-task', progress: [22.5] },
   ],
   done: ['healer-trial', 'fighter-trial'],
+  bounties: [],
 };
 
 describe('quest repository', () => {
@@ -70,21 +71,52 @@ describe('quest repository', () => {
     expect(await quests.load(character.id)).toEqual({ quests: HELD, retired: 0 });
   });
 
+  it('saves and reloads the things handled for a quest held', async () => {
+    const character = await newCharacter();
+    const log: QuestLog = {
+      active: [{ questId: 'smoke-for-the-swarm', progress: [2], handled: ['thing:EarlySummer/smudge-pot-3', 'thing:EarlySummer/smudge-pot-1'] }],
+      done: [],
+      bounties: [],
+    };
+    await checkpoint(character, log);
+    expect(await quests.load(character.id)).toEqual({ quests: log, retired: 0 });
+  });
+
   it('saves and reloads a bounty held with the definition it was taken by, and every bounty turned in, whatever its day', async () => {
     const character = await newCharacter();
     const yesterday = { ...TODAYS, day: TODAY - 1 };
     const log: QuestLog = {
       active: [{ questId: bountyIdOf(BOUNTY), progress: [2], definition: BOUNTY }],
       done: [bountyIdOf(yesterday), 'fighter-trial', bountyIdOf(TODAYS)],
+      bounties: [],
     };
     await checkpoint(character, log);
     expect(await quests.load(character.id)).toEqual({ quests: log, retired: 0 });
   });
 
+  it('saves and reloads the bounties of the day in their order, taken or not, beside a quest log of its own, and replaces them with each checkpoint', async () => {
+    const character = await newCharacter();
+    const left: Bounty = { ...TODAYS, land: 'Hive', monsterKind: 'hive-guard', reward: { coins: 40 } };
+    const log: QuestLog = { active: [{ questId: bountyIdOf(TODAYS), progress: [2], definition: TODAYS }], done: [], bounties: [left, TODAYS] };
+    await checkpoint(character, log);
+    expect(await quests.load(character.id)).toStrictEqual({ quests: log, retired: 0 });
+    await checkpoint(character, { ...log, bounties: [TODAYS] });
+    expect((await quests.load(character.id)).quests.bounties).toEqual([TODAYS]);
+  });
+
+  it('leaves out a bounty of the day of a kind this build no longer knows, not counting it as one held, and throws on one that is no bounty', async () => {
+    const character = await newCharacter();
+    const dragon = { ...TODAYS, monsterKind: 'dragon' } as unknown as Bounty;
+    await checkpoint(character, { ...NO_QUESTS, bounties: [dragon, TODAYS] });
+    expect(await quests.load(character.id)).toEqual({ quests: { ...NO_QUESTS, bounties: [TODAYS] }, retired: 0 });
+    await sql`UPDATE character_bounties SET definition = '{"count": 4}' WHERE character_id = ${character.id} AND place = 1`.execute(harness.db);
+    await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
+  });
+
   it('replaces the quests with each checkpoint, an empty one included', async () => {
     const character = await newCharacter();
     await checkpoint(character, HELD);
-    const later: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [60] }], done: ['healer-trial'] };
+    const later: QuestLog = { active: [{ questId: 'drawing-back-task', progress: [60] }], done: ['healer-trial'], bounties: [] };
     await checkpoint(character, later);
     expect(await quests.load(character.id)).toEqual({ quests: later, retired: 0 });
     await checkpoint(character, NO_QUESTS);
@@ -101,9 +133,10 @@ describe('quest repository', () => {
         { questId: bountyIdOf(BOUNTY), progress: [2], definition: BOUNTY },
       ],
       done: ['fighter-trial'],
+      bounties: [],
     };
     await checkpoint(character, log);
-    const kept: QuestLog = { active: [log.active[0]!, log.active[2]!], done: ['fighter-trial'] };
+    const kept: QuestLog = { active: [log.active[0]!, log.active[2]!], done: ['fighter-trial'], bounties: [] };
     expect(await quests.load(character.id)).toEqual({ quests: kept, retired: 1 });
     await quests.replace(character.id, kept);
     expect(await quests.load(character.id)).toEqual({ quests: kept, retired: 0 });
@@ -117,7 +150,7 @@ describe('quest repository', () => {
     ['one quest both held and turned in', sql`UPDATE character_quests SET quest_id = 'healer-trial'`],
   ])('refuses %s through the constraints', async (_label, corrupt) => {
     const character = await newCharacter();
-    await checkpoint(character, { active: [{ questId: 'fighter-trial', progress: [0] }], done: ['healer-trial'] });
+    await checkpoint(character, { active: [{ questId: 'fighter-trial', progress: [0] }], done: ['healer-trial'], bounties: [] });
     await expect(sql`${corrupt} WHERE character_id = ${character.id} AND state = 'active'`.execute(harness.db)).rejects.toThrow();
   });
 
@@ -127,9 +160,10 @@ describe('quest repository', () => {
     ['progress for fewer objectives than the quest has', sql`UPDATE character_quests SET progress = '[1, 0]'`],
     ['progress below nothing', sql`UPDATE character_quests SET progress = '[1, -1, 0]'`],
     ['progress that is no number', sql`UPDATE character_quests SET progress = '[1, "0", 0]'`],
+    ['things handled that are no list', sql`UPDATE character_quests SET handled = '{"count": 1}'`],
   ])('throws on %s', async (_label, corrupt) => {
     const character = await newCharacter();
-    await checkpoint(character, { active: [{ questId: 'mystic-trial', progress: [1, 0, 0] }], done: [] });
+    await checkpoint(character, { active: [{ questId: 'mystic-trial', progress: [1, 0, 0] }], done: [], bounties: [] });
     await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
     await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
   });
@@ -149,7 +183,7 @@ describe('quest repository', () => {
     ['a committed quest held with a definition', sql`UPDATE character_quests SET quest_id = 'restless-graves'`],
   ])('throws on %s', async (_label, corrupt) => {
     const character = await newCharacter();
-    await checkpoint(character, { active: [{ questId: bountyIdOf(BOUNTY), progress: [1], definition: BOUNTY }], done: [] });
+    await checkpoint(character, { active: [{ questId: bountyIdOf(BOUNTY), progress: [1], definition: BOUNTY }], done: [], bounties: [] });
     await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
     await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
   });
@@ -162,7 +196,7 @@ describe('quest repository', () => {
   ])('throws on a bounty held of a kind this build no longer knows with %s, rather than retiring it', async (_label, corrupt) => {
     const character = await newCharacter();
     const dragon = { ...TODAYS, monsterKind: 'dragon' } as unknown as Bounty;
-    await checkpoint(character, { active: [{ questId: bountyIdOf(dragon), progress: [1], definition: dragon }], done: [] });
+    await checkpoint(character, { active: [{ questId: bountyIdOf(dragon), progress: [1], definition: dragon }], done: [], bounties: [] });
     await sql`${corrupt} WHERE character_id = ${character.id}`.execute(harness.db);
     await expect(quests.load(character.id)).rejects.toThrow(RepositoryDecodingError);
   });

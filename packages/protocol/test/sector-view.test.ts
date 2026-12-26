@@ -36,12 +36,31 @@ const outdoor: SectorView = {
     { id: 'townhall', modelId: 'building-townhall', x: 36.8, z: 4.48, yaw: 270, elevation: 0 },
     { id: 'candle-1', modelId: 'candle', x: 12, z: 9.5, yaw: 0, elevation: 0.75 },
   ],
-  blockers: [{ id: 'north-cliff', x: 0, z: 0, width: 16, depth: 0.64 }],
+  blockers: [
+    { id: 'north-cliff', x: 0, z: 0, width: 16, depth: 0.64, yaw: 0 },
+    { id: 'slanted-cliff', x: 16, z: 1.2, width: 4.5, depth: 0.64, yaw: 335 },
+    { id: 'pool', x: 20, z: 20, width: 3, depth: 2, yaw: 0, deepWater: true },
+  ],
   doors: [
     { id: 'library', placement: 'townhall', anchor: 'main', target: { sector: 'EdariaLibrary', door: 'exit' } },
     { id: 'tower', placement: 'townhall', anchor: 'main', target: { sector: 'EdariaMysticTower', door: 'exit' }, nightOnly: true },
   ],
   fixtures: [{ id: 'board', placement: 'townhall', service: 'bountyBoard' }],
+  things: [
+    {
+      id: 'pot',
+      placement: 'townhall',
+      group: 'pots',
+      verb: 'light',
+      doneModelId: 'pot-lit',
+      also: [{ placement: 'candle-1', doneModelId: 'candle-lit', after: 1.5 }],
+    },
+    { id: 'bell', placement: 'townhall', group: 'bells', verb: 'ring' },
+  ],
+  sights: [
+    { id: 'stone', placement: 'candle-1', title: 'Serena', line: 'She only wanted to lie down for a moment.' },
+    { id: 'fork', placement: 'candle-1', title: 'Signpost', arms: [{ placement: 'townhall', land: 'Savanna' }] },
+  ],
 };
 
 const interior: SectorView = {
@@ -54,6 +73,8 @@ const interior: SectorView = {
   blockers: [],
   doors: [],
   fixtures: [],
+  things: [],
+  sights: [],
 };
 
 function decode(json: Record<string, unknown>): SectorView {
@@ -83,6 +104,8 @@ describe('omitted defaults', () => {
     expect(decoded.blockers).toEqual([]);
     expect(decoded.doors).toEqual([]);
     expect(decoded.fixtures).toEqual([]);
+    expect(decoded.things).toEqual([]);
+    expect(decoded.sights).toEqual([]);
     expect(decoded.placements).toEqual([{ id: 'well', modelId: 'well', x: 8, z: 8, yaw: 0, elevation: 0 }]);
   });
 
@@ -100,6 +123,8 @@ describe('omitted defaults', () => {
       { id: 'townhall', modelId: 'building-townhall', x: 36.8, z: 4.48, yaw: 270 },
       { id: 'candle-1', modelId: 'candle', x: 12, z: 9.5, elevation: 0.75 },
     ]);
+    expect((encoded['blockers'] as Record<string, unknown>[]).map((blocker) => blocker['yaw'])).toEqual([undefined, 335, undefined]);
+    expect((encoded['blockers'] as Record<string, unknown>[]).map((blocker) => blocker['deepWater'])).toEqual([undefined, undefined, true]);
     const marks = (encoded['ground'] as { marks: Record<string, unknown>[] }).marks;
     expect(marks.map((mark) => 'opacity' in mark)).toEqual([false, true]);
     expect((encoded['doors'] as Record<string, unknown>[]).map((door) => door['nightOnly'])).toEqual([undefined, true]);
@@ -134,6 +159,8 @@ describe('rejections', () => {
   const placement = { id: 'p', modelId: 'rug', x: 0, z: 0 };
   const door = { id: 'd', placement: 'townhall', anchor: 'main', target: { sector: 'EdariaLibrary', door: 'exit' } };
   const fixture = { id: 'f', placement: 'townhall', service: 'bountyBoard' };
+  const thing = { id: 't', placement: 'townhall', group: 'pots', verb: 'light', doneModelId: 'pot-lit' };
+  const alongside = { placement: 'candle-1', doneModelId: 'candle-lit', after: 1.5 };
   const records = <T extends { id: string }>(count: number, record: T): T[] => Array.from({ length: count }, (_, index) => ({ ...record, id: `r-${index}` }));
   const atCapName = 'a'.repeat(SOMNIO_PROTOCOL_CONSTANTS.maxSectorNameUTF8Bytes);
 
@@ -152,6 +179,7 @@ describe('rejections', () => {
     ['a record id outside the id alphabet', { ...interiorJSON, blockers: [{ ...blocker, id: 'North_Cliff' }] }, /blockers\[0\]\.id: expected an id/],
     ['a record without an id', { ...interiorJSON, blockers: [{ x: 0, z: 0, width: 1, depth: 1 }] }, /blockers\[0\]\.id/],
     ['a duplicate id within an array', { ...interiorJSON, blockers: [blocker, blocker] }, /blockers\[1\]\.id: duplicate id "b"/],
+    ['a blocker with a yaw that is no number', { ...interiorJSON, blockers: [{ ...blocker, yaw: 'north' }] }, /blockers\[0\]\.yaw/],
     ['a blocker with a negative depth', { ...interiorJSON, blockers: [{ ...blocker, depth: -1 }] }, /blockers\[0\]\.depth: expected a positive length/],
     ['a non-finite yaw', { ...interiorJSON, placements: [{ id: 'p', modelId: 'rug', x: 0, z: 0, yaw: Infinity }] }, /placements\[0\]\.yaw/],
     [
@@ -179,6 +207,49 @@ describe('rejections', () => {
       'a fixture on a placement the sector does not have',
       { ...outdoorJSON, fixtures: [{ ...fixture, placement: 'tavern' }] },
       /fixtures\[0\]\.placement: no placement "tavern"/,
+    ],
+    [
+      'a sight on no placement',
+      { ...outdoorJSON, sights: [{ id: 'stone', placement: 'tavern', title: 'Serena', line: 'Hm.' }] },
+      /sights\[0\]\.placement: no placement "tavern"/,
+    ],
+    [
+      'a sight with nothing to say',
+      { ...outdoorJSON, sights: [{ id: 'stone', placement: 'townhall', title: 'Serena', arms: [] }] },
+      /sights\[0\]: expected a line, arms, or both/,
+    ],
+    [
+      'an arm on no placement',
+      { ...outdoorJSON, sights: [{ id: 'fork', placement: 'townhall', title: 'Signpost', arms: [{ placement: 'tavern', land: 'Savanna' }] }] },
+      /sights\[0\]\.arms\[0\]\.placement: no placement "tavern"/,
+    ],
+    ['a thing on no placement', { ...outdoorJSON, things: [{ ...thing, placement: 'tavern' }] }, /things\[0\]\.placement: no placement "tavern"/],
+    ['a thing with an unknown verb', { ...outdoorJSON, things: [{ ...thing, verb: 'kick' }] }, /things\[0\]\.verb: unknown value "kick"/],
+    [
+      'a thing no one handles that shows nothing',
+      { ...outdoorJSON, things: [{ ...thing, verb: undefined, doneModelId: undefined }] },
+      /things\[0\]: expected a verb, a doneModelId, or both/,
+    ],
+    [
+      'a further change on no placement',
+      { ...outdoorJSON, things: [{ ...thing, also: [{ ...alongside, placement: 'tavern' }] }] },
+      /things\[0\]\.also\[0\]\.placement: no placement "tavern"/,
+    ],
+    [
+      'a placement two things change',
+      { ...outdoorJSON, things: [thing, { ...thing, id: 'other', also: [alongside, alongside] }] },
+      /things\[1\]\.also\[1\]\.placement: a thing changes "candle-1" already/,
+    ],
+    [
+      'a further change of what a thing stands for itself',
+      { ...outdoorJSON, things: [{ ...thing, also: [{ ...alongside, placement: 'townhall' }] }] },
+      /things\[0\]\.also\[0\]\.placement: a thing changes "townhall" already/,
+    ],
+    ['a further change before its thing is begun on', { ...outdoorJSON, things: [{ ...thing, also: [{ ...alongside, after: -1 }] }] }, /also\[0\]\.after/],
+    [
+      'a further change with a thing no one handles',
+      { ...outdoorJSON, things: [{ ...thing, verb: undefined, also: [alongside] }] },
+      /things\[0\]\.also: expected a verb/,
     ],
     ['a fixture with an unknown service', { ...outdoorJSON, fixtures: [{ ...fixture, service: 'tavern' }] }, /fixtures\[0\]\.service: unknown value "tavern"/],
     ['a fixture without a service', { ...outdoorJSON, fixtures: [{ id: 'f', placement: 'townhall' }] }, /fixtures\[0\]\.service/],

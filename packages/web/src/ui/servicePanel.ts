@@ -1,6 +1,5 @@
 import {
   BOUNTY_BOARD,
-  DAILY_BOUNTY_LIMIT,
   QUEST_IDS,
   TRIAL_QUESTS,
   TRIAL_REWARDS,
@@ -12,7 +11,6 @@ import {
   boardTurnsAt,
   bountyIdOf,
   bountiesOfferedAt,
-  bountiesTaken,
   bountyQuest,
   bountyTurnedInAt,
   canBuy,
@@ -38,7 +36,6 @@ import {
   trialRole,
   turnInExperience,
   turnInFor,
-  unofferedBounties,
   visiting,
 } from '@somnio/core';
 import type {
@@ -52,25 +49,37 @@ import type {
   QuestLog,
   QuestOrBountyId,
   QuestCarrier,
-  QuestMarker,
   QuestReward,
   QuestTerms,
   Ware,
 } from '@somnio/core';
 import type { ProgressionMessage, Role, Service, Spec } from '@somnio/protocol';
 import type { ServiceCarrier } from '@/client';
+import type { QuestOwnMarker } from '@/scene/questMarkers';
 import { itemName, t } from '@/i18n';
 import { PATH_PICTURES } from './abilityPictures';
 import { button, element, picture, replaceChildren, setHidden, smallButton } from './dom';
 import { setTip } from './hudTooltip';
 import { closeButton } from './hudWindows';
-import { itemIcon } from './itemIcons';
+import { itemSlot } from './itemIcons';
 import { itemLines, itemSetLines, itemTip, itemTitle, rarityName, requiredLevelText, slotName } from './itemText';
 import type { ItemReader } from './itemText';
 import { questMark, questPlate } from './questPictures';
 import { pathSignatures } from './talentWindow';
 import { pathLine, pathName, roleName } from './talentText';
-import { bountyTurnInLine, cardLines, countdown, questAsks, questCard, questLines, questTitle, rewardRow, takeRefusal, tickCountdowns } from './questText';
+import {
+  bountyTurnInLine,
+  cardLines,
+  countdown,
+  questAsks,
+  questCard,
+  questLines,
+  questTitle,
+  rewardRow,
+  logFullRefusal,
+  takenToday,
+  tickCountdowns,
+} from './questText';
 import type { Countdown } from './questText';
 import { portraitSlot } from './unitFrames';
 
@@ -172,8 +181,6 @@ function tradeRow(
   refusal: string | undefined,
   coarse: boolean,
 ): HTMLElement {
-  const icon = itemIcon(item);
-  icon.classList.add('ware-icon', `hud-rarity--${item.rarity}`);
   const trade = smallButton('', onTrade);
   trade.classList.add('ware-price');
   trade.append(picture('/assets/UI/Kit/coin.png'), element('span', { text: String(coins) }));
@@ -185,7 +192,7 @@ function tradeRow(
     element('div', {
       className: 'ware-row',
       attributes,
-      children: [icon, element('div', { className: 'ware-text', children: [title, ...says] }), trade, ...details],
+      children: [itemSlot(item), element('div', { className: 'ware-text', children: [title, ...says] }), trade, ...details],
     });
   const refused = refusal === undefined ? [] : [paragraph(refusal, 'ware-refusal')];
   const lines = itemLines(item, reader);
@@ -282,7 +289,6 @@ export class ServicePanel {
     progression: ProgressionMessage,
     people: People | undefined,
     quests: QuestLog,
-    bounties: readonly Bounty[],
     inventory: Inventory,
     tradeLocked: boolean,
     buyBack: readonly ItemInstance[],
@@ -301,9 +307,11 @@ export class ServicePanel {
     const name = carrier.name ?? serviceTitle ?? '';
     // The shell renders on every state change, each `energy` frame of a recovering pool included,
     // and a button replaced while the pointer is held on it never gets its click.
-    const { reads, purse, says, build } = this.bodyFor(carrier, name, progression, people, quests, bounties, inventory, tradeLocked, buyBack, beside, inFight);
+    const { reads, purse, says, build } = this.bodyFor(carrier, name, progression, people, quests, inventory, tradeLocked, buyBack, beside, inFight);
     const shown = this.shown;
     if (shown?.carrierId === carrier.id && reads.every((read, index) => read === shown.reads[index])) return;
+    // Every carrier's panel opens at its top, however far the one before was read.
+    if (shown?.carrierId !== carrier.id) this.body.scrollTop = 0;
     this.shown = { carrierId: carrier.id, reads };
     const subtitle = carrier.name === undefined ? undefined : serviceTitle;
     const portrayed = carrier.name !== undefined && !this.coarse;
@@ -345,7 +353,6 @@ export class ServicePanel {
     progression: ProgressionMessage,
     people: People | undefined,
     quests: QuestLog,
-    bounties: readonly Bounty[],
     inventory: Inventory,
     tradeLocked: boolean,
     buyBack: readonly ItemInstance[],
@@ -355,11 +362,10 @@ export class ServicePanel {
     const own =
       carrier.service === undefined
         ? undefined
-        : this.serviceBody(carrier, name, carrier.service, progression, people, quests, bounties, inventory, tradeLocked, buyBack, beside, inFight);
+        : this.serviceBody(carrier, name, carrier.service, progression, people, quests, inventory, tradeLocked, buyBack, beside, inFight);
     const carries = QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) || questCarriedBy(quest(questId).turnIn, carrier));
     // A land's keeper offers its land's bounties and takes them in, as the board does under its own service.
-    const kept = bountiesAt(carrier, quests, bounties);
-    const keeps = carrier.service !== BOUNTY_BOARD && (kept.offered.length > 0 || kept.held.length > 0);
+    const keeps = carrier.service !== BOUNTY_BOARD && bountiesOfferedAt(carrier, quests.bounties).length > 0;
     // Of what the dreamer carries, the quests read only whether a reward's item has a place to go.
     const roomForGear = bagHasRoom(inventory);
     const build = (): HTMLElement[] => {
@@ -370,14 +376,13 @@ export class ServicePanel {
         ...(before.length > 0 && quested.length > 0 ? [element('div', { className: 'fantasy-divider' })] : []),
         ...quested,
         ...(keeps
-          ? [element('h2', { className: 'service-heading', text: t('Bounties') }), ...this.bountyBoard(carrier, progression, quests, bounties, roomForGear)]
+          ? [element('h2', { className: 'service-heading', text: t('Bounties') }), ...this.bountyBoard(carrier, progression, quests, roomForGear)]
           : []),
         ...(own?.build() ?? []),
       ];
     };
     if (own !== undefined && !carries && !keeps) return { ...own, build };
-    // The day's bounties are read only by a keeper's.
-    return { ...own, reads: [...(own?.reads ?? []), progression, people, quests, keeps, ...(keeps ? [bounties] : []), roomForGear], build };
+    return { ...own, reads: [...(own?.reads ?? []), progression, people, quests, roomForGear], build };
   }
 
   private serviceBody(
@@ -387,7 +392,6 @@ export class ServicePanel {
     progression: ProgressionMessage,
     people: People | undefined,
     quests: QuestLog,
-    bounties: readonly Bounty[],
     inventory: Inventory,
     tradeLocked: boolean,
     buyBack: readonly ItemInstance[],
@@ -422,37 +426,22 @@ export class ServicePanel {
       case 'bountyBoard': {
         // Of what the dreamer carries, the board reads only whether a bounty's item has a place to go.
         const roomForGear = bagHasRoom(inventory);
-        return { reads: [progression, quests, bounties, roomForGear], build: () => this.bountyBoard(carrier, progression, quests, bounties, roomForGear) };
+        return { reads: [progression, quests, roomForGear], build: () => this.bountyBoard(carrier, progression, quests, roomForGear) };
       }
     }
   }
 
   /**
-   * The day's bounties the carrier offers, the board's three or a keeper's own land's, under how long
-   * until the board turns, how many of the day's the dreamer has taken, wherever they took them, and
-   * that those held run out as it turns, or under that there are none today. Then, under their own
-   * heading, the bounties held that are offered nowhere today and that the carrier takes in, as after
-   * a deploy rolled the day again, each by what it was taken on as.
+   * The player's bounties of the day the carrier offers: the board all of them, and a keeper its own
+   * land's. Over them stand how long until the board turns, how many of the day's the player has taken,
+   * wherever they took them, and that those held run out as it turns. With none offered, it says there are
+   * none today.
    */
-  private bountyBoard(
-    carrier: QuestCarrier,
-    progression: ProgressionMessage,
-    quests: QuestLog,
-    bounties: readonly Bounty[],
-    roomForGear: boolean,
-  ): HTMLElement[] {
-    const { offered, held } = bountiesAt(carrier, quests, bounties);
+  private bountyBoard(carrier: QuestCarrier, progression: ProgressionMessage, quests: QuestLog, roomForGear: boolean): HTMLElement[] {
+    const offered = bountiesOfferedAt(carrier, quests.bounties);
     const day = offered[0]?.day;
-    return [
-      ...(day === undefined ? [paragraph(t('No bounties today.'), 'form-note')] : this.bountyHead(carrier, day, quests)),
-      ...offered.map((bounty) => this.bountyRow(carrier, bounty, progression, quests, roomForGear)),
-      ...(held.length === 0
-        ? []
-        : [
-            element('h2', { className: 'service-heading', text: t('Taken before the board changed') }),
-            ...held.map((definition) => this.bountyRow(carrier, definition, progression, quests, roomForGear)),
-          ]),
-    ];
+    if (day === undefined) return [paragraph(t('No bounties today.'), 'form-note')];
+    return [...this.bountyHead(carrier, day, quests), ...offered.map((bounty) => this.bountyRow(carrier, bounty, progression, quests, roomForGear))];
   }
 
   private bountyHead(carrier: QuestCarrier, day: number, quests: QuestLog): HTMLElement[] {
@@ -460,48 +449,50 @@ export class ServicePanel {
       carrier.service === BOUNTY_BOARD ? t('New bounties in %@', left) : t('New bounty in %@', left),
     );
     this.countdowns.push(turns);
-    const taken = paragraph(t('%1$@ of %2$@ taken today', String(bountiesTaken(day, quests)), String(DAILY_BOUNTY_LIMIT)), 'service-bounties__taken');
     return [
       element('div', {
         className: 'service-bounties',
-        children: [turns.node, taken, paragraph(t('Any bounty you hold runs out then, done or not.'), 'service-bounties__runs-out')],
+        children: [
+          turns.node,
+          paragraph(takenToday(quests), 'service-bounties__taken'),
+          paragraph(t('Any bounty you hold runs out then, done or not.'), 'service-bounties__runs-out'),
+        ],
       }),
     ];
   }
 
   /**
-   * A bounty's card (`questCard`), with the land it is set in and what it pays. Not held, it offers a
-   * way to take it, grayed out while `mayTakeBounty` refuses it, which the card then says. Held, it
-   * shows how far it has come and a way to give it up, and once done a way to turn it in where the
-   * carrier takes it in, or elsewhere where it is turned in. Turned in, it says so. A bounty's title
+   * A bounty's card (`questCard`), with the land it is set in, whom it is turned in to unless the carrier
+   * takes it in, and what it pays. Not held, it offers a way to take it, grayed out while `mayTakeBounty`
+   * refuses it, which the card then says. Held, it shows how far it has come and a way to give it up, and
+   * once done a way to turn it in where the carrier takes it in. Turned in, it says so. A bounty's title
    * names only its land, so each button's accessible name also says what the bounty asks.
    */
   private bountyRow(carrier: QuestCarrier, bounty: Bounty, progression: ProgressionMessage, quests: QuestLog, roomForGear: boolean): HTMLElement {
     const questId = bountyIdOf(bounty);
     const held = quests.active.find((candidate) => candidate.questId === questId);
-    // A bounty held is said as it was taken on: its id leaves out its count and its reward, which
-    // the day's offer of it may have changed since, as the spawns did.
-    const taken = held?.definition ?? bounty;
-    const said = bountyQuest(taken);
-    const title = questTitle(said, taken);
-    const lines = cardLines(said, held, taken);
+    const said = bountyQuest(bounty);
+    const title = questTitle(said, bounty);
+    const lines = cardLines(said, held, bounty);
     if (quests.done.includes(questId))
-      return questCard(questId, said, taken, lines, false, [element('span', { className: 'quest-card__standing', text: t('Turned in') })]);
-    const reward = rewardRow(said.reward, turnInExperience(taken, progression.level), progression.role);
+      return questCard(questId, said, bounty, lines, false, [element('span', { className: 'quest-card__standing', text: t('Turned in') })]);
+    const done = turnInFor(questId, quests, progression) !== undefined;
+    const turnedInHere = bountyTurnedInAt(bounty, carrier);
+    const body = [
+      ...lines,
+      ...(turnedInHere ? [] : [paragraph(bountyTurnInLine(bounty, this.callbacks.carrierName), done ? 'quest-card__return' : 'form-note')]),
+      ...rewardRow(said.reward, turnInExperience(bounty, progression.level), progression.role),
+    ];
     if (held === undefined) {
       const take = smallButton(t('Take'), () => this.callbacks.onAcceptQuest(questId), 'main');
       take.disabled = !mayTakeBounty(bounty, quests);
       take.setAttribute('aria-label', t('Take %1$@. %2$@', title, questAsks(said)));
-      return questCard(questId, said, taken, [...lines, ...reward, ...this.refusalNote(quests, bounty)], false, [take]);
+      return questCard(questId, said, bounty, [...body, ...this.refusalNote(quests)], false, [take]);
     }
     const giveUp = this.giveUpButton(questId, title, said);
-    if (turnInFor(questId, quests, progression) === undefined) return questCard(questId, said, taken, [...lines, ...reward], false, [giveUp]);
-    if (!bountyTurnedInAt(taken, carrier)) {
-      const elsewhere = paragraph(bountyTurnInLine(taken, this.callbacks.carrierName), 'quest-card__return');
-      return questCard(questId, said, taken, [...lines, elsewhere, ...reward], true, [giveUp]);
-    }
+    if (!done || !turnedInHere) return questCard(questId, said, bounty, body, done, [giveUp]);
     const turnIn = this.turnInButton(held, t('Turn in %1$@. %2$@', title, questAsks(said)), said.reward, roomForGear);
-    return questCard(questId, said, taken, [...lines, ...reward, ...this.roomNote(said.reward, roomForGear)], true, [turnIn, giveUp]);
+    return questCard(questId, said, bounty, [...body, ...this.roomNote(said.reward, roomForGear)], true, [turnIn, giveUp]);
   }
 
   /** The button that gives a bounty held up, under an accessible name that says what it asks, as its title names only its land. */
@@ -513,7 +504,8 @@ export class ServicePanel {
 
   /**
    * The quests the carrier gives that the dreamer may take on, and those they hold that it gives or
-   * takes, each with what it asks and pays. A trial is shown in the master's own body.
+   * takes, each with what it asks and pays: those to turn in here first, then the others held, then
+   * those on offer. A trial is shown in the master's own body.
    */
   private questOffers(
     carrier: QuestCarrier,
@@ -533,8 +525,10 @@ export class ServicePanel {
         ownQuest(active.questId) &&
         (questCarriedBy(quest(active.questId).giver, carrier) || questCarriedBy(quest(active.questId).turnIn, carrier)),
     );
+    const toTurnIn = held.filter((active) => this.turnedInHere(carrier, active, quests, progression));
+    const underWay = held.filter((active) => !toTurnIn.includes(active));
     return [
-      ...held.map((active) => this.heldQuestRow(carrier, name, active, quests, progression, roomForGear)),
+      ...[...toTurnIn, ...underWay].map((active) => this.heldQuestRow(carrier, name, active, quests, progression, roomForGear)),
       ...offered.map((questId) => {
         const said = quest(questId);
         const take = this.offerButton(t('Take'), questId, quests);
@@ -546,9 +540,18 @@ export class ServicePanel {
   }
 
   /**
+   * Whether a quest held is done and turned in at the carrier, judged as the turn-in and the marker
+   * judge it, once asking here has counted as a visit.
+   */
+  private turnedInHere(carrier: QuestCarrier, held: HeldQuest, quests: QuestLog, progression: ProgressionMessage): boolean {
+    return (
+      questCarriedBy(quest(held.questId).turnIn, carrier) && turnInFor(held.questId, advancedQuests(quests, visiting(carrier.id)), progression) !== undefined
+    );
+  }
+
+  /**
    * A quest held: how far it has come, and the way to turn it in once it is done here, grayed out
-   * while the item it pays has nowhere to go. A quest given elsewhere names who gave it. Done is
-   * judged as the turn-in and the marker judge it, once asking here has counted as a visit.
+   * while the item it pays has nowhere to go. A quest given elsewhere names who gave it.
    */
   private heldQuestRow(
     carrier: QuestCarrier,
@@ -560,7 +563,7 @@ export class ServicePanel {
   ): HTMLElement {
     const said = quest(held.questId);
     const title = questTitle(said);
-    if (!questCarriedBy(said.turnIn, carrier) || turnInFor(held.questId, advancedQuests(quests, visiting(carrier.id)), progression) === undefined) {
+    if (!this.turnedInHere(carrier, held, quests, progression)) {
       return this.questRow(held.questId, 'inProgress', questLines(said, held));
     }
     const asker = said.giver === said.turnIn ? name : this.callbacks.carrierName(said.giver);
@@ -586,9 +589,9 @@ export class ServicePanel {
   }
 
   /** A quest's row: its picture, or for one with nothing to picture the mark its carrier wears for it, beside its title and `notes`, and its button at the end. */
-  private questRow(questId: QuestId, marker: QuestMarker, notes: readonly HTMLElement[], action?: HTMLElement): HTMLElement {
+  private questRow(questId: QuestId, marker: QuestOwnMarker, notes: readonly HTMLElement[], action?: HTMLElement): HTMLElement {
     const said = quest(questId);
-    const plate = questPlate(said);
+    const plate = questPlate(questId, said);
     return element('div', {
       className: 'quest-row',
       attributes: { 'data-quest': questId },
@@ -818,17 +821,9 @@ export class ServicePanel {
     return offer;
   }
 
-  /** Why an offer beside it is grayed out (`takeRefusal`), `bounty` being the bounty offered, if one is. */
-  private refusalNote(quests: QuestLog, bounty?: Bounty): HTMLElement[] {
-    const refusal = takeRefusal(bounty, quests);
+  /** Why an offer beside it is grayed out (`logFullRefusal`). */
+  private refusalNote(quests: QuestLog): HTMLElement[] {
+    const refusal = logFullRefusal(quests);
     return refusal === undefined ? [] : [paragraph(refusal, 'form-error')];
   }
-}
-
-/** The bounties a carrier shows: the day's it offers, and those held that are offered nowhere today that it takes in. */
-function bountiesAt(carrier: QuestCarrier, quests: QuestLog, bounties: readonly Bounty[]): { offered: Bounty[]; held: Bounty[] } {
-  return {
-    offered: bountiesOfferedAt(carrier, bounties),
-    held: unofferedBounties(quests, bounties).filter((bounty) => bountyTurnedInAt(bounty, carrier)),
-  };
 }

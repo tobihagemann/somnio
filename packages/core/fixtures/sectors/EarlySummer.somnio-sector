@@ -1,0 +1,1954 @@
+{
+  "blockers": [
+    {
+      "depth": 0.66,
+      "id": "border-1",
+      "width": 40.96,
+      "x": 0,
+      "z": 40.3
+    },
+    {
+      "depth": 22.76,
+      "id": "border-2",
+      "width": 0.56,
+      "x": 40.4,
+      "z": 18.2
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "grass-meadow",
+    "marks": [
+      {
+        "id": "gen-trail-early-summer",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 0,
+              "z": 20.64
+            },
+            {
+              "x": 0.88,
+              "z": 21.028
+            },
+            {
+              "x": 1.76,
+              "z": 21.415
+            },
+            {
+              "x": 2.64,
+              "z": 21.803
+            },
+            {
+              "x": 3.52,
+              "z": 22.19
+            },
+            {
+              "x": 4.4,
+              "z": 22.578
+            },
+            {
+              "x": 5.28,
+              "z": 22.965
+            },
+            {
+              "x": 6.16,
+              "z": 23.353
+            },
+            {
+              "x": 7.04,
+              "z": 23.74
+            },
+            {
+              "x": 7.84,
+              "z": 24.103
+            },
+            {
+              "x": 8.64,
+              "z": 24.465
+            },
+            {
+              "x": 9.44,
+              "z": 24.827
+            },
+            {
+              "x": 10.24,
+              "z": 25.19
+            },
+            {
+              "x": 11.04,
+              "z": 25.553
+            },
+            {
+              "x": 11.84,
+              "z": 25.915
+            },
+            {
+              "x": 12.64,
+              "z": 26.277
+            },
+            {
+              "x": 13.44,
+              "z": 26.64
+            },
+            {
+              "x": 14.34,
+              "z": 26.69
+            },
+            {
+              "x": 15.24,
+              "z": 26.74
+            },
+            {
+              "x": 16.14,
+              "z": 26.79
+            },
+            {
+              "x": 17.04,
+              "z": 26.84
+            },
+            {
+              "x": 17.94,
+              "z": 26.89
+            },
+            {
+              "x": 18.84,
+              "z": 26.94
+            },
+            {
+              "x": 19.74,
+              "z": 26.99
+            },
+            {
+              "x": 20.64,
+              "z": 27.04
+            },
+            {
+              "x": 21.465,
+              "z": 26.615
+            },
+            {
+              "x": 22.29,
+              "z": 26.19
+            },
+            {
+              "x": 23.115,
+              "z": 25.765
+            },
+            {
+              "x": 23.94,
+              "z": 25.34
+            },
+            {
+              "x": 24.765,
+              "z": 24.915
+            },
+            {
+              "x": 25.59,
+              "z": 24.49
+            },
+            {
+              "x": 26.415,
+              "z": 24.065
+            },
+            {
+              "x": 27.24,
+              "z": 23.64
+            },
+            {
+              "x": 27.79,
+              "z": 22.815
+            },
+            {
+              "x": 28.34,
+              "z": 21.99
+            },
+            {
+              "x": 28.89,
+              "z": 21.165
+            },
+            {
+              "x": 29.44,
+              "z": 20.34
+            },
+            {
+              "x": 29.99,
+              "z": 19.515
+            },
+            {
+              "x": 30.54,
+              "z": 18.69
+            },
+            {
+              "x": 31.09,
+              "z": 17.865
+            },
+            {
+              "x": 31.64,
+              "z": 17.04
+            },
+            {
+              "x": 32.04,
+              "z": 16.14
+            },
+            {
+              "x": 32.44,
+              "z": 15.24
+            },
+            {
+              "x": 32.84,
+              "z": 14.34
+            },
+            {
+              "x": 33.24,
+              "z": 13.44
+            },
+            {
+              "x": 33.64,
+              "z": 12.54
+            },
+            {
+              "x": 34.04,
+              "z": 11.64
+            },
+            {
+              "x": 34.39,
+              "z": 10.74
+            },
+            {
+              "x": 34.74,
+              "z": 9.84
+            },
+            {
+              "x": 35.09,
+              "z": 8.94
+            },
+            {
+              "x": 35.44,
+              "z": 8.04
+            },
+            {
+              "x": 35.773,
+              "z": 7.107
+            },
+            {
+              "x": 36.107,
+              "z": 6.173
+            },
+            {
+              "x": 36.44,
+              "z": 5.24
+            },
+            {
+              "x": 36.865,
+              "z": 4.49
+            },
+            {
+              "x": 37.29,
+              "z": 3.74
+            },
+            {
+              "x": 37.715,
+              "z": 2.99
+            },
+            {
+              "x": 38.14,
+              "z": 2.24
+            }
+          ],
+          "radius": 0.7
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 34.9,
+              "z": 6.2
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "gen-worn-2",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.6,
+              "z": 16
+            }
+          ],
+          "radius": 1.1
+        }
+      },
+      {
+        "id": "trail-hedge-gap",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 38.2,
+              "z": 2.3
+            },
+            {
+              "x": 38.9,
+              "z": 0.9
+            },
+            {
+              "x": 39,
+              "z": 0
+            }
+          ],
+          "radius": 0.7
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 5,
+      "id": "scouts-west",
+      "kind": "swarm-scout",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 12.6,
+      "z": 14
+    },
+    {
+      "depth": 5,
+      "id": "scouts-east",
+      "kind": "swarm-scout",
+      "maxAlive": 3,
+      "width": 5,
+      "x": 18.7,
+      "z": 13.9
+    },
+    {
+      "depth": 4.6,
+      "id": "foxes-northwest",
+      "kind": "briar-fox",
+      "maxAlive": 2,
+      "width": 4.8,
+      "x": 4.8,
+      "z": 6.6
+    },
+    {
+      "depth": 4.4,
+      "id": "foxes-southeast",
+      "kind": "briar-fox",
+      "maxAlive": 2,
+      "width": 5.5,
+      "x": 25.5,
+      "z": 31
+    },
+    {
+      "depth": 3.4,
+      "id": "foxes-hedge",
+      "kind": "briar-fox",
+      "maxAlive": 2,
+      "route": [
+        {
+          "x": 0.6,
+          "z": 0.8
+        },
+        {
+          "x": 8,
+          "z": 0.5
+        },
+        {
+          "x": 15.3,
+          "z": 1
+        },
+        {
+          "x": 15.4,
+          "z": 2.7
+        },
+        {
+          "x": 7.5,
+          "z": 2.5
+        },
+        {
+          "x": 0.8,
+          "z": 2.8
+        }
+      ],
+      "width": 16,
+      "x": 5.5,
+      "z": 32
+    },
+    {
+      "depth": 2.6,
+      "hours": "night",
+      "id": "chafers",
+      "kind": "dusk-chafer",
+      "maxAlive": 4,
+      "width": 6,
+      "x": 16.6,
+      "z": 6.6
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-1",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 17.72,
+      "z": 15.82
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-2",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 21.72,
+      "z": 13.52
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-3",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 14.82,
+      "z": 14.62
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-4",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 20.62,
+      "z": 17.12
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-5",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 17.62,
+      "z": 18.62
+    },
+    {
+      "depth": 0.4,
+      "hatches": {
+        "calmedBy": "smudge-pots",
+        "kind": "brood-grub"
+      },
+      "id": "comb-egg-6",
+      "kind": "brood-egg",
+      "maxAlive": 1,
+      "width": 0.4,
+      "x": 23.52,
+      "z": 16.22
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "Half my hay is down. The other half hums, so there it stands."
+        },
+        {
+          "text": "Spring's last swarm left the Hive without its queen. It builds here all the same."
+        },
+        {
+          "text": "We wake, $name, and then there is work. That part they leave out of the songs.",
+          "when": {
+            "people": "vigils"
+          }
+        },
+        {
+          "text": "Stand by the hollow oak a moment, and tell me it's only the wind.",
+          "when": {
+            "quest": "the-hay-that-hums",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The big oak west of here, $name. You'll hear it before you see it.",
+          "when": {
+            "quest": "the-hay-that-hums",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Not the wind, then. Scouts, a whole tree of them. Send five on their way?",
+          "when": {
+            "quest": "thin-the-swarm",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Five scouts, $name. They circle on both sides of the oak and never go far.",
+          "when": {
+            "quest": "thin-the-swarm",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Five gone, five new ones here. My mother used smoke, not a blade. Will you light the three pots?",
+          "when": {
+            "quest": "smoke-for-the-swarm",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Smoke makes them drowsy, $name. Light all three, and no egg will stir.",
+          "when": {
+            "quest": "smoke-for-the-swarm",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Foxes in the roses, and not one runs from me. Bring me four brushes, then maybe they'll learn.",
+          "when": {
+            "quest": "foxes-in-the-dog-roses",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four brushes, $name, along the rose hedges. Mind the thorns. The foxes have them too.",
+          "when": {
+            "quest": "foxes-in-the-dog-roses",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The comb lies quiet, and it's full of eggs. No queen laid those. Break a few while the smoke holds.",
+          "when": {
+            "quest": "before-they-hatch",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four eggs, $name, on the comb below the oak. You won't stir them, but mind the scouts.",
+          "when": {
+            "quest": "before-they-hatch",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The foxes run from me again. The beetles don't. They come at night, big as sheep, and fly into me.",
+          "when": {
+            "quest": "beetles-at-midsummer",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four beetles, $name, once the sun is down. North of the oak, where it stays warm longest.",
+          "when": {
+            "quest": "beetles-at-midsummer",
+            "state": "held"
+          }
+        },
+        {
+          "text": "I slept out in the hay last night, $name. Nothing landed on me.",
+          "when": {
+            "quest": "beetles-at-midsummer",
+            "state": "done"
+          }
+        },
+        {
+          "text": "They only want a home. Mellita in the Bee Fields has empty hives. Will you ask her?",
+          "when": {
+            "quest": "a-home-for-the-queenless",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "North-east, $name, to Mellita. Tell her they come without a queen and without manners.",
+          "when": {
+            "quest": "a-home-for-the-queenless",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Mellita takes them in? Then this is a hay meadow again, $name. Nearly.",
+          "when": {
+            "quest": "a-home-for-the-queenless",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 133,
+      "greeting": "Turn back if your sword still feels heavy, $name. This is no meadow for beginners.",
+      "greetings": [
+        {
+          "people": "vigils",
+          "text": "You too, $name? Nobody told our people that spring ends."
+        }
+      ],
+      "id": "faenia",
+      "name": "Faenia",
+      "outfit": [
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        },
+        {
+          "slot": "head",
+          "wearId": "faenia-hat"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "faenia-rake"
+        }
+      ],
+      "x": 34.6,
+      "z": 5.7
+    }
+  ],
+  "origin": {
+    "x": 40.96,
+    "z": 40.96
+  },
+  "placements": [
+    {
+      "id": "hollow-oak-1",
+      "modelId": "hollow-oak",
+      "x": 18.5,
+      "yaw": 35,
+      "z": 12.8
+    },
+    {
+      "id": "fallen-comb-a-1",
+      "modelId": "fallen-comb-a",
+      "x": 17.5,
+      "yaw": 47,
+      "z": 15.6
+    },
+    {
+      "id": "fallen-comb-b-1",
+      "modelId": "fallen-comb-b",
+      "x": 21.5,
+      "yaw": 15,
+      "z": 13.3
+    },
+    {
+      "id": "fallen-comb-b-2",
+      "modelId": "fallen-comb-b",
+      "x": 14.6,
+      "yaw": 70,
+      "z": 14.4
+    },
+    {
+      "id": "fallen-comb-a-2",
+      "modelId": "fallen-comb-a",
+      "x": 20.4,
+      "yaw": 20,
+      "z": 16.9
+    },
+    {
+      "id": "fallen-comb-b-3",
+      "modelId": "fallen-comb-b",
+      "x": 17.4,
+      "yaw": 335,
+      "z": 18.4
+    },
+    {
+      "id": "fallen-comb-a-3",
+      "modelId": "fallen-comb-a",
+      "x": 23.3,
+      "yaw": 95,
+      "z": 16
+    },
+    {
+      "id": "smudge-pot-1",
+      "modelId": "smudge-pot",
+      "x": 13.9,
+      "yaw": 35,
+      "z": 10.4
+    },
+    {
+      "id": "smudge-pot-2",
+      "modelId": "smudge-pot",
+      "x": 23.9,
+      "yaw": 35,
+      "z": 11.2
+    },
+    {
+      "id": "smudge-pot-3",
+      "modelId": "smudge-pot",
+      "x": 20.2,
+      "yaw": 35,
+      "z": 20.3
+    },
+    {
+      "id": "hay-rack-1",
+      "modelId": "hay-rack",
+      "x": 31.3,
+      "yaw": 11,
+      "z": 6.6
+    },
+    {
+      "id": "haycock-a-1",
+      "modelId": "haycock-a",
+      "x": 29.4,
+      "yaw": 35,
+      "z": 9.6
+    },
+    {
+      "id": "haycock-b-1",
+      "modelId": "haycock-b",
+      "x": 27,
+      "yaw": 49,
+      "z": 16.6
+    },
+    {
+      "id": "haycock-a-2",
+      "modelId": "haycock-a",
+      "x": 33.7,
+      "yaw": 80,
+      "z": 21.6
+    },
+    {
+      "id": "haycock-b-2",
+      "modelId": "haycock-b",
+      "x": 34.8,
+      "yaw": 20,
+      "z": 26.6
+    },
+    {
+      "id": "haycock-a-3",
+      "modelId": "haycock-a",
+      "x": 31.2,
+      "yaw": 140,
+      "z": 26.9
+    },
+    {
+      "id": "haycock-b-3",
+      "modelId": "haycock-b",
+      "x": 35.6,
+      "yaw": 235,
+      "z": 32.1
+    },
+    {
+      "id": "water-jug-1",
+      "modelId": "water-jug",
+      "x": 34.6,
+      "yaw": 20,
+      "z": 30.9
+    },
+    {
+      "id": "haycock-a-4",
+      "modelId": "haycock-a",
+      "x": 10.4,
+      "yaw": 35,
+      "z": 20.2
+    },
+    {
+      "id": "haycock-b-4",
+      "modelId": "haycock-b",
+      "x": 24.4,
+      "yaw": 60,
+      "z": 20.9
+    },
+    {
+      "id": "gen-rose-hedge-b-1",
+      "modelId": "rose-hedge-b",
+      "x": 1.215,
+      "yaw": 343,
+      "z": 1.885
+    },
+    {
+      "id": "gen-rose-hedge-a-1",
+      "modelId": "rose-hedge-a",
+      "x": 3.727,
+      "yaw": 342,
+      "z": 2.654
+    },
+    {
+      "id": "gen-rose-hedge-c-1",
+      "modelId": "rose-hedge-c",
+      "x": 6.094,
+      "yaw": 9,
+      "z": 2.316
+    },
+    {
+      "id": "gen-rose-hedge-a-2",
+      "modelId": "rose-hedge-a",
+      "x": 8.522,
+      "yaw": 15,
+      "z": 1.545
+    },
+    {
+      "id": "gen-rose-hedge-b-2",
+      "modelId": "rose-hedge-b",
+      "x": 10.927,
+      "yaw": 347,
+      "z": 2.188
+    },
+    {
+      "id": "gen-rose-hedge-a-3",
+      "modelId": "rose-hedge-a",
+      "x": 13.434,
+      "yaw": 338,
+      "z": 2.971
+    },
+    {
+      "id": "gen-rose-hedge-b-3",
+      "modelId": "rose-hedge-b",
+      "x": 15.866,
+      "yaw": 19,
+      "z": 2.564
+    },
+    {
+      "id": "gen-rose-hedge-c-2",
+      "modelId": "rose-hedge-c",
+      "x": 17.894,
+      "yaw": 19,
+      "z": 1.927
+    },
+    {
+      "id": "gen-rose-hedge-a-4",
+      "modelId": "rose-hedge-a",
+      "x": 20.319,
+      "yaw": 347,
+      "z": 2.03
+    },
+    {
+      "id": "gen-rose-hedge-c-3",
+      "modelId": "rose-hedge-c",
+      "x": 22.614,
+      "yaw": 338,
+      "z": 2.734
+    },
+    {
+      "id": "gen-rose-hedge-b-4",
+      "modelId": "rose-hedge-b",
+      "x": 24.661,
+      "yaw": 15,
+      "z": 3.168
+    },
+    {
+      "id": "gen-rose-hedge-c-4",
+      "modelId": "rose-hedge-c",
+      "x": 26.758,
+      "yaw": 13,
+      "z": 2.775
+    },
+    {
+      "id": "gen-rose-hedge-b-5",
+      "modelId": "rose-hedge-b",
+      "x": 28.831,
+      "yaw": 13,
+      "z": 2.169
+    },
+    {
+      "id": "gen-rose-hedge-a-5",
+      "modelId": "rose-hedge-a",
+      "x": 31.382,
+      "yaw": 352,
+      "z": 2.23
+    },
+    {
+      "id": "gen-rose-hedge-c-5",
+      "modelId": "rose-hedge-c",
+      "x": 33.759,
+      "yaw": 356,
+      "z": 2.567
+    },
+    {
+      "id": "gen-rose-hedge-b-6",
+      "modelId": "rose-hedge-b",
+      "x": 1.569,
+      "yaw": 267,
+      "z": 4.901
+    },
+    {
+      "id": "gen-rose-hedge-c-6",
+      "modelId": "rose-hedge-c",
+      "x": 1.606,
+      "yaw": 267,
+      "z": 7.083
+    },
+    {
+      "id": "gen-rose-hedge-a-6",
+      "modelId": "rose-hedge-a",
+      "x": 2.056,
+      "yaw": 283,
+      "z": 9.578
+    },
+    {
+      "id": "gen-rose-hedge-c-7",
+      "modelId": "rose-hedge-c",
+      "x": 2.463,
+      "yaw": 288,
+      "z": 12.022
+    },
+    {
+      "id": "gen-rose-hedge-b-7",
+      "modelId": "rose-hedge-b",
+      "x": 2.374,
+      "yaw": 255,
+      "z": 14.154
+    },
+    {
+      "id": "gen-rose-hedge-c-8",
+      "modelId": "rose-hedge-c",
+      "x": 2.075,
+      "yaw": 264,
+      "z": 16.315
+    },
+    {
+      "id": "gen-rose-hedge-c-9",
+      "modelId": "rose-hedge-c",
+      "x": 2.08,
+      "yaw": 282,
+      "z": 27.326
+    },
+    {
+      "id": "gen-rose-hedge-b-8",
+      "modelId": "rose-hedge-b",
+      "x": 2.488,
+      "yaw": 282,
+      "z": 29.502
+    },
+    {
+      "id": "gen-rose-hedge-a-7",
+      "modelId": "rose-hedge-a",
+      "x": 2.737,
+      "yaw": 265,
+      "z": 32.107
+    },
+    {
+      "id": "gen-rose-hedge-b-9",
+      "modelId": "rose-hedge-b",
+      "x": 2.168,
+      "yaw": 254,
+      "z": 34.632
+    },
+    {
+      "id": "gen-rose-hedge-a-8",
+      "modelId": "rose-hedge-a",
+      "x": 1.977,
+      "yaw": 2,
+      "z": 38.714
+    },
+    {
+      "id": "gen-rose-hedge-c-10",
+      "modelId": "rose-hedge-c",
+      "x": 4.384,
+      "yaw": 2,
+      "z": 38.72
+    },
+    {
+      "id": "gen-rose-hedge-b-10",
+      "modelId": "rose-hedge-b",
+      "x": 6.385,
+      "yaw": 26,
+      "z": 37.83
+    },
+    {
+      "id": "gen-rose-hedge-c-11",
+      "modelId": "rose-hedge-c",
+      "x": 8.261,
+      "yaw": 26,
+      "z": 36.817
+    },
+    {
+      "id": "gen-rose-hedge-a-9",
+      "modelId": "rose-hedge-a",
+      "x": 10.775,
+      "yaw": 1,
+      "z": 36.7
+    },
+    {
+      "id": "gen-rose-hedge-b-11",
+      "modelId": "rose-hedge-b",
+      "x": 13.286,
+      "yaw": 358,
+      "z": 36.922
+    },
+    {
+      "id": "gen-rose-hedge-c-12",
+      "modelId": "rose-hedge-c",
+      "x": 15.276,
+      "yaw": 336,
+      "z": 37.513
+    },
+    {
+      "id": "gen-rose-hedge-a-10",
+      "modelId": "rose-hedge-a",
+      "x": 17.485,
+      "yaw": 329,
+      "z": 38.769
+    },
+    {
+      "id": "gen-rose-hedge-c-13",
+      "modelId": "rose-hedge-c",
+      "x": 19.835,
+      "yaw": 357,
+      "z": 39.082
+    },
+    {
+      "id": "gen-rose-hedge-a-11",
+      "modelId": "rose-hedge-a",
+      "x": 22.372,
+      "z": 39.221
+    },
+    {
+      "id": "gen-rose-hedge-c-14",
+      "modelId": "rose-hedge-c",
+      "x": 24.666,
+      "yaw": 25,
+      "z": 38.59
+    },
+    {
+      "id": "gen-rose-hedge-a-12",
+      "modelId": "rose-hedge-a",
+      "x": 27.051,
+      "yaw": 24,
+      "z": 37.712
+    },
+    {
+      "id": "gen-rose-hedge-b-12",
+      "modelId": "rose-hedge-b",
+      "x": 29.417,
+      "yaw": 19,
+      "z": 36.858
+    },
+    {
+      "id": "gen-rose-hedge-a-13",
+      "modelId": "rose-hedge-a",
+      "x": 31.911,
+      "yaw": 16,
+      "z": 36.035
+    },
+    {
+      "id": "gen-rose-hedge-c-15",
+      "modelId": "rose-hedge-c",
+      "x": 34.236,
+      "yaw": 352,
+      "z": 36.309
+    },
+    {
+      "id": "gen-rose-hedge-a-14",
+      "modelId": "rose-hedge-a",
+      "x": 36.598,
+      "yaw": 42,
+      "z": 36.283
+    },
+    {
+      "id": "gen-rose-hedge-c-16",
+      "modelId": "rose-hedge-c",
+      "x": 38.419,
+      "yaw": 45,
+      "z": 34.718
+    },
+    {
+      "id": "gen-rose-hedge-b-13",
+      "modelId": "rose-hedge-b",
+      "x": 39.375,
+      "yaw": 92,
+      "z": 33.051
+    },
+    {
+      "id": "gen-rose-hedge-c-17",
+      "modelId": "rose-hedge-c",
+      "x": 39.137,
+      "yaw": 99,
+      "z": 30.938
+    },
+    {
+      "id": "gen-rose-hedge-b-14",
+      "modelId": "rose-hedge-b",
+      "x": 39.194,
+      "yaw": 81,
+      "z": 28.812
+    },
+    {
+      "id": "gen-rose-hedge-a-15",
+      "modelId": "rose-hedge-a",
+      "x": 39.581,
+      "yaw": 79,
+      "z": 26.21
+    },
+    {
+      "id": "gen-rose-hedge-b-15",
+      "modelId": "rose-hedge-b",
+      "x": 39.684,
+      "yaw": 101,
+      "z": 23.748
+    },
+    {
+      "id": "gen-rose-hedge-c-18",
+      "modelId": "rose-hedge-c",
+      "x": 39.267,
+      "yaw": 102,
+      "z": 21.663
+    },
+    {
+      "id": "gen-rose-hedge-a-16",
+      "modelId": "rose-hedge-a",
+      "x": 39.611,
+      "yaw": 79,
+      "z": 19.167
+    },
+    {
+      "id": "gen-rose-hedge-b-16",
+      "modelId": "rose-hedge-b",
+      "x": 1.306,
+      "yaw": 359,
+      "z": 40.069
+    },
+    {
+      "id": "gen-rose-hedge-c-19",
+      "modelId": "rose-hedge-c",
+      "x": 3.536,
+      "z": 40.016
+    },
+    {
+      "id": "gen-rose-hedge-b-17",
+      "modelId": "rose-hedge-b",
+      "x": 5.79,
+      "z": 40.087
+    },
+    {
+      "id": "gen-rose-hedge-a-17",
+      "modelId": "rose-hedge-a",
+      "x": 8.521,
+      "yaw": 358,
+      "z": 40.051
+    },
+    {
+      "id": "gen-rose-hedge-c-20",
+      "modelId": "rose-hedge-c",
+      "x": 11.056,
+      "yaw": 2,
+      "z": 40.022
+    },
+    {
+      "id": "gen-rose-hedge-a-18",
+      "modelId": "rose-hedge-a",
+      "x": 13.692,
+      "yaw": 358,
+      "z": 40.052
+    },
+    {
+      "id": "gen-rose-hedge-b-18",
+      "modelId": "rose-hedge-b",
+      "x": 16.346,
+      "yaw": 359,
+      "z": 40.027
+    },
+    {
+      "id": "gen-rose-hedge-a-19",
+      "modelId": "rose-hedge-a",
+      "x": 19.077,
+      "yaw": 1,
+      "z": 40.062
+    },
+    {
+      "id": "gen-rose-hedge-b-19",
+      "modelId": "rose-hedge-b",
+      "x": 21.732,
+      "z": 40.022
+    },
+    {
+      "id": "gen-rose-hedge-c-21",
+      "modelId": "rose-hedge-c",
+      "x": 23.962,
+      "yaw": 358,
+      "z": 40.019
+    },
+    {
+      "id": "gen-rose-hedge-b-20",
+      "modelId": "rose-hedge-b",
+      "x": 26.217,
+      "yaw": 1,
+      "z": 40.081
+    },
+    {
+      "id": "gen-rose-hedge-a-20",
+      "modelId": "rose-hedge-a",
+      "x": 28.947,
+      "yaw": 2,
+      "z": 40.037
+    },
+    {
+      "id": "gen-rose-hedge-b-21",
+      "modelId": "rose-hedge-b",
+      "x": 31.602,
+      "yaw": 359,
+      "z": 40.023
+    },
+    {
+      "id": "gen-rose-hedge-c-22",
+      "modelId": "rose-hedge-c",
+      "x": 33.833,
+      "yaw": 1,
+      "z": 40.09
+    },
+    {
+      "id": "gen-rose-hedge-b-22",
+      "modelId": "rose-hedge-b",
+      "x": 36.087,
+      "yaw": 359,
+      "z": 40.044
+    },
+    {
+      "id": "gen-rose-hedge-a-21",
+      "modelId": "rose-hedge-a",
+      "x": 38.818,
+      "yaw": 1,
+      "z": 40.091
+    },
+    {
+      "id": "gen-rose-hedge-b-23",
+      "modelId": "rose-hedge-b",
+      "x": 40.026,
+      "yaw": 88,
+      "z": 39.655
+    },
+    {
+      "id": "gen-rose-hedge-c-23",
+      "modelId": "rose-hedge-c",
+      "x": 40.049,
+      "yaw": 89,
+      "z": 37.424
+    },
+    {
+      "id": "gen-rose-hedge-b-24",
+      "modelId": "rose-hedge-b",
+      "x": 40.038,
+      "yaw": 89,
+      "z": 35.17
+    },
+    {
+      "id": "gen-rose-hedge-a-22",
+      "modelId": "rose-hedge-a",
+      "x": 40.028,
+      "yaw": 89,
+      "z": 32.439
+    },
+    {
+      "id": "gen-rose-hedge-b-25",
+      "modelId": "rose-hedge-b",
+      "x": 40.034,
+      "yaw": 92,
+      "z": 29.784
+    },
+    {
+      "id": "gen-rose-hedge-a-23",
+      "modelId": "rose-hedge-a",
+      "x": 40.046,
+      "yaw": 90,
+      "z": 27.053
+    },
+    {
+      "id": "gen-rose-hedge-b-26",
+      "modelId": "rose-hedge-b",
+      "x": 40.092,
+      "yaw": 90,
+      "z": 24.399
+    },
+    {
+      "id": "gen-rose-hedge-a-24",
+      "modelId": "rose-hedge-a",
+      "x": 40.065,
+      "yaw": 91,
+      "z": 21.668
+    },
+    {
+      "id": "gen-rose-hedge-b-27",
+      "modelId": "rose-hedge-b",
+      "x": 40.096,
+      "yaw": 91,
+      "z": 19.013
+    },
+    {
+      "id": "gen-hay-swath-1",
+      "modelId": "hay-swath",
+      "x": 17.119,
+      "yaw": 334,
+      "z": 21.212
+    },
+    {
+      "id": "gen-hay-swath-2",
+      "modelId": "hay-swath",
+      "x": 20.674,
+      "yaw": 338,
+      "z": 22.264
+    },
+    {
+      "id": "gen-hay-swath-3",
+      "modelId": "hay-swath",
+      "x": 14.842,
+      "yaw": 345,
+      "z": 22.06
+    },
+    {
+      "id": "gen-hay-swath-4",
+      "modelId": "hay-swath",
+      "x": 18.393,
+      "yaw": 344,
+      "z": 23.122
+    },
+    {
+      "id": "gen-hay-swath-5",
+      "modelId": "hay-swath",
+      "x": 9.124,
+      "yaw": 341,
+      "z": 21.542
+    },
+    {
+      "id": "gen-hay-swath-6",
+      "modelId": "hay-swath",
+      "x": 12.586,
+      "yaw": 344,
+      "z": 22.848
+    },
+    {
+      "id": "gen-hay-swath-7",
+      "modelId": "hay-swath",
+      "x": 27.773,
+      "yaw": 22,
+      "z": 11.296
+    },
+    {
+      "id": "gen-hay-swath-8",
+      "modelId": "hay-swath",
+      "x": 26.887,
+      "yaw": 20,
+      "z": 13.484
+    },
+    {
+      "id": "gen-hay-swath-9",
+      "modelId": "hay-swath",
+      "x": 34.66,
+      "yaw": 23,
+      "z": 18.569
+    },
+    {
+      "id": "gen-hay-swath-10",
+      "modelId": "hay-swath",
+      "x": 36.07,
+      "yaw": 29,
+      "z": 21.736
+    },
+    {
+      "id": "gen-hay-swath-11",
+      "modelId": "hay-swath",
+      "x": 35.221,
+      "yaw": 23,
+      "z": 24.009
+    },
+    {
+      "id": "gen-hay-swath-12",
+      "modelId": "hay-swath",
+      "x": 33.573,
+      "yaw": 26,
+      "z": 28.666
+    },
+    {
+      "id": "gen-hay-swath-13",
+      "modelId": "hay-swath",
+      "x": 36.706,
+      "yaw": 28,
+      "z": 27.345
+    },
+    {
+      "id": "gen-hay-flowers-b-1",
+      "modelId": "hay-flowers-b",
+      "x": 32.335,
+      "yaw": 220,
+      "z": 37.874
+    },
+    {
+      "id": "gen-hay-flowers-b-2",
+      "modelId": "hay-flowers-b",
+      "x": 3.735,
+      "yaw": 93,
+      "z": 7.407
+    },
+    {
+      "id": "gen-hay-flowers-b-3",
+      "modelId": "hay-flowers-b",
+      "x": 4.825,
+      "yaw": 16,
+      "z": 16.716
+    },
+    {
+      "id": "gen-hay-flowers-b-4",
+      "modelId": "hay-flowers-b",
+      "x": 6.552,
+      "yaw": 307,
+      "z": 29.735
+    },
+    {
+      "id": "gen-hay-flowers-b-5",
+      "modelId": "hay-flowers-b",
+      "x": 25.066,
+      "yaw": 193,
+      "z": 4.502
+    },
+    {
+      "id": "gen-hay-flowers-a-1",
+      "modelId": "hay-flowers-a",
+      "x": 14.016,
+      "yaw": 322,
+      "z": 8.427
+    },
+    {
+      "id": "gen-hay-flowers-a-2",
+      "modelId": "hay-flowers-a",
+      "x": 4.399,
+      "yaw": 167,
+      "z": 29.042
+    },
+    {
+      "id": "gen-hay-flowers-b-6",
+      "modelId": "hay-flowers-b",
+      "x": 7.084,
+      "yaw": 164,
+      "z": 27.579
+    },
+    {
+      "id": "gen-hay-flowers-b-7",
+      "modelId": "hay-flowers-b",
+      "x": 4.798,
+      "yaw": 305,
+      "z": 27.704
+    },
+    {
+      "id": "gen-hay-flowers-a-3",
+      "modelId": "hay-flowers-a",
+      "x": 37.228,
+      "yaw": 245,
+      "z": 18.558
+    },
+    {
+      "id": "gen-hay-flowers-a-4",
+      "modelId": "hay-flowers-a",
+      "x": 20.137,
+      "yaw": 33,
+      "z": 30.029
+    },
+    {
+      "id": "gen-hay-flowers-b-8",
+      "modelId": "hay-flowers-b",
+      "x": 12.459,
+      "yaw": 10,
+      "z": 4.695
+    },
+    {
+      "id": "gen-hay-flowers-a-5",
+      "modelId": "hay-flowers-a",
+      "x": 13.577,
+      "yaw": 95,
+      "z": 30.037
+    },
+    {
+      "id": "gen-hay-flowers-a-6",
+      "modelId": "hay-flowers-a",
+      "x": 6.435,
+      "yaw": 251,
+      "z": 17.222
+    },
+    {
+      "id": "gen-hay-flowers-b-9",
+      "modelId": "hay-flowers-b",
+      "x": 38.159,
+      "yaw": 9,
+      "z": 19.373
+    },
+    {
+      "id": "gen-hay-flowers-a-7",
+      "modelId": "hay-flowers-a",
+      "x": 19.268,
+      "yaw": 241,
+      "z": 30.724
+    },
+    {
+      "id": "gen-hay-flowers-a-8",
+      "modelId": "hay-flowers-a",
+      "x": 5.985,
+      "yaw": 238,
+      "z": 15.09
+    },
+    {
+      "id": "gen-hay-flowers-a-9",
+      "modelId": "hay-flowers-a",
+      "x": 24.813,
+      "yaw": 293,
+      "z": 6.543
+    },
+    {
+      "id": "gen-hay-flowers-b-10",
+      "modelId": "hay-flowers-b",
+      "x": 6.117,
+      "yaw": 119,
+      "z": 27.251
+    },
+    {
+      "id": "gen-hay-flowers-b-11",
+      "modelId": "hay-flowers-b",
+      "x": 21.802,
+      "yaw": 144,
+      "z": 5.302
+    },
+    {
+      "id": "gen-hay-flowers-b-12",
+      "modelId": "hay-flowers-b",
+      "x": 11.15,
+      "yaw": 306,
+      "z": 8.257
+    },
+    {
+      "id": "gen-hay-flowers-a-10",
+      "modelId": "hay-flowers-a",
+      "x": 11.089,
+      "yaw": 112,
+      "z": 31.187
+    },
+    {
+      "id": "gen-hay-flowers-a-11",
+      "modelId": "hay-flowers-a",
+      "x": 34.063,
+      "yaw": 342,
+      "z": 34.652
+    },
+    {
+      "id": "gen-hay-flowers-b-13",
+      "modelId": "hay-flowers-b",
+      "x": 26.384,
+      "yaw": 191,
+      "z": 5.081
+    },
+    {
+      "id": "gen-hay-flowers-b-14",
+      "modelId": "hay-flowers-b",
+      "x": 23.854,
+      "yaw": 113,
+      "z": 9.84
+    },
+    {
+      "id": "gen-hay-flowers-a-12",
+      "modelId": "hay-flowers-a",
+      "x": 23.675,
+      "yaw": 101,
+      "z": 36.324
+    },
+    {
+      "id": "gen-hay-flowers-b-15",
+      "modelId": "hay-flowers-b",
+      "x": 36.758,
+      "yaw": 176,
+      "z": 17.23
+    },
+    {
+      "id": "gen-hay-flowers-b-16",
+      "modelId": "hay-flowers-b",
+      "x": 14.991,
+      "yaw": 356,
+      "z": 7.481
+    },
+    {
+      "id": "gen-hay-flowers-b-17",
+      "modelId": "hay-flowers-b",
+      "x": 20.333,
+      "yaw": 288,
+      "z": 4.415
+    },
+    {
+      "id": "gen-hay-flowers-b-18",
+      "modelId": "hay-flowers-b",
+      "x": 7.158,
+      "yaw": 37,
+      "z": 31.082
+    },
+    {
+      "id": "gen-hay-flowers-b-19",
+      "modelId": "hay-flowers-b",
+      "x": 12.34,
+      "yaw": 280,
+      "z": 7.631
+    },
+    {
+      "id": "gen-hay-flowers-b-20",
+      "modelId": "hay-flowers-b",
+      "x": 31.833,
+      "yaw": 322,
+      "z": 34.555
+    },
+    {
+      "id": "gen-hay-flowers-b-21",
+      "modelId": "hay-flowers-b",
+      "x": 17.853,
+      "yaw": 282,
+      "z": 30.904
+    },
+    {
+      "id": "gen-hay-flowers-a-13",
+      "modelId": "hay-flowers-a",
+      "x": 22.737,
+      "yaw": 333,
+      "z": 0.914
+    },
+    {
+      "id": "gen-hay-flowers-b-22",
+      "modelId": "hay-flowers-b",
+      "x": 37.276,
+      "yaw": 41,
+      "z": 25.784
+    },
+    {
+      "id": "gen-hay-flowers-a-14",
+      "modelId": "hay-flowers-a",
+      "x": 27.379,
+      "yaw": 282,
+      "z": 4.238
+    },
+    {
+      "id": "gen-hay-flowers-a-15",
+      "modelId": "hay-flowers-a",
+      "x": 13.892,
+      "yaw": 214,
+      "z": 4.957
+    },
+    {
+      "id": "gen-hay-flowers-b-23",
+      "modelId": "hay-flowers-b",
+      "x": 21.169,
+      "yaw": 1,
+      "z": 30.583
+    },
+    {
+      "id": "gen-hay-flowers-a-16",
+      "modelId": "hay-flowers-a",
+      "x": 15.461,
+      "yaw": 171,
+      "z": 6.289
+    },
+    {
+      "id": "gen-hay-flowers-a-17",
+      "modelId": "hay-flowers-a",
+      "x": 3.477,
+      "yaw": 311,
+      "z": 4.195
+    },
+    {
+      "id": "gen-hay-flowers-b-24",
+      "modelId": "hay-flowers-b",
+      "x": 37.102,
+      "yaw": 9,
+      "z": 22.214
+    },
+    {
+      "id": "gen-hay-flowers-b-25",
+      "modelId": "hay-flowers-b",
+      "x": 11.583,
+      "yaw": 191,
+      "z": 19.594
+    },
+    {
+      "id": "gen-hay-flowers-a-18",
+      "modelId": "hay-flowers-a",
+      "x": 24.341,
+      "yaw": 217,
+      "z": 8.022
+    },
+    {
+      "id": "gen-hay-flowers-a-19",
+      "modelId": "hay-flowers-a",
+      "x": 14.441,
+      "yaw": 322,
+      "z": 6.881
+    },
+    {
+      "id": "gen-hay-flowers-b-26",
+      "modelId": "hay-flowers-b",
+      "x": 12.405,
+      "yaw": 1,
+      "z": 6.798
+    },
+    {
+      "id": "gen-hay-flowers-a-20",
+      "modelId": "hay-flowers-a",
+      "x": 7.864,
+      "yaw": 206,
+      "z": 28.025
+    },
+    {
+      "id": "gen-hay-flowers-a-21",
+      "modelId": "hay-flowers-a",
+      "x": 38.181,
+      "yaw": 14,
+      "z": 17.087
+    },
+    {
+      "id": "gen-hay-flowers-a-22",
+      "modelId": "hay-flowers-a",
+      "x": 16.699,
+      "yaw": 22,
+      "z": 5.694
+    },
+    {
+      "id": "gen-hay-flowers-a-23",
+      "modelId": "hay-flowers-a",
+      "x": 23.17,
+      "yaw": 276,
+      "z": 4.546
+    },
+    {
+      "id": "gen-hay-flowers-a-24",
+      "modelId": "hay-flowers-a",
+      "x": 7.305,
+      "yaw": 97,
+      "z": 18.012
+    },
+    {
+      "id": "gen-hay-flowers-b-27",
+      "modelId": "hay-flowers-b",
+      "x": 30.854,
+      "yaw": 12,
+      "z": 8.342
+    },
+    {
+      "id": "gen-hay-flowers-b-28",
+      "modelId": "hay-flowers-b",
+      "x": 12.581,
+      "yaw": 157,
+      "z": 19.892
+    },
+    {
+      "id": "gen-hay-flowers-b-29",
+      "modelId": "hay-flowers-b",
+      "x": 25.434,
+      "yaw": 317,
+      "z": 5.728
+    },
+    {
+      "id": "gen-hay-flowers-a-25",
+      "modelId": "hay-flowers-a",
+      "x": 16.819,
+      "yaw": 359,
+      "z": 30.796
+    },
+    {
+      "id": "gen-hay-flowers-b-30",
+      "modelId": "hay-flowers-b",
+      "x": 22.577,
+      "yaw": 240,
+      "z": 10.779
+    },
+    {
+      "id": "gen-hay-flowers-a-26",
+      "modelId": "hay-flowers-a",
+      "x": 12.989,
+      "yaw": 200,
+      "z": 5.74
+    },
+    {
+      "id": "gen-hay-flowers-b-31",
+      "modelId": "hay-flowers-b",
+      "x": 31.768,
+      "yaw": 127,
+      "z": 4.583
+    },
+    {
+      "id": "gen-hay-flowers-a-27",
+      "modelId": "hay-flowers-a",
+      "x": 11.653,
+      "yaw": 16,
+      "z": 4.959
+    },
+    {
+      "id": "gen-hay-flowers-b-32",
+      "modelId": "hay-flowers-b",
+      "x": 6.566,
+      "yaw": 68,
+      "z": 19.113
+    },
+    {
+      "id": "gen-hay-flowers-b-33",
+      "modelId": "hay-flowers-b",
+      "x": 23.434,
+      "yaw": 25,
+      "z": 7.782
+    },
+    {
+      "id": "gen-hay-flowers-b-34",
+      "modelId": "hay-flowers-b",
+      "x": 37.328,
+      "yaw": 51,
+      "z": 16.102
+    },
+    {
+      "id": "gen-hay-flowers-b-35",
+      "modelId": "hay-flowers-b",
+      "x": 38.2,
+      "yaw": 172,
+      "z": 24.805
+    },
+    {
+      "id": "gen-hay-flowers-b-36",
+      "modelId": "hay-flowers-b",
+      "x": 37.673,
+      "yaw": 325,
+      "z": 29.475
+    },
+    {
+      "id": "gen-hay-flowers-b-37",
+      "modelId": "hay-flowers-b",
+      "x": 39.717,
+      "yaw": 205,
+      "z": 16.605
+    },
+    {
+      "id": "gen-hay-flowers-b-38",
+      "modelId": "hay-flowers-b",
+      "x": 15.046,
+      "yaw": 39,
+      "z": 30.386
+    },
+    {
+      "id": "gen-hay-flowers-a-28",
+      "modelId": "hay-flowers-a",
+      "x": 8.229,
+      "yaw": 148,
+      "z": 14.939
+    },
+    {
+      "id": "gen-hay-flowers-b-39",
+      "modelId": "hay-flowers-b",
+      "x": 25.261,
+      "yaw": 196,
+      "z": 10.296
+    },
+    {
+      "id": "gen-hay-flowers-a-29",
+      "modelId": "hay-flowers-a",
+      "x": 36.372,
+      "yaw": 22,
+      "z": 13.886
+    },
+    {
+      "id": "gen-hay-flowers-b-40",
+      "modelId": "hay-flowers-b",
+      "x": 36.37,
+      "yaw": 117,
+      "z": 34.04
+    },
+    {
+      "id": "gen-hay-flowers-b-41",
+      "modelId": "hay-flowers-b",
+      "x": 7.838,
+      "yaw": 39,
+      "z": 3.927
+    },
+    {
+      "id": "gen-hay-flowers-b-42",
+      "modelId": "hay-flowers-b",
+      "x": 25.97,
+      "yaw": 75,
+      "z": 6.711
+    },
+    {
+      "id": "gen-hay-flowers-a-30",
+      "modelId": "hay-flowers-a",
+      "x": 39.688,
+      "yaw": 104,
+      "z": 14.06
+    },
+    {
+      "id": "gen-hay-flowers-a-31",
+      "modelId": "hay-flowers-a",
+      "x": 23.604,
+      "yaw": 299,
+      "z": 32.394
+    },
+    {
+      "id": "gen-hay-flowers-a-32",
+      "modelId": "hay-flowers-a",
+      "x": 28.67,
+      "yaw": 151,
+      "z": 7.291
+    },
+    {
+      "id": "gen-hay-flowers-a-33",
+      "modelId": "hay-flowers-a",
+      "x": 15.165,
+      "yaw": 170,
+      "z": 9.412
+    },
+    {
+      "id": "gen-hay-flowers-a-34",
+      "modelId": "hay-flowers-a",
+      "x": 8.556,
+      "yaw": 240,
+      "z": 17.518
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "smudge-pot-lit",
+      "group": "smudge-pots",
+      "id": "smudge-pot-1",
+      "placement": "smudge-pot-1",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "smudge-pot-lit",
+      "group": "smudge-pots",
+      "id": "smudge-pot-2",
+      "placement": "smudge-pot-2",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "smudge-pot-lit",
+      "group": "smudge-pots",
+      "id": "smudge-pot-3",
+      "placement": "smudge-pot-3",
+      "verb": "light"
+    }
+  ]
+}

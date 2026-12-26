@@ -49,6 +49,10 @@ const EFFECT_NAMES: Record<EffectId, () => string> = {
   'gorged-3': () => t('Gorged'),
   'gorged-4': () => t('Gorged'),
   overgrown: () => t('Overgrown'),
+  'blood-1': () => t('Taste of Blood'),
+  'blood-2': () => t('Taste of Blood'),
+  'blood-3': () => t('Taste of Blood'),
+  'blood-4': () => t('Taste of Blood'),
   'royal-jelly': () => t('Royal Jelly'),
   stumbling: () => t('Stumbling'),
   'shield-walled': () => t('Shield Wall'),
@@ -79,6 +83,10 @@ const EFFECT_LINES: Record<EffectId, () => string> = {
   'gorged-3': () => t('Strikes harder for each feeding.'),
   'gorged-4': () => t('Strikes harder for each feeding.'),
   overgrown: () => t('Strikes harder while its Thornlings stand.'),
+  'blood-1': () => t('Strikes harder for each dreamer caught.'),
+  'blood-2': () => t('Strikes harder for each dreamer caught.'),
+  'blood-3': () => t('Strikes harder for each dreamer caught.'),
+  'blood-4': () => t('Strikes harder for each dreamer caught.'),
   'royal-jelly': () => t('Deals more harm and mends a little every second.'),
   'shield-walled': () => t('Takes less harm.'),
   flurrying: () => t('Swings come faster.'),
@@ -240,6 +248,11 @@ const MOVE_NAMES: Record<TelegraphKind, () => string> = {
   choke: () => t('Choke'),
   bloom: () => t('Bloom'),
   bud: () => t('Bud'),
+  charge: () => t('Charge'),
+  roar: () => t('Roar'),
+  wave: () => t('The Wave'),
+  pull: () => t('The Pull'),
+  noon: () => t('High Noon'),
 };
 
 /**
@@ -551,7 +564,7 @@ export interface FramedTargetOfTarget {
 
 /** An entity's name as a frame shows it: a nightmare's kind's, or an elite's for one with a trait, "Shade" for a summon, and a dreamer's or an NPC's own. */
 function frameName(entity: ClientEntity): string {
-  if (entity.kind === 'monster') return t(nightmareLabelKey(entity.name, entity.trait));
+  if (entity.kind === 'monster') return t(nightmareLabelKey(entity.name, entity.trait, entity.named));
   return entity.kind === 'summon' ? t('Shade') : entity.name;
 }
 

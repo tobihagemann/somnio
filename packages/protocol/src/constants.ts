@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * The client holds the one the server sends to strict equality: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 44,
+  helloVersion: 45,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -45,9 +45,13 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   /** Bound on a sector's width and depth, in meters. */
   maxSectorExtentMeters: 512,
   maxSectorPlacements: 4096,
+  /** The most lanes a boss's beach has. */
+  maxTelegraphLanes: 8,
   maxSectorBlockers: 4096,
   maxSectorDoors: 4096,
   maxSectorFixtures: 4096,
+  maxSectorThings: 4096,
+  maxSectorSights: 256,
   /** The ground marks of one sector, and the points of all of them together, both capped before any mark is decoded. */
   maxSectorGroundMarks: 512,
   maxSectorGroundPoints: 8192,
@@ -76,10 +80,16 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxActiveQuests: 10,
   /** The most objectives one quest asks for, generous over the three the most asks for now. */
   maxQuestObjectives: 8,
+  /** The most things one held quest names as handled, generous over the five the most asks for now. */
+  maxHandledThings: 32,
+  /** The most arms one signpost has. */
+  maxSightArms: 8,
+  /** The most further placements one thing changes with it, generous over the three a sluice wets. */
+  maxThingAlso: 16,
   /** The most turned-in quests a `quests` frame names, generous over the quests there are. */
   maxDoneQuests: 256,
-  /** The most bounties one day sets, one a land, generous over the forty lands the world is built out to. */
-  maxBounties: 64,
+  /** How many bounties a day chooses for a dreamer, which are all they take that day. */
+  maxBounties: 3,
   /** The most stat lines an item carries, generous over the four a rare item rolls. */
   maxItemAffixes: 8,
   /** The most talents a `progression` frame carries, generous over the talents there are. */

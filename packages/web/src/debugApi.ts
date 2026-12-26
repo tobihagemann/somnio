@@ -1,7 +1,7 @@
 import { renderChatLine } from '@/i18n';
 import { catalogTables, currentLocale } from '@/i18n';
-import { TELEGRAPHS, inventoryMessage, questsMessage, sameSeat } from '@somnio/core';
-import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker, TelegraphArea } from '@somnio/core';
+import { inventoryMessage, laidArea, questsMessage, sameSeat, thingStanding } from '@somnio/core';
+import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker, NamedEliteId, TelegraphArea, ThingStanding } from '@somnio/core';
 import type {
   Energy,
   InventoryMessage,
@@ -13,6 +13,7 @@ import type {
   QuestsMessage,
   SeatRef,
   TelegraphKind,
+  ThingVerb,
 } from '@somnio/protocol';
 import type { AppShell } from '@/ui/appShell';
 import type { FrameStatsSummary } from '@/ui/frameStats';
@@ -72,6 +73,7 @@ export interface SomnioDebugAPI {
     posture?: Posture;
     rank?: NightmareRank;
     trait?: EliteTraitId;
+    named?: NamedEliteId;
   }[];
   /** The player's own pools, as last sent. */
   energy(): Energy;
@@ -81,7 +83,7 @@ export interface SomnioDebugAPI {
   inventory(): InventoryMessage;
   /**
    * The quests the player holds, with what they have done toward each objective, those they turned
-   * in, and the day's bounties, each with its definition, as the last `quests` frame said,
+   * in, and their bounties of the day, each with its definition, as the last `quests` frame said,
    * without the quests this build does not know.
    */
   quests(): QuestsMessage;
@@ -140,10 +142,20 @@ export interface SomnioDebugAPI {
   sensed(): { name: string; x: number; z: number }[];
   /**
    * The moves a nightmare in view has telegraphed and not yet struck, each with where it was cast, the
-   * area it strikes (`TELEGRAPHS`), and the seconds left before it strikes; one whose caster was
-   * driven off or left view is gone.
+   * area it strikes (`laidArea`), the lanes of a beach it strikes, and the seconds left before it
+   * strikes; one whose caster was driven off or left view is gone.
    */
-  telegraphs(): { id: string; kind: TelegraphKind; casterId: string; x: number; z: number; heading: number; area: TelegraphArea; seconds: number }[];
+  telegraphs(): {
+    id: string;
+    kind: TelegraphKind;
+    casterId: string;
+    x: number;
+    z: number;
+    heading: number;
+    area: TelegraphArea;
+    lanes?: readonly number[];
+    seconds: number;
+  }[];
   /**
    * The drops lying on the ground for the player, as the server last said, each with what it is (an
    * item's base, tier, rarity, and a set piece's line, or a trophy's kind), whether it is an item a dreamer dropped for anyone
@@ -168,6 +180,18 @@ export interface SomnioDebugAPI {
    */
   fixtures(): { id: string; service: string; x: number; z: number; screen: { x: number; y: number } | undefined }[];
   /**
+   * The things of the sectors held a quest may ask for, each by its id with what a dreamer does to it, how
+   * it stands for the player, and where. `screen` is where on the page a press picks one open to them, in
+   * CSS pixels, and `undefined` for any other and for one not drawn or covered.
+   */
+  things(): { id: string; verb?: ThingVerb; standing: ThingStanding; x: number; z: number; screen: { x: number; y: number } | undefined }[];
+  /**
+   * The sights of the sectors held, what says something under a mouse or a tap: each by its id with its title and,
+   * on a signpost, the lands its arms name and the headings they point. `screen` is where on the page it does, in CSS
+   * pixels, and `undefined` for one not drawn, covered, or silent, as a grave not brushed yet.
+   */
+  sights(): { title: string; id: string; arms: { land: string; facing: number }[]; screen: { x: number; y: number } | undefined }[];
+  /**
    * The places to sit on in the sectors held, each by its seat, its place, and its sector. Each gives
    * its point, the way a sitter looks in degrees, the entries a dreamer stands at to sit on it, the
    * quarter turns its sitter's body may take, and the id of the dreamer sitting on it. `screen` is
@@ -190,8 +214,10 @@ export interface SomnioDebugAPI {
   doors(): { sector: string; doorId: string; screen: { x: number; y: number } | undefined }[];
   /** Where on the page a point of the space is drawn on the ground, in CSS pixels, so a tap can be aimed at it. */
   groundScreenPoint(x: number, z: number): { x: number; y: number } | undefined;
-  /** How many placed objects are still rendering a placeholder rather than a resolved model. */
+  /** How many placed objects are drawn without their model, still to come or missing. */
   placeholderObjectCount(): number;
+  /** Whether any model of the pack is still to come. */
+  modelsLoading(): boolean;
   /** The retained chat lines, localized as the chat panel renders them. The panel's greeting is not one of them. */
   chatHistory(): string[];
   cameraScale(): number | undefined;
@@ -250,11 +276,12 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         ...(entity.posture === undefined ? {} : { posture: structuredClone(entity.posture) }),
         ...(entity.rank === undefined ? {} : { rank: entity.rank }),
         ...(entity.trait === undefined ? {} : { trait: entity.trait }),
+        ...(entity.named === undefined ? {} : { named: entity.named }),
       })),
     energy: () => shell.session.energy,
     progression: () => shell.session.progression,
     inventory: () => inventoryMessage(shell.session.inventory),
-    quests: () => questsMessage(shell.session.quests, shell.session.bounties),
+    quests: () => questsMessage(shell.session.quests),
     questMarkers: () => {
       const fixtures = new Set((shell.controller.world?.fixtures ?? []).map(({ id }) => id));
       return [...shell.session.questMarkers].flatMap(([carrierId, marker]) => {
@@ -269,7 +296,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         quests: quests.map(({ questId, title, lines, met, returnTo }) => ({
           questId,
           title,
-          lines: lines.map(({ text, count }) => `${text} ${count}`),
+          lines: lines.map(({ text, count }) => `${text}: ${count}`),
           ...(met === undefined ? {} : { met }),
           ...(returnTo === undefined ? {} : { returnTo }),
         })),
@@ -312,14 +339,15 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     },
     sensed: () => shell.session.sensed.map(({ name, x, z }) => ({ name, x, z })),
     telegraphs: () =>
-      shell.session.telegraphsUnderWay().map(({ id, kind, casterId, x, z, heading, endsAtMs }) => ({
+      shell.session.telegraphsUnderWay().map(({ id, kind, casterId, x, z, heading, reach, lanes, endsAtMs }) => ({
         id,
         kind,
         casterId,
         x,
         z,
         heading,
-        area: TELEGRAPHS[kind].area,
+        area: laidArea(kind, reach),
+        ...(lanes === undefined ? {} : { lanes }),
         seconds: secondsUntil(endsAtMs),
       })),
     loot: () =>
@@ -333,6 +361,15 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         model: shell.pagePointOfLoot(lootId, 'model'),
       })),
     screenPoint: (entityId) => shell.pagePointOf(entityId),
+    things: () =>
+      (shell.controller.world?.things ?? []).map(({ id, sector, thing, position }) => ({
+        id,
+        ...(thing.verb === undefined ? {} : { verb: thing.verb }),
+        standing: thingStanding(shell.session.quests, sector, thing),
+        x: position.x,
+        z: position.z,
+        screen: shell.pagePointOfThing(id),
+      })),
     fixtures: () =>
       (shell.controller.world?.fixtures ?? []).map(({ id, fixture, position }) => ({
         id,
@@ -340,6 +377,13 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         x: position.x,
         z: position.z,
         screen: shell.pagePointOfFixture(id),
+      })),
+    sights: () =>
+      (shell.controller.world?.sights ?? []).map(({ id, sight, arms }) => ({
+        id,
+        title: sight.title,
+        arms: arms.map((arm) => ({ ...arm })),
+        screen: shell.pagePointOfSight(id),
       })),
     seats: () => {
       const sitters = [...shell.controller.entities.values()].flatMap(({ id, posture }) => (posture?.seat === undefined ? [] : [{ id, seat: posture.seat }]));
@@ -357,6 +401,7 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     doors: () => (shell.controller.world?.doors ?? []).map(({ sector, doorId }) => ({ sector, doorId, screen: shell.pagePointOfDoor(sector, doorId) })),
     groundScreenPoint: (x, z) => shell.pagePointOfGround({ x, z }),
     placeholderObjectCount: () => shell.scene?._placeholderObjectCount() ?? 0,
+    modelsLoading: () => shell.scene?._modelsLoading() ?? false,
     chatHistory: () => shell.controller.chatHistory.map((line) => renderChatLine(line, catalogTables, currentLocale())),
     cameraScale: () => shell.scene?._cameraScale(),
     overlay: () => shell.controller.presentedOverlay?.kind,

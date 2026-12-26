@@ -1193,8 +1193,12 @@ describe("a mouse's HUD", () => {
     const { hud, $, button, named } = makeHUD();
     const entries = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('h3, p')].map(readOut));
     const empty = $('.hud-quests__empty');
-    hud.renderQuests({ active: [], done: [] }, [], 1, undefined);
-    expect([empty.classList.contains('hidden'), empty.textContent, entries()]).toEqual([false, 'You hold no quests. A gold ! marks who offers one.', []]);
+    hud.renderQuests({ active: [], done: [], bounties: [] }, 1, undefined);
+    expect([empty.classList.contains('hidden'), empty.textContent, entries()]).toEqual([
+      false,
+      'You hold no quests. A gold ! marks who offers one, and a blue ! who has a bounty for you.',
+      [],
+    ]);
     expect([$('.hud-window--quests .overlay-title').textContent, $('.hud-quests__head').textContent]).toEqual(['Quest log', 'Your quests0/10']);
 
     hud.renderQuests(
@@ -1205,8 +1209,8 @@ describe("a mouse's HUD", () => {
           { questId: 'word-for-memor-fighter', progress: [1] },
         ],
         done: ['fighter-trial'],
+        bounties: [],
       },
-      [],
       1,
       undefined,
     );
@@ -1245,8 +1249,8 @@ describe("a mouse's HUD", () => {
           { questId: 'restless-graves', progress: [2] },
         ],
         done: [],
+        bounties: [],
       },
-      [],
       1,
       undefined,
     );
@@ -1258,25 +1262,21 @@ describe("a mouse's HUD", () => {
     expect(named('onShareQuest')).toEqual([['restless-graves']]);
   });
 
-  it('shares a bounty held only while it is offered somewhere today', () => {
+  it('shares a bounty held as it does a quest', () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
-    const log = { active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [] };
-    const actions = () => [...$('.hud-list--quests').querySelectorAll('.quest-card__actions button')].map((action) => action.textContent);
-    hud.renderQuests(log, [bounty], 1, undefined);
-    expect(actions()).toEqual(['Share', 'Give up']);
-    hud.renderQuests(log, [{ ...bounty, land: 'NorthWood' }], 1, undefined);
-    expect(actions()).toEqual(['Give up']);
+    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [], bounties: [bounty] }, 1, undefined);
+    expect([...$('.hud-list--quests').querySelectorAll('.quest-card__actions button')].map((action) => action.textContent)).toEqual(['Share', 'Give up']);
   });
 
   it('lists a bounty held by its definition, by what it asks over its land, and says to return to the bounty board once it is done', () => {
     const { hud, $, button, named } = makeHUD();
     const entries = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('h3, p')].map(readOut));
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72, gear: 1 } } as const;
-    const holding = (count: number) => ({ active: [{ questId: bountyIdOf(bounty), progress: [count], definition: bounty }], done: [] });
-    hud.renderQuests(holding(2), [], 1, undefined);
+    const holding = (count: number) => ({ active: [{ questId: bountyIdOf(bounty), progress: [count], definition: bounty }], done: [], bounties: [] });
+    hud.renderQuests(holding(2), 1, undefined);
     expect(entries()).toEqual([['Drive off 6 Ghosts', 'Arena 2 of 6', 'Runs out in 5 h', 'Reward: 72c, 173 experience, a magic item']]);
-    hud.renderQuests(holding(6), [], 1, undefined);
+    hud.renderQuests(holding(6), 1, undefined);
     expect(entries()).toEqual([
       ['Drive off 6 Ghosts', 'Arena 6 of 6', 'Return to the bounty board.', 'Runs out in 5 h', 'Reward: 72c, 173 experience, a magic item'],
     ]);
@@ -1287,45 +1287,51 @@ describe("a mouse's HUD", () => {
   it("says to turn a bounty done in to its land's keeper", () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'Barrow', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
-    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [6], definition: bounty }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [6], definition: bounty }], done: [], bounties: [] }, 1, undefined);
     expect($('.quest-card__return').textContent).toBe('Turn the bounty in to Memor.');
   });
 
   it("says each quest's reward under its lines, its experience among it, and rebuilds the log when the player's level changes", () => {
     const { hud, $ } = makeHUD();
-    const rewards = () => [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node) => readOut(node.querySelector('p:nth-of-type(2)')));
+    // Into the Crypt asks for two things, the others for one, and what follows the lines is what is read.
+    const lines = [1, 2, 1];
+    const rewards = () =>
+      [...$('.hud-list--quests').querySelectorAll('[role="listitem"]')].map((node, index) =>
+        readOut(node.querySelector(`p:nth-of-type(${lines[index]! + 1})`)),
+      );
     const log: QuestLog = {
       active: [
         { questId: 'restless-graves', progress: [2] },
-        { questId: 'into-the-crypt', progress: [0] },
+        { questId: 'into-the-crypt', progress: [0, 0] },
         { questId: 'follow-through-task', progress: [1] },
       ],
       done: [],
+      bounties: [],
     };
     // Restless Graves asks for level-14 Skeletons, three kills of 115; Into the Crypt for the Necromancer, a boss of 18, six kills of 135.
-    hud.renderQuests(log, [], 3, undefined);
+    hud.renderQuests(log, 3, undefined);
     expect(rewards()).toEqual(['Reward: 60c, 345 experience', 'Reward: 250c, 810 experience, a piece of gear', 'Falling starts the count over.']);
     const giveUp = $('.hud-window--quests button[aria-label="Give up Restless Graves"]');
-    hud.renderQuests(log, [], 3, undefined);
+    hud.renderQuests(log, 3, undefined);
     expect($('.hud-window--quests button[aria-label="Give up Restless Graves"]')).toBe(giveUp);
     // A bounty's experience is read against the player's level, so a new level rebuilds the log.
-    hud.renderQuests(log, [], 4, undefined);
+    hud.renderQuests(log, 4, undefined);
     expect($('.hud-window--quests button[aria-label="Give up Restless Graves"]')).not.toBe(giveUp);
     // To a dreamer with a role, "Into the Crypt" pays a piece of that role's set.
-    hud.renderQuests(log, [], 4, 'healer');
+    hud.renderQuests(log, 4, 'healer');
     expect(rewards()[1]).toBe("Reward: 250c, 810 experience, a piece of your role's set");
   });
 
   it('keeps the Quest log while what it says is unchanged, and rebuilds it when a count moves', () => {
     const { hud, $ } = makeHUD();
-    const holding = (progress: number) => ({ active: [{ questId: 'follow-through-task' as const, progress: [progress] }], done: [] });
+    const holding = (progress: number) => ({ active: [{ questId: 'follow-through-task' as const, progress: [progress] }], done: [], bounties: [] });
     const giveUp = () => $('.hud-window--quests button[aria-label="Give up Three Without a Fall"]');
-    hud.renderQuests(holding(1), [], 1, undefined);
+    hud.renderQuests(holding(1), 1, undefined);
     const before = [...$('.hud-window--quests').querySelectorAll('*')];
     const pressed = giveUp();
-    hud.renderQuests(holding(1), [], 1, undefined);
+    hud.renderQuests(holding(1), 1, undefined);
     expectSameElements([...$('.hud-window--quests').querySelectorAll('*')], before);
-    hud.renderQuests(holding(2), [], 1, undefined);
+    hud.renderQuests(holding(2), 1, undefined);
     expect(giveUp()).not.toBe(pressed);
   });
 
@@ -1679,7 +1685,7 @@ describe("a mouse's HUD", () => {
 
     // A turn-in arriving while that banner shows waits its turn, and names the item it gave in its rarity's color, a set piece after its line's design.
     const wimple = { kind: 'item', baseId: 'cap', tier: 3, rarity: 'epic', line: 'healer' } as const;
-    hud.showQuestNews(turnedIn({ questId: 'into-the-crypt', progress: [1] }, { experience: 810, coins: 250, items: [wimple] }));
+    hud.showQuestNews(turnedIn({ questId: 'into-the-crypt', progress: [1, 1] }, { experience: 810, coins: 250, items: [wimple] }));
     expect(said()?.[0]).toEqual([TITLE, 'Restless Graves']);
     clock += QUEST_BANNER_MS;
     hud.tick(clock, NO_CLOCK);
@@ -1723,7 +1729,7 @@ describe("a mouse's HUD", () => {
     const { hud, $ } = makeHUD();
     const taken: ActiveQuest = { questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] };
     hud.showQuestNews({ kind: 'accepted', held: taken });
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }, taken], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }, taken], done: [], bounties: [] }, 1, undefined);
     expect($('.hud-tracker [role="listitem"]').getAttribute('data-quest')).toBe('newcomer-errand');
   });
 
@@ -1732,7 +1738,7 @@ describe("a mouse's HUD", () => {
     const tracker = $('.hud-tracker');
     const says = () =>
       [...tracker.querySelectorAll('[role="listitem"]')].map((node) => [...node.querySelectorAll('p')].map((line) => [line.className, line.textContent]));
-    hud.renderQuests({ active: [], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [], done: [], bounties: [] }, 1, undefined);
     expect(tracker.classList.contains('hidden')).toBe(true);
 
     const log: QuestLog = {
@@ -1741,8 +1747,9 @@ describe("a mouse's HUD", () => {
         { questId: 'newcomer-errand', progress: [1, 1, 1, 1, 1] },
       ],
       done: [],
+      bounties: [],
     };
-    hud.renderQuests(log, [], 1, undefined);
+    hud.renderQuests(log, 1, undefined);
     expect(tracker.classList.contains('hidden')).toBe(false);
     expect(says()).toEqual([
       [
@@ -1758,7 +1765,7 @@ describe("a mouse's HUD", () => {
 
     const errand: ActiveQuest = { questId: 'newcomer-errand', progress: [1, 0, 0, 0, 0] };
     hud.showQuestNews(moved(errand));
-    hud.renderQuests({ active: [log.active[0]!, errand], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [log.active[0]!, errand], done: [], bounties: [] }, 1, undefined);
     expect(says()[0]).toEqual([
       ['hud-tracker__title', "A Newcomer's Errand"],
       ['hud-tracker__line', 'Read the bounty board on the square: 0/1'],
@@ -1769,7 +1776,7 @@ describe("a mouse's HUD", () => {
     expect(tracker.querySelector('[data-quest="newcomer-errand"]')?.classList.contains('hud-tracker__quest--moved')).toBe(true);
     // The lines met fold into one count under those left; a run met in part, Pugnax without Sana, stays open.
     const further: ActiveQuest = { questId: 'newcomer-errand', progress: [1, 1, 1, 0, 0] };
-    hud.renderQuests({ active: [log.active[0]!, further], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [log.active[0]!, further], done: [], bounties: [] }, 1, undefined);
     expect(says()[0]).toEqual([
       ['hud-tracker__title', "A Newcomer's Errand"],
       ['hud-tracker__line', 'Meet Pugnax and Sana in their halls: 1/2'],
@@ -1777,7 +1784,7 @@ describe("a mouse's HUD", () => {
       ['hud-tracker__met', '2 done'],
     ]);
     // Given up, the quest that moved leaves the log's order as it was.
-    hud.renderQuests({ active: [log.active[0]!], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [log.active[0]!], done: [], bounties: [] }, 1, undefined);
     expect(hud.questTracker.quests.map(({ questId }) => questId)).toEqual(['restless-graves']);
 
     button('Quest log').click();
@@ -1788,7 +1795,7 @@ describe("a mouse's HUD", () => {
 
   it("hides and shows the tracker's list from its heading, saying which, and keeps the choice for the next page", () => {
     const { hud, $ } = makeHUD();
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     const head = $<HTMLButtonElement>('.hud-tracker__head');
     expect([head.getAttribute('aria-label'), head.getAttribute('aria-expanded'), head.textContent]).toEqual(['Hide quests', 'true', 'Quests1/10']);
     head.click();
@@ -1796,7 +1803,7 @@ describe("a mouse's HUD", () => {
     expect([$('.hud-tracker__list').classList.contains('hidden'), hud.questTracker.listShown]).toEqual([true, false]);
 
     const next = makeHUD();
-    next.hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    next.hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     expect(next.$('.hud-tracker__head').getAttribute('aria-label')).toBe('Show quests (1)');
     next.$<HTMLButtonElement>('.hud-tracker__head').click();
     expect(localStorage.getItem('somnio.questTracker.hidden')).toBeNull();
@@ -1804,14 +1811,14 @@ describe("a mouse's HUD", () => {
 
   it('keeps the tracker while what it says is unchanged, and rebuilds only its list when a count moves', () => {
     const { hud, $ } = makeHUD();
-    const holding = (progress: number) => ({ active: [{ questId: 'restless-graves' as const, progress: [progress] }], done: [] });
-    hud.renderQuests(holding(1), [], 1, undefined);
+    const holding = (progress: number) => ({ active: [{ questId: 'restless-graves' as const, progress: [progress] }], done: [], bounties: [] });
+    hud.renderQuests(holding(1), 1, undefined);
     const before = [...$('.hud-tracker').querySelectorAll('*')];
-    hud.renderQuests(holding(1), [], 1, undefined);
+    hud.renderQuests(holding(1), 1, undefined);
     expectSameElements([...$('.hud-tracker').querySelectorAll('*')], before);
     const head = $('.hud-tracker__head');
     const quest = $('.hud-tracker__quest');
-    hud.renderQuests(holding(2), [], 1, undefined);
+    hud.renderQuests(holding(2), 1, undefined);
     expect([$('.hud-tracker__head') === head, $('.hud-tracker__quest') === quest]).toEqual([true, false]);
   });
 
@@ -1823,12 +1830,13 @@ describe("a mouse's HUD", () => {
       active: [
         { questId: 'restless-graves', progress: [1] },
         { questId: 'cracked-skulls', progress: [1] },
-        { questId: 'into-the-crypt', progress: [0] },
+        { questId: 'into-the-crypt', progress: [0, 0] },
         { questId: 'follow-through-task', progress: [1] },
       ],
       done: [],
+      bounties: [],
     };
-    hud.renderQuests(log, [], 1, undefined);
+    hud.renderQuests(log, 1, undefined);
     expect([listed(), $('.hud-tracker__held').textContent, more.classList.contains('hidden'), more.textContent]).toEqual([
       ['restless-graves', 'cracked-skulls', 'into-the-crypt'],
       '4/10',
@@ -1839,13 +1847,13 @@ describe("a mouse's HUD", () => {
 
     hud.showQuestNews(moved({ questId: 'follow-through-task', progress: [2] }));
     hud.showQuestNews(moved({ questId: 'cracked-skulls', progress: [2] }));
-    hud.renderQuests(log, [], 1, undefined);
+    hud.renderQuests(log, 1, undefined);
     expect(listed()).toEqual(['cracked-skulls', 'follow-through-task', 'restless-graves']);
 
     more.click();
     expect([hud.isWindowOpen('quests'), named('onWindowOpened')]).toEqual([true, [['quests']]]);
     hud.closeWindow('quests');
-    hud.renderQuests({ active: log.active.slice(0, 3), done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: log.active.slice(0, 3), done: [], bounties: [] }, 1, undefined);
     expect([$('.hud-tracker__held').textContent, more.classList.contains('hidden')]).toEqual(['3/10', true]);
   });
 
@@ -1853,7 +1861,7 @@ describe("a mouse's HUD", () => {
     const { hud, $ } = makeHUD();
     const bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } } as const;
     wall = boardTurnsAt(3) - HOUR_MS;
-    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: bountyIdOf(bounty), progress: [2], definition: bounty }], done: [], bounties: [] }, 1, undefined);
     const tracker = $('.hud-tracker__expires');
     const log = $('.quest-card__expires');
     const says = () => [tracker.textContent, log.textContent];
@@ -1881,7 +1889,7 @@ describe("a mouse's HUD", () => {
       resized($('.hud-window--character'));
       return shows();
     };
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     hud.setViewport(1440, 900);
     button('Character').click();
     // The tracker ends at 330 px with its list and at 116 without, and a window stands 12 px clear of either.
@@ -1904,7 +1912,7 @@ describe("a mouse's HUD", () => {
     const tracker = $('.hud-tracker');
     laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
     laid('offsetHeight', (node) => (node === tracker ? (tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250) : 0));
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     hud.setViewport(1440, 900);
     const head = $('.hud-tracker__head');
     const says = () => [head.getAttribute('aria-label'), head.getAttribute('aria-expanded')];
@@ -1923,7 +1931,7 @@ describe("a mouse's HUD", () => {
     const tracker = $('.hud-tracker');
     laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
     laid('offsetHeight', (node) => (node === tracker ? (tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250) : 0));
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     hud.setViewport(1440, 900);
     const head = $('.hud-tracker__head');
     head.click();
@@ -1942,7 +1950,7 @@ describe("a mouse's HUD", () => {
     let layouts = 0;
     laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 200 : 0));
     laid('offsetHeight', (node) => (node === tracker ? ((layouts += 1), 250) : 0));
-    const holding = (progress: number) => ({ active: [{ questId: 'restless-graves' as const, progress: [progress] }], done: [] });
+    const holding = (progress: number) => ({ active: [{ questId: 'restless-graves' as const, progress: [progress] }], done: [], bounties: [] });
     hud.setViewport(1440, 900);
     button('Character').click();
     const measures = (act: () => void): boolean => {
@@ -1950,9 +1958,9 @@ describe("a mouse's HUD", () => {
       act();
       return layouts > before;
     };
-    expect(measures(() => hud.renderQuests(holding(1), [], 1, undefined))).toBe(true);
-    expect(measures(() => hud.renderQuests(holding(1), [], 1, undefined))).toBe(false);
-    expect(measures(() => hud.renderQuests(holding(2), [], 1, undefined))).toBe(true);
+    expect(measures(() => hud.renderQuests(holding(1), 1, undefined))).toBe(true);
+    expect(measures(() => hud.renderQuests(holding(1), 1, undefined))).toBe(false);
+    expect(measures(() => hud.renderQuests(holding(2), 1, undefined))).toBe(true);
   });
 
   it("lays a finger's tracker out as the HUD shows, for quests that came while it did not", () => {
@@ -1965,12 +1973,12 @@ describe("a mouse's HUD", () => {
     onTestFinished(() => measured.mockRestore());
     $<HTMLButtonElement>('.hud-tracker__head').click();
     const across = () => hud.root.style.getPropertyValue('--hud-tracker-across');
-    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [2] }], done: [] };
+    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] };
     hud.setShown(false);
-    hud.renderQuests(quests, [], 1, undefined);
+    hud.renderQuests(quests, 1, undefined);
     expect(across()).toBe('');
     hud.setShown(true);
-    hud.renderQuests(quests, [], 1, undefined);
+    hud.renderQuests(quests, 1, undefined);
     expect(across()).toBe('120px');
   });
 
@@ -1980,7 +1988,7 @@ describe("a mouse's HUD", () => {
     const tops = { 'hud-window--players': 500, 'hud-window--talents': 200 };
     laid('offsetTop', (node) => (node === tracker ? 80 : (Object.entries(tops).find(([name]) => node.classList.contains(name))?.[1] ?? 0)));
     laid('offsetHeight', (node) => (node !== tracker ? 0 : tracker.classList.contains('hud-tracker--collapsed') ? 36 : 250));
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     hud.setViewport(1440, 900);
     button('Players').click();
     expect(hud.questTracker.listShown).toBe(true);
@@ -1991,7 +1999,7 @@ describe("a mouse's HUD", () => {
   it('shows the tracker down to a window that leaves nothing said beside it room, the line and the banners beside it where it reaches under the target frame', () => {
     const { hud } = makeHUD();
     const placed = () => ['hud--tracker-shown', 'hud--said-between'].map((name) => hud.root.classList.contains(name));
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     // The edge, the gap, half the target frame, and the column take 436 px of each half.
     hud.setViewport(872, 900);
     expect(placed()).toEqual([true, false]);
@@ -2063,7 +2071,7 @@ describe("a mouse's HUD", () => {
     laid('offsetTop', (node) => (node === panel ? panelTop : node === tracker ? 80 : 0));
     laid('offsetHeight', (node) => (node === tracker ? 36 : 0));
     const shown = () => !tracker.classList.contains('hidden');
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     // Only a window low enough to shrink the HUD leaves the two so close: a master's panel and its gap end
     // 588 px in, and the tracker, at 0.621 of its size, starts 181 px from the right.
     hud.setViewport(769, 380);
@@ -2085,12 +2093,12 @@ describe("a mouse's HUD", () => {
     });
     onTestFinished(() => measured.mockRestore());
     const placed = () => [tracker.classList.contains('hidden'), hud.root.style.getPropertyValue('--hud-tracker-across')];
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     const listShown = placed();
     $<HTMLButtonElement>('.hud-tracker__head').click();
     const headingAlone = placed();
     const layouts = () => measured.mock.contexts.filter((node) => node === tracker).length;
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [3] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [3] }], done: [], bounties: [] }, 1, undefined);
     const sameCount = layouts();
     hud.renderQuests(
       {
@@ -2099,8 +2107,8 @@ describe("a mouse's HUD", () => {
           { questId: 'cracked-skulls', progress: [1] },
         ],
         done: [],
+        bounties: [],
       },
-      [],
       1,
       undefined,
     );
@@ -2114,7 +2122,7 @@ describe("a mouse's HUD", () => {
     const marked = () => hud.root.classList.contains('hud--tracker-shown');
     hud.setViewport(1280, 720);
     expect(marked()).toBe(false);
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     expect(marked()).toBe(true);
     hud.openWindow('quests');
     expect(marked()).toBe(false);
@@ -2157,7 +2165,7 @@ describe("a mouse's HUD", () => {
     hud.setViewport(1100, 900);
     hud.setCarrierPanelOpen(MASTER);
     const alone = between();
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
     expect([alone, between()]).toEqual([true, false]);
   });
 
@@ -2220,7 +2228,7 @@ describe("a mouse's HUD", () => {
       hud.renderTarget({ entity: { ...ghost }, health, effects: [{ effectId: 'challenged', endsAtMs: 6000 }], channel: undefined, raise: undefined }, false, 1);
       hud.renderPlayers(['Bren', 'Tester'], { own: 'Tester', target: undefined });
       hud.renderCharacter(inventory, FIGHTER, undefined, undefined);
-      hud.renderQuests({ active: [{ questId: 'fighter-trial', progress: [0] }], done: [] }, [], 1, undefined);
+      hud.renderQuests({ active: [{ questId: 'fighter-trial', progress: [0] }], done: [], bounties: [] }, 1, undefined);
       hud.renderChat(history);
       hud.tick(clock, NO_CLOCK);
     };
@@ -3531,7 +3539,13 @@ describe('the Character window', () => {
       pointerPress(pressed('Compare'), 'touch');
       expect(cardSays(hud.root)).toContain('Instead of your Linen Wimple');
       expect(cardSays(hud.root)).toContain('No change.');
+      // As the page lays it out, the part added lies under the lines a short window shows.
+      const offsetTop = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.textContent === 'Who drops its pieces' ? 310 : 10;
+      });
+      onTestFinished(() => offsetTop.mockRestore());
       pointerPress(pressed('Who drops it'), 'touch');
+      expect(hud.root.querySelector('.hud-item-card__lines')!.scrollTop).toBe(300);
       expect(cardSays(hud.root)).toContain('Who drops its pieces');
       expect(pressed('Who drops it').getAttribute('aria-pressed')).toBe('true');
       pointerPress(pressed('Compare'), 'touch');
@@ -4324,11 +4338,12 @@ describe("a finger's HUD", () => {
         { questId: 'newcomer-errand', progress: [0, 1, 0, 0, 0] },
       ],
       done: [],
+      bounties: [],
     };
     const shownQuests = () =>
       [...$('.hud-tracker__list').children].filter((node) => !node.classList.contains('hidden')).map((node) => node.getAttribute('data-quest'));
     hud.showQuestNews(moved(log.active[1]!));
-    hud.renderQuests(log, [], 1, undefined);
+    hud.renderQuests(log, 1, undefined);
     const fold = $<HTMLButtonElement>('.hud-tracker__fold');
     expect([shownQuests(), fold.textContent, hud.questTracker.folded]).toEqual([['cracked-skulls'], '+2 more', true]);
     fold.click();
@@ -4344,11 +4359,11 @@ describe("a finger's HUD", () => {
     expect(fold.classList.contains('hidden')).toBe(true);
     $<HTMLButtonElement>('.hud-tracker__head').click();
     // One quest held has nothing more to unfold.
-    hud.renderQuests({ active: [log.active[0]!], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [log.active[0]!], done: [], bounties: [] }, 1, undefined);
     expect(fold.classList.contains('hidden')).toBe(true);
 
     // Past the 3 quests listed, unfolding shows the 3 and "+N more" for the rest.
-    hud.renderQuests({ active: [...log.active, { questId: 'into-the-crypt', progress: [0] }], done: [] }, [], 1, undefined);
+    hud.renderQuests({ active: [...log.active, { questId: 'into-the-crypt', progress: [0] }], done: [], bounties: [] }, 1, undefined);
     const more = $('.hud-tracker__more');
     expect([shownQuests(), fold.textContent, more.classList.contains('hidden')]).toEqual([['restless-graves'], '+2 more', true]);
     fold.click();
@@ -4577,6 +4592,14 @@ describe("the HUD's tip", () => {
     ]);
     expect(tip.querySelector('.hud-tip__fact')?.className).toBe('hud-tip__fact hud-tip__fact--spirit');
     expect(slot.getAttribute('aria-describedby')).toBe(tip.id);
+
+    // An ability that strikes says it as slot 1 does.
+    hud.renderAbilities([{ ...ready('dream-bolt', 2), refusal: 'striking' }]);
+    const bolt = button('Dream-Bolt');
+    hover(bolt.querySelector('.hud-picture')!);
+    expect([tipSays(hud.root)?.at(-1), bolt.disabled]).toEqual(['Not while a quest forbids striking', true]);
+    hud.renderAbilities([ready('deep-mend', 2)]);
+    hover(button('Deep Mend').querySelector('.hud-picture')!);
 
     // Waiting only on its own cooldown, it counts down to ready.
     hud.renderAbilities([{ ...ready('deep-mend', 2), cooldown: { startedAtMs: 0, endsAtMs: 4200, global: false } }]);

@@ -38,6 +38,8 @@ import {
   fullPools,
   gaitMetersPerSecond,
   headingFromVector,
+  inReach,
+  metersFrom,
   pointAhead,
   reachDistance,
   samePlacement,
@@ -46,8 +48,8 @@ import {
   turnInExperience,
 } from '@somnio/core';
 import type { AbilityId, CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
-import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { Blocker, Posture, RaisingState, SomnioMessage, Spec } from '@somnio/protocol';
+import { SOMNIO_PROTOCOL_CONSTANTS, bountyId } from '@somnio/protocol';
+import type { Blocker, BountyMessage, Posture, RaisingState, SomnioMessage, Spec } from '@somnio/protocol';
 import type * as Lands from '../../core/src/lands.ts';
 
 /** A land of the year that Memor keeps, which the committed land table does not hold yet. */
@@ -114,7 +116,12 @@ interface Rig {
   wallNow: number;
 }
 
-function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boolean; registry?: ModelRegistry } = {}): Rig {
+function makeRig({
+  registry = TEST_REGISTRY,
+  standings = [],
+  lives = [],
+  ...options
+}: { coarsePointer?: boolean; registry?: ModelRegistry; standings?: ReadonlyMap<string, string>[]; lives?: boolean[] } = {}): Rig {
   const { factory } = fakeSocketFactory();
   const sent: SomnioMessage[] = [];
   const positions: Rig['positions'] = [];
@@ -160,6 +167,10 @@ function makeRig({ registry = TEST_REGISTRY, ...options }: { coarsePointer?: boo
       showBossMoment: (...moment) => shown.push(['showBossMoment', ...moment]),
       showSensed: (...sensed) => shown.push(['showSensed', ...sensed]),
       showQuestMarkers: (markers) => questMarkers.push(markers),
+      showThings: (things, live = false) => {
+        standings.push(things);
+        lives.push(live);
+      },
       showLoot: (...loot) => shown.push(['showLoot', ...loot]),
       removeLoot: (...loot) => shown.push(['removeLoot', ...loot]),
       showRefusal: (...refusal) => shown.push(['showRefusal', ...refusal]),
@@ -2217,7 +2228,13 @@ describe('chat lines from what changed', () => {
     const rig = makeRig();
     const news: unknown[] = [];
     rig.session.onQuestNews = (told) =>
-      news.push(told.kind === 'progress' ? [told.held.questId, told.line.done, told.line.goal] : [told.held.questId, told.kind]);
+      news.push(
+        told.kind === 'freeFacing'
+          ? told.kind
+          : told.kind === 'progress'
+            ? [told.held.questId, told.line.done, told.line.goal]
+            : [told.held.questId, told.kind],
+      );
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(holding('restless-graves', [1]));
     expect(news).toEqual([]);
@@ -2283,7 +2300,7 @@ describe('chat lines from what changed', () => {
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(purse(100));
     rig.controller.dispatch(gathered(0));
-    rig.controller.dispatch(holding('into-the-crypt', [1]));
+    rig.controller.dispatch(holding('into-the-crypt', [1, 1]));
 
     // The `quests` frame, then the experience's `progression` frame, then the `inventory` frame carrying the coins and the item: one turn-in.
     rig.controller.dispatch(turnedIn('into-the-crypt'));
@@ -2292,7 +2309,13 @@ describe('chat lines from what changed', () => {
     const sabre = { kind: 'item', baseId: 'sabre', tier: 3, rarity: 'rare' } as const;
     rig.controller.dispatch(inventoryFrame(carrying({ coins: 350, bag: [item('sabre')] }), { rewarded: [sabre] }));
     expect(news).toEqual([
-      { kind: 'turnedIn', held: { questId: 'into-the-crypt', progress: [1] }, experience: turnInExperience('into-the-crypt', 4), coins: 250, items: [sabre] },
+      {
+        kind: 'turnedIn',
+        held: { questId: 'into-the-crypt', progress: [1, 1] },
+        experience: turnInExperience('into-the-crypt', 4),
+        coins: 250,
+        items: [sabre],
+      },
     ]);
     // The chat says the coins and the item as before.
     expect(rig.controller.chatHistory).toEqual([
@@ -2380,7 +2403,7 @@ describe('chat lines from what changed', () => {
     rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [bounty] } });
     expect(marked()).toBeUndefined();
     rig.controller.dispatch(entityFrame({ id: crier, kind: 'npc', name: 'Crier', service: 'bountyBoard' }));
-    expect(marked()).toBe('offer');
+    expect(marked()).toBe('bountyOffer');
     rig.controller.dispatch({ tag: 'leave', payload: { entityId: crier, leftGame: false } });
     expect(marked()).toBeUndefined();
   });
@@ -2456,8 +2479,14 @@ describe('interface sounds', () => {
 describe('a quest shared with the player', () => {
   const BOUNTY = { day: 3, land: 'Meadow', monsterKind: 'ghost', objective: 'driveOff', count: 2, reward: { coins: 24 } } as const;
   const offered = (questId: string, offerId = 7): SomnioMessage => ({ tag: 'questOffer', payload: { offerId, fromName: 'Bren', questId } });
+  const offeredBounty = (definition: BountyMessage, offerId = 7, questId = bountyId(definition)): SomnioMessage => ({
+    tag: 'questOffer',
+    payload: { offerId, fromName: 'Bren', questId, definition },
+  });
+  /** A bounty of the day that is none of the player's own. */
+  const SHARED = { ...BOUNTY, land: 'Barrow', monsterKind: 'wolf' } as const;
 
-  /** A player standing in a space whose `quests` frame offers `BOUNTY` as the day's. */
+  /** A player standing in a space whose bounty of the day is `BOUNTY`. */
   function joined(): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -2486,19 +2515,23 @@ describe('a quest shared with the player', () => {
     expect(rig.sent).toEqual([]);
   });
 
-  it("finds a shared bounty among the day's, and leaves one not there or a quest it does not know unshown, in place of the offer before", () => {
+  it('reads a shared bounty from its definition, and leaves one without its own or a quest it does not know unshown, in place of the offer before', () => {
     const rig = joined();
-    rig.controller.dispatch(offered(bountyIdOf(BOUNTY), 1));
-    expect(rig.session.questOffer()).toMatchObject({ offerId: 1, questId: bountyIdOf(BOUNTY), bounty: BOUNTY });
+    rig.controller.dispatch(offeredBounty(SHARED, 1));
+    expect(rig.session.questOffer()).toMatchObject({ offerId: 1, questId: bountyIdOf(SHARED), bounty: SHARED });
 
-    rig.controller.dispatch(offered(bountyIdOf({ ...BOUNTY, day: 2 }), 2));
-    expect(rig.session.questOffer()).toBeUndefined();
+    const unread = [offered(bountyIdOf(SHARED), 2), offeredBounty(BOUNTY, 2, bountyIdOf(SHARED)), offeredBounty({ ...SHARED, monsterKind: 'dragon' }, 2)];
+    for (const offer of unread) {
+      rig.controller.dispatch(offered('restless-graves', 1));
+      rig.controller.dispatch(offer);
+      expect(rig.session.questOffer()).toBeUndefined();
+    }
     rig.controller.dispatch(offered('restless-graves', 3));
     rig.controller.dispatch(offered('no-such-quest', 4));
     expect(rig.session.questOffer()).toBeUndefined();
   });
 
-  it("lets the offer go at a new space, at a fall, and at a quests frame that offers its bounty nowhere, which keeps a quest's", () => {
+  it("lets the offer go at a new space, at a fall, and at a quests frame of the day after its bounty's, which keeps a quest's", () => {
     const door = joined();
     door.controller.dispatch(offered('restless-graves'));
     door.controller.dispatch(enterSpaceFrame('Hall'));
@@ -2510,11 +2543,11 @@ describe('a quest shared with the player', () => {
     expect(fall.session.questOffer()).toBeUndefined();
 
     const [turned, kept] = [joined(), joined()];
-    turned.controller.dispatch(offered(bountyIdOf(BOUNTY)));
+    turned.controller.dispatch(offeredBounty(SHARED));
     kept.controller.dispatch(offered('restless-graves'));
     for (const rig of [turned, kept]) rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [BOUNTY] } });
     expect([turned.session.questOffer()?.offerId, kept.session.questOffer()?.offerId]).toEqual([7, 7]);
-    for (const rig of [turned, kept]) rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [] } });
+    for (const rig of [turned, kept]) rig.controller.dispatch({ tag: 'quests', payload: { active: [], done: [], bounties: [{ ...BOUNTY, day: 4 }] } });
     expect([turned.session.questOffer(), kept.session.questOffer()?.offerId]).toEqual([undefined, 7]);
   });
 
@@ -2556,7 +2589,7 @@ describe('a quest shared with the player', () => {
       payload: { active: [graves(1), { questId: bountyIdOf(BOUNTY), progress: [0], definition: BOUNTY }], done: [], bounties: [BOUNTY] },
     };
     rig.controller.dispatch({ tag: 'quests', payload: { active: [graves(0)], done: [], bounties: [BOUNTY] } });
-    rig.controller.dispatch(offered(bountyIdOf(BOUNTY)));
+    rig.controller.dispatch(offeredBounty(BOUNTY));
     rig.session.answerQuestOffer(7, true);
     rig.controller.dispatch({ tag: 'quests', payload: { active: [graves(1)], done: [], bounties: [BOUNTY] } });
     expect(rig.controller.chatHistory).toEqual([]);
@@ -2896,6 +2929,146 @@ describe('the service panel', () => {
   });
 });
 
+describe('a thing a quest asks for', () => {
+  const POT = 'thing:EarlySummer/pot-1';
+  const POT_AT = { x: 16, z: 10 };
+  const smoke = (progress: number, handled: string[] = []): SomnioMessage => ({
+    tag: 'quests',
+    payload: { active: [{ questId: 'smoke-for-the-swarm', progress: [progress], ...(handled.length === 0 ? {} : { handled }) }], done: [], bounties: [] },
+  });
+  const handles = (rig: Rig) => rig.sent.filter((message) => message.tag === 'handle');
+
+  /** Joins Early Summer standing at (10, 10), with a smudge pot at (16, 10) that blocks the ground round its center, and the quest that asks for it unless `held` is false. */
+  function nearPot({ held = true, blockers = [] as Blocker[], standings = [] as ReadonlyMap<string, string>[], lives = [] as boolean[] } = {}): Rig {
+    const rig = makeRig({ standings, lives });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(
+      sectorFrame(
+        outdoorSector(
+          'EarlySummer',
+          { x: 0, z: 0 },
+          {
+            blockers,
+            placements: [{ id: 'pot-1', modelId: 'box', ...POT_AT, yaw: 0, elevation: 0 }],
+            things: [{ id: 'pot-1', placement: 'pot-1', group: 'smudge-pots', verb: 'light', doneModelId: 'rug' }],
+          },
+        ),
+      ),
+    );
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    if (held) rig.controller.dispatch(smoke(0));
+    return rig;
+  }
+
+  it('is walked to on a press and handled once from within reach, the player turned to it', () => {
+    const rig = nearPot();
+    rig.session.pressThing(POT);
+    expect(rig.pressMarks).toEqual([['show', POT_AT]]);
+    tickUntil(rig, 0, 4000, () => handles(rig).length > 0);
+    const placed = rig.controller.world!.things[0]!;
+    const self = rig.controller.entities.get('self')!;
+    expect(inReach(placed, self.position)).toBe(true);
+    expect(handles(rig)).toEqual([{ tag: 'handle', payload: { thingId: POT } }]);
+    expect(self.facing).toBeCloseTo(headingFromVector(POT_AT.x - self.position.x, POT_AT.z - self.position.z), 6);
+    tickUntil(rig, 4000, 5000, () => false);
+    expect(handles(rig)).toHaveLength(1);
+  });
+
+  it('is handled from the side the player comes from, stepped up to, where a wall runs off either way of it', () => {
+    for (const z of [14, 6]) {
+      const rig = nearPot({
+        blockers: [
+          { id: 'west', x: 2, z: 9.8, width: 12.9, depth: 0.4, yaw: 0 },
+          { id: 'east', x: 17.1, z: 9.8, width: 2.5, depth: 0.4, yaw: 0 },
+        ],
+      });
+      rig.controller.dispatch(entityFrame({ x: 16, z }));
+      rig.session.pressThing(POT);
+      tickUntil(rig, 0, 4000, () => handles(rig).length > 0);
+      const self = rig.controller.entities.get('self')!;
+      expect(handles(rig)).toHaveLength(1);
+      expect(Math.sign(self.position.z - POT_AT.z)).toBe(Math.sign(z - POT_AT.z));
+      expect(metersFrom(rig.controller.world!.things[0]!, self.position)).toBeLessThan(0.4);
+    }
+  });
+
+  it('is handled by the pickup key from nearby, where no drop lies, and only while a quest asks for it', () => {
+    const rig = nearPot();
+    rig.session.queuePickup();
+    expect(rig.session.predictor.walk, 'too far for the key').toBeUndefined();
+    tapGround(rig, { x: 13.6, z: 10 });
+    tickUntil(rig, 0, 4000, () => rig.session.predictor.walk === undefined);
+    rig.session.queuePickup();
+    tickUntil(rig, 4000, 8000, () => handles(rig).length > 0);
+    expect(handles(rig)).toHaveLength(1);
+
+    rig.controller.dispatch(smoke(1, [POT]));
+    rig.session.queuePickup();
+    rig.session.pressThing(POT);
+    expect(handles(rig)).toHaveLength(1);
+  });
+
+  it('holds the facing on it from its beginning until it ends, whatever the cursor points at', () => {
+    const rig = nearPot();
+    rig.controller.dispatch(entityFrame({ x: 14.6, z: 10 }));
+    const facing = (): number => rig.controller.entities.get('self')!.facing;
+    const handling = (state: 'begun' | 'done'): void =>
+      rig.controller.dispatch({ tag: 'handling', payload: { entityId: 'self', thingId: POT, verb: 'light', state } });
+    rig.session.toggleGazeLock();
+    handling('begun');
+    rig.session.faceCursorAt({ x: 14.6, z: 20 });
+    rig.session.runTick(0);
+    rig.session.runTick(50);
+    expect(facing()).toBeCloseTo(90, 6);
+    handling('done');
+    rig.session.runTick(100);
+    expect(facing()).toBeCloseTo(0, 6);
+  });
+
+  it('shows how it stands as its sector arrives and as the quests change', () => {
+    const standings: ReadonlyMap<string, string>[] = [];
+    const rig = nearPot({ held: false, standings });
+    expect(standings.at(-1)!.get(POT)).toBe('scenery');
+    rig.controller.dispatch(smoke(0));
+    expect(standings.at(-1)!.get(POT)).toBe('open');
+    rig.controller.dispatch(smoke(1, [POT]));
+    expect(standings.at(-1)!.get(POT)).toBe('done');
+  });
+
+  it('is told apart as the quests first come or a sector does, and as they change', () => {
+    const lives: boolean[] = [];
+    const rig = nearPot({ held: false, lives });
+    rig.controller.dispatch(smoke(1, [POT]));
+    expect(lives.every((live) => !live)).toBe(true);
+    rig.controller.dispatch(smoke(2, [POT]));
+    expect(lives.at(-1)).toBe(true);
+  });
+});
+
+it('says how to turn and run the first time a nightmare a quest asks them to lead strikes the player facing it', () => {
+  const rig = makeRig();
+  const news: string[] = [];
+  rig.session.onQuestNews = ({ kind }) => news.push(kind);
+  rig.controller.dispatch(enterSpaceFrame());
+  rig.controller.dispatch(sectorFrame(outdoorSector('Savanna', { x: 0, z: 0 })));
+  rig.controller.dispatch(entityFrame());
+  rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Dust Rhino', x: 11, z: 10 }));
+  const strike = (hit: boolean) => rig.controller.dispatch({ tag: 'blow', payload: { attackerId: 'monster:1', targetId: 'self', hit } });
+  rig.session.selectEntity('monster:1');
+  strike(true);
+  expect(news, 'no quest asks to lead it').toEqual([]);
+  rig.controller.dispatch({ tag: 'quests', payload: { active: [{ questId: 'show-it-your-back', progress: [0] }], done: [], bounties: [] } });
+  strike(false);
+  rig.session.toggleGazeLock();
+  strike(true);
+  expect(news, 'missed, or already turned round').toEqual([]);
+  rig.session.toggleGazeLock();
+  strike(true);
+  strike(true);
+  expect(news).toEqual(['freeFacing']);
+});
+
 describe('the bounty board', () => {
   const BOARD = 'fixture:Meadow/fixture-1';
   const BOARD_AT = { x: 16, z: 10 };
@@ -2986,11 +3159,11 @@ describe('the bounty board', () => {
         ),
       ),
     );
-    expect(marked()).toBe('offer');
+    expect(marked()).toBe('bountyOffer');
     rig.controller.dispatch(quests([{ questId, progress: [1], definition: bounty }]));
     expect(marked()).toBe('inProgress');
     rig.controller.dispatch(quests([{ questId, progress: [2], definition: bounty }]));
-    expect(marked()).toBe('turnIn');
+    expect(marked()).toBe('bountyTurnIn');
     expect(rig.controller.chatHistory).toEqual([{ kind: 'bountyDone' }]);
   });
 
@@ -3877,7 +4050,9 @@ describe('a left press on a body', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     // The walk's nearest cell to the NPC, short of the counter, lies under 1.9 m from it.
-    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers: [{ id: 'counter', x: 0, z: 14.55, width: 20, depth: 0.85 }] })));
+    rig.controller.dispatch(
+      sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers: [{ id: 'counter', x: 0, z: 14.55, width: 20, depth: 0.85, yaw: 0 }] })),
+    );
     rig.controller.dispatch(entityFrame());
     rig.controller.dispatch(entityFrame({ id: GUARD, kind: 'npc', name: 'Guard', x: 10, z: 16 }));
     rig.controller.dispatch({ tag: 'energy', payload: FULL });
@@ -4926,6 +5101,10 @@ describe('abilities', () => {
       (rig) => rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0, cooldowns: [{ abilityId: 'lunge', seconds: 2 }] } }),
     ],
     ['the global cooldown runs', (rig) => rig.controller.dispatch({ tag: 'cooldowns', payload: { globalSeconds: 0.5, cooldowns: [] } })],
+    [
+      'a quest held forbids striking',
+      (rig) => rig.controller.dispatch({ tag: 'quests', payload: { active: [{ questId: 'follow-no-water', progress: [0] }], done: [], bounties: [] } }),
+    ],
   ])('neither asks for Lunge nor leaps while %s', (_label, arrange) => {
     const rig = fighter();
     rig.session.select(GHOST);
@@ -4936,7 +5115,7 @@ describe('abilities', () => {
   });
 
   it('neither offers nor asks for Lunge across a wall between the player and where the leap lands, and leaves every other ability be', () => {
-    const rig = fighter([{ id: 'wall', x: 9, z: 8.4, width: 2, depth: 0.2 }]);
+    const rig = fighter([{ id: 'wall', x: 9, z: 8.4, width: 2, depth: 0.2, yaw: 0 }]);
     rig.session.select(GHOST);
     expect(
       rig.session
@@ -5019,6 +5198,22 @@ describe('abilities', () => {
     expect(refusal()).toBe('cost');
     blow(true);
     expect(refusal()).toBeUndefined();
+  });
+
+  it("offers a Moonblade in summer's set every third Moonstrike free, as the server counts them from the player's own uses in the space", () => {
+    const rig = fighter();
+    const bar = barMessage(['moonstrike', undefined, undefined, undefined, undefined]);
+    rig.controller.dispatch({ tag: 'progression', payload: { level: 12, experience: 0, role: 'healer', spec: 'healer-warden', talents: [], bar } });
+    rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('sword'), item('moonstone'), ...setOf(6, 'healer', 2)] })));
+    rig.controller.dispatch({ tag: 'energy', payload: { ...FULL, spiritCurrent: 0 } });
+    rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 10, z: 9.3 }));
+    rig.session.select(GHOST);
+    const free = () => rig.session.abilitySlots()[0]!.refusal !== 'cost';
+    const freeAfterEach = [1, 2, 3, 4, 5].map(() => {
+      rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'moonstrike', targetId: GHOST } });
+      return free();
+    });
+    expect(freeAfterEach).toEqual([false, true, false, false, true]);
   });
 
   it("tells the scene how many dreamers a Moonblade's own swing that lands mends by Moonlit Edge, and none for a miss, a Moonstrike's blow, or another dreamer's swing", () => {
@@ -5572,6 +5767,38 @@ describe('effects', () => {
 });
 
 describe("a boss fight's moments", () => {
+  /** The Sunmane at (10, 10), charging east down 6 m from 2.5 s on. */
+  function charging(seconds = 2.5) {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Sunmane', x: 10, z: 10 }));
+    const cast = { id: 'telegraph-1', casterId: 'monster:1', kind: 'charge', x: 10, z: 10, heading: 90, reach: 6, totalSeconds: 2.5 } as const;
+    rig.controller.dispatch({ tag: 'telegraph', payload: { ...cast, seconds } });
+    const xAt = (ms: number): number => {
+      rig.now = ms;
+      rig.session.predictor.drawRemoteEntities(ms);
+      return rig.controller.entities.get('monster:1')!.position.x;
+    };
+    const report = (x: number): void => rig.controller.dispatch({ tag: 'moves', payload: { moves: [{ id: 'monster:1', x, z: 10, facing: 90, gait: 'run' }] } });
+    return { xAt, report };
+  }
+
+  it('draws a boss running down its charge on the line’s own timing, whatever the reports of it say, and after its end where they say', () => {
+    const { xAt, report } = charging();
+    expect(xAt(2499)).toBe(10);
+    expect(xAt(2700)).toBeCloseTo(11.4);
+    report(10.35);
+    expect(xAt(2900)).toBeCloseTo(12.8);
+    // His middle ends a meter short of the line's end.
+    expect(xAt(2500 + 5000 / 7 + 50)).toBeCloseTo(15);
+    expect(xAt(4000)).toBeCloseTo(15);
+    report(14.8);
+    expect(xAt(4050)).toBeCloseTo(14.9);
+    expect(xAt(4200)).toBeCloseTo(14.8);
+  });
+
   it("shows a bud's outcome, which ends its area among the telegraphs under way, and a boss's moment", () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -6041,10 +6268,10 @@ describe('emotes, sheathing, and seats', () => {
       rig.controller.dispatch(enterSpaceFrame());
       // A pocket 0.62 m square between four blockers, which holds the player standing but no body stretched out.
       const blockers = [
-        { id: 'west', x: 8, z: 8, width: 1.69, depth: 4 },
-        { id: 'east', x: 10.31, z: 8, width: 1.69, depth: 4 },
-        { id: 'north', x: 9.69, z: 8, width: 0.62, depth: 1.69 },
-        { id: 'south', x: 9.69, z: 10.31, width: 0.62, depth: 1.69 },
+        { id: 'west', x: 8, z: 8, width: 1.69, depth: 4, yaw: 0 },
+        { id: 'east', x: 10.31, z: 8, width: 1.69, depth: 4, yaw: 0 },
+        { id: 'north', x: 9.69, z: 8, width: 0.62, depth: 1.69, yaw: 0 },
+        { id: 'south', x: 9.69, z: 10.31, width: 0.62, depth: 1.69, yaw: 0 },
       ];
       rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers })));
       rig.controller.dispatch(entityFrame());
@@ -6078,9 +6305,9 @@ describe('emotes, sheathing, and seats', () => {
       rig.controller.dispatch(enterSpaceFrame());
       // A chair at (12, 10) looking south, its east entry at (12.51, 10.035) walled in 0.32 m off on its other three sides.
       const blockers = [
-        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1 },
-        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1 },
-        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84 },
+        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84, yaw: 0 },
       ];
       const placements = [{ id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 }];
       rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
@@ -6103,9 +6330,9 @@ describe('emotes, sheathing, and seats', () => {
       rig.controller.dispatch(enterSpaceFrame());
       // A chair at (12, 10) looking south, its east entry at (12.51, 10.035) walled in 0.32 m off on its other three sides, and its west entry open.
       const blockers = [
-        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1 },
-        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1 },
-        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84 },
+        { id: 'north', x: 12.17, z: 9.615, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'south', x: 12.17, z: 10.355, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'east', x: 12.83, z: 9.615, width: 0.1, depth: 0.84, yaw: 0 },
       ];
       const placements = [{ id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 }];
       rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
@@ -6131,9 +6358,9 @@ describe('emotes, sheathing, and seats', () => {
       rig.controller.dispatch(enterSpaceFrame());
       // A stool at (12, 10) looking south, its east entry (12.51, 10) walled in 0.32 m off on its other three sides.
       const blockers = [
-        { id: 'north', x: 12.17, z: 9.58, width: 0.76, depth: 0.1 },
-        { id: 'south', x: 12.17, z: 10.32, width: 0.76, depth: 0.1 },
-        { id: 'east', x: 12.83, z: 9.58, width: 0.1, depth: 0.84 },
+        { id: 'north', x: 12.17, z: 9.58, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'south', x: 12.17, z: 10.32, width: 0.76, depth: 0.1, yaw: 0 },
+        { id: 'east', x: 12.83, z: 9.58, width: 0.1, depth: 0.84, yaw: 0 },
       ];
       const placements = [{ id: 'stool-1', modelId: 'stool', x: 12, z: 10, yaw: 0, elevation: 0 }];
       rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements, blockers })));
@@ -6985,10 +7212,10 @@ describe('emotes, sheathing, and seats', () => {
       rig.controller.dispatch(enterSpaceFrame());
       // A pen of walls 1.5 m round a chair at (12, 10), with no way in.
       const walls = [
-        { id: 'north', x: 10.5, z: 8.5, width: 3, depth: 0.1 },
-        { id: 'south', x: 10.5, z: 11.4, width: 3, depth: 0.1 },
-        { id: 'west', x: 10.5, z: 8.5, width: 0.1, depth: 3 },
-        { id: 'east', x: 13.4, z: 8.5, width: 0.1, depth: 3 },
+        { id: 'north', x: 10.5, z: 8.5, width: 3, depth: 0.1, yaw: 0 },
+        { id: 'south', x: 10.5, z: 11.4, width: 3, depth: 0.1, yaw: 0 },
+        { id: 'west', x: 10.5, z: 8.5, width: 0.1, depth: 3, yaw: 0 },
+        { id: 'east', x: 13.4, z: 8.5, width: 0.1, depth: 3, yaw: 0 },
       ];
       const chairAt = { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 };
       rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements: [chairAt], blockers: walls })));
@@ -7145,7 +7372,7 @@ describe('moving another dreamer', () => {
   });
 
   it('rounds a thin wall to a dreamer just past it, and swaps once, from the clear side', () => {
-    const rig = besideMira({ x: 10.8, z: 10 }, { blockers: [{ id: 'wall', x: 10.35, z: 8, width: 0.1, depth: 4 }] });
+    const rig = besideMira({ x: 10.8, z: 10 }, { blockers: [{ id: 'wall', x: 10.35, z: 8, width: 0.1, depth: 4, yaw: 0 }] });
     rig.controller.dispatch(entityFrame({ x: 9, z: 10 }));
     rig.session.select(MIRA);
 
@@ -7159,7 +7386,7 @@ describe('moving another dreamer', () => {
 
   it('shows "No room here" over a dreamer a push has no room to move, and sends nothing, where open ground takes the push', () => {
     const cues: CueId[] = [];
-    const walled = besideMira({ x: 10.6, z: 10 }, { blockers: [{ id: 'wall', x: 10.92, z: 8, width: 0.5, depth: 4 }] });
+    const walled = besideMira({ x: 10.6, z: 10 }, { blockers: [{ id: 'wall', x: 10.92, z: 8, width: 0.5, depth: 4, yaw: 0 }] });
     walled.session.onInterfaceSound = (cue) => cues.push(cue);
     const open = besideMira({ x: 10.6, z: 10 });
     for (const rig of [walled, open]) {
@@ -8171,7 +8398,7 @@ describe('Follow', () => {
   });
 
   it('searches no more for a point behind a standing leader that lies in a wall', () => {
-    const rig = withBren({ x: 4, z: 10 }, 0, { blockers: [{ id: 'wall', x: 2.5, z: 8, width: 3, depth: 1 }] });
+    const rig = withBren({ x: 4, z: 10 }, 0, { blockers: [{ id: 'wall', x: 2.5, z: 8, width: 3, depth: 1, yaw: 0 }] });
     const world = rig.controller.world!;
     const findPath = world.findPath.bind(world);
     let searches = 0;
@@ -8191,7 +8418,7 @@ describe('Follow', () => {
     ['a correction', { tag: 'correction', payload: { x: 6, z: 12 } }],
     ['a placement', { tag: 'placed', payload: { x: 6, z: 12, facing: 0, placementRevision: 1 } }],
   ])('walks again behind a standing leader whose point lies in a wall once %s moves the player', (_label, moved) => {
-    const rig = withBren({ x: 4, z: 10 }, 0, { blockers: [{ id: 'wall', x: 2.5, z: 8, width: 3, depth: 1 }] });
+    const rig = withBren({ x: 4, z: 10 }, 0, { blockers: [{ id: 'wall', x: 2.5, z: 8, width: 3, depth: 1, yaw: 0 }] });
     follow(rig);
     const time = tickUntil(rig, 0, 4000, () => false);
     expect(rig.session.predictor.walk).toBeUndefined();

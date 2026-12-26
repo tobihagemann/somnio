@@ -27,7 +27,7 @@ vi.mock('../data/quests.json', async (importOriginal) => {
   };
 });
 
-const turnedIn = (...done: QuestId[]): QuestLog => ({ active: [], done });
+const turnedIn = (...done: QuestId[]): QuestLog => ({ active: [], done, bounties: [] });
 
 describe('the needs of a quest', () => {
   it('are met only once every quest it needs is turned in', () => {
@@ -48,8 +48,8 @@ describe('the needs of a quest', () => {
       mayAccept(LUMINA, turnedIn('restless-graves'), lumina),
     ]).toEqual([false, false, false, true]);
     expect([
-      shareOutcomeFor(LUMINA, undefined, turnedIn('restless-graves'), vigil),
-      shareOutcomeFor(LUMINA, undefined, turnedIn('restless-graves'), lumina),
+      shareOutcomeFor({ questId: LUMINA }, turnedIn('restless-graves'), vigil),
+      shareOutcomeFor({ questId: LUMINA }, turnedIn('restless-graves'), lumina),
     ]).toEqual(['cannotYet', undefined]);
   });
 });

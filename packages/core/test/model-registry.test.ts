@@ -16,6 +16,7 @@ import {
   missingClips,
   modelForCharacter,
   modelForObjectId,
+  movementBetween,
   objectModel,
   parseModelRegistry,
   peopleBody,
@@ -88,35 +89,51 @@ describe('the committed registry parses', () => {
   });
 
   /** A calm idle plays its gesture now and then only on a model whose row gives the gesture's window. */
-  it("knows where each calm idle carries its gesture: every spring nightmare's but the Petal Wisp's, the Nurse Bee's, and the bosses', and the four keepers' in bodies of their own", () => {
+  it("knows where each calm idle carries its gesture: every spring nightmare's but the Petal Wisp's, the Nurse Bee's, and the bosses', summer's that stand still between two gestures and never lie hidden, and the four keepers' in bodies of their own", () => {
     const withGesture = registry.characterModels.filter((rule) => rule.idleGesture !== undefined).map((rule) => rule.id);
     expect(withGesture.sort()).toEqual(
       [
         'bloom-mantis',
         'bloom-thrall',
         'blossom-stag',
+        'briar-fox',
+        'bronze-sentinel',
         'bud-shaman',
+        'chaff-rat',
         'comb-drone',
         'custos',
+        'den-lioness',
+        'drowned-deckhand',
+        'dusk-chafer',
+        'dust-rhino',
         'field-bee',
+        'grass-hyena',
         'hive-guard',
         'lantern-moth',
         'lupinus',
         'meadow-hare',
         'melt-newt',
+        'mirage',
+        'moon-scorpion',
         'moss-troll',
         'mud-toad',
         'nettle-sprite',
+        'noon-witch',
         'orchard-crow',
         'plume-warden',
         'pomaria',
+        'reef-crab',
         'sarcina',
+        'scythe-cricket',
         'strangler-vine',
+        'sun-scarab',
+        'swarm-scout',
         'thorn-warden',
         'thornling',
         'troll-raider',
         'wax-golem',
         'werewolf',
+        'wrecker',
       ].sort(),
     );
     expect(gestureOf(registry, 'nettle-sprite')).toEqual({ from: 40, to: 106 });
@@ -130,6 +147,13 @@ describe('the committed registry parses', () => {
       ['rivus-pole', 'HandRivusPole', [], undefined],
       ['lucilla-horn', 'HandLucillaHorn', [], undefined],
       ['semita-machete', 'HandSemitaMachete', [], undefined],
+      ['faenia-rake', 'HandFaeniaRake', [], undefined],
+      ['flammea-bell', 'HandFlammeaBell', [], undefined],
+      ['messor-scythe', 'HandMessorScythe', [], undefined],
+      ['venator-spear', 'HandVenatorSpear', [], undefined],
+      ['harena-shovel', 'HandHarenaShovel', [], undefined],
+      ['salinus-rake', 'HandSalinusRake', [], undefined],
+      ['candela-lamp', 'HandCandelaLamp', [], undefined],
     ]);
   });
 
@@ -187,20 +211,21 @@ describe('the committed registry parses', () => {
   });
 
   it("wears a bracelet on each wrist as that wrist's own piece", () => {
-    for (let tier = 1; tier <= 5; tier += 1) {
-      const row = wardrobeRow(registry, 'bracelet', tier)!;
+    // The stems keep the numbers the designs were drawn under, the sea's 5 and the forest's 2.
+    [1, 5, 3, 4, 2].forEach((drawn, index) => {
+      const row = wardrobeRow(registry, 'bracelet', index + 1)!;
       for (const people of PEOPLES) {
-        expect(wornStem(row, people, 'bracelet1')).toBe(`WearBraceletT${tier}Left`);
-        expect(wornStem(row, people, 'bracelet2')).toBe(`WearBraceletT${tier}Right`);
+        expect(wornStem(row, people, 'bracelet1')).toBe(`WearBraceletT${drawn}Left`);
+        expect(wornStem(row, people, 'bracelet2')).toBe(`WearBraceletT${drawn}Right`);
       }
-    }
+    });
   });
 
   it('fits a piece to a people where the design is fitted, and gives every people the one piece otherwise', () => {
     const tunic = wardrobeRow(registry, 'tunic', 3)!;
     expect(PEOPLES.map((people) => wornStem(tunic, people, 'chest'))).toEqual(['WearTunicT3', 'WearTunicT3Sopors', 'WearTunicT3Umbrae', 'WearTunicT3Lumina']);
     const boots = wardrobeRow(registry, 'boots', 2)!;
-    expect(PEOPLES.map((people) => wornStem(boots, people, 'feet'))).toEqual(Array(PEOPLES.length).fill('WearBootsT2'));
+    expect(PEOPLES.map((people) => wornStem(boots, people, 'feet'))).toEqual(Array(PEOPLES.length).fill('WearBootsT5'));
     expect(wardrobeRow(registry, 'sword', 1)).toBeUndefined();
   });
 
@@ -214,7 +239,7 @@ describe('the committed registry parses', () => {
           expect(row!.ground).not.toBe(wardrobeRow(registry, base, tier)!.ground);
         }
       }
-      expect(wardrobeRow(registry, base, 2, 'healer'), base).toBeUndefined();
+      expect(wardrobeRow(registry, base, 4, 'healer'), base).toBeUndefined();
     }
     const wimple = wardrobeRow(registry, 'cap', 3, 'healer')!;
     expect(wimple.ground).toBe('GroundCapHealerT3');
@@ -256,6 +281,33 @@ describe('the committed registry parses', () => {
       { id: 'strangler-vine', stem: 'GroundVineNectary' },
       { id: 'hive-queen', stem: 'GroundQueenCrown' },
       { id: 'ver', stem: 'GroundHeartbloom' },
+      { id: 'swarm-scout', stem: 'GroundScoutWing' },
+      { id: 'briar-fox', stem: 'GroundBriarBrush' },
+      { id: 'dusk-chafer', stem: 'GroundChaferCase' },
+      { id: 'scythe-cricket', stem: 'GroundCricketShank' },
+      { id: 'poppy-sleeper', stem: 'GroundSleepersPetal' },
+      { id: 'grass-hyena', stem: 'GroundHyenaTooth' },
+      { id: 'dust-rhino', stem: 'GroundDustPlate' },
+      { id: 'chaff-rat', stem: 'GroundChaffTail' },
+      { id: 'noon-witch', stem: 'GroundBrokenSickle' },
+      { id: 'den-lioness', stem: 'GroundLionessClaw' },
+      { id: 'pride-guard', stem: 'GroundGuardsTuft' },
+      { id: 'sunmane', stem: 'GroundEmberLock' },
+      { id: 'horned-viper', stem: 'GroundViperHorn' },
+      { id: 'dust-devil', stem: 'GroundCaravanRag' },
+      { id: 'moon-scorpion', stem: 'GroundMoonSting' },
+      { id: 'reed-crocodile', stem: 'GroundCrocodileScute' },
+      { id: 'waste-vulture', stem: 'GroundVultureQuill' },
+      { id: 'mirage', stem: 'GroundMirrorShard' },
+      { id: 'salt-husk', stem: 'GroundSaltCrystal' },
+      { id: 'sun-scarab', stem: 'GroundSunDisk' },
+      { id: 'bronze-sentinel', stem: 'GroundBronzeRay' },
+      { id: 'drowned-cantor', stem: 'GroundWetPsalm' },
+      { id: 'wrecker', stem: 'GroundWreckersHook' },
+      { id: 'reef-crab', stem: 'GroundCrabPincer' },
+      { id: 'drowned-deckhand', stem: 'GroundSoddenKnot' },
+      { id: 'surf-stallion', stem: 'GroundSurfCrest' },
+      { id: 'aestas', stem: 'GroundSundrop' },
       { id: 'wolf', stem: 'GroundWolfFang' },
       { id: 'boar', stem: 'GroundBoarTusk' },
       { id: 'bogey', stem: 'GroundBogeyKnot' },
@@ -263,7 +315,7 @@ describe('the committed registry parses', () => {
       { id: 'skeleton-warrior', stem: 'GroundCrackedSkull' },
       { id: 'necromancer', stem: 'GroundNecromancerSigil' },
     ]);
-    expect(MONSTER_KIND_IDS.filter((kind) => trophyModelStem(registry, kind) === undefined)).toEqual(['nurse-bee', 'thornling']);
+    expect(MONSTER_KIND_IDS.filter((kind) => trophyModelStem(registry, kind) === undefined)).toEqual(['nurse-bee', 'thornling', 'brood-egg', 'brood-grub']);
   });
 
   it('lists every model once, character models before object models', () => {
@@ -285,6 +337,7 @@ describe('the committed registry parses', () => {
         ...registry.trophyModels.map((rule) => rule.stem),
       ]),
     ];
+    expect(allModelEntries(registry).filter(({ expectedClips }) => expectedClips.includes('Move'))).toHaveLength(registry.movements.length);
     expect(allModelEntries(registry).slice(-staticStems.length)).toEqual(staticStems.map((stem) => ({ stem, expectedClips: [] })));
     expect(stems).toContain('GroundTunicT5');
     expect(stems).toContain('GroundTunicHealerT3');
@@ -308,7 +361,7 @@ describe('the committed registry parses', () => {
     expect(objectModel(registry, 'stone-wall-corner')?.colliders).toHaveLength(2);
   });
 
-  it("gives a door anchor to the buildings with an interior, to the crypt and the comb mound, to the ruin's breach, and to the room thresholds", () => {
+  it("gives a door anchor to the buildings with an interior, to the crypt, the comb mound, the lions' cave, the temple, and the wreck, to the ruin's breach, and to the room thresholds, the nave's doorway, and the passage in the cave's wall", () => {
     const anchored = registry.objectModels.filter((rule) => rule.doors.length > 0).map((rule) => rule.id);
     expect(anchored.sort()).toEqual([
       'building-barracks',
@@ -317,24 +370,39 @@ describe('the committed registry parses', () => {
       'building-tavern',
       'building-tower',
       'building-townhall',
+      'caravanserai',
+      'cave-passage',
+      'cave-threshold',
       'chieftain-hall',
       'cider-house',
+      'clay-room-threshold',
       'comb-mound',
       'comb-threshold-a',
       'comb-threshold-b',
       'crypt',
+      'date-store',
+      'hold-threshold',
+      'hut-threshold',
       'keeper-shed-a',
       'keeper-shed-b',
+      'lamp-loft',
+      'lion-cave-mouth',
+      'nave-doorway',
       'ruin-breach',
       'stone-room-threshold',
+      'temple-front-open',
+      'threshing-barn',
       'timber-room-threshold',
       'turf-hut-a',
       'turf-hut-b',
       'turf-hut-c',
+      'water-house',
+      'wreck-bow',
+      'wreckers-hut',
     ]);
   });
 
-  it('seats the chair, the armchair, and the stool once and the bench twice, each looking forward, the stool turning every way, each place of the bench to its own end and to the back, and nothing else', () => {
+  it("seats the chair, the armchair, and the stool once and the bench twice, each looking forward, the stool turning every way, each place of the bench to its own end and to the back, the bench round the lime twice from its front alone, the divan twice and no way else, the poufs and the keg as the stool, the crew's bench as the bench, and nothing else", () => {
     const seated = registry.objectModels.flatMap((rule) => (rule.seats === undefined ? [] : [[rule.id, rule.seats]]));
     const allRound = ['front', 'back', 'left', 'right'];
     expect(Object.fromEntries(seated)).toEqual({
@@ -345,6 +413,21 @@ describe('the committed registry parses', () => {
         { x: -0.18, z: 0, y: 0.216, facing: 0, open: allRound, turns: [2, 3] },
         { x: 0.18, z: 0, y: 0.216, facing: 0, open: allRound, turns: [1, 2] },
       ],
+      'lime-bench': [
+        { x: -0.2, z: 0, y: 0.216, facing: 0, open: ['front'], turns: [] },
+        { x: 0.2, z: 0, y: 0.216, facing: 0, open: ['front'], turns: [] },
+      ],
+      divan: [
+        { x: -0.32, z: 0.088, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] },
+        { x: 0.32, z: 0.088, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] },
+      ],
+      'pouf-blue': [{ x: 0, z: 0, y: 0.216, facing: 0, open: allRound, turns: [1, 2, 3] }],
+      'pouf-ochre': [{ x: 0, z: 0, y: 0.216, facing: 0, open: allRound, turns: [1, 2, 3] }],
+      'crew-bench': [
+        { x: -0.26, z: 0, y: 0.217, facing: 0, open: allRound, turns: [2, 3] },
+        { x: 0.26, z: 0, y: 0.217, facing: 0, open: allRound, turns: [1, 2] },
+      ],
+      'keg-seat': [{ x: 0, z: 0, y: 0.226, facing: 0, open: allRound, turns: [1, 2, 3] }],
     });
   });
 
@@ -352,8 +435,8 @@ describe('the committed registry parses', () => {
     expect(SEAT_SIDES).toEqual(['front', 'back', 'left', 'right']);
   });
 
-  it("lights the hearth, the lamps, the candles, the torches, and the Queen's dais, each by its kind", () => {
-    expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch', 'skylight']);
+  it("lights the hearth, the lamps, the candles, the torches, the Queen's dais, the Sunmane's slab and what he spilt, the barn's beam, the Oasis' houses and what burns in them, the temple's last lamp, the nave's windows, the false lanterns, and the wreck's hold and the wreckers' hut, each by its kind", () => {
+    expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch', 'skylight', 'daylight']);
     const lit = registry.objectModels.flatMap((rule) => (rule.light === undefined ? [] : [[rule.id, rule.light.kind]]));
     expect(Object.fromEntries(lit)).toEqual({
       candle: 'candle',
@@ -371,7 +454,45 @@ describe('the committed registry parses', () => {
       'ruin-lamp-c': 'lamp',
       'custos-shrine': 'lamp',
       'queen-dais': 'skylight',
+      'sun-slab': 'skylight',
+      'spilt-sun-a': 'lamp',
+      'spilt-sun-b': 'candle',
+      'spilt-sun-c': 'candle',
+      'threshing-barn': 'lamp',
+      'lantern-post': 'lamp',
+      'dust-beam': 'daylight',
+      'oasis-lantern': 'lamp',
+      'water-house': 'lamp',
+      caravanserai: 'lamp',
+      'lamp-loft': 'lamp',
+      'date-store': 'lamp',
+      'clay-room-lamp-bay-lit': 'lamp',
+      'lamp-stand': 'lamp',
+      'lumina-lamp': 'lamp',
+      'tea-brazier': 'hearth',
+      'lamp-shelf-a': 'lamp',
+      'lamp-shelf-b': 'lamp',
+      'glass-bench': 'lamp',
+      'glass-kiln': 'hearth',
+      'spring-basin': 'daylight',
+      'sun-lamp-lit': 'lamp',
+      'smudge-pot-lit': 'candle',
+      'nave-lamp-lit': 'torch',
+      'nave-wall-blind': 'daylight',
+      'false-lantern': 'lamp',
+      'bell-stove': 'hearth',
+      'crew-table': 'candle',
+      'hatch-light': 'daylight',
+      'hold-bow-light': 'daylight',
+      'hold-wall-leak': 'daylight',
+      'hold-wall-light': 'daylight',
+      'hut-ribs': 'lamp',
+      'hut-roof-b': 'daylight',
     });
+  });
+
+  it("draws the barn's beam by day alone, and every other model at any hour", () => {
+    expect(registry.objectModels.filter((rule) => rule.byDay === true).map((rule) => rule.id)).toEqual(['dust-beam']);
   });
 });
 
@@ -447,6 +568,37 @@ describe('structural invariants the JSON shape cannot express', () => {
     return copy;
   }
 
+  /** The valid registry with three dark models beside its lit house, and two movements among them. */
+  const moving = {
+    ...valid,
+    objectModels: [
+      ...valid.objectModels,
+      ...['dark-house', 'shed', 'open-shed'].map((id) => ({ id, model: { stem: id, expectedClips: [] as string[] }, footprint: { width: 1, depth: 1 } })),
+    ],
+    movements: [
+      { stem: 'MoveShed', from: 'shed', to: 'open-shed', start: 0.5, seconds: 2, contacts: [0.5, 1, 2.5], turn: 'toward' },
+      {
+        stem: 'MoveHouse',
+        from: 'dark-house',
+        to: 'house',
+        start: 1,
+        seconds: 1,
+        contacts: [1],
+        light: [
+          [0, 0],
+          [0.5, 1.2],
+          [1, 1],
+        ],
+      },
+    ],
+  };
+
+  function brokenMovement(mutate: (movements: typeof moving.movements) => void): typeof moving {
+    const copy = structuredClone(moving);
+    mutate(copy.movements);
+    return copy;
+  }
+
   function row(registry: typeof valid, base: string, tier: number, line?: string): RawWardrobeRow {
     return registry.wardrobe.find((candidate) => candidate.base === base && candidate.tier === tier && candidate.line === line)!;
   }
@@ -461,6 +613,14 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(wardrobeRow(registry, 'cap', 3, 'healer')?.ground).toBe('Ground-cap-healer-3');
     expect(wardrobeRow(registry, 'cap', 3, 'healer')?.line).toBe('healer');
     expect(wardrobeRow(registry, 'cap', 3)).not.toHaveProperty('line');
+  });
+
+  it('finds the movement that leads from one model to another, one that takes only its light, and none the other way', () => {
+    const registry = parseModelRegistry(brokenMovement(([, house]) => Object.assign(house!, { lends: [{ from: 'shed', to: 'house' }] })));
+    const [shed, house] = registry.movements;
+    expect(movementBetween(registry, 'shed', 'open-shed')).toEqual({ movement: shed, lent: false });
+    expect(movementBetween(registry, 'shed', 'house')).toEqual({ movement: house, lent: true });
+    expect(movementBetween(registry, 'open-shed', 'shed')).toBeUndefined();
   });
 
   it("finds an NPC-only piece by its id beside the wardrobe, in its row's slot alone, worn as its people's fit or else the one for every people", () => {
@@ -537,15 +697,15 @@ describe('structural invariants the JSON shape cannot express', () => {
     ],
     [
       'a role row outside the set tiers',
-      (registry: typeof valid) => registry.wardrobe.push(rawRow('boots', 2, 'fighter')),
-      /wardrobe\[88\]\.line: no set piece is made at tier 2/,
+      (registry: typeof valid) => registry.wardrobe.push(rawRow('boots', 4, 'fighter')),
+      /wardrobe\[112\]\.line: no set piece is made at tier 4/,
     ],
-    ['a row of no role', (registry: typeof valid) => (row(registry, 'cap', 3, 'mystic').line = 'bard'), /wardrobe\[5\]\.line: no role "bard"/],
-    ['a wardrobe row of no tier', (registry: typeof valid) => (row(registry, 'cap', 5).tier = 6), /wardrobe\[52\]\.tier: expected a tier from 1 to 5/],
+    ['a row of no role', (registry: typeof valid) => (row(registry, 'cap', 3, 'mystic').line = 'bard'), /wardrobe\[8\]\.line: no role "bard"/],
+    ['a wardrobe row of no tier', (registry: typeof valid) => (row(registry, 'cap', 5).tier = 6), /wardrobe\[76\]\.tier: expected a tier from 1 to 5/],
     [
       'a wardrobe row of a held item',
       (registry: typeof valid) => (row(registry, 'cap', 1).base = 'sword'),
-      /wardrobe\[48\]\.base: no armor or jewelry "sword"/,
+      /wardrobe\[72\]\.base: no armor or jewelry "sword"/,
     ],
     [
       'a bracelet row missing a wrist',
@@ -565,7 +725,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a row that leaves a people without a piece',
       (registry: typeof valid) => (row(registry, 'cap', 1).wear = { peoples: { vigils: 'WearCapVigils' } }),
-      /wardrobe\[48\]\.wear: no piece for sopors in head/,
+      /wardrobe\[72\]\.wear: no piece for sopors in head/,
     ],
     [
       'a piece fitted to no people',
@@ -655,11 +815,68 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'a light of a kind no client lights',
       (registry: typeof valid) => (registry.objectModels[0]!.light.kind = 'sun'),
-      /light\.kind: expected one of candle, hearth, lamp, torch, skylight/,
+      /light\.kind: expected one of candle, hearth, lamp, torch, skylight, daylight/,
+    ],
+    [
+      'a daylight of no color',
+      (registry: typeof valid) =>
+        Object.assign(registry.objectModels[0]!, { light: { x: 0, y: 1, z: 0, kind: 'daylight', color: 'blue', intensity: 5, distance: 4, night: 0 } }),
+      /light\.color: expected a color as #rrggbb/,
+    ],
+    [
+      'a daylight brighter by night than by day',
+      (registry: typeof valid) =>
+        Object.assign(registry.objectModels[0]!, { light: { x: 0, y: 1, z: 0, kind: 'daylight', color: '#9ccdeb', intensity: 5, distance: 4, night: 1.5 } }),
+      /light\.night: expected a share from 0 to 1/,
+    ],
+    [
+      'a model drawn by day alone that carries no daylight',
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { byDay: true }),
+      /objectModels\[0\]\.byDay: the model carries no daylight to go by/,
     ],
     ['a light below the ground', (registry: typeof valid) => (registry.objectModels[0]!.light.y = -0.1), /light\.y: expected a number not below the ground/],
   ])('rejects %s', (_name, mutate, message) => {
     expect(() => parseModelRegistry(broken(mutate))).toThrow(message);
+  });
+
+  it.each([
+    [
+      'a movement of a model it lacks',
+      (movements: typeof moving.movements) => (movements[0]!.to = 'barn'),
+      /registry\.movements\[0\]\.to: no object model "barn"/,
+    ],
+    [
+      'a movement that leads nowhere',
+      (movements: typeof moving.movements) => (movements[0]!.to = 'shed'),
+      /registry\.movements\[0\]\.to: expected another model/,
+    ],
+    [
+      'two movements between the same models',
+      (movements: typeof moving.movements) => movements.push({ ...movements[0]!, stem: 'MoveAgain' }),
+      /duplicate id "shed to open-shed"/,
+    ],
+    ['a contact past its movement', (movements: typeof moving.movements) => (movements[0]!.contacts = [2.6]), /contacts: expected them in order, within/],
+    ['contacts out of order', (movements: typeof moving.movements) => (movements[0]!.contacts = [1, 0.6]), /contacts: expected them in order, within/],
+    ['a turn it does not know', (movements: typeof moving.movements) => (movements[0]!.turn = 'away'), /registry\.movements\[0\]\.turn: expected one of/],
+    // A lamp whose light does not end as its lit model burns would jump as its movement ends.
+    [
+      'a light that ends brighter than the lit model burns',
+      (movements: typeof moving.movements) => (movements[1]!.light!.at(-1)![1] = 1.2),
+      /light: expected it to go from how "dark-house" burns/,
+    ],
+    ['a lamp lit without its light', (movements: typeof moving.movements) => delete movements[1]!.light, /light: expected it to go from how/],
+    [
+      'a light on a movement between two dark models',
+      (movements: typeof moving.movements) => Object.assign(movements[0]!, { light: movements[1]!.light!.map(([at, level]) => [2 * at!, level]) }),
+      /light: expected it to go from how/,
+    ],
+    [
+      'a light that stops before its movement',
+      (movements: typeof moving.movements) => movements[1]!.light!.pop(),
+      /light: expected it from the movement's start/,
+    ],
+  ])('rejects %s', (_label, mutate, message) => {
+    expect(() => parseModelRegistry(brokenMovement(mutate))).toThrow(message);
   });
 
   it('seats one or two places side by side across their facing, on the footprint edge and the floor included, each open on the same sides in any order and turning its own ways', () => {
@@ -732,10 +949,11 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(() => parseModelRegistry(withBench(seats))).toThrow(message);
   });
 
-  it('reads absent walk surfaces, doors, and seats as none', () => {
+  it('reads absent walk surfaces, doors, seats, and movements as none', () => {
     const bare = { ...valid, objectModels: [{ id: 'crate', model: { stem: 'Crate', expectedClips: [] }, footprint: { width: 1, depth: 1 } }] };
     expect(parseModelRegistry(bare).objectModels[0]).toMatchObject({ walkSurfaces: [], doors: [] });
     expect(parseModelRegistry(bare).objectModels[0]).not.toHaveProperty('seats');
+    expect(parseModelRegistry(bare).movements).toEqual([]);
   });
 
   it('reads absent hand, ground, and trophy models, an absent or empty wardrobe, and absent NPC-only pieces as none', () => {

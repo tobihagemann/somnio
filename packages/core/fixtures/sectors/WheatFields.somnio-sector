@@ -1,0 +1,2760 @@
+{
+  "blockers": [
+    {
+      "depth": 2.4,
+      "id": "border-1",
+      "width": 26.6,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 2.2,
+      "id": "border-3",
+      "width": 6.6,
+      "x": 33,
+      "z": 0
+    },
+    {
+      "depth": 33.5,
+      "id": "border-4",
+      "width": 2.4,
+      "x": 0,
+      "z": 5
+    },
+    {
+      "depth": 1.96,
+      "id": "border-5",
+      "width": 39.9,
+      "x": 0,
+      "z": 39
+    }
+  ],
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "to-threshingbarn",
+      "placement": "threshing-barn-1",
+      "target": {
+        "door": "exit",
+        "sector": "ThreshingBarn"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "stubble",
+    "marks": [
+      {
+        "id": "gen-path-to-threshingbarn",
+        "materialId": "dirt-path",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.4,
+              "z": 25.383
+            },
+            {
+              "x": 12.4,
+              "z": 26.183
+            },
+            {
+              "x": 12.84,
+              "z": 26.943
+            },
+            {
+              "x": 13.28,
+              "z": 27.703
+            },
+            {
+              "x": 13.528,
+              "z": 27.891
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-road-wheat-fields-east",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 40.885,
+              "z": 15.18
+            },
+            {
+              "x": 40.08,
+              "z": 15.22
+            },
+            {
+              "x": 39.2,
+              "z": 15.26
+            },
+            {
+              "x": 38.32,
+              "z": 15.3
+            },
+            {
+              "x": 37.44,
+              "z": 15.34
+            },
+            {
+              "x": 36.56,
+              "z": 15.38
+            }
+          ],
+          "radius": 0.9
+        }
+      },
+      {
+        "id": "gen-road-wheat-fields",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 36.96,
+              "z": 15.38
+            },
+            {
+              "x": 36.103,
+              "z": 15.28
+            },
+            {
+              "x": 35.246,
+              "z": 15.18
+            },
+            {
+              "x": 34.389,
+              "z": 15.08
+            },
+            {
+              "x": 33.531,
+              "z": 14.98
+            },
+            {
+              "x": 32.674,
+              "z": 14.88
+            },
+            {
+              "x": 31.817,
+              "z": 14.78
+            },
+            {
+              "x": 30.96,
+              "z": 14.68
+            },
+            {
+              "x": 30.08,
+              "z": 15.02
+            },
+            {
+              "x": 29.2,
+              "z": 15.36
+            },
+            {
+              "x": 28.32,
+              "z": 15.7
+            },
+            {
+              "x": 27.44,
+              "z": 16.04
+            },
+            {
+              "x": 26.56,
+              "z": 16.38
+            },
+            {
+              "x": 26,
+              "z": 17.1
+            },
+            {
+              "x": 25.44,
+              "z": 17.82
+            },
+            {
+              "x": 24.88,
+              "z": 18.54
+            },
+            {
+              "x": 24.32,
+              "z": 19.26
+            },
+            {
+              "x": 23.76,
+              "z": 19.98
+            },
+            {
+              "x": 23.32,
+              "z": 20.82
+            },
+            {
+              "x": 22.88,
+              "z": 21.66
+            },
+            {
+              "x": 22.44,
+              "z": 22.5
+            },
+            {
+              "x": 22,
+              "z": 23.34
+            },
+            {
+              "x": 21.56,
+              "z": 24.18
+            },
+            {
+              "x": 20.92,
+              "z": 24.86
+            },
+            {
+              "x": 20.28,
+              "z": 25.54
+            },
+            {
+              "x": 19.64,
+              "z": 26.22
+            },
+            {
+              "x": 19,
+              "z": 26.9
+            },
+            {
+              "x": 18.36,
+              "z": 27.58
+            },
+            {
+              "x": 17.48,
+              "z": 27.8
+            },
+            {
+              "x": 16.6,
+              "z": 28.02
+            },
+            {
+              "x": 15.72,
+              "z": 28.24
+            },
+            {
+              "x": 14.84,
+              "z": 28.46
+            },
+            {
+              "x": 13.96,
+              "z": 28.68
+            }
+          ],
+          "radius": 0.9
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 27.6,
+              "z": 12.2
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "wheat-north",
+        "materialId": "wheat",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": -0.6,
+              "z": -0.6
+            },
+            {
+              "x": 39.3,
+              "z": -0.6
+            },
+            {
+              "x": 39.3,
+              "z": 4
+            },
+            {
+              "x": 36,
+              "z": 4.7
+            },
+            {
+              "x": 31.6,
+              "z": 4.5
+            },
+            {
+              "x": 30.9,
+              "z": 1.4
+            },
+            {
+              "x": 28.4,
+              "z": 1.3
+            },
+            {
+              "x": 27.9,
+              "z": 4.6
+            },
+            {
+              "x": 22,
+              "z": 5.6
+            },
+            {
+              "x": 17.4,
+              "z": 5.1
+            },
+            {
+              "x": 15.4,
+              "z": 8.4
+            },
+            {
+              "x": 14.6,
+              "z": 13.6
+            },
+            {
+              "x": 9.8,
+              "z": 14.6
+            },
+            {
+              "x": 5.8,
+              "z": 15
+            },
+            {
+              "x": 6,
+              "z": 19.4
+            },
+            {
+              "x": 4.6,
+              "z": 24
+            },
+            {
+              "x": 5.6,
+              "z": 29.6
+            },
+            {
+              "x": 4.4,
+              "z": 34
+            },
+            {
+              "x": 6.4,
+              "z": 37
+            },
+            {
+              "x": 12,
+              "z": 37.6
+            },
+            {
+              "x": 19,
+              "z": 36.6
+            },
+            {
+              "x": 24,
+              "z": 37.6
+            },
+            {
+              "x": 24.6,
+              "z": 31.4
+            },
+            {
+              "x": 27.6,
+              "z": 29.9
+            },
+            {
+              "x": 33,
+              "z": 30.4
+            },
+            {
+              "x": 36,
+              "z": 33
+            },
+            {
+              "x": 39.3,
+              "z": 34.1
+            },
+            {
+              "x": 39.3,
+              "z": 41.5
+            },
+            {
+              "x": -0.6,
+              "z": 41.5
+            }
+          ]
+        }
+      },
+      {
+        "id": "wheat-east",
+        "materialId": "wheat",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 28.6,
+              "z": 19.9
+            },
+            {
+              "x": 32.4,
+              "z": 19.3
+            },
+            {
+              "x": 36.2,
+              "z": 20.4
+            },
+            {
+              "x": 37,
+              "z": 23.4
+            },
+            {
+              "x": 35.6,
+              "z": 26.6
+            },
+            {
+              "x": 31.2,
+              "z": 27.2
+            },
+            {
+              "x": 28.2,
+              "z": 25.6
+            },
+            {
+              "x": 27.4,
+              "z": 22.4
+            }
+          ]
+        }
+      },
+      {
+        "id": "yard",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 9.4,
+              "z": 25.6
+            },
+            {
+              "x": 12.4,
+              "z": 25.2
+            },
+            {
+              "x": 15.6,
+              "z": 25.4
+            },
+            {
+              "x": 18.6,
+              "z": 26.2
+            },
+            {
+              "x": 19.4,
+              "z": 28.2
+            },
+            {
+              "x": 17.2,
+              "z": 29.8
+            },
+            {
+              "x": 13.6,
+              "z": 30.2
+            },
+            {
+              "x": 10.2,
+              "z": 29.8
+            },
+            {
+              "x": 8,
+              "z": 28.4
+            },
+            {
+              "x": 8,
+              "z": 26.6
+            }
+          ]
+        }
+      },
+      {
+        "id": "lime-shade",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.599999999999998,
+              "z": 12.6
+            },
+            {
+              "x": 21.8,
+              "z": 13.7
+            }
+          ],
+          "radius": 1.7
+        }
+      },
+      {
+        "id": "lime-path",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 21.8,
+              "z": 13.7
+            },
+            {
+              "x": 25.8,
+              "z": 15.4
+            }
+          ],
+          "radius": 0.6
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 5,
+      "id": "rats-east",
+      "kind": "chaff-rat",
+      "maxAlive": 4,
+      "width": 5.4,
+      "x": 29.6,
+      "z": 21
+    },
+    {
+      "depth": 4.4,
+      "id": "rats-south",
+      "kind": "chaff-rat",
+      "maxAlive": 4,
+      "width": 7,
+      "x": 26.2,
+      "z": 31
+    },
+    {
+      "depth": 5,
+      "id": "rats-northwest",
+      "kind": "chaff-rat",
+      "maxAlive": 4,
+      "width": 6,
+      "x": 7,
+      "z": 8.4
+    },
+    {
+      "depth": 2.2,
+      "id": "witch-northeast",
+      "kind": "noon-witch",
+      "maxAlive": 1,
+      "width": 3.2,
+      "x": 32.8,
+      "z": 7.6
+    },
+    {
+      "depth": 2.4,
+      "id": "witch-west",
+      "kind": "noon-witch",
+      "maxAlive": 1,
+      "width": 2.6,
+      "x": 6.8,
+      "z": 17.6
+    },
+    {
+      "depth": 2.2,
+      "id": "witch-south",
+      "kind": "noon-witch",
+      "maxAlive": 1,
+      "width": 3,
+      "x": 17.8,
+      "z": 33.4
+    },
+    {
+      "depth": 1.6,
+      "id": "fattest-rat",
+      "kind": "chaff-rat",
+      "maxAlive": 1,
+      "named": "fattest-rat",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 5.7,
+      "z": 35.3
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-umbrae",
+      "dialog": [
+        {
+          "text": "It all ripened in one afternoon. One! I came to have a look, and now I am the harvest."
+        },
+        {
+          "text": "The Oasis eats what I cut. Nobody gets full on dates alone. So I hurry."
+        },
+        {
+          "text": "Harvest is our work, $name. But if it's all ripe now, what is left for autumn?",
+          "when": {
+            "people": "umbrae"
+          }
+        },
+        {
+          "text": "Rats! I bind a sheaf, I turn round, it's half a sheaf. Drive off seven. Quickly.",
+          "when": {
+            "quest": "rats-in-the-sheaves",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Seven rats, $name. Look where the wheat moves and there's no wind.",
+          "when": {
+            "quest": "rats-in-the-sheaves",
+            "state": "held"
+          }
+        },
+        {
+          "text": "They knocked five sheaves over, too. Lying down, they rot. Set them up, I'm one row on already.",
+          "when": {
+            "quest": "stand-them-to-dry",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Five sheaves, $name. Ears up. You'd be surprised what I've seen.",
+          "when": {
+            "quest": "stand-them-to-dry",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The Noon Witch used to come at noon. Now there are three, and they stay all day. Drive them off.",
+          "when": {
+            "quest": "she-who-walks-at-noon",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three of them, $name. They walk slowly. If one asks you a question, don't answer.",
+          "when": {
+            "quest": "she-who-walks-at-noon",
+            "state": "held"
+          }
+        },
+        {
+          "text": "You fought in that sun? While it's high, nobody works here. Go and rest. I'll pay you for it, even.",
+          "when": {
+            "quest": "rest-at-noon",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Under the lime tree, $name, between nine and five. She never sets foot in the shade.",
+          "when": {
+            "quest": "rest-at-noon",
+            "state": "held"
+          }
+        },
+        {
+          "text": "She carries the sickles of those she caught. Three of them I'd know anywhere. Bring them to me.",
+          "when": {
+            "quest": "broken-sickles",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Three sickles, $name, broken or not. There are names cut into the handles.",
+          "when": {
+            "quest": "broken-sickles",
+            "state": "held"
+          }
+        },
+        {
+          "text": "All three ran home and left their sickles. In autumn I'll take them back. I know the doors.",
+          "when": {
+            "quest": "broken-sickles",
+            "state": "done"
+          }
+        },
+        {
+          "text": "The sheaves stand, and still the grain goes. The Fattest Rat eats for all of them. Get rid of it.",
+          "when": {
+            "quest": "the-fattest-rat",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The far south-west, $name. Not there? Then it's eating. It comes back to digest.",
+          "when": {
+            "quest": "the-fattest-rat",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Gone? Good. I'll count the sacks again. This time they'll come out right.",
+          "when": {
+            "quest": "the-fattest-rat",
+            "state": "done"
+          }
+        },
+        {
+          "text": "The sacks came out right, so I baked! Take Venator the first loaf, he forgets to eat. Don't drop it.",
+          "when": {
+            "quest": "bread-before-dark",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "East, $name, to Venator in the Savanna. If you fall, come back. I always bake two.",
+          "when": {
+            "quest": "bread-before-dark",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 60,
+      "greeting": "Is it noon yet, $name? Then talk fast.",
+      "greetings": [
+        {
+          "people": "umbrae",
+          "text": "Autumn's own, $name! We're early, both of us. Don't tell the leaves."
+        }
+      ],
+      "id": "messor",
+      "name": "Messor",
+      "outfit": [
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 5
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 5
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 5
+        },
+        {
+          "slot": "head",
+          "wearId": "messor-hat"
+        },
+        {
+          "slot": "offHand",
+          "wearId": "messor-scythe"
+        }
+      ],
+      "x": 17.9,
+      "z": 25.8
+    }
+  ],
+  "origin": {
+    "x": -40.96,
+    "z": 81.92
+  },
+  "placements": [
+    {
+      "id": "threshing-barn-1",
+      "modelId": "threshing-barn",
+      "x": 12.4,
+      "z": 23.4
+    },
+    {
+      "id": "great-lime-1",
+      "modelId": "great-lime",
+      "x": 20.2,
+      "yaw": 35,
+      "z": 11.4
+    },
+    {
+      "id": "lime-bench-1",
+      "modelId": "lime-bench",
+      "x": 21.087,
+      "yaw": 35,
+      "z": 12.538
+    },
+    {
+      "id": "lime-bench-2",
+      "modelId": "lime-bench",
+      "x": 20.973,
+      "yaw": 155,
+      "z": 11.226
+    },
+    {
+      "id": "lime-bench-3",
+      "modelId": "lime-bench",
+      "x": 20.215,
+      "yaw": 215,
+      "z": 11.293
+    },
+    {
+      "id": "lime-bench-4",
+      "modelId": "lime-bench",
+      "x": 19.894,
+      "yaw": 275,
+      "z": 11.981
+    },
+    {
+      "id": "lime-bench-5",
+      "modelId": "lime-bench",
+      "x": 20.33,
+      "yaw": 335,
+      "z": 12.604
+    },
+    {
+      "id": "water-jug-1",
+      "modelId": "water-jug",
+      "x": 18.6,
+      "yaw": 35,
+      "z": 13.6
+    },
+    {
+      "id": "hay-cart-1",
+      "modelId": "hay-cart",
+      "x": 9.6,
+      "yaw": 59,
+      "z": 28.4
+    },
+    {
+      "id": "sheaf-fallen-1",
+      "modelId": "sheaf-fallen",
+      "x": 20.5,
+      "yaw": 47,
+      "z": 29.3
+    },
+    {
+      "id": "sheaf-fallen-2",
+      "modelId": "sheaf-fallen",
+      "x": 14.8,
+      "yaw": 195,
+      "z": 30.8
+    },
+    {
+      "id": "sheaf-fallen-3",
+      "modelId": "sheaf-fallen",
+      "x": 23.2,
+      "yaw": 20,
+      "z": 27.2
+    },
+    {
+      "id": "sheaf-fallen-4",
+      "modelId": "sheaf-fallen",
+      "x": 24.8,
+      "yaw": 300,
+      "z": 21.4
+    },
+    {
+      "id": "sheaf-fallen-5",
+      "modelId": "sheaf-fallen",
+      "x": 10.9,
+      "yaw": 80,
+      "z": 31.2
+    },
+    {
+      "id": "sheaf-1",
+      "modelId": "sheaf",
+      "x": 17.3,
+      "yaw": 35,
+      "z": 24.3
+    },
+    {
+      "id": "sheaf-2",
+      "modelId": "sheaf",
+      "x": 9,
+      "z": 26
+    },
+    {
+      "id": "noon-scythe-1",
+      "modelId": "noon-scythe",
+      "x": 27.2,
+      "yaw": 35,
+      "z": 11.6
+    },
+    {
+      "id": "field-wall-gap-1",
+      "modelId": "field-wall-gap",
+      "x": 29.7,
+      "yaw": 4,
+      "z": 5.9
+    },
+    {
+      "id": "field-wall-end-1",
+      "modelId": "field-wall-end",
+      "x": 21.6,
+      "yaw": 186,
+      "z": 7
+    },
+    {
+      "id": "sheaf-3",
+      "modelId": "sheaf",
+      "x": 29,
+      "yaw": 100,
+      "z": 2.4
+    },
+    {
+      "id": "water-jug-2",
+      "modelId": "water-jug",
+      "x": 30.4,
+      "yaw": 35,
+      "z": 2.2
+    },
+    {
+      "id": "gen-field-wall-1",
+      "modelId": "field-wall",
+      "x": 23.41,
+      "yaw": 8,
+      "z": 6.753
+    },
+    {
+      "id": "gen-field-wall-2",
+      "modelId": "field-wall",
+      "x": 25.388,
+      "yaw": 10,
+      "z": 6.448
+    },
+    {
+      "id": "gen-field-wall-3",
+      "modelId": "field-wall",
+      "x": 27.376,
+      "yaw": 9,
+      "z": 6.215
+    },
+    {
+      "id": "gen-field-wall-4",
+      "modelId": "field-wall",
+      "x": 31.77,
+      "yaw": 5,
+      "z": 5.746
+    },
+    {
+      "id": "gen-field-wall-5",
+      "modelId": "field-wall",
+      "x": 33.764,
+      "yaw": 6,
+      "z": 5.573
+    },
+    {
+      "id": "gen-field-wall-6",
+      "modelId": "field-wall",
+      "x": 35.759,
+      "yaw": 5,
+      "z": 5.423
+    },
+    {
+      "id": "gen-field-wall-7",
+      "modelId": "field-wall",
+      "x": 37.754,
+      "yaw": 5,
+      "z": 5.259
+    },
+    {
+      "id": "gen-field-wall-8",
+      "modelId": "field-wall",
+      "x": 39.746,
+      "yaw": 3,
+      "z": 5.073
+    },
+    {
+      "id": "gen-standing-wheat-a-1",
+      "modelId": "standing-wheat-a",
+      "x": 32.814,
+      "yaw": 2,
+      "z": 3.399
+    },
+    {
+      "id": "gen-standing-wheat-b-1",
+      "modelId": "standing-wheat-b",
+      "x": 34.887,
+      "z": 3.282
+    },
+    {
+      "id": "gen-standing-wheat-c-1",
+      "modelId": "standing-wheat-c",
+      "x": 36.7,
+      "z": 3.24
+    },
+    {
+      "id": "gen-standing-wheat-b-2",
+      "modelId": "standing-wheat-b",
+      "x": 38.573,
+      "yaw": 4,
+      "z": 3.183
+    },
+    {
+      "id": "gen-standing-wheat-c-2",
+      "modelId": "standing-wheat-c",
+      "x": 33.218,
+      "yaw": 1,
+      "z": 2.423
+    },
+    {
+      "id": "gen-standing-wheat-b-3",
+      "modelId": "standing-wheat-b",
+      "x": 35.059,
+      "yaw": 2,
+      "z": 2.484
+    },
+    {
+      "id": "gen-standing-wheat-a-2",
+      "modelId": "standing-wheat-a",
+      "x": 37.202,
+      "yaw": 6,
+      "z": 2.282
+    },
+    {
+      "id": "gen-standing-wheat-c-3",
+      "modelId": "standing-wheat-c",
+      "x": 39.133,
+      "z": 2.239
+    },
+    {
+      "id": "gen-standing-wheat-c-4",
+      "modelId": "standing-wheat-c",
+      "x": 32.483,
+      "yaw": 357,
+      "z": 1.578
+    },
+    {
+      "id": "gen-standing-wheat-b-4",
+      "modelId": "standing-wheat-b",
+      "x": 34.357,
+      "yaw": 356,
+      "z": 1.494
+    },
+    {
+      "id": "gen-standing-wheat-c-5",
+      "modelId": "standing-wheat-c",
+      "x": 36.106,
+      "yaw": 359,
+      "z": 1.442
+    },
+    {
+      "id": "gen-standing-wheat-a-3",
+      "modelId": "standing-wheat-a",
+      "x": 38.171,
+      "yaw": 3,
+      "z": 1.435
+    },
+    {
+      "id": "gen-standing-wheat-c-6",
+      "modelId": "standing-wheat-c",
+      "x": 40.099,
+      "yaw": 358,
+      "z": 1.315
+    },
+    {
+      "id": "gen-standing-wheat-a-4",
+      "modelId": "standing-wheat-a",
+      "x": 26.201,
+      "yaw": 184,
+      "z": 4.012
+    },
+    {
+      "id": "gen-standing-wheat-c-7",
+      "modelId": "standing-wheat-c",
+      "x": 24.275,
+      "yaw": 182,
+      "z": 4.17
+    },
+    {
+      "id": "gen-standing-wheat-b-5",
+      "modelId": "standing-wheat-b",
+      "x": 22.412,
+      "yaw": 185,
+      "z": 4.376
+    },
+    {
+      "id": "gen-standing-wheat-a-5",
+      "modelId": "standing-wheat-a",
+      "x": 20.262,
+      "yaw": 180,
+      "z": 4.394
+    },
+    {
+      "id": "gen-standing-wheat-b-6",
+      "modelId": "standing-wheat-b",
+      "x": 18.192,
+      "yaw": 180,
+      "z": 4.501
+    },
+    {
+      "id": "gen-standing-wheat-c-8",
+      "modelId": "standing-wheat-c",
+      "x": 16.393,
+      "yaw": 188,
+      "z": 4.77
+    },
+    {
+      "id": "gen-standing-wheat-a-6",
+      "modelId": "standing-wheat-a",
+      "x": 14.338,
+      "yaw": 185,
+      "z": 4.97
+    },
+    {
+      "id": "gen-standing-wheat-c-9",
+      "modelId": "standing-wheat-c",
+      "x": 12.404,
+      "yaw": 186,
+      "z": 5.057
+    },
+    {
+      "id": "gen-standing-wheat-b-7",
+      "modelId": "standing-wheat-b",
+      "x": 10.543,
+      "yaw": 178,
+      "z": 5.206
+    },
+    {
+      "id": "gen-standing-wheat-a-7",
+      "modelId": "standing-wheat-a",
+      "x": 8.398,
+      "yaw": 174,
+      "z": 5.04
+    },
+    {
+      "id": "gen-standing-wheat-b-8",
+      "modelId": "standing-wheat-b",
+      "x": 6.322,
+      "yaw": 177,
+      "z": 5.099
+    },
+    {
+      "id": "gen-standing-wheat-b-9",
+      "modelId": "standing-wheat-b",
+      "x": 25.445,
+      "yaw": 189,
+      "z": 3.141
+    },
+    {
+      "id": "gen-standing-wheat-a-8",
+      "modelId": "standing-wheat-a",
+      "x": 23.303,
+      "yaw": 187,
+      "z": 3.318
+    },
+    {
+      "id": "gen-standing-wheat-b-10",
+      "modelId": "standing-wheat-b",
+      "x": 21.304,
+      "yaw": 181,
+      "z": 3.58
+    },
+    {
+      "id": "gen-standing-wheat-a-9",
+      "modelId": "standing-wheat-a",
+      "x": 19.152,
+      "yaw": 181,
+      "z": 3.541
+    },
+    {
+      "id": "gen-standing-wheat-c-10",
+      "modelId": "standing-wheat-c",
+      "x": 17.226,
+      "yaw": 182,
+      "z": 3.716
+    },
+    {
+      "id": "gen-standing-wheat-b-11",
+      "modelId": "standing-wheat-b",
+      "x": 15.291,
+      "yaw": 191,
+      "z": 3.896
+    },
+    {
+      "id": "gen-standing-wheat-a-10",
+      "modelId": "standing-wheat-a",
+      "x": 13.155,
+      "yaw": 191,
+      "z": 4.13
+    },
+    {
+      "id": "gen-standing-wheat-b-12",
+      "modelId": "standing-wheat-b",
+      "x": 11.228,
+      "yaw": 179,
+      "z": 4.191
+    },
+    {
+      "id": "gen-standing-wheat-c-11",
+      "modelId": "standing-wheat-c",
+      "x": 9.412,
+      "yaw": 175,
+      "z": 4.109
+    },
+    {
+      "id": "gen-standing-wheat-a-11",
+      "modelId": "standing-wheat-a",
+      "x": 7.347,
+      "yaw": 182,
+      "z": 4.141
+    },
+    {
+      "id": "gen-standing-wheat-c-12",
+      "modelId": "standing-wheat-c",
+      "x": 5.417,
+      "yaw": 181,
+      "z": 4.05
+    },
+    {
+      "id": "gen-standing-wheat-b-13",
+      "modelId": "standing-wheat-b",
+      "x": 26.18,
+      "yaw": 187,
+      "z": 2.038
+    },
+    {
+      "id": "gen-standing-wheat-c-13",
+      "modelId": "standing-wheat-c",
+      "x": 24.374,
+      "yaw": 187,
+      "z": 2.244
+    },
+    {
+      "id": "gen-standing-wheat-a-12",
+      "modelId": "standing-wheat-a",
+      "x": 22.316,
+      "yaw": 184,
+      "z": 2.414
+    },
+    {
+      "id": "gen-standing-wheat-b-14",
+      "modelId": "standing-wheat-b",
+      "x": 20.381,
+      "yaw": 186,
+      "z": 2.633
+    },
+    {
+      "id": "gen-standing-wheat-c-14",
+      "modelId": "standing-wheat-c",
+      "x": 18.563,
+      "yaw": 182,
+      "z": 2.65
+    },
+    {
+      "id": "gen-standing-wheat-a-13",
+      "modelId": "standing-wheat-a",
+      "x": 16.359,
+      "yaw": 185,
+      "z": 2.819
+    },
+    {
+      "id": "gen-standing-wheat-c-15",
+      "modelId": "standing-wheat-c",
+      "x": 14.427,
+      "yaw": 187,
+      "z": 2.933
+    },
+    {
+      "id": "gen-standing-wheat-a-14",
+      "modelId": "standing-wheat-a",
+      "x": 12.4,
+      "yaw": 182,
+      "z": 3.358
+    },
+    {
+      "id": "gen-standing-wheat-b-15",
+      "modelId": "standing-wheat-b",
+      "x": 10.595,
+      "yaw": 181,
+      "z": 3.275
+    },
+    {
+      "id": "gen-standing-wheat-c-16",
+      "modelId": "standing-wheat-c",
+      "x": 8.78,
+      "yaw": 174,
+      "z": 3.132
+    },
+    {
+      "id": "gen-standing-wheat-a-15",
+      "modelId": "standing-wheat-a",
+      "x": 6.713,
+      "yaw": 179,
+      "z": 3.228
+    },
+    {
+      "id": "gen-standing-wheat-b-16",
+      "modelId": "standing-wheat-b",
+      "x": 4.748,
+      "yaw": 267,
+      "z": 6.223
+    },
+    {
+      "id": "gen-standing-wheat-c-17",
+      "modelId": "standing-wheat-c",
+      "x": 4.749,
+      "yaw": 272,
+      "z": 8.043
+    },
+    {
+      "id": "gen-standing-wheat-a-16",
+      "modelId": "standing-wheat-a",
+      "x": 4.472,
+      "yaw": 266,
+      "z": 10.096
+    },
+    {
+      "id": "gen-standing-wheat-b-17",
+      "modelId": "standing-wheat-b",
+      "x": 4.556,
+      "yaw": 264,
+      "z": 12.175
+    },
+    {
+      "id": "gen-standing-wheat-a-17",
+      "modelId": "standing-wheat-a",
+      "x": 4.35,
+      "yaw": 278,
+      "z": 14.323
+    },
+    {
+      "id": "gen-standing-wheat-c-18",
+      "modelId": "standing-wheat-c",
+      "x": 4.584,
+      "yaw": 270,
+      "z": 16.243
+    },
+    {
+      "id": "gen-standing-wheat-b-18",
+      "modelId": "standing-wheat-b",
+      "x": 4.734,
+      "yaw": 276,
+      "z": 18.111
+    },
+    {
+      "id": "gen-standing-wheat-a-18",
+      "modelId": "standing-wheat-a",
+      "x": 4.799,
+      "yaw": 260,
+      "z": 20.263
+    },
+    {
+      "id": "gen-standing-wheat-c-19",
+      "modelId": "standing-wheat-c",
+      "x": 4.499,
+      "yaw": 260,
+      "z": 22.171
+    },
+    {
+      "id": "gen-standing-wheat-a-19",
+      "modelId": "standing-wheat-a",
+      "x": 4.162,
+      "yaw": 256,
+      "z": 24.207
+    },
+    {
+      "id": "gen-standing-wheat-c-20",
+      "modelId": "standing-wheat-c",
+      "x": 3.917,
+      "yaw": 276,
+      "z": 26.09
+    },
+    {
+      "id": "gen-standing-wheat-b-19",
+      "modelId": "standing-wheat-b",
+      "x": 3.975,
+      "yaw": 276,
+      "z": 27.971
+    },
+    {
+      "id": "gen-standing-wheat-a-20",
+      "modelId": "standing-wheat-a",
+      "x": 4.297,
+      "yaw": 273,
+      "z": 30.097
+    },
+    {
+      "id": "gen-standing-wheat-c-21",
+      "modelId": "standing-wheat-c",
+      "x": 4.397,
+      "yaw": 264,
+      "z": 32.028
+    },
+    {
+      "id": "gen-standing-wheat-b-20",
+      "modelId": "standing-wheat-b",
+      "x": 4.046,
+      "yaw": 260,
+      "z": 33.875
+    },
+    {
+      "id": "gen-standing-wheat-a-21",
+      "modelId": "standing-wheat-a",
+      "x": 3.958,
+      "yaw": 267,
+      "z": 36.027
+    },
+    {
+      "id": "gen-standing-wheat-b-21",
+      "modelId": "standing-wheat-b",
+      "x": 3.89,
+      "yaw": 265,
+      "z": 4.96
+    },
+    {
+      "id": "gen-standing-wheat-c-22",
+      "modelId": "standing-wheat-c",
+      "x": 3.752,
+      "yaw": 268,
+      "z": 6.773
+    },
+    {
+      "id": "gen-standing-wheat-a-22",
+      "modelId": "standing-wheat-a",
+      "x": 3.668,
+      "yaw": 267,
+      "z": 8.835
+    },
+    {
+      "id": "gen-standing-wheat-c-23",
+      "modelId": "standing-wheat-c",
+      "x": 3.64,
+      "yaw": 267,
+      "z": 10.767
+    },
+    {
+      "id": "gen-standing-wheat-b-22",
+      "modelId": "standing-wheat-b",
+      "x": 3.541,
+      "yaw": 269,
+      "z": 12.639
+    },
+    {
+      "id": "gen-standing-wheat-c-24",
+      "modelId": "standing-wheat-c",
+      "x": 3.551,
+      "yaw": 269,
+      "z": 14.554
+    },
+    {
+      "id": "gen-standing-wheat-a-23",
+      "modelId": "standing-wheat-a",
+      "x": 3.624,
+      "yaw": 271,
+      "z": 16.617
+    },
+    {
+      "id": "gen-standing-wheat-b-23",
+      "modelId": "standing-wheat-b",
+      "x": 3.762,
+      "yaw": 271,
+      "z": 18.686
+    },
+    {
+      "id": "gen-standing-wheat-c-25",
+      "modelId": "standing-wheat-c",
+      "x": 3.767,
+      "yaw": 260,
+      "z": 20.271
+    },
+    {
+      "id": "gen-standing-wheat-a-24",
+      "modelId": "standing-wheat-a",
+      "x": 3.552,
+      "yaw": 262,
+      "z": 22.327
+    },
+    {
+      "id": "gen-standing-wheat-c-26",
+      "modelId": "standing-wheat-c",
+      "x": 3.036,
+      "yaw": 262,
+      "z": 24.199
+    },
+    {
+      "id": "gen-standing-wheat-a-25",
+      "modelId": "standing-wheat-a",
+      "x": 2.877,
+      "yaw": 277,
+      "z": 26.527
+    },
+    {
+      "id": "gen-standing-wheat-c-27",
+      "modelId": "standing-wheat-c",
+      "x": 3.055,
+      "yaw": 275,
+      "z": 28.451
+    },
+    {
+      "id": "gen-standing-wheat-b-24",
+      "modelId": "standing-wheat-b",
+      "x": 3.293,
+      "yaw": 276,
+      "z": 30.31
+    },
+    {
+      "id": "gen-standing-wheat-a-26",
+      "modelId": "standing-wheat-a",
+      "x": 3.314,
+      "yaw": 261,
+      "z": 32.224
+    },
+    {
+      "id": "gen-standing-wheat-b-25",
+      "modelId": "standing-wheat-b",
+      "x": 3.111,
+      "yaw": 261,
+      "z": 34.287
+    },
+    {
+      "id": "gen-standing-wheat-c-28",
+      "modelId": "standing-wheat-c",
+      "x": 2.831,
+      "yaw": 261,
+      "z": 36.085
+    },
+    {
+      "id": "gen-standing-wheat-a-27",
+      "modelId": "standing-wheat-a",
+      "x": 2.929,
+      "yaw": 267,
+      "z": 6.332
+    },
+    {
+      "id": "gen-standing-wheat-b-26",
+      "modelId": "standing-wheat-b",
+      "x": 2.763,
+      "yaw": 268,
+      "z": 8.4
+    },
+    {
+      "id": "gen-standing-wheat-c-29",
+      "modelId": "standing-wheat-c",
+      "x": 2.57,
+      "yaw": 271,
+      "z": 10.211
+    },
+    {
+      "id": "gen-standing-wheat-a-28",
+      "modelId": "standing-wheat-a",
+      "x": 2.577,
+      "yaw": 265,
+      "z": 12.277
+    },
+    {
+      "id": "gen-standing-wheat-c-30",
+      "modelId": "standing-wheat-c",
+      "x": 2.476,
+      "yaw": 277,
+      "z": 14.42
+    },
+    {
+      "id": "gen-standing-wheat-b-27",
+      "modelId": "standing-wheat-b",
+      "x": 2.536,
+      "yaw": 274,
+      "z": 16.294
+    },
+    {
+      "id": "gen-standing-wheat-a-29",
+      "modelId": "standing-wheat-a",
+      "x": 2.729,
+      "yaw": 278,
+      "z": 18.435
+    },
+    {
+      "id": "gen-standing-wheat-b-28",
+      "modelId": "standing-wheat-b",
+      "x": 2.878,
+      "yaw": 261,
+      "z": 20.058
+    },
+    {
+      "id": "gen-standing-wheat-a-30",
+      "modelId": "standing-wheat-a",
+      "x": 2.557,
+      "yaw": 259,
+      "z": 22.183
+    },
+    {
+      "id": "gen-standing-wheat-b-29",
+      "modelId": "standing-wheat-b",
+      "x": 2.17,
+      "yaw": 258,
+      "z": 24.22
+    },
+    {
+      "id": "gen-standing-wheat-a-31",
+      "modelId": "standing-wheat-a",
+      "x": 1.886,
+      "yaw": 276,
+      "z": 26.895
+    },
+    {
+      "id": "gen-standing-wheat-c-31",
+      "modelId": "standing-wheat-c",
+      "x": 2.275,
+      "yaw": 279,
+      "z": 28.794
+    },
+    {
+      "id": "gen-standing-wheat-a-32",
+      "modelId": "standing-wheat-a",
+      "x": 2.461,
+      "yaw": 279,
+      "z": 30.85
+    },
+    {
+      "id": "gen-standing-wheat-c-32",
+      "modelId": "standing-wheat-c",
+      "x": 2.44,
+      "yaw": 260,
+      "z": 32.353
+    },
+    {
+      "id": "gen-standing-wheat-b-30",
+      "modelId": "standing-wheat-b",
+      "x": 2.173,
+      "yaw": 264,
+      "z": 34.209
+    },
+    {
+      "id": "gen-standing-wheat-c-33",
+      "modelId": "standing-wheat-c",
+      "x": 1.997,
+      "yaw": 263,
+      "z": 36.018
+    },
+    {
+      "id": "gen-standing-wheat-b-31",
+      "modelId": "standing-wheat-b",
+      "x": 4.808,
+      "yaw": 353,
+      "z": 37.819
+    },
+    {
+      "id": "gen-standing-wheat-c-34",
+      "modelId": "standing-wheat-c",
+      "x": 6.249,
+      "yaw": 353,
+      "z": 37.982
+    },
+    {
+      "id": "gen-standing-wheat-b-32",
+      "modelId": "standing-wheat-b",
+      "x": 7.791,
+      "yaw": 352,
+      "z": 38.136
+    },
+    {
+      "id": "gen-standing-wheat-a-33",
+      "modelId": "standing-wheat-a",
+      "x": 9.56,
+      "yaw": 352,
+      "z": 38.348
+    },
+    {
+      "id": "gen-standing-wheat-b-33",
+      "modelId": "standing-wheat-b",
+      "x": 11.218,
+      "yaw": 11,
+      "z": 38.44
+    },
+    {
+      "id": "gen-standing-wheat-c-35",
+      "modelId": "standing-wheat-c",
+      "x": 12.655,
+      "yaw": 3,
+      "z": 38.246
+    },
+    {
+      "id": "gen-standing-wheat-b-34",
+      "modelId": "standing-wheat-b",
+      "x": 14.177,
+      "yaw": 7,
+      "z": 37.931
+    },
+    {
+      "id": "gen-standing-wheat-c-36",
+      "modelId": "standing-wheat-c",
+      "x": 15.632,
+      "yaw": 7,
+      "z": 37.874
+    },
+    {
+      "id": "gen-standing-wheat-b-35",
+      "modelId": "standing-wheat-b",
+      "x": 17.174,
+      "yaw": 6,
+      "z": 37.72
+    },
+    {
+      "id": "gen-standing-wheat-c-37",
+      "modelId": "standing-wheat-c",
+      "x": 18.605,
+      "yaw": 4,
+      "z": 37.472
+    },
+    {
+      "id": "gen-standing-wheat-a-34",
+      "modelId": "standing-wheat-a",
+      "x": 20.338,
+      "yaw": 356,
+      "z": 37.484
+    },
+    {
+      "id": "gen-standing-wheat-c-38",
+      "modelId": "standing-wheat-c",
+      "x": 21.829,
+      "yaw": 357,
+      "z": 37.701
+    },
+    {
+      "id": "gen-standing-wheat-a-35",
+      "modelId": "standing-wheat-a",
+      "x": 23.548,
+      "yaw": 355,
+      "z": 37.972
+    },
+    {
+      "id": "gen-standing-wheat-b-36",
+      "modelId": "standing-wheat-b",
+      "x": 25.187,
+      "yaw": 350,
+      "z": 38.151
+    },
+    {
+      "id": "gen-standing-wheat-c-39",
+      "modelId": "standing-wheat-c",
+      "x": 26.625,
+      "yaw": 354,
+      "z": 38.342
+    },
+    {
+      "id": "gen-standing-wheat-a-36",
+      "modelId": "standing-wheat-a",
+      "x": 28.334,
+      "yaw": 13,
+      "z": 38.136
+    },
+    {
+      "id": "gen-standing-wheat-b-37",
+      "modelId": "standing-wheat-b",
+      "x": 29.961,
+      "yaw": 7,
+      "z": 37.871
+    },
+    {
+      "id": "gen-standing-wheat-a-37",
+      "modelId": "standing-wheat-a",
+      "x": 31.73,
+      "yaw": 11,
+      "z": 37.647
+    },
+    {
+      "id": "gen-standing-wheat-b-38",
+      "modelId": "standing-wheat-b",
+      "x": 33.347,
+      "yaw": 5,
+      "z": 37.318
+    },
+    {
+      "id": "gen-standing-wheat-a-38",
+      "modelId": "standing-wheat-a",
+      "x": 35.112,
+      "yaw": 352,
+      "z": 37.313
+    },
+    {
+      "id": "gen-standing-wheat-b-39",
+      "modelId": "standing-wheat-b",
+      "x": 36.745,
+      "yaw": 353,
+      "z": 37.548
+    },
+    {
+      "id": "gen-standing-wheat-a-39",
+      "modelId": "standing-wheat-a",
+      "x": 38.519,
+      "yaw": 353,
+      "z": 37.709
+    },
+    {
+      "id": "gen-standing-wheat-b-40",
+      "modelId": "standing-wheat-b",
+      "x": 40.173,
+      "yaw": 356,
+      "z": 37.745
+    },
+    {
+      "id": "gen-standing-wheat-a-40",
+      "modelId": "standing-wheat-a",
+      "x": 3.507,
+      "yaw": 352,
+      "z": 38.458
+    },
+    {
+      "id": "gen-standing-wheat-c-40",
+      "modelId": "standing-wheat-c",
+      "x": 5.018,
+      "yaw": 350,
+      "z": 38.51
+    },
+    {
+      "id": "gen-standing-wheat-a-41",
+      "modelId": "standing-wheat-a",
+      "x": 6.736,
+      "yaw": 354,
+      "z": 38.793
+    },
+    {
+      "id": "gen-standing-wheat-b-41",
+      "modelId": "standing-wheat-b",
+      "x": 8.375,
+      "yaw": 358,
+      "z": 38.971
+    },
+    {
+      "id": "gen-standing-wheat-c-41",
+      "modelId": "standing-wheat-c",
+      "x": 9.818,
+      "yaw": 353,
+      "z": 39.121
+    },
+    {
+      "id": "gen-standing-wheat-b-42",
+      "modelId": "standing-wheat-b",
+      "x": 11.55,
+      "yaw": 6,
+      "z": 39.164
+    },
+    {
+      "id": "gen-standing-wheat-c-42",
+      "modelId": "standing-wheat-c",
+      "x": 12.989,
+      "yaw": 4,
+      "z": 38.983
+    },
+    {
+      "id": "gen-standing-wheat-b-43",
+      "modelId": "standing-wheat-b",
+      "x": 14.515,
+      "yaw": 3,
+      "z": 38.693
+    },
+    {
+      "id": "gen-standing-wheat-c-43",
+      "modelId": "standing-wheat-c",
+      "x": 15.976,
+      "yaw": 12,
+      "z": 38.691
+    },
+    {
+      "id": "gen-standing-wheat-a-42",
+      "modelId": "standing-wheat-a",
+      "x": 17.683,
+      "yaw": 10,
+      "z": 38.324
+    },
+    {
+      "id": "gen-standing-wheat-b-44",
+      "modelId": "standing-wheat-b",
+      "x": 19.133,
+      "yaw": 351,
+      "z": 38.163
+    },
+    {
+      "id": "gen-standing-wheat-a-43",
+      "modelId": "standing-wheat-a",
+      "x": 20.898,
+      "yaw": 353,
+      "z": 38.41
+    },
+    {
+      "id": "gen-standing-wheat-b-45",
+      "modelId": "standing-wheat-b",
+      "x": 22.525,
+      "yaw": 356,
+      "z": 38.683
+    },
+    {
+      "id": "gen-standing-wheat-c-44",
+      "modelId": "standing-wheat-c",
+      "x": 23.963,
+      "yaw": 356,
+      "z": 38.871
+    },
+    {
+      "id": "gen-standing-wheat-a-44",
+      "modelId": "standing-wheat-a",
+      "x": 25.7,
+      "yaw": 356,
+      "z": 38.995
+    },
+    {
+      "id": "gen-standing-wheat-b-46",
+      "modelId": "standing-wheat-b",
+      "x": 27.557,
+      "yaw": 9,
+      "z": 39.091
+    },
+    {
+      "id": "gen-standing-wheat-a-45",
+      "modelId": "standing-wheat-a",
+      "x": 29.316,
+      "yaw": 13,
+      "z": 38.807
+    },
+    {
+      "id": "gen-standing-wheat-c-45",
+      "modelId": "standing-wheat-c",
+      "x": 30.795,
+      "yaw": 13,
+      "z": 38.515
+    },
+    {
+      "id": "gen-standing-wheat-b-47",
+      "modelId": "standing-wheat-b",
+      "x": 32.323,
+      "yaw": 6,
+      "z": 38.258
+    },
+    {
+      "id": "gen-standing-wheat-c-46",
+      "modelId": "standing-wheat-c",
+      "x": 33.78,
+      "yaw": 6,
+      "z": 38.17
+    },
+    {
+      "id": "gen-standing-wheat-b-48",
+      "modelId": "standing-wheat-b",
+      "x": 35.072,
+      "yaw": 353,
+      "z": 38.171
+    },
+    {
+      "id": "gen-standing-wheat-a-46",
+      "modelId": "standing-wheat-a",
+      "x": 36.839,
+      "yaw": 357,
+      "z": 38.399
+    },
+    {
+      "id": "gen-standing-wheat-b-49",
+      "modelId": "standing-wheat-b",
+      "x": 38.496,
+      "yaw": 352,
+      "z": 38.411
+    },
+    {
+      "id": "gen-standing-wheat-c-47",
+      "modelId": "standing-wheat-c",
+      "x": 39.925,
+      "yaw": 353,
+      "z": 38.689
+    },
+    {
+      "id": "gen-standing-wheat-a-47",
+      "modelId": "standing-wheat-a",
+      "x": 4.843,
+      "yaw": 359,
+      "z": 39.256
+    },
+    {
+      "id": "gen-standing-wheat-b-50",
+      "modelId": "standing-wheat-b",
+      "x": 6.463,
+      "yaw": 355,
+      "z": 39.613
+    },
+    {
+      "id": "gen-standing-wheat-c-48",
+      "modelId": "standing-wheat-c",
+      "x": 7.922,
+      "yaw": 358,
+      "z": 39.611
+    },
+    {
+      "id": "gen-standing-wheat-a-48",
+      "modelId": "standing-wheat-a",
+      "x": 9.653,
+      "yaw": 355,
+      "z": 39.774
+    },
+    {
+      "id": "gen-standing-wheat-b-51",
+      "modelId": "standing-wheat-b",
+      "x": 11.647,
+      "yaw": 7,
+      "z": 39.885
+    },
+    {
+      "id": "gen-standing-wheat-c-49",
+      "modelId": "standing-wheat-c",
+      "x": 13.095,
+      "yaw": 3,
+      "z": 39.78
+    },
+    {
+      "id": "gen-standing-wheat-b-52",
+      "modelId": "standing-wheat-b",
+      "x": 14.631,
+      "yaw": 6,
+      "z": 39.571
+    },
+    {
+      "id": "gen-standing-wheat-a-49",
+      "modelId": "standing-wheat-a",
+      "x": 16.406,
+      "yaw": 11,
+      "z": 39.409
+    },
+    {
+      "id": "gen-standing-wheat-b-53",
+      "modelId": "standing-wheat-b",
+      "x": 18.025,
+      "yaw": 4,
+      "z": 39.073
+    },
+    {
+      "id": "gen-standing-wheat-a-50",
+      "modelId": "standing-wheat-a",
+      "x": 19.418,
+      "yaw": 348,
+      "z": 38.945
+    },
+    {
+      "id": "gen-standing-wheat-c-50",
+      "modelId": "standing-wheat-c",
+      "x": 20.897,
+      "yaw": 348,
+      "z": 39.262
+    },
+    {
+      "id": "gen-standing-wheat-b-54",
+      "modelId": "standing-wheat-b",
+      "x": 22.429,
+      "yaw": 356,
+      "z": 39.498
+    },
+    {
+      "id": "gen-standing-wheat-a-51",
+      "modelId": "standing-wheat-a",
+      "x": 24.203,
+      "yaw": 357,
+      "z": 39.67
+    },
+    {
+      "id": "gen-standing-wheat-c-51",
+      "modelId": "standing-wheat-c",
+      "x": 25.711,
+      "yaw": 349,
+      "z": 39.758
+    },
+    {
+      "id": "gen-standing-wheat-a-52",
+      "modelId": "standing-wheat-a",
+      "x": 27.87,
+      "yaw": 5,
+      "z": 39.755
+    },
+    {
+      "id": "gen-standing-wheat-c-52",
+      "modelId": "standing-wheat-c",
+      "x": 29.384,
+      "yaw": 6,
+      "z": 39.67
+    },
+    {
+      "id": "gen-standing-wheat-a-53",
+      "modelId": "standing-wheat-a",
+      "x": 31.096,
+      "yaw": 14,
+      "z": 39.362
+    },
+    {
+      "id": "gen-standing-wheat-b-55",
+      "modelId": "standing-wheat-b",
+      "x": 32.72,
+      "yaw": 7,
+      "z": 39.079
+    },
+    {
+      "id": "gen-standing-wheat-c-53",
+      "modelId": "standing-wheat-c",
+      "x": 34.136,
+      "yaw": 10,
+      "z": 38.755
+    },
+    {
+      "id": "gen-standing-wheat-a-54",
+      "modelId": "standing-wheat-a",
+      "x": 35.429,
+      "yaw": 352,
+      "z": 38.99
+    },
+    {
+      "id": "gen-standing-wheat-c-54",
+      "modelId": "standing-wheat-c",
+      "x": 36.925,
+      "yaw": 353,
+      "z": 39.18
+    },
+    {
+      "id": "gen-standing-wheat-b-56",
+      "modelId": "standing-wheat-b",
+      "x": 38.463,
+      "yaw": 355,
+      "z": 39.372
+    },
+    {
+      "id": "gen-standing-wheat-a-55",
+      "modelId": "standing-wheat-a",
+      "x": 40.253,
+      "yaw": 354,
+      "z": 39.379
+    },
+    {
+      "id": "gen-standing-wheat-c-55",
+      "modelId": "standing-wheat-c",
+      "x": 27.683,
+      "yaw": 2,
+      "z": 0.461
+    },
+    {
+      "id": "gen-standing-wheat-a-56",
+      "modelId": "standing-wheat-a",
+      "x": 29.747,
+      "yaw": 3,
+      "z": 0.488
+    },
+    {
+      "id": "gen-standing-wheat-b-57",
+      "modelId": "standing-wheat-b",
+      "x": 31.82,
+      "yaw": 358,
+      "z": 0.6
+    },
+    {
+      "id": "gen-stook-1",
+      "modelId": "stook",
+      "x": 25.643,
+      "yaw": 18,
+      "z": 8.544
+    },
+    {
+      "id": "gen-stook-2",
+      "modelId": "stook",
+      "x": 24.916,
+      "yaw": 15,
+      "z": 11.627
+    },
+    {
+      "id": "gen-stook-3",
+      "modelId": "stook",
+      "x": 30.701,
+      "yaw": 11,
+      "z": 10.035
+    },
+    {
+      "id": "gen-stook-4",
+      "modelId": "stook",
+      "x": 13.007,
+      "yaw": 12,
+      "z": 17.993
+    },
+    {
+      "id": "gen-stook-5",
+      "modelId": "stook",
+      "x": 15.885,
+      "yaw": 15,
+      "z": 17.145
+    },
+    {
+      "id": "gen-stook-6",
+      "modelId": "stook",
+      "x": 18.807,
+      "yaw": 20,
+      "z": 16.459
+    },
+    {
+      "id": "gen-stook-7",
+      "modelId": "stook",
+      "x": 39.059,
+      "yaw": 15,
+      "z": 20.836
+    },
+    {
+      "id": "gen-stook-8",
+      "modelId": "stook",
+      "x": 38.308,
+      "yaw": 10,
+      "z": 23.83
+    },
+    {
+      "id": "gen-stook-9",
+      "modelId": "stook",
+      "x": 37.572,
+      "yaw": 12,
+      "z": 26.879
+    },
+    {
+      "id": "gen-stook-10",
+      "modelId": "stook",
+      "x": 39.69,
+      "yaw": 18,
+      "z": 28.989
+    },
+    {
+      "id": "gen-wheat-tuft-a-1",
+      "modelId": "wheat-tuft-a",
+      "x": 34.422,
+      "yaw": 262,
+      "z": 4.918
+    },
+    {
+      "id": "gen-wheat-tuft-a-2",
+      "modelId": "wheat-tuft-a",
+      "x": 7.945,
+      "yaw": 31,
+      "z": 6.255
+    },
+    {
+      "id": "gen-wheat-tuft-b-1",
+      "modelId": "wheat-tuft-b",
+      "x": 10.841,
+      "yaw": 123,
+      "z": 6.774
+    },
+    {
+      "id": "gen-wheat-tuft-b-2",
+      "modelId": "wheat-tuft-b",
+      "x": 33.955,
+      "yaw": 358,
+      "z": 4.589
+    },
+    {
+      "id": "gen-wheat-tuft-a-3",
+      "modelId": "wheat-tuft-a",
+      "x": 0.704,
+      "yaw": 29,
+      "z": 34.275
+    },
+    {
+      "id": "gen-wheat-tuft-b-3",
+      "modelId": "wheat-tuft-b",
+      "x": 23.875,
+      "yaw": 260,
+      "z": 5.567
+    },
+    {
+      "id": "gen-wheat-tuft-b-4",
+      "modelId": "wheat-tuft-b",
+      "x": 37.771,
+      "yaw": 87,
+      "z": 36.474
+    },
+    {
+      "id": "gen-wheat-tuft-b-5",
+      "modelId": "wheat-tuft-b",
+      "x": 14.798,
+      "yaw": 115,
+      "z": 36.722
+    },
+    {
+      "id": "gen-wheat-tuft-a-4",
+      "modelId": "wheat-tuft-a",
+      "x": 39,
+      "yaw": 347,
+      "z": 36.32
+    },
+    {
+      "id": "gen-wheat-tuft-b-6",
+      "modelId": "wheat-tuft-b",
+      "x": 1.199,
+      "yaw": 258,
+      "z": 21.474
+    },
+    {
+      "id": "gen-wheat-tuft-b-7",
+      "modelId": "wheat-tuft-b",
+      "x": 5.738,
+      "yaw": 290,
+      "z": 30.34
+    },
+    {
+      "id": "gen-wheat-tuft-b-8",
+      "modelId": "wheat-tuft-b",
+      "x": 0.814,
+      "yaw": 193,
+      "z": 23.466
+    },
+    {
+      "id": "gen-wheat-tuft-a-5",
+      "modelId": "wheat-tuft-a",
+      "x": 34.783,
+      "yaw": 263,
+      "z": 6.067
+    },
+    {
+      "id": "gen-wheat-tuft-b-9",
+      "modelId": "wheat-tuft-b",
+      "x": 1.104,
+      "yaw": 106,
+      "z": 30.394
+    },
+    {
+      "id": "gen-wheat-tuft-a-6",
+      "modelId": "wheat-tuft-a",
+      "x": 1.761,
+      "yaw": 60,
+      "z": 7.41
+    },
+    {
+      "id": "gen-wheat-tuft-b-10",
+      "modelId": "wheat-tuft-b",
+      "x": 39.785,
+      "yaw": 191,
+      "z": 30.356
+    },
+    {
+      "id": "gen-wheat-tuft-a-7",
+      "modelId": "wheat-tuft-a",
+      "x": 19.041,
+      "yaw": 339,
+      "z": 15.418
+    },
+    {
+      "id": "gen-wheat-tuft-a-8",
+      "modelId": "wheat-tuft-a",
+      "x": 35.922,
+      "yaw": 8,
+      "z": 6.392
+    },
+    {
+      "id": "gen-wheat-tuft-b-11",
+      "modelId": "wheat-tuft-b",
+      "x": 31.017,
+      "yaw": 116,
+      "z": 6.989
+    },
+    {
+      "id": "gen-wheat-tuft-b-12",
+      "modelId": "wheat-tuft-b",
+      "x": 14.105,
+      "yaw": 316,
+      "z": 36.809
+    },
+    {
+      "id": "gen-wheat-tuft-b-13",
+      "modelId": "wheat-tuft-b",
+      "x": 20.641,
+      "yaw": 330,
+      "z": 1.069
+    },
+    {
+      "id": "gen-wheat-tuft-b-14",
+      "modelId": "wheat-tuft-b",
+      "x": 32.57,
+      "yaw": 114,
+      "z": 4.714
+    },
+    {
+      "id": "gen-wheat-tuft-a-9",
+      "modelId": "wheat-tuft-a",
+      "x": 1.365,
+      "yaw": 265,
+      "z": 7.717
+    },
+    {
+      "id": "gen-wheat-tuft-a-10",
+      "modelId": "wheat-tuft-a",
+      "x": 1.088,
+      "yaw": 65,
+      "z": 32.505
+    },
+    {
+      "id": "gen-wheat-tuft-b-15",
+      "modelId": "wheat-tuft-b",
+      "x": 22.634,
+      "yaw": 195,
+      "z": 36.537
+    },
+    {
+      "id": "gen-wheat-tuft-b-16",
+      "modelId": "wheat-tuft-b",
+      "x": 1.641,
+      "yaw": 17,
+      "z": 20.664
+    },
+    {
+      "id": "gen-wheat-tuft-a-11",
+      "modelId": "wheat-tuft-a",
+      "x": 1.339,
+      "yaw": 231,
+      "z": 10.204
+    },
+    {
+      "id": "gen-wheat-tuft-b-17",
+      "modelId": "wheat-tuft-b",
+      "x": 5.815,
+      "yaw": 250,
+      "z": 15.101
+    },
+    {
+      "id": "gen-wheat-tuft-a-12",
+      "modelId": "wheat-tuft-a",
+      "x": 20.369,
+      "yaw": 340,
+      "z": 5.767
+    },
+    {
+      "id": "gen-wheat-tuft-b-18",
+      "modelId": "wheat-tuft-b",
+      "x": 5.358,
+      "yaw": 329,
+      "z": 24.306
+    },
+    {
+      "id": "gen-wheat-tuft-b-19",
+      "modelId": "wheat-tuft-b",
+      "x": 10.382,
+      "yaw": 72,
+      "z": 37.261
+    },
+    {
+      "id": "gen-wheat-tuft-a-13",
+      "modelId": "wheat-tuft-a",
+      "x": 1.193,
+      "yaw": 314,
+      "z": 30.954
+    },
+    {
+      "id": "gen-wheat-tuft-a-14",
+      "modelId": "wheat-tuft-a",
+      "x": 35.213,
+      "yaw": 319,
+      "z": 0.391
+    },
+    {
+      "id": "gen-wheat-tuft-a-15",
+      "modelId": "wheat-tuft-a",
+      "x": 19.824,
+      "yaw": 6,
+      "z": 1.254
+    },
+    {
+      "id": "gen-wheat-tuft-b-20",
+      "modelId": "wheat-tuft-b",
+      "x": 37.225,
+      "yaw": 307,
+      "z": 6.138
+    },
+    {
+      "id": "gen-wheat-tuft-a-16",
+      "modelId": "wheat-tuft-a",
+      "x": 36.139,
+      "yaw": 53,
+      "z": 26.202
+    },
+    {
+      "id": "gen-wheat-tuft-b-21",
+      "modelId": "wheat-tuft-b",
+      "x": 15.819,
+      "yaw": 36,
+      "z": 36.457
+    },
+    {
+      "id": "gen-wheat-tuft-a-17",
+      "modelId": "wheat-tuft-a",
+      "x": 13.062,
+      "yaw": 256,
+      "z": 36.764
+    },
+    {
+      "id": "gen-wheat-tuft-a-18",
+      "modelId": "wheat-tuft-a",
+      "x": 25.107,
+      "yaw": 6,
+      "z": 5.789
+    },
+    {
+      "id": "gen-wheat-tuft-b-22",
+      "modelId": "wheat-tuft-b",
+      "x": 11.593,
+      "yaw": 82,
+      "z": 18.094
+    },
+    {
+      "id": "gen-wheat-tuft-b-23",
+      "modelId": "wheat-tuft-b",
+      "x": 1.05,
+      "yaw": 161,
+      "z": 33.123
+    },
+    {
+      "id": "gen-wheat-tuft-a-19",
+      "modelId": "wheat-tuft-a",
+      "x": 39.12,
+      "yaw": 162,
+      "z": 0.313
+    },
+    {
+      "id": "gen-wheat-tuft-a-20",
+      "modelId": "wheat-tuft-a",
+      "x": 0.698,
+      "yaw": 148,
+      "z": 37.538
+    },
+    {
+      "id": "gen-wheat-tuft-a-21",
+      "modelId": "wheat-tuft-a",
+      "x": 5.349,
+      "yaw": 184,
+      "z": 23.668
+    },
+    {
+      "id": "gen-wheat-tuft-b-24",
+      "modelId": "wheat-tuft-b",
+      "x": 31.916,
+      "yaw": 329,
+      "z": 36.113
+    },
+    {
+      "id": "gen-wheat-tuft-a-22",
+      "modelId": "wheat-tuft-a",
+      "x": 0.746,
+      "yaw": 296,
+      "z": 35.753
+    },
+    {
+      "id": "gen-wheat-tuft-a-23",
+      "modelId": "wheat-tuft-a",
+      "x": 37.669,
+      "yaw": 209,
+      "z": 4.622
+    },
+    {
+      "id": "gen-wheat-tuft-a-24",
+      "modelId": "wheat-tuft-a",
+      "x": 34.245,
+      "yaw": 174,
+      "z": 35.805
+    },
+    {
+      "id": "gen-wheat-tuft-b-25",
+      "modelId": "wheat-tuft-b",
+      "x": 1.173,
+      "yaw": 186,
+      "z": 31.463
+    },
+    {
+      "id": "gen-wheat-tuft-b-26",
+      "modelId": "wheat-tuft-b",
+      "x": 5.879,
+      "yaw": 339,
+      "z": 17.749
+    },
+    {
+      "id": "gen-wheat-tuft-a-25",
+      "modelId": "wheat-tuft-a",
+      "x": 12.112,
+      "yaw": 232,
+      "z": 19.199
+    },
+    {
+      "id": "gen-wheat-tuft-a-26",
+      "modelId": "wheat-tuft-a",
+      "x": 25.72,
+      "yaw": 121,
+      "z": 5.517
+    },
+    {
+      "id": "gen-wheat-tuft-a-27",
+      "modelId": "wheat-tuft-a",
+      "x": 20.509,
+      "yaw": 112,
+      "z": 6.41
+    },
+    {
+      "id": "gen-wheat-tuft-b-27",
+      "modelId": "wheat-tuft-b",
+      "x": 31.58,
+      "yaw": 53,
+      "z": 6.443
+    },
+    {
+      "id": "gen-wheat-tuft-a-28",
+      "modelId": "wheat-tuft-a",
+      "x": 1.195,
+      "yaw": 201,
+      "z": 34.022
+    },
+    {
+      "id": "gen-wheat-tuft-a-29",
+      "modelId": "wheat-tuft-a",
+      "x": 12.055,
+      "yaw": 33,
+      "z": 36.797
+    },
+    {
+      "id": "gen-wheat-tuft-b-28",
+      "modelId": "wheat-tuft-b",
+      "x": 20.135,
+      "yaw": 23,
+      "z": 16.336
+    },
+    {
+      "id": "gen-wheat-tuft-b-29",
+      "modelId": "wheat-tuft-b",
+      "x": 17.085,
+      "yaw": 41,
+      "z": 1.402
+    },
+    {
+      "id": "gen-wheat-tuft-b-30",
+      "modelId": "wheat-tuft-b",
+      "x": 35.501,
+      "yaw": 307,
+      "z": 36.094
+    },
+    {
+      "id": "gen-wheat-tuft-a-30",
+      "modelId": "wheat-tuft-a",
+      "x": 40.316,
+      "yaw": 358,
+      "z": 3.631
+    },
+    {
+      "id": "gen-wheat-tuft-a-31",
+      "modelId": "wheat-tuft-a",
+      "x": 13.397,
+      "yaw": 331,
+      "z": 19.174
+    },
+    {
+      "id": "gen-wheat-tuft-a-32",
+      "modelId": "wheat-tuft-a",
+      "x": 11.812,
+      "yaw": 12,
+      "z": 16.965
+    },
+    {
+      "id": "gen-wheat-tuft-a-33",
+      "modelId": "wheat-tuft-a",
+      "x": 21.033,
+      "yaw": 210,
+      "z": 5.503
+    },
+    {
+      "id": "gen-wheat-tuft-b-31",
+      "modelId": "wheat-tuft-b",
+      "x": 38.396,
+      "yaw": 310,
+      "z": 36.51
+    },
+    {
+      "id": "gen-wheat-tuft-a-34",
+      "modelId": "wheat-tuft-a",
+      "x": 31.495,
+      "yaw": 58,
+      "z": 40.511
+    },
+    {
+      "id": "gen-wheat-tuft-a-35",
+      "modelId": "wheat-tuft-a",
+      "x": 31.35,
+      "yaw": 294,
+      "z": 4.962
+    },
+    {
+      "id": "gen-wheat-tuft-a-36",
+      "modelId": "wheat-tuft-a",
+      "x": 1.384,
+      "yaw": 94,
+      "z": 7
+    },
+    {
+      "id": "gen-wheat-tuft-b-32",
+      "modelId": "wheat-tuft-b",
+      "x": 1.33,
+      "yaw": 111,
+      "z": 16.484
+    },
+    {
+      "id": "gen-wheat-tuft-a-37",
+      "modelId": "wheat-tuft-a",
+      "x": 0.459,
+      "yaw": 198,
+      "z": 36.429
+    },
+    {
+      "id": "gen-wheat-tuft-a-38",
+      "modelId": "wheat-tuft-a",
+      "x": 19.944,
+      "yaw": 237,
+      "z": 40.2
+    },
+    {
+      "id": "gen-wheat-tuft-a-39",
+      "modelId": "wheat-tuft-a",
+      "x": 38.008,
+      "yaw": 124,
+      "z": 5.882
+    },
+    {
+      "id": "gen-wheat-tuft-a-40",
+      "modelId": "wheat-tuft-a",
+      "x": 26.949,
+      "yaw": 172,
+      "z": 7.945
+    },
+    {
+      "id": "gen-wheat-tuft-a-41",
+      "modelId": "wheat-tuft-a",
+      "x": 27.65,
+      "yaw": 270,
+      "z": 6.842
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "sheaf",
+      "group": "fallen-sheaves",
+      "id": "fallen-sheaf-1",
+      "placement": "sheaf-fallen-1",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "sheaf",
+      "group": "fallen-sheaves",
+      "id": "fallen-sheaf-2",
+      "placement": "sheaf-fallen-2",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "sheaf",
+      "group": "fallen-sheaves",
+      "id": "fallen-sheaf-3",
+      "placement": "sheaf-fallen-3",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "sheaf",
+      "group": "fallen-sheaves",
+      "id": "fallen-sheaf-4",
+      "placement": "sheaf-fallen-4",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "sheaf",
+      "group": "fallen-sheaves",
+      "id": "fallen-sheaf-5",
+      "placement": "sheaf-fallen-5",
+      "verb": "set"
+    }
+  ]
+}

@@ -20,6 +20,13 @@
       "characterModelId": "libus",
       "dialog": [
         {
+          "text": "The summer books lie still, $name. I swept up the sand and kept a little. Only I may do that.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
           "text": "New here? I have an errand for you that will show you the town.",
           "when": {
             "quest": "newcomer-errand",
@@ -59,6 +66,20 @@
           "when": {
             "quest": "east-of-the-gate",
             "state": "offered"
+          }
+        },
+        {
+          "text": "Ver sleeps? So that is why the spring books have stopped rustling. I can hear myself think.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Sand, $name. In my library. Between the pages. I have shaken out four books already.",
+          "when": {
+            "quest": "an-old-collar",
+            "state": "done"
           }
         },
         {

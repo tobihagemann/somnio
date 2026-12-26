@@ -25,14 +25,21 @@ const integrationProjects = ['packages/data/vitest.integration.config.ts', 'pack
  * among the other uncached files, by size.
  */
 const KNOWN_HEAVY = [
+  'packages/server/test/balance-targets-healer-mender.test.ts',
+  'packages/server/test/balance-paths.test.ts',
   'packages/server/test/balance-targets-healer.test.ts',
   'packages/server/test/balance-targets-mystic.test.ts',
-  'packages/server/test/balance-paths.test.ts',
-  'packages/server/test/balance-peoples.test.ts',
-  'packages/server/test/balance-targets-fighter.test.ts',
   'packages/server/test/balance-targets.test.ts',
-  'packages/core/test/compose-sectors.test.ts',
+  'packages/server/test/balance-targets-fighter.test.ts',
+  'packages/server/test/balance-targets-healer-warden.test.ts',
   'packages/server/test/balance-climb.test.ts',
+  'packages/server/test/balance-peoples.test.ts',
+  'packages/server/test/balance-targets-fighter-blades.test.ts',
+  'packages/server/test/balance-targets-fighter-tank.test.ts',
+  'packages/server/test/balance-targets-mystic-shadow.test.ts',
+  'packages/server/test/balance-targets-mystic-summoner.test.ts',
+  'packages/server/test/balance-sunmane.test.ts',
+  'packages/server/test/balance-aestas.test.ts',
   'packages/web/test/ui.test.ts',
 ];
 

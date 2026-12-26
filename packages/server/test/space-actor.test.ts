@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, fullPools, peopleStats, readSectorFile, sectorView, writeSectorFile } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, SOMNIO_CONSTANTS, fullPools, monsterKind, peopleStats, readSectorFile, sectorView, writeSectorFile } from '@somnio/core';
 import type { Sector } from '@somnio/core';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import { SpaceActor } from '../src/world/spaceActor.ts';
 import { wearing } from './support/combat.ts';
 import { collectMessages, entities } from './support/frames.ts';
 import { testLogger } from './support/logger.ts';
-import { interiorSector } from '../../core/test/support/worldFixture.ts';
+import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { attachPlayer, makeCharacter, makeDoor, makeMonsterSpawn, makeNPC, makeSector, makeWorld } from './support/sectorFactory.ts';
 
 function actor(overrides: Partial<Sector> = {}) {
@@ -88,6 +88,23 @@ describe('SpaceActor.attach', () => {
     expect(await sectorFrame('Hall')).toMatchObject({ tag: 'sector', payload: { outdoorDoorIds: ['exit'] } });
     expect((await sectorFrame('Cellar'))?.payload).not.toHaveProperty('outdoorDoorIds');
     expect((await sectorFrame(OUTDOOR_SPACE_ID))?.payload).not.toHaveProperty('outdoorDoorIds');
+  });
+
+  it('sends beside a land with a signpost the levels of the nightmares its arms lead to, and beside any other none', async () => {
+    const world = makeWorld([
+      makeSector('Town', {
+        placements: [{ id: 'post', modelId: 'box', x: 15, z: 15, yaw: 0, elevation: 0 }],
+        sights: [{ id: 'signpost', placement: 'post', title: 'Signpost', arms: [{ placement: 'post', land: 'Wood' }] }],
+      }),
+      outdoorSector('Wood', { x: 20, z: 0 }, { monsterSpawns: [makeMonsterSpawn({ x: 5, z: 5 }, 5)] }),
+    ]);
+    const space = new SpaceActor(world, OUTDOOR_SPACE_ID, { logger: testLogger(), requestDropSave: () => {} });
+    const frames = await collectMessages(attachPlayer(space, { x: 5, z: 5 }, 'alice').outbox);
+    const level = monsterKind('ghost').level;
+    expect(frames.flatMap((frame) => (frame.tag === 'sector' ? [[frame.payload.sector.name, frame.payload.landLevels]] : []))).toEqual([
+      ['Town', [{ land: 'Wood', lowest: level, highest: level }]],
+      ['Wood', undefined],
+    ]);
   });
 
   it('with an existing peer emits one self entity to the newcomer and one newcomer entity to the peer', async () => {

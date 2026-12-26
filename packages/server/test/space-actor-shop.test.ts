@@ -252,7 +252,7 @@ describe('buying back from the shopkeeper', () => {
 });
 
 describe('the shopkeeper', () => {
-  const passed: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [] } };
+  const passed: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [], bounties: [] } };
 
   it.each<[string, Partial<Character>, (space: Shop['world']['space'], entityId: string) => void]>([
     ['gives no trial', {}, (space, entityId) => space.handleAcceptQuest(MERCUS, 'fighter-trial', entityId)],

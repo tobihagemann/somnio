@@ -37,10 +37,10 @@ describe('the facing a pose has room at', () => {
     // A pocket 0.62 m square between four blockers holds a dreamer standing but no body 0.7 m long.
     const pocket = meadow({
       blockers: [
-        { id: 'west', x: 8, z: 8, width: 1.69, depth: 4 },
-        { id: 'east', x: 10.31, z: 8, width: 1.69, depth: 4 },
-        { id: 'north', x: 9.69, z: 8, width: 0.62, depth: 1.69 },
-        { id: 'south', x: 9.69, z: 10.31, width: 0.62, depth: 1.69 },
+        { id: 'west', x: 8, z: 8, width: 1.69, depth: 4, yaw: 0 },
+        { id: 'east', x: 10.31, z: 8, width: 1.69, depth: 4, yaw: 0 },
+        { id: 'north', x: 9.69, z: 8, width: 0.62, depth: 1.69, yaw: 0 },
+        { id: 'south', x: 9.69, z: 10.31, width: 0.62, depth: 1.69, yaw: 0 },
       ],
     });
     expect(facingWithRoom(pocket, { x: 10, z: 10 }, 270, LYING)).toBeUndefined();

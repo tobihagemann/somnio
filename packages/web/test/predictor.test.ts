@@ -335,7 +335,7 @@ describe('a path', () => {
   });
 
   it('goes round a wall in its way rather than into it', () => {
-    const wall = { id: 'wall', x: 8, z: 11, width: 4, depth: 0.5 };
+    const wall = { id: 'wall', x: 8, z: 11, width: 4, depth: 0.5, yaw: 0 };
     const rig = makeRig({ sector: { blockers: [wall] } });
     const destination = { x: 10, z: 13 };
     rig.predictor.walkTo(destination);
@@ -347,7 +347,7 @@ describe('a path', () => {
   });
 
   it('walks on straight from where the server places the player past a wall, searching the path again from there', () => {
-    const wall = { id: 'wall', x: 8, z: 11, width: 4, depth: 0.5 };
+    const wall = { id: 'wall', x: 8, z: 11, width: 4, depth: 0.5, yaw: 0 };
     const rig = makeRig({ sector: { blockers: [wall] } });
     const destination = { x: 10, z: 13 };
     rig.predictor.walkTo(destination);
@@ -524,7 +524,7 @@ describe('a path through the committed square', () => {
 
 describe('collision resolution', () => {
   /** A wall whose east face is one body radius west of the player, so no step west is clear. */
-  const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10 };
+  const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10, yaw: 0 };
 
   it('slides a steer along a blocked axis instead of sticking', () => {
     const rig = makeRig({ sector: { blockers: [westWall] } });
@@ -701,7 +701,7 @@ describe('triggers', () => {
   });
 
   it('takes the door a path ends at short of a destination it cannot reach', () => {
-    const walledBeyond = { ...doorSector, blockers: [{ id: 'wall', x: 9, z: 12.05, width: 2, depth: 1 }] };
+    const walledBeyond = { ...doorSector, blockers: [{ id: 'wall', x: 9, z: 12.05, width: 2, depth: 1, yaw: 0 }] };
     const rig = makeRig({ sector: walledBeyond, entities: [self({ position: beforeDoor })] });
     rig.predictor.walkTo({ x: 10, z: 12.5 });
 
@@ -734,7 +734,7 @@ describe('triggers', () => {
   });
 
   /** The doorway in a wall, as every committed door is, so nothing walks on past the trigger. */
-  const walledDoor = { ...doorSector, blockers: [{ id: 'wall', x: 8, z: 12.05, width: 4, depth: 1 }] };
+  const walledDoor = { ...doorSector, blockers: [{ id: 'wall', x: 8, z: 12.05, width: 4, depth: 1, yaw: 0 }] };
 
   it("walks into a refused door's trigger without asking again, until a step has left it", () => {
     const rig = makeRig({ sector: walledDoor, entities: [self({ position: beforeDoor, facing: 30 })] });
@@ -812,7 +812,7 @@ describe('triggers', () => {
   });
 
   it('asks for nothing when a steer out of a trigger is stopped where it stands', () => {
-    const boxedIn = { ...walledDoor, blockers: [...walledDoor.blockers, { id: 'beam', x: 8, z: 10.9, width: 4, depth: 0.35 }] };
+    const boxedIn = { ...walledDoor, blockers: [...walledDoor.blockers, { id: 'beam', x: 8, z: 10.9, width: 4, depth: 0.35, yaw: 0 }] };
     const rig = makeRig({ sector: boxedIn, entities: [self({ position: { x: 10, z: 11.6 } })] });
     rig.steer(north);
 
@@ -1156,7 +1156,7 @@ describe('autorun', () => {
   });
 
   it('slides along a wall it meets at a slant, and ends where a step brings it no further', () => {
-    const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10 };
+    const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10, yaw: 0 };
     const rig = makeRig({ sector: { blockers: [westWall] } });
     rig.predictor.autorun(225);
     runTicks(rig, 1, 100);
@@ -1204,7 +1204,7 @@ describe('waypoint reports', () => {
    * A box whose south-west corner the player slides round: a steer screen-up (heading 215) glides
    * the player west under the box's south face and turns north once past the corner.
    */
-  const box = { id: 'box', x: 9, z: 8, width: 3, depth: 1 };
+  const box = { id: 'box', x: 9, z: 8, width: 3, depth: 1, yaw: 0 };
   const start = { x: 9.4, z: 9.3 };
 
   function slideRoundCorner(frameMs: number): { rig: Rig; reports: Point[] } {

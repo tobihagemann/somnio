@@ -68,8 +68,8 @@ describe('NPC dialog', () => {
   const OWN: DialogStep = { text: 'Guard up, $name.', when: { role: 'own' } };
   const GRAVES: DialogStep = { text: 'The graves are restless.', when: { quest: 'restless-graves', state: 'held' } };
   const NEWCOMER: AttachPlayerOptions['character'] = {};
-  const FIGHTER: AttachPlayerOptions['character'] = { progression: progression('fighter'), quests: { active: [], done: ['fighter-trial'] } };
-  const ON_THE_ERRAND: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] }], done: [] };
+  const FIGHTER: AttachPlayerOptions['character'] = { progression: progression('fighter'), quests: { active: [], done: ['fighter-trial'], bounties: [] } };
+  const ON_THE_ERRAND: QuestLog = { active: [{ questId: 'newcomer-errand', progress: [0, 0, 0, 0, 0] }], done: [], bounties: [] };
 
   /** Pugnax's hall: one 20 x 20 m sector with an NPC at (10, 10) as Pugnax, a master of Fighters unless `service` says otherwise. `at` sets the clock and steps the space. */
   function hall(script: Parameters<typeof makeNPC>[2], service: Service | undefined = 'fighterMaster') {
@@ -292,7 +292,9 @@ describe('NPC dialog', () => {
 
   it('stays free when no step fits the dreamer who asks, counting the ask as their visit', () => {
     const { space, at } = hall({ dialog: [OWN] });
-    const healer = listener(space, NEAR, 'hilde', { character: { progression: progression('healer'), quests: { ...ON_THE_ERRAND, done: ['healer-trial'] } } });
+    const healer = listener(space, NEAR, 'hilde', {
+      character: { progression: progression('healer'), quests: { ...ON_THE_ERRAND, done: ['healer-trial'], bounties: [] } },
+    });
     const fighter = listener(space, BESIDE, 'bruno', { character: FIGHTER });
     space.handleInteract(PUGNAX, healer.entityId);
     expect(characterOf(space, healer.entityId).quests.active[0]!.progress).toEqual([0, 0, 1, 0, 0]);
@@ -502,7 +504,7 @@ describe('monster spawn cadence', () => {
 
   it('a spawned monster is placed clear of blockers', async () => {
     // The west half of the area is under a blocker.
-    const blocker = { id: 'slab', x: 8, z: 8, width: 2, depth: 4 };
+    const blocker = { id: 'slab', x: 8, z: 8, width: 2, depth: 4, yaw: 0 };
     const { clock, space } = actor({ monsterSpawns: [makeMonsterSpawn({ x: 8, z: 8 }, 4)], blockers: [blocker] }, { random: seededRandom(3) });
     const alice = attachPlayer(space, { x: 2, z: 2 }, 'alice');
     clock.ms = RESPAWN_MS;
@@ -745,7 +747,7 @@ describe('monster aggro and chase', () => {
   });
 
   it('steers round a post in its way, still facing the player', async () => {
-    const { space } = withMonster({ blockers: [{ id: 'post', x: 10.25, z: 10.25, width: 0.1, depth: 0.1 }] });
+    const { space } = withMonster({ blockers: [{ id: 'post', x: 10.25, z: 10.25, width: 0.1, depth: 0.1, yaw: 0 }] });
     const alice = attachPlayer(space, { x: 12, z: 12 }, 'alice');
     space.step(0.05);
     const [frame] = await monsterMoves(space, alice.outbox);
@@ -783,7 +785,7 @@ describe('monster aggro and chase', () => {
      * straight ahead in contact. A turn to its first side, north, runs into the wall at any angle.
      */
     function atWall() {
-      const { space, steps } = withMonster({ blockers: [{ id: 'wall', x: 8, z: 9, width: 6, depth: WALL_FACE - 9 }] }, 0);
+      const { space, steps } = withMonster({ blockers: [{ id: 'wall', x: 8, z: 9, width: 6, depth: WALL_FACE - 9, yaw: 0 }] }, 0);
       const fallen = attachPlayer(space, { x: 10.6, z: 10 }, 'fallen', FALLEN);
       const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
       return { space, steps, fallen, alice };
@@ -1188,7 +1190,7 @@ describe('monster aggro and chase', () => {
 
   it('leaves the space once a wall it chased round has kept it from home for 10 s, and its spawn fills again after the respawn time', () => {
     // East of its spawn point, from 3 m north of it to the sector's south edge.
-    const { clock, space, steps } = withMonster({ blockers: [{ id: 'wall', x: 12, z: 7, width: 0.2, depth: 13 }] }, 0);
+    const { clock, space, steps } = withMonster({ blockers: [{ id: 'wall', x: 12, z: 7, width: 0.2, depth: 13, yaw: 0 }] }, 0);
     const watcher = recordingOutbox();
     attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 11, z: 7 }, 'alice');
@@ -1432,7 +1434,7 @@ describe('monster aggro and chase', () => {
 
     it('starts on its route in an area a wall splits, where any point of the area could fall on the other side', async () => {
       // Along x = 10 from the area's north edge to its south edge; every draw of the area lands on its south-east corner.
-      const wall = { id: 'wall', x: 9.9, z: 6, width: 0.2, depth: 8 };
+      const wall = { id: 'wall', x: 9.9, z: 6, width: 0.2, depth: 8, yaw: 0 };
       const west = [
         { x: 1, z: 1 },
         { x: 3, z: 7 },
@@ -1560,6 +1562,112 @@ describe('monster aggro and chase', () => {
       expect(crumbled()).toEqual([]);
       expect((await monstersSeen(attachPlayer(space, AFAR, 'counter').outbox)).map((monster) => monster.id)).toEqual(['monster:2']);
     });
+  });
+
+  describe('one that lies in wait', () => {
+    const VIPER = monsterKind('horned-viper');
+    /** Every draw puts a wander 6 s on, and on the area's north-west corner. */
+    const SOON: RandomSource = { nextUInt32: () => 0 };
+
+    /** A Horned Viper in the middle of the area `withMonster` gives its monster. */
+    function viper() {
+      return withMonster({ monsterSpawns: [{ ...makeMonsterGround(HOME, 4), kind: 'horned-viper' }] }, 4, SOON);
+    }
+
+    /** The steps, of `count` more, in which a dreamer who sees it all is told of a move or a notice of it. */
+    function told(space: SpaceActor, steps: Steps, count: number) {
+      const watcher = recordingOutbox();
+      attachPlayer(space, AFAR, 'watching', { outbox: watcher.outbox });
+      const moves: { step: number; x: number; z: number; gait: string }[] = [];
+      const notices: number[] = [];
+      for (let step = 1; step <= count; step += 1) {
+        const before = watcher.sent.length;
+        steps(1);
+        space.flushMoves();
+        const sent = watcher.sent.slice(before);
+        moves.push(...movesIn(sent).map(({ x, z, gait }) => ({ step, x, z, gait })));
+        if (payloads(sent, 'notice').length > 0) notices.push(step);
+      }
+      return { moves, notices };
+    }
+
+    it('never wanders, its gait a walk as it lies', async () => {
+      const { space, steps } = viper();
+      expect(movesIn(await sentOver(space, steps, 60 * 20))).toEqual([]);
+      expect(await monsterNow(space)).toMatchObject({ ...HOME, gait: 'walk' });
+    });
+
+    it('comes out where it lies for a second as it notices a dreamer, then begins its fight', () => {
+      const { space, steps } = viper();
+      attachPlayer(space, { x: HOME.x + VIPER.aggroRadius - 0.1, z: HOME.z }, 'alice');
+      const { moves, notices } = told(space, steps, 30);
+      expect(moves[0]).toEqual({ step: 1, ...HOME, gait: 'run' });
+      expect(moves[1]).toMatchObject({ step: 21, gait: 'run' });
+      expect(moves[1]!.x).toBeGreaterThan(HOME.x);
+      expect(notices).toEqual([21]);
+    });
+
+    it('strikes no one in its reach until it is out', () => {
+      const { space, steps } = viper();
+      const recorded = recordingOutbox();
+      attachPlayer(space, { x: HOME.x + 0.7, z: HOME.z }, 'alice', { outbox: recorded.outbox });
+      const blows = () => payloads(recorded.sent, 'blow').length;
+      steps(20);
+      expect(blows()).toBe(0);
+      steps(1);
+      expect(blows()).toBe(1);
+    });
+
+    it('hides again without a fight when whoever it noticed is gone as it is out', () => {
+      const { space, steps } = viper();
+      const alice = attachPlayer(space, { x: HOME.x + VIPER.aggroRadius - 0.1, z: HOME.z }, 'alice');
+      steps(5);
+      space.handOver(alice.entityId, false);
+      const { moves, notices } = told(space, steps, 40);
+      expect(moves.filter(({ step }) => step > 1)).toEqual([{ step: 16, ...HOME, gait: 'walk' }]);
+      expect(notices).toEqual([]);
+    });
+
+    it('hides again once it is back from a chase it gave up', async () => {
+      const { space, steps } = viper();
+      const alice = attachPlayer(space, { x: 12, z: 10 }, 'alice');
+      steps(25);
+      space.handleMove({ x: 16, z: 10, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
+      steps(40);
+      expect((await monsterNow(space)).gait).toBe('run');
+      space.handOver(alice.entityId, false);
+      steps(100);
+      expect(await monsterNow(space)).toMatchObject({ ...HOME, gait: 'walk' });
+    });
+
+    it('comes out as its neighbor stirs, and follows it a second on', async () => {
+      const lurker: Point = { x: 6.5, z: 10 };
+      const { space, steps } = withMonster({
+        monsterSpawns: [makeMonsterSpawn(HOME), { ...makeMonsterSpawn(lurker), id: 'spawn-2', kind: 'horned-viper' }],
+      });
+      // Within the Ghost's notice, and beyond the viper's.
+      attachPlayer(space, { x: 13.5, z: 10 }, 'alice');
+      steps(1);
+      expect(await monsterNow(space, AFAR, 'monster:2')).toMatchObject({ ...lurker, gait: 'run' });
+      steps(19);
+      expect(await monsterNow(space, AFAR, 'monster:2')).toMatchObject(lurker);
+      steps(1);
+      expect((await monsterNow(space, AFAR, 'monster:2')).x).toBeGreaterThan(lurker.x);
+    });
+  });
+
+  it.each([
+    ['reed-crocodile', 'swims across it'],
+    ['ghost', 'is stopped by it'],
+  ] as const)('a dreamer past water too deep to wade is come after so: a %s %s', async (kind, _how) => {
+    const alice: Point = { x: HOME.x + 3, z: HOME.z };
+    const river = { id: 'river', x: HOME.x + 1, z: 0, width: 1, depth: 20, yaw: 0, deepWater: true as const };
+    const { space, steps } = withMonster({ blockers: [river], monsterSpawns: [{ ...makeMonsterSpawn(HOME), kind }] });
+    attachPlayer(space, alice, 'alice');
+    steps(20 * 5);
+    const { x } = await monsterNow(space);
+    if (monsterKind(kind).swims === true) expect(x).toBeGreaterThan(river.x + river.width);
+    else expect(x).toBeLessThan(river.x);
   });
 
   describe('a pack stirring', () => {

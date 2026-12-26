@@ -1,4 +1,4 @@
-import { SOMNIO_CONSTANTS, heading, objectModel } from '@somnio/core';
+import { SOMNIO_CONSTANTS, heading, objectModel, rectCenter } from '@somnio/core';
 import type { Heading, MonsterKindId, Point, Rect, Sector } from '@somnio/core';
 import { placeholderFootprint } from '@/scene/placement';
 import { candidateSelections } from '../canvasController';
@@ -63,7 +63,8 @@ export interface Turnable {
 
 /**
  * An NPC and the spawn point face their `facing`. A placement's handle shows where its model's
- * +X axis points, the side a normalized model's door is on, which is heading 90 at yaw 0.
+ * +X axis points, the side a normalized model's door is on, which is heading 90 at yaw 0, and a
+ * blocker's likewise its east side.
  */
 export function turnable(selection: EditorSelection, sector: Sector, context: DragContext): Turnable | undefined {
   switch (selection.kind) {
@@ -73,13 +74,17 @@ export function turnable(selection: EditorSelection, sector: Sector, context: Dr
       const size = placeholderFootprint(objectModel(context.registry, placement.modelId));
       return { center: placement, reach: Math.max(size.width, size.depth) / 2, facing: heading(placement.yaw + 90) };
     }
+    case 'blocker': {
+      const blocker = byId(sector.blockers, selection.id);
+      if (blocker === undefined) return undefined;
+      return { center: rectCenter(blocker), reach: Math.max(blocker.width, blocker.depth) / 2, facing: heading(blocker.yaw + 90) };
+    }
     case 'npc': {
       const npc = byId(sector.npcs, selection.id);
       return npc === undefined ? undefined : { center: npc, reach: SOMNIO_CONSTANTS.npcRadius, facing: npc.facing };
     }
     case 'spawn':
       return sector.spawn === undefined ? undefined : { center: sector.spawn, reach: SOMNIO_CONSTANTS.playerRadius, facing: sector.spawn.facing };
-    case 'blocker':
     case 'door':
     case 'monsterSpawn':
     case 'mark':
@@ -95,6 +100,11 @@ export function applyFacing(selection: EditorSelection, facing: Heading, sector:
       if (placement !== undefined) placement.yaw = heading(facing - 90);
       break;
     }
+    case 'blocker': {
+      const blocker = byId(sector.blockers, selection.id);
+      if (blocker !== undefined) blocker.yaw = heading(facing - 90);
+      break;
+    }
     case 'npc': {
       const npc = byId(sector.npcs, selection.id);
       if (npc !== undefined) npc.facing = facing;
@@ -103,7 +113,6 @@ export function applyFacing(selection: EditorSelection, facing: Heading, sector:
     case 'spawn':
       if (sector.spawn !== undefined) sector.spawn.facing = facing;
       break;
-    case 'blocker':
     case 'door':
     case 'monsterSpawn':
     case 'mark':
@@ -126,7 +135,7 @@ export function placeRecord(tool: PlacingTool, bounds: Rect, sector: Sector, def
     }
     case 'blocker': {
       const id = nextFreeId(ID_PREFIX.blocker, sector.blockers);
-      sector.blockers.push({ id, ...bounds });
+      sector.blockers.push({ id, ...bounds, yaw: 0 });
       return { kind: 'blocker', id };
     }
     case 'npc': {

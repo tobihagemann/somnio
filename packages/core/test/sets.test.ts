@@ -1,5 +1,6 @@
 import type { EquipSlot, Role } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
+import { SET_TIERS } from '../src/items.ts';
 import type { Equipment, SetPiece, SetTier, WardrobeBaseId } from '../src/items.ts';
 import { NO_SET_BONUSES, SET_BONUSES, SET_TITLE_KEYS, countingSetBonuses, countingSetTier, setLineFor, setPieces, shownSetPieces } from '../src/sets.ts';
 import type { SetStep } from '../src/sets.ts';
@@ -133,22 +134,29 @@ describe('countingSetBonuses', () => {
     );
   });
 
-  it("gives each season's set steps of its own, so spring's and the Necromancer's differ for every line", () => {
+  it("gives each season's set steps of its own, so no two seasons' are alike for any line", () => {
     for (const line of Object.keys(SET_BONUSES[1]) as (keyof (typeof SET_BONUSES)[1])[]) {
-      expect(
-        SET_BONUSES[1][line].map((step) => step.textKey),
-        line,
-      ).not.toEqual(SET_BONUSES[3][line].map((step) => step.textKey));
+      const texts = SET_TIERS.map((tier) => SET_BONUSES[tier][line].map((step) => step.textKey).join(' '));
+      expect(new Set(texts).size, line).toBe(SET_TIERS.length);
     }
   });
 
-  it('sets each bonus by one step of a line alone, so reaching a step never undoes another', () => {
+  it('sets each bonus, and the seconds of each ability and effect, by one step of a line alone, so reaching a step never undoes another', () => {
     for (const lines of Object.values(SET_BONUSES)) {
       for (const [line, steps] of Object.entries(lines)) {
-        const fields = steps.flatMap((step) => Object.keys(step.sets));
+        const fields = steps.flatMap(({ sets }) =>
+          Object.entries(sets).flatMap(([field, value]) => (typeof value === 'object' ? Object.keys(value).map((id) => `${field} ${id}`) : [field])),
+        );
         expect(new Set(fields).size, line).toBe(fields.length);
       }
     }
+  });
+
+  it('readies the ability of each step sooner, a later step keeping what an earlier one readied', () => {
+    const readySooner = (count: number) => countingSetBonuses(wearing(count, 'fighter', 2), { role: 'fighter', spec: undefined, level: 1 }).readySooner;
+    expect(Object.keys(readySooner(2))).toEqual(['lunge']);
+    expect(Object.keys(readySooner(4))).toEqual(['lunge', 'cleave']);
+    expect(readySooner(4).lunge).toBe(readySooner(2).lunge);
   });
 });
 

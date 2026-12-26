@@ -40,12 +40,15 @@ import {
   isLegalMove,
   isSpec,
   isSummonedKindId,
+  isWardrobeBase,
   keeperOf,
   leapEnd,
+  laidArea,
   learnTalent,
   mayPlace,
   mayTake,
   monsterKind,
+  namedElite,
   npcBodies,
   parseModelRegistry,
   poolShare,
@@ -54,14 +57,20 @@ import {
   reaches,
   rectCenter,
   rectContains,
+  relativeDirection,
+  resolveDoor,
   resolveMove,
+  rockStands,
   roleTreePoints,
   rollItem,
+  rotationMoves,
   scaled,
   setPieceItem,
+  shoreMeters,
   spawnArea,
   specRole,
   specTreePoints,
+  speedMultiplier,
   specsOf,
   straightLegClear,
   sureStepped,
@@ -69,7 +78,10 @@ import {
   swingFreed,
   swingFor,
   takenRank,
+  telegraph,
   telegraphCovers,
+  tideAt,
+  waveSeconds,
   withBar,
   wokenEnergy,
 } from '@somnio/core';
@@ -82,6 +94,9 @@ import type {
   Bar,
   BaseItemId,
   Body,
+  BossCharge,
+  BossKindId,
+  BossTide,
   EffectId,
   EliteTraitId,
   SwingFooting,
@@ -91,11 +106,15 @@ import type {
   LevelProgress,
   MonsterKindId,
   MonsterSpawn,
+  NamedEliteId,
   People,
   Point,
   Progression,
   Rect,
+  RotationBossMoves,
   Sector,
+  SetBonuses,
+  SetTier,
   SpaceCollision,
   Stats,
   Swing,
@@ -105,7 +124,7 @@ import type {
 import { getCallSites } from 'node:util';
 import registryJSON from '@somnio/core/data/ModelRegistry.json' with { type: 'json' };
 import { ROLES } from '@somnio/protocol';
-import type { Energy, Gait, Role, SomnioMessage, Spec, TelegraphMessage } from '@somnio/protocol';
+import type { BossMoment, Energy, Gait, Placement, Role, SomnioMessage, Spec, TelegraphKind, TelegraphMessage, TideMessage } from '@somnio/protocol';
 import { carrying } from '../../../core/test/support/items.ts';
 import { DEV_SECTORS_DIRECTORY } from '../../src/config.ts';
 import { ConnectionOutbox } from '../../src/connection/outbox.ts';
@@ -125,9 +144,9 @@ import { makeCharacter, makeClockedSpace, makeSector, makeWorld } from './sector
  * Vitest, so a script can run it in plain Node.
  */
 
-/** The levels a build is written for: spring's six, then those of the older lands' kinds. */
-const BUILD_LEVELS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 14, 18] as const;
-type BuildLevel = (typeof BUILD_LEVELS)[number];
+/** The levels a build is written for: spring's six, summer's six, then those of the older lands' kinds. */
+const BUILD_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 18] as const;
+export type BuildLevel = (typeof BUILD_LEVELS)[number];
 
 function isBuildLevel(level: number): level is BuildLevel {
   return (BUILD_LEVELS as readonly number[]).includes(level);
@@ -147,7 +166,7 @@ interface Build {
 }
 
 /** Who a dreamer of a party is: a role, or from `SPEC_LEVEL` one of its paths. */
-type Member = Role | Spec;
+export type Member = Role | Spec;
 
 /**
  * The order each role spends its points in, one entry a point, after the first rank its trial
@@ -194,7 +213,7 @@ const SPEC_BARS: Record<Spec, readonly AbilityId[]> = {
 };
 
 /** How an item of a kit is made: rolled at a tier and rarity, or a piece of the role's set of the tier. */
-type Make = { tier: 1 | 2 | 3; rarity: 'common' | 'uncommon' | 'rare' } | { tier: 1 | 3; rarity: 'set' };
+type Make = { tier: 1 | 2 | 3; rarity: 'common' | 'uncommon' | 'rare' } | { tier: SetTier; rarity: 'set' };
 
 type Hold = 'start' | 'spring' | 'crypt';
 
@@ -210,10 +229,14 @@ const SPEC_HANDS: Partial<Record<Spec, Partial<Record<Hold, readonly BaseItemId[
   'fighter-blades': { spring: ['sword', 'sword'], crypt: ['sabre', 'sabre'] },
 };
 
-/** The armor and jewelry a kit fills, in the order it is found. */
+/** The armor and jewelry a kit fills, in the order it is found. The third to the sixth are the slots of summer's set the Sunmane drops. */
 const WARDROBE: readonly WardrobeBaseId[] = ['tunic', 'trousers', 'boots', 'cap', 'shoulders', 'gloves', 'amulet', 'bracelet', 'bracelet'];
 
-/** What a dreamer has found by each level. `wardrobe` fills `WARDROBE` from its start, so many pieces of each make in turn. */
+/**
+ * What a dreamer has found by each level. `wardrobe` fills `WARDROBE` from its start, so many pieces of
+ * each make in turn. From level 10 a dreamer wears what the Sunmane gave them of summer's set, beside
+ * spring's until it outnumbers those, and by 14 what Aestas gave them too.
+ */
 const KITS: Record<BuildLevel, { hands: Hold; make: Make; wardrobe: readonly (readonly [number, Make])[] }> = {
   1: { hands: 'start', make: { tier: 1, rarity: 'common' }, wardrobe: [[1, { tier: 1, rarity: 'common' }]] },
   2: { hands: 'start', make: { tier: 1, rarity: 'common' }, wardrobe: [[4, { tier: 1, rarity: 'common' }]] },
@@ -251,6 +274,15 @@ const KITS: Record<BuildLevel, { hands: Hold; make: Make; wardrobe: readonly (re
       [4, { tier: 1, rarity: 'uncommon' }],
     ],
   },
+  7: {
+    hands: 'spring',
+    make: { tier: 1, rarity: 'rare' },
+    wardrobe: [
+      [3, { tier: 1, rarity: 'set' }],
+      [4, { tier: 1, rarity: 'rare' }],
+      [2, { tier: 1, rarity: 'uncommon' }],
+    ],
+  },
   8: {
     hands: 'spring',
     make: { tier: 1, rarity: 'rare' },
@@ -259,24 +291,51 @@ const KITS: Record<BuildLevel, { hands: Hold; make: Make; wardrobe: readonly (re
       [5, { tier: 1, rarity: 'rare' }],
     ],
   },
+  9: {
+    hands: 'spring',
+    make: { tier: 2, rarity: 'uncommon' },
+    wardrobe: [
+      [4, { tier: 1, rarity: 'set' }],
+      [1, { tier: 2, rarity: 'rare' }],
+      [4, { tier: 1, rarity: 'rare' }],
+    ],
+  },
   10: {
     hands: 'spring',
     make: { tier: 2, rarity: 'uncommon' },
     wardrobe: [
       [4, { tier: 1, rarity: 'set' }],
-      [2, { tier: 2, rarity: 'rare' }],
+      [1, { tier: 2, rarity: 'set' }],
+      [1, { tier: 2, rarity: 'rare' }],
       [3, { tier: 1, rarity: 'rare' }],
+    ],
+  },
+  11: {
+    hands: 'spring',
+    make: { tier: 2, rarity: 'rare' },
+    wardrobe: [
+      [3, { tier: 1, rarity: 'set' }],
+      [3, { tier: 2, rarity: 'set' }],
+      [3, { tier: 2, rarity: 'rare' }],
     ],
   },
   12: {
     hands: 'spring',
     make: { tier: 2, rarity: 'rare' },
     wardrobe: [
-      [4, { tier: 1, rarity: 'set' }],
-      [5, { tier: 2, rarity: 'rare' }],
+      [2, { tier: 2, rarity: 'rare' }],
+      [4, { tier: 2, rarity: 'set' }],
+      [3, { tier: 2, rarity: 'rare' }],
     ],
   },
-  14: { hands: 'crypt', make: { tier: 3, rarity: 'common' }, wardrobe: [[9, { tier: 2, rarity: 'rare' }]] },
+  14: {
+    hands: 'crypt',
+    make: { tier: 3, rarity: 'common' },
+    wardrobe: [
+      [6, { tier: 2, rarity: 'set' }],
+      [3, { tier: 2, rarity: 'rare' }],
+    ],
+  },
   18: { hands: 'crypt', make: { tier: 3, rarity: 'rare' }, wardrobe: [[9, { tier: 3, rarity: 'rare' }]] },
 };
 
@@ -350,6 +409,14 @@ function made(baseId: BaseItemId, make: Make, role: Role, level: BuildLevel): It
   return make.rarity === 'set' ? setPieceItem(baseId as WardrobeBaseId, make.tier, role, level) : rollItem(baseId, make.tier, make.rarity, level, () => 0.5);
 }
 
+/** The build with every piece of armor and jewelry it wears one of its role's set of the tier. */
+export function inSet(build: Build, tier: SetTier): Build {
+  const worn = Object.values(build.inventory.equipped).map((item) =>
+    isWardrobeBase(item.baseId) ? { id: item.id, ...setPieceItem(item.baseId, tier, build.role, build.level) } : item,
+  );
+  return { ...build, inventory: carrying({ worn, ...(build.spec === undefined ? {} : { spec: build.spec }) }) };
+}
+
 /** Every pool of the build at its maximum. */
 export function fullPoolsOf(build: Build): Energy {
   return fullPools(countingStats(build.inventory.equipped, build));
@@ -378,6 +445,8 @@ const CHAMBER_METERS = 30;
 const START_METERS = 9;
 /** How far apart the party starts. */
 const START_GAP = 0.9;
+/** The most starts a chamber is given, one for each dreamer of the largest party. */
+const MOST_DREAMERS = 8;
 /** Longer than any fight, so nothing driven off is refilled. */
 const NO_REFILL_SECONDS = 1_000_000;
 
@@ -418,25 +487,30 @@ function singleSpawn(kindId: MonsterKindId, at: Point, eliteChance: number): Mon
 /** The committed sector a boss rests in, alone in its world and keeping no other nightmare. */
 function lairGround(kindId: MonsterKindId): Ground {
   const lair = [...committed().values()].find((sector) => sector.monsterSpawns.some((spawn) => spawn.kind === kindId));
-  if (lair === undefined) throw new Error(`no committed sector keeps a ${kindId}`);
+  if (lair === undefined) throw new Error(`no sector keeps a ${kindId}`);
   const spawn = lair.monsterSpawns.find((candidate) => candidate.kind === kindId)!;
   const chamber = spawnArea(lair, spawn);
   const sector: Sector = { ...lair, monsterSpawns: [{ ...spawn, respawnSeconds: NO_REFILL_SECONDS }] };
-  return groundOf(makeWorld([sector], registry()), sector, chamber, (stands) => cornerStarts(chamber, stands));
+  // Where the party stands as a boss first charges decides which rock that charge finds, so one who charges is met where his door lets them in.
+  const arrival = rotationMoves(kindId)?.charge !== undefined ? resolveDoor(lair, lair.doors[0]!, registry())?.arrival : undefined;
+  return groundOf(makeWorld([sector], registry()), sector, chamber, (stands) => chamberStarts(chamber, stands, arrival));
 }
 
-/** Points of the chamber to start from: the one farthest from its center, and those nearest that one, apart from each other. */
-function cornerStarts(chamber: Rect, stands: (point: Point) => boolean): Point[] {
+/**
+ * Points of the chamber to start from, apart from each other: those nearest `arrival`, or without one, those
+ * nearest the point farthest from the chamber's center.
+ */
+function chamberStarts(chamber: Rect, stands: (point: Point) => boolean, arrival: Point | undefined): Point[] {
   const center = rectCenter(chamber);
   const points: Point[] = [];
   for (let x = chamber.x + 0.25; x < chamber.x + chamber.width; x += 0.25) {
     for (let z = chamber.z + 0.25; z < chamber.z + chamber.depth; z += 0.25) if (stands({ x, z })) points.push({ x, z });
   }
-  const corner = points.reduce((best, point) => (distance(point, center) > distance(best, center) ? point : best));
+  const first = arrival ?? points.reduce((best, point) => (distance(point, center) > distance(best, center) ? point : best));
   const starts: Point[] = [];
-  for (const point of points.sort((one, other) => distance(one, corner) - distance(other, corner))) {
+  for (const point of points.sort((one, other) => distance(one, first) - distance(other, first))) {
     if (starts.every((start) => distance(start, point) >= START_GAP)) starts.push(point);
-    if (starts.length === 5) break;
+    if (starts.length === MOST_DREAMERS) break;
   }
   return starts;
 }
@@ -550,7 +624,12 @@ interface SeenShade {
 }
 
 interface SeenCast extends TelegraphMessage {
+  /** When it was first seen. */
+  seenAt: number;
+  /** When it strikes, or a line its caster runs down begins to be run. */
   endsAt: number;
+  /** When it is gone: as it strikes, or once its caster or its wave has run it. */
+  goneAt: number;
 }
 
 /** What is done with each frame that matters, by its tag; a tag left out is passed over. */
@@ -591,9 +670,14 @@ class Battle {
   readonly resting: boolean;
   /** Whether the party harms the nightmares, or only holds them and mends. */
   readonly strikes: boolean;
+  readonly conduct: Conduct;
   readonly dreamers: ScriptedDreamer[];
   readonly nightmares = new Map<string, SeenNightmare>();
   readonly casts = new Map<string, SeenCast>();
+  /** When each kind of telegraph was last cast. */
+  private readonly castAt = new Map<TelegraphKind, number>();
+  /** The tide on the beach the fight is held on, and when it was told of. */
+  private tide: (TideMessage & { toldAt: number }) | undefined;
   /** Each dreamer's standing Shade, by the dreamer's entity id. */
   readonly shades = new Map<string, SeenShade>();
   /** When each effect each entity holds ends. */
@@ -602,6 +686,9 @@ class Battle {
   drivenOff = 0;
   /** When the fight began: the first notice, blow, or ability at a nightmare. */
   begunAt: number | undefined;
+  /** The ground's collision and placements as they stand now, once a fight has brought rocks down. */
+  collision: SpaceCollision;
+  placements: readonly Placement[];
   private readonly cameAt: number;
   /** Who takes each bud and each nurse. */
   private readonly takers = new Map<string, ScriptedDreamer>();
@@ -616,16 +703,20 @@ class Battle {
       resting?: boolean;
       strikes?: boolean | undefined;
       plays?: readonly Play[] | undefined;
+      conduct?: Conduct | undefined;
       watch?: ((frame: SeenFrame) => void) | undefined;
     },
   ) {
     this.clock = clock;
     this.space = space;
     this.ground = ground;
+    this.collision = ground.collision;
+    this.placements = ground.world.spaces.get(ground.spaceId)!.sectors[0]!.placements;
     this.rolls = rolls;
     this.policy = options.policy;
     this.resting = options.resting ?? false;
     this.strikes = options.strikes ?? true;
+    this.conduct = options.conduct ?? 'heeds';
     this.cameAt = clock.ms;
     this.dreamers = party.map((build, place) => new ScriptedDreamer(this, build, place, pools[place]!, options.plays?.[place] ?? 'sequence'));
     for (const dreamer of this.dreamers) {
@@ -706,6 +797,57 @@ class Battle {
     return this.casts.size === 0 ? [] : [...this.casts.values()].filter((cast) => cast.kind === 'bud').sort((one, other) => one.endsAt - other.endsAt);
   }
 
+  /** The moves of the boss the party fights, where it keeps a rotation. */
+  private get rotation(): RotationBossMoves | undefined {
+    const boss = this.boss();
+    return boss === undefined ? undefined : rotationMoves(boss.kindId);
+  }
+
+  /** The seconds until the boss next casts the telegraph, by its rhythm since it last cast it or since the fight began, none once it is due, or `undefined` where it keeps none. */
+  secondsToBeat(kind: TelegraphKind): number | undefined {
+    const moves = this.rotation;
+    if (moves === undefined || this.begunAt === undefined) return undefined;
+    const beat = moves.beats.find((candidate) => candidate.act === 'cast' && candidate.telegraph === kind);
+    if (typeof beat?.at !== 'number') return undefined;
+    const last = this.castAt.get(kind);
+    const due = last === undefined ? this.begunAt + moves.firstCycleSeconds + beat.at : last + moves.cycleSeconds;
+    return Math.max(0, due - this.seconds);
+  }
+
+  /** Where the rocks the boss may be lured into stand. */
+  standingRocks(): Point[] {
+    const rocks = this.lure?.rocks;
+    return rocks === undefined ? [] : this.placements.filter(({ modelId }) => rockStands(rocks, modelId));
+  }
+
+  /** The charge the boss may be lured into rock by. */
+  get lure(): BossCharge | undefined {
+    return this.rotation?.charge;
+  }
+
+  /** The rules of the tide the party fights in, by the boss that keeps the beach. */
+  private get tideRules(): BossTide | undefined {
+    return this.rotation?.tide;
+  }
+
+  /** Whether the sea harms whoever stands at the point, or will once the tide stands where it is going. */
+  inSea(point: Point): boolean {
+    const { tide, tideRules: rules } = this;
+    if (tide === undefined || rules === undefined) return false;
+    const meters = Math.min(tide.to, tideAt(tide.meters, tide.to, rules.metersPerSecond, (this.clock.ms - tide.toldAt) / 1000));
+    return shoreMeters(rules.beach, tide, point) > meters + rules.wadeMeters;
+  }
+
+  /**
+   * Who lures a charge: a dreamer alone, or the last of a party's standing dreamers whom the boss did not
+   * strike at last.
+   */
+  lurer(): ScriptedDreamer | undefined {
+    const standing = this.standingDreamers();
+    const struck = this.boss()?.struck;
+    return standing.findLast((dreamer) => dreamer.id !== struck) ?? standing[0];
+  }
+
   /** Who goes to the bud or the nurse: of the standing dreamers with the fewest to go to, the nearest, until they fall. */
   takerOf(id: string, at: Point): ScriptedDreamer | undefined {
     const taker = this.takers.get(id);
@@ -763,7 +905,23 @@ class Battle {
       this.nightmares.delete(entityId);
       for (const [ownerId, shade] of this.shades) if (shade.id === entityId) this.shades.delete(ownerId);
     },
-    telegraph: (cast) => this.casts.set(cast.id, { ...cast, endsAt: this.clock.ms + cast.seconds * 1000 }),
+    telegraph: (cast) => {
+      const endsAt = this.clock.ms + cast.seconds * 1000;
+      const { runs, rolls } = telegraph(cast.kind);
+      const reach = cast.reach ?? 0;
+      const runSeconds = runs !== undefined ? reach / runs.metersPerSecond : rolls !== undefined ? waveSeconds(reach, rolls.metersPerSecond) : 0;
+      this.castAt.set(cast.kind, this.seconds);
+      this.casts.set(cast.id, { ...cast, seenAt: this.clock.ms, endsAt, goneAt: endsAt + runSeconds * 1000 });
+    },
+    tide: (tide) => {
+      this.tide = { ...tide, toldAt: this.clock.ms };
+    },
+    placements: ({ placements }) => {
+      const { world, spaceId } = this.ground;
+      const space = world.spaces.get(spaceId)!;
+      this.placements = this.placements.map((held) => placements.find(({ id }) => id === held.id) ?? held);
+      this.collision = buildSpaceCollision({ ...space, sectors: [{ ...space.sectors[0]!, placements: [...this.placements] }] }, world.registry);
+    },
     effects: ({ entityId, effects }) =>
       this.effects.set(
         entityId,
@@ -784,7 +942,7 @@ class Battle {
 
   /** Forgets the telegraphs that have struck or filled. */
   private endCasts(): void {
-    for (const cast of this.casts.values()) if (cast.endsAt < this.clock.ms) this.casts.delete(cast.id);
+    for (const cast of this.casts.values()) if (cast.goneAt < this.clock.ms) this.casts.delete(cast.id);
   }
 }
 
@@ -816,6 +974,23 @@ const KEEPS_OFF_METERS = 2.5;
  */
 export type Play = 'sequence' | 'nowAndThen';
 const NOW_AND_THEN_SECONDS = 10;
+
+/**
+ * What a party does of a boss's moves: `heeds` them, stepping out of each and luring a charge into
+ * rock; `ignores` them, fighting on where they stand and leaving its nurses and buds be; or keeps `lockedOn` it, stepping out of each
+ * where it can but never turning from it, so it backs away at half pace and leads it nowhere.
+ */
+export type Conduct = 'heeds' | 'ignores' | 'lockedOn';
+/** How long a dreamer takes to see a warning for what it is before they set out. */
+const REACTION_SECONDS = 0.7;
+/** How far past the edge of a strike's area a dreamer steps. */
+const REFUGE_CLEAR_METERS = 0.15;
+/** How long before a charge is cast one who lures it means to stand at the rock, so a boss after them has followed. */
+const LURES_AHEAD_SECONDS = 2.5;
+/** How far from a rock's middle one who lures a charge stands. */
+const LURE_METERS = 1.35;
+/** How far from its boss a rock lies at least for one to stand between them. */
+const LURE_ROOM_METERS = 3;
 
 /** What leaves an ability waiting rather than unwanted: its Spirit or its cooldown, or a Shade to fall or to stand. */
 const WAITS_FOR: readonly AbilityRefusal[] = ['cost', 'cooldown', 'summoned', 'unsummoned'];
@@ -849,6 +1024,8 @@ class ScriptedDreamer {
   private readonly rotation: readonly RotationRule[];
   private readonly stats: Stats;
   private readonly swing: Swing | undefined;
+  /** The bonuses of the set steps they wear enough of. */
+  private readonly bonuses: SetBonuses;
   private progress: LevelProgress;
   /** When their next swing of the main hand is due, by the last one they made. */
   private swingDueAt = 0;
@@ -870,6 +1047,8 @@ class ScriptedDreamer {
   private walkingSince: number | undefined;
   private leap: { to: Point; metersPerSecond: number } | undefined;
   private refuge: Point | undefined;
+  /** The rock they mean to lure the next charge into. */
+  private lureRock: Point | undefined;
 
   constructor(battle: Battle, build: Build, place: number, energy: Energy, play: Play) {
     this.battle = battle;
@@ -880,6 +1059,7 @@ class ScriptedDreamer {
     this.rotation = battle.resting ? [] : rotationFor(build.spec ?? build.role).filter(({ abilityId }) => battle.strikes || harmless(abilityId));
     this.stats = countingStats(build.inventory.equipped, build);
     this.swing = swingFor(countingEquipment(build.inventory.equipped, build.level).mainHand, this.stats);
+    this.bonuses = countingSetBonuses(build.inventory.equipped, { role: build.role, spec: build.spec, level: build.level });
     this.progress = { level: build.level, experience: 0 };
     this.at = battle.ground.starts[place]!;
     this.energy = energy;
@@ -995,6 +1175,7 @@ class ScriptedDreamer {
     const standing = this.battle.standingNightmares();
     const fought = standing.filter((nightmare) => !nightmare.summoned);
     if (this.battle.policy.summons === 'intercept') {
+      if (this.battle.conduct === 'ignores') return this.nearest(fought);
       const due = this.nearest(standing.filter((nightmare) => nightmare.summoned && this.breaksNow(nightmare)));
       if (due !== undefined) return due;
     } else {
@@ -1039,7 +1220,9 @@ class ScriptedDreamer {
 
   /** The first of the buds that are theirs to fill. */
   private ownBud(): SeenCast | undefined {
-    return this.battle.policy.tendsBuds ? this.battle.buds().find((cast) => this.battle.takerOf(cast.id, cast) === this) : undefined;
+    return this.battle.policy.tendsBuds && this.battle.conduct !== 'ignores'
+      ? this.battle.buds().find((cast) => this.battle.takerOf(cast.id, cast) === this)
+      : undefined;
   }
 
   /** The nightmares in touch. */
@@ -1093,16 +1276,18 @@ class ScriptedDreamer {
 
   /** What the rules read of them to judge an ability use now. */
   private abilityState(): AbilityState<AbilityBody> {
-    const { collision, npcs } = this.battle.ground;
+    const { npcs } = this.battle.ground;
+    const { collision } = this.battle;
     return {
       caster: this.body(),
       build: this.build,
       hands: this.build.inventory.equipped,
+      quests: [],
       energy: this.energy,
       now: this.battle.clock.ms,
       globalReadyAt: this.globalReadyAt,
       readyAt: this.readyAt,
-      bonuses: countingSetBonuses(this.build.inventory.equipped, { role: this.build.role, spec: this.build.spec, level: this.build.level }),
+      bonuses: this.bonuses,
       channeling: this.channeling,
       dragging: false,
       summoned: this.shade !== undefined,
@@ -1165,33 +1350,43 @@ class ScriptedDreamer {
 
   /** The way out of a strike that would catch them, once it is time to take it. */
   private escape(): Walk | undefined {
-    const harming = this.battle.harming();
+    if (this.battle.conduct === 'ignores') return undefined;
+    const harming = this.battle.harming().filter((cast) => this.battle.clock.ms >= cast.seenAt + REACTION_SECONDS * 1000);
     const covering = harming.filter((cast) => covers(cast, this.at));
     if (covering.length === 0) {
       this.refuge = undefined;
-      return undefined;
+      return this.outOfSea();
     }
     this.refuge ??= this.nearestRefuge(harming);
     if (this.refuge === undefined) return undefined;
     return this.inTime(this.refuge, Math.min(...covering.map((cast) => cast.endsAt)));
   }
 
+  /** The way up the beach out of the sea, for one who stands in it. */
+  private outOfSea(): Walk | undefined {
+    if (!this.battle.inSea(this.at)) return undefined;
+    const to = this.nearestRefuge([]);
+    return to === undefined ? undefined : { to, gait: 'run' };
+  }
+
   /** The run to a point they mean to stand on by `deadline`, once it is time to set out. */
   private inTime(to: Point, deadline: number): Walk | undefined {
     const left = (deadline - this.battle.clock.ms) / 1000;
-    if (left > distance(this.at, to) / gaitMetersPerSecond(this.gaitNow('run')) + SPARE_SECONDS) return undefined;
+    if (left > distance(this.at, to) / this.pace(to, this.gaitNow('run')) + SPARE_SECONDS) return undefined;
     return { to, gait: 'run' };
   }
 
-  /** The nearest point they can stand on that no strike under way covers, within a boss's chamber. */
+  /** The nearest point they can stand on, clear of every nightmare's body and of the sea, that no strike under way covers, within a boss's chamber. */
   private nearestRefuge(harming: readonly SeenCast[]): Point | undefined {
-    const { collision, npcs, chamber } = this.battle.ground;
+    const { npcs, chamber } = this.battle.ground;
+    const { collision } = this.battle;
     for (let away = 0.25; away <= 12; away += 0.25) {
       for (let turn = 0; turn < 24; turn += 1) {
         const radians = (turn * Math.PI) / 12;
         const point = { x: this.at.x + Math.sin(radians) * away, z: this.at.z + Math.cos(radians) * away };
-        if (chamber !== undefined && !rectContains(chamber, point)) continue;
-        if (!harming.some((cast) => covers(cast, point)) && canStand(collision, point, npcs)) return point;
+        if ((chamber !== undefined && !rectContains(chamber, point)) || this.battle.inSea(point)) continue;
+        if (harming.some((cast) => around(point, REFUGE_CLEAR_METERS).some((near) => covers(cast, near))) || !canStand(collision, point, npcs)) continue;
+        if (this.battle.standingNightmares().every((body) => distance(body, point) >= body.radius + SOMNIO_CONSTANTS.playerRadius)) return point;
       }
     }
     return undefined;
@@ -1199,7 +1394,8 @@ class ScriptedDreamer {
 
   /** The walk to where they want to stand, unless a strike is still to come there. */
   private goal(): Walk | undefined {
-    const walk = this.budToTend() ?? this.besideMended() ?? this.besideFoe();
+    const walk = this.budToTend() ?? this.toLure() ?? this.besideMended() ?? this.besideFoe();
+    if (this.battle.conduct === 'ignores') return walk;
     return walk !== undefined && this.battle.harming().some((cast) => covers(cast, walk.to) && !covers(cast, this.at)) ? undefined : walk;
   }
 
@@ -1209,6 +1405,26 @@ class ScriptedDreamer {
     if (bud === undefined) return undefined;
     const inside = this.towards(bud, TELEGRAPHS.bud.area.radius - BESIDE_METERS);
     return this.inTime(inside?.to ?? this.at, bud.endsAt);
+  }
+
+  /**
+   * The walk to where a charge soon to be cast at them runs into rock: alone, before the standing
+   * rock nearest the boss, which follows them there, and in a party behind it, the farthest from it.
+   */
+  private toLure(): Walk | undefined {
+    const boss = this.battle.boss();
+    const castIn = this.battle.lure === undefined ? undefined : this.battle.secondsToBeat('charge');
+    if (this.battle.conduct !== 'heeds' || boss === undefined || castIn === undefined || this.battle.lurer() !== this) return undefined;
+    const away = (rock: Point): number => distance(rock, boss);
+    const rocks = this.battle.standingRocks().sort((one, other) => away(one) - away(other));
+    // One he stands at leaves no room before it.
+    const rock = rocks.find((candidate) => candidate === this.lureRock || away(candidate) >= LURE_ROOM_METERS);
+    this.lureRock = undefined;
+    if (rock === undefined) return undefined;
+    const to = pointToward(rock, boss, this.alone ? LURE_METERS : -LURE_METERS);
+    if (castIn > distance(this.at, to) / this.pace(to, 'run') + LURES_AHEAD_SECONDS) return undefined;
+    this.lureRock = rock;
+    return { to, gait: 'run' };
   }
 
   private besideMended(): Walk | undefined {
@@ -1249,7 +1465,7 @@ class ScriptedDreamer {
   /** Walks on toward `to`, and reports it every `REPORT_MS` and as they arrive, never further than the time walked covers. */
   private walk(to: Point, asked: Gait, leapMetersPerSecond?: number): void {
     const gait = this.gaitNow(asked);
-    const metersPerSecond = leapMetersPerSecond ?? gaitMetersPerSecond(gait);
+    const metersPerSecond = leapMetersPerSecond ?? this.pace(to, gait);
     const now = this.battle.clock.ms;
     this.walkingSince ??= now - STEP_SECONDS * 1000;
     const walked = now - this.walkingSince;
@@ -1258,7 +1474,7 @@ class ScriptedDreamer {
     if (meters < away && walked < REPORT_MS) return;
     const stride = this.stride(to, meters);
     this.walkingSince = now;
-    if (distance(stride, this.at) > 0) this.report(stride, headingFromVector(stride.x - this.at.x, stride.z - this.at.z), gait);
+    if (distance(stride, this.at) > 0) this.report(stride, this.facingOnTheWay(stride), gait);
     if (meters === away || distance(stride, this.at) === 0) this.leap = undefined;
   }
 
@@ -1267,9 +1483,21 @@ class ScriptedDreamer {
     return gaitAllowed(gait, this.battle.effectsOn(this.id), false, sureStepped(this.build.talents));
   }
 
+  /** How fast they move toward `to` at the gait, facing the way they go, or their foe where they keep locked on it. */
+  private pace(to: Point, gait: Gait): number {
+    const travel = headingFromVector(to.x - this.at.x, to.z - this.at.z);
+    return gaitMetersPerSecond(gait) * speedMultiplier(relativeDirection(travel, this.facingOnTheWay(to)));
+  }
+
+  private facingOnTheWay(to: Point): number {
+    const faced = this.battle.conduct === 'lockedOn' && this.foe !== undefined ? this.foe : to;
+    return headingFromVector(faced.x - this.at.x, faced.z - this.at.z);
+  }
+
   /** Where a stride toward `to` ends, as the client takes it: straight, gliding along what is in the way, or round it where that stops them. */
   private stride(to: Point, meters: number): Point {
-    const { collision, npcs } = this.battle.ground;
+    const { npcs } = this.battle.ground;
+    const { collision } = this.battle;
     const others = this.battle.standingDreamers().filter((dreamer) => dreamer !== this);
     const bodies = [...this.battle.standingNightmares(), ...others.map((dreamer) => dreamer.body())];
     const heading = Math.atan2(to.x - this.at.x, to.z - this.at.z);
@@ -1350,8 +1578,19 @@ function pointToward(from: Point, to: Point, meters: number): Point {
   return { x: from.x + ((to.x - from.x) * meters) / away, z: from.z + ((to.z - from.z) * meters) / away };
 }
 
+/** The point, and four round it `meters` off. */
+function around({ x, z }: Point, meters: number): Point[] {
+  return [
+    { x, z },
+    ...[-meters, meters].flatMap((off) => [
+      { x: x + off, z },
+      { x, z: z + off },
+    ]),
+  ];
+}
+
 function covers(cast: SeenCast, point: Point): boolean {
-  return telegraphCovers(TELEGRAPHS[cast.kind].area, cast, point);
+  return telegraphCovers(laidArea(cast.kind, cast.reach), cast, point);
 }
 
 /** An ability a role weighs each step: whom it is aimed at when it is called for, the dreamer themselves for one that lands round them. */
@@ -1508,6 +1747,7 @@ export function simulateFight({
   seed,
   strikes,
   plays,
+  conduct,
   limitSeconds = limitOf(encounter),
   watch,
 }: {
@@ -1519,6 +1759,8 @@ export function simulateFight({
   strikes?: boolean;
   /** How each dreamer of the party plays, in its order, `sequence` for one left out. */
   plays?: readonly Play[];
+  /** What the party does of a boss's moves, `heeds` them unless given. */
+  conduct?: Conduct;
   /** How long the fight may take, approach included: the nightmare's time limit unless given. */
   limitSeconds?: number;
   watch?: ((frame: SeenFrame) => void) | undefined;
@@ -1527,6 +1769,7 @@ export function simulateFight({
     policy: encounterPolicy(encounter.kindId),
     strikes,
     plays,
+    conduct,
     watch,
   });
   const over = battle.run(() => battle.drivenOff > 0 || battle.dreamers.every((dreamer) => dreamer.fallen), limitSeconds);
@@ -1537,6 +1780,33 @@ export function simulateFight({
     endingPools: poolsOf(battle),
     seed,
   };
+}
+
+/** A fight against a boss, with the moments of it the first dreamer of the party was told of. */
+interface BossFight extends FightResult {
+  moments: readonly BossMoment[];
+}
+
+/** `fights` fights of the party against the boss, each whole and alike but for its rolls, which the boss and the fight's place among them seed. */
+export function simulateBossFights(
+  kindId: BossKindId,
+  party: readonly Build[],
+  { fights, conduct, limitSeconds }: { fights: number; conduct: Conduct; limitSeconds: number },
+): BossFight[] {
+  return Array.from({ length: fights }, (_, index) => {
+    const moments: BossMoment[] = [];
+    const result = simulateFight({
+      encounter: { kindId },
+      party,
+      seed: hashString(`${kindId}/${index}`),
+      conduct,
+      limitSeconds,
+      watch: ({ dreamer, message }) => {
+        if (dreamer === 0 && message.tag === 'bossMoment') moments.push(message.payload.moment);
+      },
+    });
+    return { ...result, moments };
+  });
 }
 
 type PartyTotal = 'healthGained' | 'experience' | 'measuredSeconds' | 'idleSeconds' | 'gapSeconds' | 'offBalanceSeconds';
@@ -1663,10 +1933,17 @@ export interface Scenario {
   encounter: Encounter;
   party: readonly Member[];
   level: BuildLevel;
+  /** The named elite the row fights, where the land keeps no other elite of its kind. */
+  named?: NamedEliteId;
 }
 
-/** Whom each of spring's lands keeps: its ordinary kinds, those that also come as elites, and its boss. */
-const PROGRESSION: Readonly<Record<string, { kinds: readonly MonsterKindId[]; elites?: readonly MonsterKindId[]; boss?: MonsterKindId }>> = {
+/**
+ * Whom each land of spring and of summer keeps: its ordinary kinds, those that also come as elites, its named
+ * elite where it keeps no other, and its boss.
+ */
+const PROGRESSION: Readonly<
+  Record<string, { kinds: readonly MonsterKindId[]; elites?: readonly MonsterKindId[]; named?: NamedEliteId; boss?: MonsterKindId }>
+> = {
   BlossomMeadow: { kinds: ['petal-wisp', 'meadow-hare'] },
   BeeFields: { kinds: ['field-bee', 'bloom-mantis'] },
   BlossomWood: { kinds: ['nettle-sprite', 'blossom-stag', 'werewolf'] },
@@ -1677,6 +1954,17 @@ const PROGRESSION: Readonly<Record<string, { kinds: readonly MonsterKindId[]; el
   OvergrownRuin: { kinds: ['thorn-warden', 'bud-shaman', 'lantern-moth'], elites: ['thorn-warden', 'bud-shaman', 'lantern-moth'] },
   Jungle: { kinds: ['plume-warden', 'strangler-vine'], elites: ['plume-warden', 'strangler-vine'] },
   VersHeart: { kinds: ['bloom-thrall'], elites: ['bloom-thrall'], boss: 'ver' },
+  EarlySummer: { kinds: ['swarm-scout', 'briar-fox', 'dusk-chafer', 'brood-grub'] },
+  PoppyMeadow: { kinds: ['scythe-cricket', 'poppy-sleeper'], named: 'old-rasp' },
+  WheatFields: { kinds: ['chaff-rat', 'noon-witch'], named: 'fattest-rat' },
+  Savanna: { kinds: ['grass-hyena', 'dust-rhino'], named: 'matriarch' },
+  LionDen: { kinds: ['den-lioness', 'pride-guard'], named: 'den-mother', boss: 'sunmane' },
+  Desert: { kinds: ['horned-viper', 'dust-devil', 'moon-scorpion'], elites: ['horned-viper', 'dust-devil', 'moon-scorpion'] },
+  Oasis: { kinds: ['reed-crocodile'], named: 'oldest-crocodile' },
+  Wastes: { kinds: ['waste-vulture', 'mirage', 'salt-husk'], elites: ['waste-vulture', 'mirage', 'salt-husk'] },
+  SunkenTemple: { kinds: ['sun-scarab', 'bronze-sentinel', 'drowned-cantor'], elites: ['sun-scarab', 'bronze-sentinel', 'drowned-cantor'] },
+  PirateShore: { kinds: ['wrecker', 'reef-crab', 'drowned-deckhand'], elites: ['wrecker', 'reef-crab', 'drowned-deckhand'] },
+  AestasHeart: { kinds: ['surf-stallion'], elites: ['surf-stallion'], boss: 'aestas' },
 };
 
 /** Whom the older lands keep. */
@@ -1716,17 +2004,23 @@ function rowName(land: string, { kindId, trait }: Encounter, party: readonly Mem
  * level: of roles, or from `SPEC_LEVEL` of paths in their roles' place.
  */
 function rowsAgainst(land: string, kindId: MonsterKindId, elite: boolean): Scenario[] {
+  return rowsOf(land, [{ kindId }, ...(elite ? TRAITS.map((trait) => ({ kindId, trait })) : [])]);
+}
+
+/** Every party against each encounter, all of one kind. */
+function rowsOf(land: string, encounters: readonly Encounter[]): Scenario[] {
+  const { kindId } = encounters[0]!;
   const { level } = monsterKind(kindId);
   if (!isBuildLevel(level)) throw new Error(`${kindId} stands at level ${level}, for which no build is written`);
-  const encounters: Encounter[] = [{ kindId }, ...(elite ? TRAITS.map((trait) => ({ kindId, trait })) : [])];
   const parties = level >= SPEC_LEVEL ? PATH_PARTIES : PARTIES;
   return encounters.flatMap((encounter) => parties.map((party) => ({ row: rowName(land, encounter, party), land, encounter, party, level })));
 }
 
 /** Every row the balance is measured by. */
 export const SCENARIOS: readonly Scenario[] = [
-  ...Object.entries(PROGRESSION).flatMap(([land, { kinds, elites, boss }]) => [
+  ...Object.entries(PROGRESSION).flatMap(([land, { kinds, elites, named, boss }]) => [
     ...kinds.flatMap((kindId) => rowsAgainst(land, kindId, elites?.includes(kindId) === true)),
+    ...(named === undefined ? [] : rowsOf(land, [{ kindId: namedElite(named).kind, trait: namedElite(named).trait }]).map((row) => ({ ...row, named }))),
     ...(boss === undefined ? [] : rowsAgainst(land, boss, false)),
   ]),
   ...OLDER.flatMap(({ kindId, elite }) => rowsAgainst(OLDER_LANDS, kindId, elite === true)),
@@ -1740,7 +2034,7 @@ export function simulateScenario({ encounter, party, level }: Scenario, options:
 /**
  * The name of every row there must be, worked out apart from `SCENARIOS`: each kind the committed
  * spawns keep, as an ordinary nightmare, an elite of each trait, or a boss, wherever a spawn can
- * give one, against every party of one of each role at most, and against a kind of `SPEC_LEVEL` or
+ * give one, a named elite of its own trait, and a grub in its egg's place, against every party of one of each role at most, and against a kind of `SPEC_LEVEL` or
  * more every such party of one path of each role.
  */
 export function expectedRows(): string[] {
@@ -1753,9 +2047,11 @@ export function expectedRows(): string[] {
   const rows = new Set<string>();
   for (const sector of committed().values()) {
     const land = Object.hasOwn(LAND_TABLE, sector.name) ? landOf(sector.name) : OLDER_LANDS;
-    for (const { kind, eliteChance = 0 } of sector.monsterSpawns) {
+    for (const { kind: spawned, eliteChance = 0, named, hatches } of sector.monsterSpawns) {
+      const kind = hatches?.kind ?? spawned;
       const encounters: Encounter[] = [];
-      if (isBossKindId(kind) || eliteChance < 1) encounters.push({ kindId: kind });
+      if (named !== undefined) encounters.push({ kindId: kind, trait: namedElite(named).trait });
+      else if (isBossKindId(kind) || eliteChance < 1) encounters.push({ kindId: kind });
       if (!isBossKindId(kind) && eliteChance > 0) encounters.push(...ELITE_TRAIT_IDS.map((trait) => ({ kindId: kind, trait })));
       const against = monsterKind(kind).level >= SPEC_LEVEL ? onPaths : parties;
       for (const encounter of encounters) for (const party of against) rows.add(rowName(land, encounter, party));

@@ -6,7 +6,7 @@ import { wrapSpeech } from '@/scene/speechBubbleText';
 import type { SpeechMeasurer } from '@/scene/speechBubbleText';
 import { DIP_SECONDS, SPLASH_REEL, pathPoint, shotFraming, shotSweep, shotWorldSeconds, stageReel } from './reel';
 import type { SplashShot, StagedActor, StagedShot, Viewport } from './reel';
-import { splashSectors } from './sectors';
+import { committedSectors } from './sectors';
 
 /** What the director draws through: the scene, minus everything a session alone needs. */
 export type SplashSurface = Pick<
@@ -23,6 +23,7 @@ export type SplashSurface = Pick<
   | 'setClock'
   | 'frameShot'
   | 'isSettled'
+  | 'awaitsModels'
   | 'framesSector'
   | 'holdBeside'
 >;
@@ -45,7 +46,7 @@ interface ActorState {
   condition: Condition;
 }
 
-/** The longest a shot is held in the dark waiting to settle, so a field or a piece that never arrives cannot stop the reel. */
+/** The longest a shot is held in the dark waiting to settle once its models are here, so a field that never arrives cannot stop the reel. */
 export const SETTLE_LIMIT_SECONDS = 3;
 
 /**
@@ -53,9 +54,10 @@ export const SETTLE_LIMIT_SECONDS = 3;
  * committed sectors, its figures walked along their paths and its beats fired on time, joined to
  * the next by a dip to dark. A space is staged with only the sectors drawn that its shots frame, up to
  * the next shot in another space. The sectors touching those are held beside them undrawn. A shot
- * stays in the dark, waiting, until the scene has painted the ground it frames, grown its scatter,
- * and dressed its dreamers, so nothing builds up on screen. The first shot in a space waits for its own sectors
- * alone, while those of the shots after it are painted as it plays.
+ * stays in the dark until the models of what it frames are here. It then waits until the scene has painted
+ * the ground it frames, grown its scatter, and dressed its dreamers, so nothing builds up on screen. The
+ * first shot in a space waits for its own sectors alone, while those of the shots after it are painted as
+ * it plays.
  *
  * `waiting` wants a start and `running` plays. `halted` follows an attached session, `halt`, or any
  * throw, and stays still until `restart`. A splash failure must never stand between a player and the
@@ -186,7 +188,7 @@ export class SplashDirector {
   }
 
   private start(): void {
-    this.shots = stageReel(this.reel, splashSectors(), this.registry);
+    this.shots = stageReel(this.reel, committedSectors(), this.registry);
     this.dip = 0;
     this.dipPhase = undefined;
     // The scene has been reset since the last staging, so nothing staged before is still on it.
@@ -297,7 +299,7 @@ export class SplashDirector {
   private tick(delta: number): void {
     const shot = this.shots[this.index]!;
     if (this.settling !== undefined) {
-      this.settling += delta;
+      if (!this.surface.awaitsModels(this.framed.get(this.index))) this.settling += delta;
       if (!this.surface.isSettled(this.framed.get(this.index)) && this.settling < SETTLE_LIMIT_SECONDS) {
         this.direct(shot);
         return;

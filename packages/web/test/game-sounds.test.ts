@@ -20,6 +20,8 @@ const SUBJECTS: Record<string, SoundSubject> = {
   unarmed: { kind: 'player', monsterKind: undefined, people: 'umbrae', mainHand: undefined, offHand: undefined },
   wolf: { kind: 'monster', monsterKind: 'wolf', people: undefined, mainHand: undefined, offHand: undefined },
   ghost: { kind: 'monster', monsterKind: 'ghost', people: undefined, mainHand: undefined, offHand: undefined },
+  sunmane: { kind: 'monster', monsterKind: 'sunmane', people: undefined, mainHand: undefined, offHand: undefined },
+  'hive-queen': { kind: 'monster', monsterKind: 'hive-queen', people: undefined, mainHand: undefined, offHand: undefined },
   necromancer: { kind: 'monster', monsterKind: 'necromancer', people: undefined, mainHand: undefined, offHand: undefined },
   minion: { kind: 'monster', monsterKind: 'skeleton-minion', people: undefined, mainHand: undefined, offHand: undefined },
   warden: { kind: 'monster', monsterKind: 'thorn-warden', people: undefined, mainHand: undefined, offHand: undefined },
@@ -36,6 +38,7 @@ function bound() {
   const wings: unknown[][] = [];
   const dragged: Drag[] = [];
   const left = { spaces: 0 };
+  const clock = { ms: 0 };
   const flights = {
     sight: (...args: unknown[]) => wings.push(['sight', ...args]),
     dive: (...args: unknown[]) => wings.push(['dive', ...args]),
@@ -58,13 +61,14 @@ function bound() {
     },
     bundledSoundRegistry(),
     (entityId) => SUBJECTS[entityId],
+    () => clock.ms,
   );
   const cues = (event: CombatSound): CueId[] => {
     played.length = 0;
     sounds.sound(event);
     return played.map(([cueId]) => cueId);
   };
-  return { sounds, played, voices, cuts, wings, dragged, cues, left };
+  return { sounds, played, voices, cuts, wings, dragged, cues, left, clock };
 }
 
 const landing = (
@@ -98,9 +102,48 @@ describe('the sounds of combat', () => {
   it("strikes a nightmare's body by the kind of weapon in the main hand, a bare one blunt, and hurts it", () => {
     const { cues } = bound();
     expect(cues(landing('swordsman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh', 'creature-wolf-hurt']);
-    expect(cues(landing('axeman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh', 'creature-wolf-hurt']);
+    expect(cues(landing('axeman', 'wolf', 'hit'))).toEqual(['hit-blade-flesh']);
     expect(cues(landing('clubber', 'ghost', 'hit'))).toEqual(['hit-blunt-ethereal', 'creature-ghost-hurt']);
     expect(cues(landing('unarmed', 'minion', 'hit'))).toEqual(['hit-blunt-bone', 'creature-skeleton-minion-hurt']);
+  });
+
+  it.each([
+    { creature: 'wolf', quietMs: 1500 },
+    { creature: 'sunmane', quietMs: 6000 },
+  ])('hears every blow on a $creature, and its cry at most every $quietMs ms, each creature on its own', ({ creature, quietMs }) => {
+    const { cues, clock } = bound();
+    const cried = (): boolean => {
+      const heard = cues(landing('swordsman', creature, 'hit'));
+      expect(heard[0]).toBe('hit-blade-flesh');
+      return heard.includes(`creature-${creature}-hurt` as CueId);
+    };
+    expect(cried()).toBe(true);
+    clock.ms = quietMs - 1;
+    expect(cried()).toBe(false);
+    expect(cues(landing('swordsman', 'ghost', 'hit'))).toContain('creature-ghost-hurt');
+    clock.ms = quietMs;
+    expect(cried()).toBe(true);
+  });
+
+  it('keeps when a body cried out no longer than it matters, however many are struck', () => {
+    const { sounds, cues, clock } = bound();
+    const { criedAt } = sounds as unknown as { criedAt: Map<string, number> };
+    expect(cues(landing('swordsman', 'wolf', 'hit'))).toContain('creature-wolf-hurt');
+    clock.ms = 5999;
+    cues(landing('swordsman', 'ghost', 'hit'));
+    expect([...criedAt.keys()]).toEqual(['wolf', 'ghost']);
+    clock.ms = 6000;
+    cues(landing('swordsman', 'bee', 'hit'));
+    expect([...criedAt.keys()]).toEqual(['ghost', 'bee']);
+  });
+
+  it('has a boss not cry out over a call of its own', () => {
+    const { cues, clock } = bound();
+    expect(cues({ kind: 'crash', entityId: 'sunmane', landsIn: 0 })).toEqual(['boss-sunmane-crash']);
+    clock.ms = 5999;
+    expect(cues(landing('swordsman', 'sunmane', 'hit'))).toEqual(['hit-blade-flesh']);
+    clock.ms = 6000;
+    expect(cues(landing('swordsman', 'sunmane', 'hit'))).toEqual(['hit-blade-flesh', 'creature-sunmane-hurt']);
   });
 
   it('hears a Shade by its own body: its punch, its hurt on an ethereal body, its spectral blow, and its fall, but no aggro', () => {
@@ -148,6 +191,7 @@ describe('the sounds of combat', () => {
     { kind: 'telegraph', entityId: 'minion', telegraph: 'wail', landsIn: 0, fromStart: true },
     { kind: 'strike', entityId: 'wolf', telegraph: 'wail', landsIn: 0 },
     { kind: 'call', entityId: 'unarmed', landsIn: 0.72 },
+    { kind: 'crash', entityId: 'unarmed', landsIn: 0 },
   ])("plays no boss's cue for %o, at a body that is no boss", (event) => {
     expect(bound().cues(event)).toEqual([]);
   });
@@ -165,13 +209,34 @@ describe('the sounds of combat', () => {
     [{ kind: 'boltImpact', entityId: 'wolf', landsIn: 0 }, 'ability-dream-bolt-impact'],
     [{ kind: 'telegraph', entityId: 'necromancer', telegraph: 'wail', landsIn: 0, fromStart: true }, 'boss-necromancer-wail-cast'],
     [{ kind: 'strike', entityId: 'necromancer', telegraph: 'wail', landsIn: 0 }, 'boss-necromancer-wail'],
+    [{ kind: 'crash', entityId: 'sunmane', landsIn: 1 / 24 }, 'boss-sunmane-crash'],
+    [{ kind: 'spent', entityId: 'hive-queen', landsIn: 0, fromStart: true }, 'boss-hive-queen-spent'],
     [{ kind: 'notice', entityId: 'ghost', landsIn: 0, fromStart: true }, 'creature-ghost-aggro'],
     [{ kind: 'boon', entityId: 'clubber', effectId: 'royal-jelly', landsIn: 0, fromStart: true }, 'boss-hive-queen-jelly'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'grass', landsIn: 0, fromStart: true }, 'footstep-grass'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'stone', landsIn: 0, fromStart: true }, 'footstep-stone'],
     [{ kind: 'footstep', entityId: 'clubber', surface: 'wood', landsIn: 0, fromStart: true }, 'footstep-wood'],
+    [{ kind: 'footstep', entityId: 'clubber', surface: 'sand', landsIn: 0, fromStart: true }, 'footstep-sand'],
+    [{ kind: 'footstep', entityId: 'clubber', surface: 'water', landsIn: 0, fromStart: true }, 'footstep-grass'],
   ])('plays %o as %s', (event, cueId) => {
     expect(bound().cues(event)).toEqual([cueId]);
+  });
+
+  it.each([
+    { kind: 'dust-rhino', surface: 'grass', cues: ['step-rhino', 'step-ground-grass'] },
+    { kind: 'sunmane', surface: 'sand', cues: ['step-paw', 'step-ground-sand'] },
+    { kind: 'surf-stallion', surface: 'water', cues: ['step-hoof', 'step-ground-water'] },
+    { kind: 'bronze-sentinel', surface: 'stone', cues: ['step-bronze'] },
+    { kind: 'wax-golem', surface: 'wood', cues: ['step-golem'] },
+    { kind: 'reed-crocodile', surface: 'sand', cues: ['step-crocodile'] },
+    { kind: 'reed-crocodile', surface: 'water', cues: ['step-ground-water'] },
+    { kind: 'wrecker', surface: 'wood', cues: ['footstep-wood'] },
+    { kind: 'wrecker', surface: 'water', cues: ['footstep-grass'] },
+  ] as const)("plays the $kind's foot on $surface as $cues, each at its contact's level", ({ kind, surface, cues }) => {
+    const { sounds, played } = bound();
+    const steps = bundledSoundRegistry().footsteps.bodies[kind]!;
+    sounds.sound({ kind: 'footstep', entityId: 'sunmane', surface, heavy: { steps, gainDb: -7 }, landsIn: 0, fromStart: true });
+    expect(played).toEqual(cues.map((cueId) => [cueId, { landsIn: 0, fromStart: true, gainDb: -7, subject: 'sunmane' }]));
   });
 
   it('plays each cue at the body it sounds at, landing or from its start, and answers the first voice', () => {
@@ -186,6 +251,26 @@ describe('the sounds of combat', () => {
     sounds.sound({ kind: 'mend', entityId: 'clubber', landsIn: 0, fromStart: true });
     expect(played).toEqual([['ability-mend-tick', { landsIn: 0, fromStart: true, subject: 'clubber' }]]);
     expect(sounds.sound(landing('wolf', 'clubber', 'brace'))).toBeUndefined();
+  });
+
+  it("plays a boss's chamber changing from its start, at the point it changes round", () => {
+    const { sounds, played } = bound();
+    sounds.chamberChanged('sunmane', 'rockfall', { x: 7, z: 5 });
+    sounds.chamberChanged('aestas', 'tide', { x: 50, z: 44 });
+    expect(played).toEqual([
+      ['boss-sunmane-rockfall', { at: { x: 7, z: 5 }, fromStart: true }],
+      ['boss-aestas-tide', { at: { x: 50, z: 44 }, fromStart: true }],
+    ]);
+  });
+
+  it('starts a sound of a thing handled on its moment, at the hands or at the thing', () => {
+    const { sounds, played } = bound();
+    sounds.handled('handle-dig', { subject: 'clubber' }, 0.05);
+    sounds.handled('handle-light', { at: { x: 7, z: 5 } }, 0);
+    expect(played).toEqual([
+      ['handle-dig', { subject: 'clubber', landsIn: 0.05, fromStart: true }],
+      ['handle-light', { at: { x: 7, z: 5 }, landsIn: 0, fromStart: true }],
+    ]);
   });
 
   it("plays a nightmare's fall as its kind's falls say, each cue landing at its fraction of the fall clip and cut at its own, and a body with no fall clip cuts nothing", () => {

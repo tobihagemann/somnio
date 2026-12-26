@@ -1,11 +1,11 @@
 {
   "blockers": [
     {
-      "depth": 6.56,
+      "depth": 6.51,
       "id": "barrier-0",
       "width": 40.96,
       "x": 0,
-      "z": 34.4
+      "z": 34.45
     }
   ],
   "ground": {
@@ -1113,12 +1113,12 @@
         {
           "baseId": "trousers",
           "slot": "legs",
-          "tier": 5
+          "tier": 2
         },
         {
           "baseId": "boots",
           "slot": "feet",
-          "tier": 5
+          "tier": 2
         },
         {
           "slot": "chest",
@@ -1288,14 +1288,14 @@
     {
       "id": "p21",
       "modelId": "ruin-rampart-c",
-      "x": 30.72,
+      "x": 30.82,
       "yaw": 182,
       "z": 35.42
     },
     {
       "id": "p22",
       "modelId": "ruin-rampart-a",
-      "x": 35.84,
+      "x": 36.19,
       "yaw": 178,
       "z": 35.42
     },
@@ -2710,6 +2710,76 @@
       "x": 24.6,
       "yaw": 20,
       "z": 32.9
+    },
+    {
+      "id": "south-wall-rubble-10",
+      "modelId": "ruin-rubble-b",
+      "x": 1.42,
+      "yaw": 357,
+      "z": 35.1
+    },
+    {
+      "id": "south-wall-rubble-11",
+      "modelId": "ruin-rubble-a",
+      "x": 17.95,
+      "yaw": 183,
+      "z": 35.05
+    },
+    {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 29.5,
+      "z": 18.2
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 29.615,
+      "yaw": 90,
+      "z": 17.98
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 29.72,
+      "z": 18.315
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 29.28,
+      "yaw": 180,
+      "z": 18.085
+    }
+  ],
+  "sights": [
+    {
+      "id": "doorframe",
+      "line": "It belongs to a house that isn't here. Still, nobody walks past it. They all go through.",
+      "placement": "remember",
+      "title": "A lone doorframe"
+    },
+    {
+      "arms": [
+        {
+          "land": "TrollVillage",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "Jungle",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "Orchards",
+          "placement": "way-arm-3"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
     }
   ],
   "size": {

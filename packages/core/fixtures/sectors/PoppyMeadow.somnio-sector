@@ -1,0 +1,3290 @@
+{
+  "blockers": [
+    {
+      "depth": 40,
+      "id": "border-1",
+      "width": 2.2,
+      "x": 0,
+      "z": 0
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "poppy-meadow",
+    "marks": [
+      {
+        "id": "gen-road-south",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.48,
+              "z": 0.325
+            },
+            {
+              "x": 20.55,
+              "z": 0.84
+            },
+            {
+              "x": 20.62,
+              "z": 1.68
+            },
+            {
+              "x": 20.69,
+              "z": 2.52
+            },
+            {
+              "x": 20.76,
+              "z": 3.36
+            },
+            {
+              "x": 20.83,
+              "z": 4.2
+            },
+            {
+              "x": 20.9,
+              "z": 5.04
+            },
+            {
+              "x": 20.8,
+              "z": 5.873
+            },
+            {
+              "x": 20.7,
+              "z": 6.707
+            },
+            {
+              "x": 20.6,
+              "z": 7.54
+            },
+            {
+              "x": 20.5,
+              "z": 8.373
+            },
+            {
+              "x": 20.4,
+              "z": 9.207
+            },
+            {
+              "x": 20.3,
+              "z": 10.04
+            },
+            {
+              "x": 20,
+              "z": 10.907
+            },
+            {
+              "x": 19.7,
+              "z": 11.773
+            },
+            {
+              "x": 19.4,
+              "z": 12.64
+            },
+            {
+              "x": 19.1,
+              "z": 13.507
+            },
+            {
+              "x": 18.8,
+              "z": 14.373
+            },
+            {
+              "x": 18.5,
+              "z": 15.24
+            },
+            {
+              "x": 18.22,
+              "z": 16.2
+            },
+            {
+              "x": 17.94,
+              "z": 17.16
+            },
+            {
+              "x": 17.66,
+              "z": 18.12
+            },
+            {
+              "x": 17.38,
+              "z": 19.08
+            },
+            {
+              "x": 17.1,
+              "z": 20.04
+            },
+            {
+              "x": 17.133,
+              "z": 20.873
+            },
+            {
+              "x": 17.167,
+              "z": 21.707
+            },
+            {
+              "x": 17.2,
+              "z": 22.54
+            },
+            {
+              "x": 17.233,
+              "z": 23.373
+            },
+            {
+              "x": 17.267,
+              "z": 24.207
+            },
+            {
+              "x": 17.3,
+              "z": 25.04
+            },
+            {
+              "x": 17.64,
+              "z": 25.92
+            },
+            {
+              "x": 17.98,
+              "z": 26.8
+            },
+            {
+              "x": 18.32,
+              "z": 27.68
+            },
+            {
+              "x": 18.66,
+              "z": 28.56
+            },
+            {
+              "x": 19,
+              "z": 29.44
+            },
+            {
+              "x": 19.44,
+              "z": 30.16
+            },
+            {
+              "x": 19.88,
+              "z": 30.88
+            },
+            {
+              "x": 20.32,
+              "z": 31.6
+            },
+            {
+              "x": 20.76,
+              "z": 32.32
+            },
+            {
+              "x": 21.2,
+              "z": 33.04
+            },
+            {
+              "x": 21.46,
+              "z": 33.86
+            },
+            {
+              "x": 21.72,
+              "z": 34.68
+            },
+            {
+              "x": 21.98,
+              "z": 35.5
+            },
+            {
+              "x": 22.24,
+              "z": 36.32
+            },
+            {
+              "x": 22.5,
+              "z": 37.14
+            }
+          ],
+          "radius": 1.15
+        }
+      },
+      {
+        "id": "gen-road-savanna",
+        "materialId": "red-earth",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.35,
+              "z": 36.64
+            },
+            {
+              "x": 22.533,
+              "z": 37.44
+            },
+            {
+              "x": 22.717,
+              "z": 38.24
+            },
+            {
+              "x": 22.9,
+              "z": 39.04
+            },
+            {
+              "x": 22.95,
+              "z": 40
+            },
+            {
+              "x": 23,
+              "z": 40.635
+            }
+          ],
+          "radius": 1.15
+        }
+      },
+      {
+        "id": "gen-trail-early-summer",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 17.1,
+              "z": 20.24
+            },
+            {
+              "x": 17.963,
+              "z": 20.403
+            },
+            {
+              "x": 18.825,
+              "z": 20.565
+            },
+            {
+              "x": 19.688,
+              "z": 20.728
+            },
+            {
+              "x": 20.55,
+              "z": 20.89
+            },
+            {
+              "x": 21.413,
+              "z": 21.053
+            },
+            {
+              "x": 22.275,
+              "z": 21.215
+            },
+            {
+              "x": 23.138,
+              "z": 21.377
+            },
+            {
+              "x": 24,
+              "z": 21.54
+            },
+            {
+              "x": 24.875,
+              "z": 21.402
+            },
+            {
+              "x": 25.75,
+              "z": 21.265
+            },
+            {
+              "x": 26.625,
+              "z": 21.127
+            },
+            {
+              "x": 27.5,
+              "z": 20.99
+            },
+            {
+              "x": 28.375,
+              "z": 20.853
+            },
+            {
+              "x": 29.25,
+              "z": 20.715
+            },
+            {
+              "x": 30.125,
+              "z": 20.578
+            },
+            {
+              "x": 31,
+              "z": 20.44
+            },
+            {
+              "x": 31.996,
+              "z": 20.46
+            },
+            {
+              "x": 32.992,
+              "z": 20.48
+            },
+            {
+              "x": 33.988,
+              "z": 20.5
+            },
+            {
+              "x": 34.984,
+              "z": 20.52
+            },
+            {
+              "x": 35.98,
+              "z": 20.54
+            },
+            {
+              "x": 36.976,
+              "z": 20.56
+            },
+            {
+              "x": 37.972,
+              "z": 20.58
+            },
+            {
+              "x": 38.968,
+              "z": 20.6
+            },
+            {
+              "x": 39.964,
+              "z": 20.62
+            },
+            {
+              "x": 40.96,
+              "z": 20.64
+            }
+          ],
+          "radius": 0.7
+        }
+      },
+      {
+        "id": "gen-street-north-south",
+        "materialId": "cobble-town",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.48,
+              "z": 0.776
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "gen-worn-1",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.6,
+              "z": 10.2
+            }
+          ],
+          "radius": 1
+        }
+      },
+      {
+        "id": "gen-worn-2",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 26.4,
+              "z": 6
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-worn-3",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.2,
+              "z": 17.3
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "gen-worn-4",
+        "materialId": "dirt-path",
+        "opacity": 0.5,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 17,
+              "z": 38
+            }
+          ],
+          "radius": 0.8
+        }
+      }
+    ]
+  },
+  "kind": "outdoor",
+  "monsterSpawns": [
+    {
+      "depth": 4.4,
+      "id": "crickets-northeast",
+      "kind": "scythe-cricket",
+      "maxAlive": 3,
+      "width": 6,
+      "x": 30.6,
+      "z": 4.6
+    },
+    {
+      "depth": 4.6,
+      "id": "crickets-northwest",
+      "kind": "scythe-cricket",
+      "maxAlive": 3,
+      "width": 5.4,
+      "x": 6.4,
+      "z": 4.4
+    },
+    {
+      "depth": 5.4,
+      "id": "crickets-west",
+      "kind": "scythe-cricket",
+      "maxAlive": 3,
+      "width": 4.9,
+      "x": 6.4,
+      "z": 20.4
+    },
+    {
+      "depth": 2.8,
+      "id": "sleeper-west",
+      "kind": "poppy-sleeper",
+      "maxAlive": 1,
+      "width": 2.8,
+      "x": 7.2,
+      "z": 13.2
+    },
+    {
+      "depth": 2.2,
+      "id": "sleeper-east",
+      "kind": "poppy-sleeper",
+      "maxAlive": 1,
+      "width": 2.6,
+      "x": 31,
+      "z": 13.2
+    },
+    {
+      "depth": 2.6,
+      "id": "sleeper-southeast",
+      "kind": "poppy-sleeper",
+      "maxAlive": 1,
+      "width": 2.6,
+      "x": 26.8,
+      "z": 25.8
+    },
+    {
+      "depth": 2.6,
+      "id": "sleeper-far-east",
+      "kind": "poppy-sleeper",
+      "maxAlive": 1,
+      "width": 2.6,
+      "x": 34,
+      "z": 24.9
+    },
+    {
+      "depth": 5.8,
+      "id": "sleeper-road",
+      "kind": "poppy-sleeper",
+      "maxAlive": 1,
+      "route": [
+        {
+          "x": 1.8,
+          "z": 0.5
+        },
+        {
+          "x": 3.5,
+          "z": 2.5
+        },
+        {
+          "x": 4.2,
+          "z": 4.1
+        },
+        {
+          "x": 2.8,
+          "z": 5.3
+        },
+        {
+          "x": 1,
+          "z": 4.1
+        },
+        {
+          "x": 0.5,
+          "z": 1.9
+        }
+      ],
+      "width": 4.7,
+      "x": 11.4,
+      "z": 29.3
+    },
+    {
+      "depth": 1.6,
+      "id": "old-rasp",
+      "kind": "scythe-cricket",
+      "maxAlive": 1,
+      "named": "old-rasp",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 32.6,
+      "z": 32.6
+    }
+  ],
+  "npcs": [
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "It was cool last night, $name. I nearly sat down. Nearly! Listen, I'm still ringing.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Unda sent you? Good. You look awake. Let's keep it that way.",
+          "when": {
+            "quest": "south-of-the-gate",
+            "state": "held"
+          }
+        },
+        {
+          "text": "They lie still now. Go on south, to Venator. He's missing more than sleep.",
+          "when": {
+            "quest": "show-it-your-back",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The poppies drink sleep. People lie down here, and only their bodies get up again."
+        },
+        {
+          "text": "I ring so that nobody nods off. I haven't sat down since the longest day began. Not once."
+        },
+        {
+          "text": "Our people wake the others first, $name. Better not ask who wakes me.",
+          "when": {
+            "people": "lumina"
+          }
+        },
+        {
+          "text": "What walks there with its eyes shut is only the poppy. Drive it out of four, so they can lie still.",
+          "when": {
+            "quest": "the-red-sleep",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four sleepers, $name. They're slow, and they never look. They find you all the same.",
+          "when": {
+            "quest": "the-red-sleep",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Four more lie out there, still themselves. Each has a bell beside the bed. Ring it softly.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four bells, $name. If they ask what day it is, tell them it's still the same one.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The crickets have scythes for legs and mow whatever stands. We stand. Bring me four shanks.",
+          "when": {
+            "quest": "crickets-in-the-cut",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Four shanks, $name. Look north and west, wherever it suddenly goes quiet.",
+          "when": {
+            "quest": "crickets-in-the-cut",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One of them is louder than my bell, and proud of it. We call him Old Rasp.",
+          "when": {
+            "quest": "the-loudest-cricket",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "The clearing in the south-east, $name. If it's quiet there, wait. He can't stand it for long.",
+          "when": {
+            "quest": "the-loudest-cricket",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Listen! No, that's all. Just my bell. Isn't it lovely?",
+          "when": {
+            "quest": "the-loudest-cricket",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Those you woke ask after their friends. Three fires went cold out here. Look at each for me?",
+          "when": {
+            "quest": "three-cold-hearths",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "One close by, north-east. One far east, one far south, $name. Stand there a moment.",
+          "when": {
+            "quest": "three-cold-hearths",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Nobody there? Then they got up by themselves. I'll call that good news, $name.",
+          "when": {
+            "quest": "three-cold-hearths",
+            "state": "done"
+          }
+        },
+        {
+          "text": "Now they all want to go home. Reach the far cairn without a single blow, and I'll send them after.",
+          "when": {
+            "quest": "do-not-lie-down",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "South-west to the cairn, $name, and back to me. Strike nothing. Anger makes you tired too.",
+          "when": {
+            "quest": "do-not-lie-down",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Right through the poppies, and still awake! In Edaria some can't sleep. Cut five tall ones for Sana?",
+          "when": {
+            "quest": "red-for-sana",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Five heads, $name, then straight to Sana in Edaria. Hold them at arm's length.",
+          "when": {
+            "quest": "red-for-sana",
+            "state": "held"
+          }
+        }
+      ],
+      "facing": 270,
+      "greeting": "Keep walking, $name. Whoever sits down here does not get up the same.",
+      "greetings": [
+        {
+          "people": "lumina",
+          "text": "One of ours, and still on your feet! Stay that way, $name."
+        }
+      ],
+      "id": "flammea",
+      "name": "Flammea",
+      "outfit": [
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        },
+        {
+          "slot": "chest",
+          "wearId": "flammea-shawl"
+        },
+        {
+          "slot": "mainHand",
+          "wearId": "flammea-bell"
+        }
+      ],
+      "x": 22.3,
+      "z": 9.8
+    },
+    {
+      "characterModelId": "dreamer-vigils",
+      "dialog": [
+        {
+          "text": "I only sat down to shake the sand out of my shoe.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 133,
+      "id": "iter",
+      "name": "Iter",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        }
+      ],
+      "pose": "lying",
+      "wokenBy": "bell-1",
+      "x": 25.02,
+      "z": 9.77
+    },
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "I'm awake. I'm resting my eyes. That's allowed.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 110,
+      "id": "placida",
+      "name": "Placida",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 5
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        }
+      ],
+      "pose": "lying",
+      "wokenBy": "bell-2",
+      "x": 24.77,
+      "z": 18.09
+    },
+    {
+      "characterModelId": "dreamer-umbrae",
+      "dialog": [
+        {
+          "text": "Is it still today? Good. Then I'm not late.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 150,
+      "id": "mora",
+      "name": "Mora",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 5
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 5
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        }
+      ],
+      "pose": "lying",
+      "wokenBy": "bell-3",
+      "x": 12.99,
+      "z": 15.72
+    },
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "I dreamed that I was asleep. It was very dull.",
+          "when": {
+            "quest": "wake-them-gently",
+            "state": "done"
+          }
+        }
+      ],
+      "facing": 111,
+      "id": "tardus",
+      "name": "Tardus",
+      "outfit": [
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 5
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 5
+        }
+      ],
+      "pose": "lying",
+      "wokenBy": "bell-4",
+      "x": 25.08,
+      "z": 33.41
+    }
+  ],
+  "origin": {
+    "x": 0,
+    "z": 40.96
+  },
+  "placements": [
+    {
+      "id": "poppy-rest-a-1",
+      "modelId": "poppy-rest-a",
+      "x": 25.2,
+      "yaw": 43,
+      "z": 9.6
+    },
+    {
+      "id": "wake-bell-1",
+      "modelId": "wake-bell",
+      "x": 24,
+      "yaw": 35,
+      "z": 8.1
+    },
+    {
+      "id": "slumped-tent-1",
+      "modelId": "slumped-tent",
+      "x": 26.4,
+      "yaw": 35,
+      "z": 3.4
+    },
+    {
+      "id": "poppy-bedroll-1",
+      "modelId": "poppy-bedroll",
+      "x": 25,
+      "yaw": 7,
+      "z": 4.8
+    },
+    {
+      "id": "cold-hearth-1",
+      "modelId": "cold-hearth",
+      "x": 26.6,
+      "yaw": 35,
+      "z": 5.6
+    },
+    {
+      "id": "slumped-tent-2",
+      "modelId": "slumped-tent",
+      "x": 37.8,
+      "yaw": 300,
+      "z": 15.2
+    },
+    {
+      "id": "cold-hearth-2",
+      "modelId": "cold-hearth",
+      "x": 37,
+      "yaw": 10,
+      "z": 16.9
+    },
+    {
+      "id": "poppy-bedroll-2",
+      "modelId": "poppy-bedroll",
+      "x": 38.7,
+      "yaw": 130,
+      "z": 17.2
+    },
+    {
+      "id": "slumped-tent-3",
+      "modelId": "slumped-tent",
+      "x": 15.2,
+      "yaw": 80,
+      "z": 37.3
+    },
+    {
+      "id": "cold-hearth-3",
+      "modelId": "cold-hearth",
+      "x": 17.1,
+      "yaw": 60,
+      "z": 37.6
+    },
+    {
+      "id": "poppy-bedroll-3",
+      "modelId": "poppy-bedroll",
+      "x": 15.9,
+      "yaw": 20,
+      "z": 39.2
+    },
+    {
+      "id": "poppy-rest-a-2",
+      "modelId": "poppy-rest-a",
+      "x": 25,
+      "yaw": 20,
+      "z": 18
+    },
+    {
+      "id": "wake-bell-2",
+      "modelId": "wake-bell",
+      "x": 23.6,
+      "yaw": 35,
+      "z": 16.8
+    },
+    {
+      "id": "poppy-rest-b-1",
+      "modelId": "poppy-rest-b",
+      "x": 13,
+      "yaw": 60,
+      "z": 15.7
+    },
+    {
+      "id": "wake-bell-3",
+      "modelId": "wake-bell",
+      "x": 14.2,
+      "yaw": 35,
+      "z": 14.5
+    },
+    {
+      "id": "poppy-rest-b-2",
+      "modelId": "poppy-rest-b",
+      "x": 25.1,
+      "yaw": 21,
+      "z": 33.4
+    },
+    {
+      "id": "wake-bell-4",
+      "modelId": "wake-bell",
+      "x": 24.2,
+      "yaw": 35,
+      "z": 31.8
+    },
+    {
+      "id": "far-cairn-1",
+      "modelId": "far-cairn",
+      "x": 8.2,
+      "yaw": 35,
+      "z": 34.4
+    },
+    {
+      "id": "tall-poppy-1",
+      "modelId": "tall-poppy",
+      "x": 22.8,
+      "yaw": 35,
+      "z": 13.8
+    },
+    {
+      "id": "tall-poppy-2",
+      "modelId": "tall-poppy",
+      "x": 15.4,
+      "yaw": 100,
+      "z": 8.8
+    },
+    {
+      "id": "tall-poppy-3",
+      "modelId": "tall-poppy",
+      "x": 28.4,
+      "yaw": 60,
+      "z": 17.2
+    },
+    {
+      "id": "tall-poppy-4",
+      "modelId": "tall-poppy",
+      "x": 21.8,
+      "yaw": 10,
+      "z": 25
+    },
+    {
+      "id": "tall-poppy-5",
+      "modelId": "tall-poppy",
+      "x": 14.8,
+      "yaw": 150,
+      "z": 18.2
+    },
+    {
+      "id": "tall-poppy-6",
+      "modelId": "tall-poppy",
+      "x": 11,
+      "yaw": 220,
+      "z": 38.2
+    },
+    {
+      "id": "tall-poppy-7",
+      "modelId": "tall-poppy",
+      "x": 28.3,
+      "yaw": 280,
+      "z": 38
+    },
+    {
+      "id": "sun-lamp-1",
+      "modelId": "sun-lamp",
+      "x": 25.3,
+      "yaw": 35,
+      "z": 38.4
+    },
+    {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 19.4,
+      "z": 22.7
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 19.499,
+      "yaw": 94,
+      "z": 22.473
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 19.637,
+      "yaw": 10,
+      "z": 22.775
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 19.22,
+      "yaw": 251,
+      "z": 22.871
+    },
+    {
+      "id": "gen-thorn-scrub-a-1",
+      "modelId": "thorn-scrub-a",
+      "x": 3.307,
+      "yaw": 269,
+      "z": 2.501
+    },
+    {
+      "id": "gen-thorn-scrub-b-1",
+      "modelId": "thorn-scrub-b",
+      "x": 2.986,
+      "yaw": 254,
+      "z": 4.56
+    },
+    {
+      "id": "gen-thorn-scrub-a-2",
+      "modelId": "thorn-scrub-a",
+      "x": 2.674,
+      "yaw": 263,
+      "z": 6.914
+    },
+    {
+      "id": "gen-thorn-scrub-c-1",
+      "modelId": "thorn-scrub-c",
+      "x": 2.907,
+      "yaw": 285,
+      "z": 8.663
+    },
+    {
+      "id": "gen-thorn-scrub-a-3",
+      "modelId": "thorn-scrub-a",
+      "x": 3.191,
+      "yaw": 280,
+      "z": 10.915
+    },
+    {
+      "id": "gen-thorn-scrub-b-2",
+      "modelId": "thorn-scrub-b",
+      "x": 3.149,
+      "yaw": 281,
+      "z": 13.013
+    },
+    {
+      "id": "gen-thorn-scrub-a-4",
+      "modelId": "thorn-scrub-a",
+      "x": 3.278,
+      "yaw": 265,
+      "z": 15.386
+    },
+    {
+      "id": "gen-thorn-scrub-b-3",
+      "modelId": "thorn-scrub-b",
+      "x": 3.19,
+      "yaw": 261,
+      "z": 17.404
+    },
+    {
+      "id": "gen-thorn-scrub-c-2",
+      "modelId": "thorn-scrub-c",
+      "x": 3.176,
+      "yaw": 264,
+      "z": 19.032
+    },
+    {
+      "id": "gen-thorn-scrub-b-4",
+      "modelId": "thorn-scrub-b",
+      "x": 2.946,
+      "yaw": 264,
+      "z": 20.859
+    },
+    {
+      "id": "gen-thorn-scrub-c-3",
+      "modelId": "thorn-scrub-c",
+      "x": 2.815,
+      "yaw": 253,
+      "z": 22.477
+    },
+    {
+      "id": "gen-thorn-scrub-a-5",
+      "modelId": "thorn-scrub-a",
+      "x": 3.059,
+      "yaw": 285,
+      "z": 24.749
+    },
+    {
+      "id": "gen-thorn-scrub-b-5",
+      "modelId": "thorn-scrub-b",
+      "x": 3.521,
+      "yaw": 269,
+      "z": 26.793
+    },
+    {
+      "id": "gen-thorn-scrub-a-6",
+      "modelId": "thorn-scrub-a",
+      "x": 3.113,
+      "yaw": 276,
+      "z": 29.218
+    },
+    {
+      "id": "gen-thorn-scrub-c-4",
+      "modelId": "thorn-scrub-c",
+      "x": 3.863,
+      "yaw": 262,
+      "z": 30.913
+    },
+    {
+      "id": "gen-thorn-scrub-b-6",
+      "modelId": "thorn-scrub-b",
+      "x": 3.95,
+      "yaw": 274,
+      "z": 32.798
+    },
+    {
+      "id": "gen-thorn-scrub-c-5",
+      "modelId": "thorn-scrub-c",
+      "x": 3.202,
+      "yaw": 251,
+      "z": 34.365
+    },
+    {
+      "id": "gen-thorn-scrub-a-7",
+      "modelId": "thorn-scrub-a",
+      "x": 3.206,
+      "yaw": 250,
+      "z": 36.643
+    },
+    {
+      "id": "gen-thorn-scrub-c-6",
+      "modelId": "thorn-scrub-c",
+      "x": 3.498,
+      "yaw": 253,
+      "z": 38.435
+    },
+    {
+      "id": "gen-thorn-scrub-b-7",
+      "modelId": "thorn-scrub-b",
+      "x": 2.671,
+      "yaw": 270,
+      "z": 40.212
+    },
+    {
+      "id": "gen-thorn-scrub-a-8",
+      "modelId": "thorn-scrub-a",
+      "x": 4.802,
+      "yaw": 280,
+      "z": 0.733
+    },
+    {
+      "id": "gen-thorn-scrub-b-8",
+      "modelId": "thorn-scrub-b",
+      "x": 4.84,
+      "yaw": 249,
+      "z": 2.825
+    },
+    {
+      "id": "gen-thorn-scrub-a-9",
+      "modelId": "thorn-scrub-a",
+      "x": 4.157,
+      "yaw": 274,
+      "z": 5.144
+    },
+    {
+      "id": "gen-thorn-scrub-c-7",
+      "modelId": "thorn-scrub-c",
+      "x": 4.434,
+      "yaw": 280,
+      "z": 6.939
+    },
+    {
+      "id": "gen-thorn-scrub-b-9",
+      "modelId": "thorn-scrub-b",
+      "x": 4.27,
+      "yaw": 273,
+      "z": 8.448
+    },
+    {
+      "id": "gen-thorn-scrub-c-8",
+      "modelId": "thorn-scrub-c",
+      "x": 4.512,
+      "yaw": 283,
+      "z": 10.054
+    },
+    {
+      "id": "gen-thorn-scrub-b-10",
+      "modelId": "thorn-scrub-b",
+      "x": 4.674,
+      "yaw": 270,
+      "z": 11.888
+    },
+    {
+      "id": "gen-thorn-scrub-c-9",
+      "modelId": "thorn-scrub-c",
+      "x": 5.014,
+      "yaw": 281,
+      "z": 13.483
+    },
+    {
+      "id": "gen-thorn-scrub-b-11",
+      "modelId": "thorn-scrub-b",
+      "x": 4.78,
+      "yaw": 287,
+      "z": 15.362
+    },
+    {
+      "id": "gen-thorn-scrub-c-10",
+      "modelId": "thorn-scrub-c",
+      "x": 5.084,
+      "yaw": 257,
+      "z": 17.255
+    },
+    {
+      "id": "gen-thorn-scrub-b-12",
+      "modelId": "thorn-scrub-b",
+      "x": 4.961,
+      "yaw": 268,
+      "z": 19.092
+    },
+    {
+      "id": "gen-thorn-scrub-c-11",
+      "modelId": "thorn-scrub-c",
+      "x": 4.744,
+      "yaw": 280,
+      "z": 20.702
+    },
+    {
+      "id": "gen-thorn-scrub-a-10",
+      "modelId": "thorn-scrub-a",
+      "x": 4.416,
+      "yaw": 277,
+      "z": 22.952
+    },
+    {
+      "id": "gen-thorn-scrub-b-13",
+      "modelId": "thorn-scrub-b",
+      "x": 4.243,
+      "yaw": 261,
+      "z": 24.775
+    },
+    {
+      "id": "gen-thorn-scrub-a-11",
+      "modelId": "thorn-scrub-a",
+      "x": 4.703,
+      "yaw": 289,
+      "z": 27.113
+    },
+    {
+      "id": "gen-thorn-scrub-c-12",
+      "modelId": "thorn-scrub-c",
+      "x": 4.651,
+      "yaw": 279,
+      "z": 28.888
+    },
+    {
+      "id": "gen-thorn-scrub-a-12",
+      "modelId": "thorn-scrub-a",
+      "x": 5.213,
+      "yaw": 287,
+      "z": 31.113
+    },
+    {
+      "id": "gen-thorn-scrub-c-13",
+      "modelId": "thorn-scrub-c",
+      "x": 4.986,
+      "yaw": 266,
+      "z": 33.14
+    },
+    {
+      "id": "gen-thorn-scrub-a-13",
+      "modelId": "thorn-scrub-a",
+      "x": 5.044,
+      "yaw": 266,
+      "z": 35.423
+    },
+    {
+      "id": "gen-thorn-scrub-b-14",
+      "modelId": "thorn-scrub-b",
+      "x": 4.664,
+      "yaw": 269,
+      "z": 37.478
+    },
+    {
+      "id": "gen-thorn-scrub-a-14",
+      "modelId": "thorn-scrub-a",
+      "x": 4.596,
+      "yaw": 263,
+      "z": 39.853
+    },
+    {
+      "id": "gen-thorn-scrub-a-15",
+      "modelId": "thorn-scrub-a",
+      "x": 6.03,
+      "yaw": 269,
+      "z": 12.471
+    },
+    {
+      "id": "gen-thorn-scrub-b-15",
+      "modelId": "thorn-scrub-b",
+      "x": 5.862,
+      "yaw": 292,
+      "z": 28.863
+    },
+    {
+      "id": "gen-thorn-scrub-c-14",
+      "modelId": "thorn-scrub-c",
+      "x": 6.151,
+      "yaw": 263,
+      "z": 30.581
+    },
+    {
+      "id": "gen-thorn-scrub-b-16",
+      "modelId": "thorn-scrub-b",
+      "x": 0.622,
+      "yaw": 3,
+      "z": 40.61
+    },
+    {
+      "id": "gen-thorn-scrub-c-15",
+      "modelId": "thorn-scrub-c",
+      "x": 2.068,
+      "yaw": 359,
+      "z": 40.523
+    },
+    {
+      "id": "gen-poppy-clump-c-1",
+      "modelId": "poppy-clump-c",
+      "x": 7.621,
+      "yaw": 12,
+      "z": 11.779
+    },
+    {
+      "id": "gen-poppy-clump-c-2",
+      "modelId": "poppy-clump-c",
+      "x": 16.743,
+      "yaw": 183,
+      "z": 6.024
+    },
+    {
+      "id": "gen-poppy-clump-c-3",
+      "modelId": "poppy-clump-c",
+      "x": 39.388,
+      "yaw": 68,
+      "z": 32.453
+    },
+    {
+      "id": "gen-poppy-clump-c-4",
+      "modelId": "poppy-clump-c",
+      "x": 28.6,
+      "yaw": 182,
+      "z": 33.465
+    },
+    {
+      "id": "gen-poppy-clump-c-5",
+      "modelId": "poppy-clump-c",
+      "x": 31.75,
+      "yaw": 318,
+      "z": 11.698
+    },
+    {
+      "id": "gen-poppy-clump-c-6",
+      "modelId": "poppy-clump-c",
+      "x": 29.879,
+      "yaw": 287,
+      "z": 30.455
+    },
+    {
+      "id": "gen-poppy-clump-c-7",
+      "modelId": "poppy-clump-c",
+      "x": 28.451,
+      "yaw": 294,
+      "z": 11.375
+    },
+    {
+      "id": "gen-poppy-clump-c-8",
+      "modelId": "poppy-clump-c",
+      "x": 15.041,
+      "yaw": 197,
+      "z": 6.074
+    },
+    {
+      "id": "gen-poppy-clump-c-9",
+      "modelId": "poppy-clump-c",
+      "x": 30.904,
+      "yaw": 42,
+      "z": 16.835
+    },
+    {
+      "id": "gen-poppy-clump-c-10",
+      "modelId": "poppy-clump-c",
+      "x": 16.548,
+      "yaw": 330,
+      "z": 2.615
+    },
+    {
+      "id": "gen-poppy-clump-c-11",
+      "modelId": "poppy-clump-c",
+      "x": 37.217,
+      "yaw": 49,
+      "z": 11.79
+    },
+    {
+      "id": "gen-poppy-clump-c-12",
+      "modelId": "poppy-clump-c",
+      "x": 9.078,
+      "yaw": 117,
+      "z": 28.224
+    },
+    {
+      "id": "gen-poppy-clump-c-13",
+      "modelId": "poppy-clump-c",
+      "x": 32.044,
+      "yaw": 171,
+      "z": 17.079
+    },
+    {
+      "id": "gen-poppy-clump-c-14",
+      "modelId": "poppy-clump-c",
+      "x": 27.041,
+      "yaw": 181,
+      "z": 29.822
+    },
+    {
+      "id": "gen-poppy-clump-c-15",
+      "modelId": "poppy-clump-c",
+      "x": 29.471,
+      "yaw": 51,
+      "z": 13.553
+    },
+    {
+      "id": "gen-poppy-clump-c-16",
+      "modelId": "poppy-clump-c",
+      "x": 29.539,
+      "yaw": 120,
+      "z": 15.368
+    },
+    {
+      "id": "gen-poppy-clump-c-17",
+      "modelId": "poppy-clump-c",
+      "x": 33.503,
+      "yaw": 211,
+      "z": 29.272
+    },
+    {
+      "id": "gen-poppy-clump-c-18",
+      "modelId": "poppy-clump-c",
+      "x": 10.262,
+      "yaw": 105,
+      "z": 3.03
+    },
+    {
+      "id": "gen-poppy-clump-c-19",
+      "modelId": "poppy-clump-c",
+      "x": 27.709,
+      "yaw": 218,
+      "z": 24.449
+    },
+    {
+      "id": "gen-poppy-clump-c-20",
+      "modelId": "poppy-clump-c",
+      "x": 14.985,
+      "yaw": 208,
+      "z": 10.471
+    },
+    {
+      "id": "gen-poppy-clump-c-21",
+      "modelId": "poppy-clump-c",
+      "x": 38.445,
+      "yaw": 313,
+      "z": 5.276
+    },
+    {
+      "id": "gen-poppy-clump-c-22",
+      "modelId": "poppy-clump-c",
+      "x": 7.923,
+      "yaw": 256,
+      "z": 2.198
+    },
+    {
+      "id": "gen-poppy-clump-c-23",
+      "modelId": "poppy-clump-c",
+      "x": 30.473,
+      "yaw": 291,
+      "z": 12.12
+    },
+    {
+      "id": "gen-poppy-clump-c-24",
+      "modelId": "poppy-clump-c",
+      "x": 33.233,
+      "yaw": 171,
+      "z": 12.016
+    },
+    {
+      "id": "gen-poppy-clump-c-25",
+      "modelId": "poppy-clump-c",
+      "x": 38.311,
+      "yaw": 219,
+      "z": 31.137
+    },
+    {
+      "id": "gen-poppy-clump-c-26",
+      "modelId": "poppy-clump-c",
+      "x": 37.861,
+      "yaw": 299,
+      "z": 34.509
+    },
+    {
+      "id": "gen-poppy-clump-c-27",
+      "modelId": "poppy-clump-c",
+      "x": 8.598,
+      "yaw": 329,
+      "z": 10.564
+    },
+    {
+      "id": "gen-poppy-clump-c-28",
+      "modelId": "poppy-clump-c",
+      "x": 38.136,
+      "yaw": 103,
+      "z": 2.679
+    },
+    {
+      "id": "gen-poppy-clump-c-29",
+      "modelId": "poppy-clump-c",
+      "x": 37.79,
+      "yaw": 259,
+      "z": 7.03
+    },
+    {
+      "id": "gen-poppy-clump-c-30",
+      "modelId": "poppy-clump-c",
+      "x": 34.212,
+      "yaw": 189,
+      "z": 17.036
+    },
+    {
+      "id": "gen-poppy-clump-c-31",
+      "modelId": "poppy-clump-c",
+      "x": 6.995,
+      "yaw": 218,
+      "z": 3.02
+    },
+    {
+      "id": "gen-poppy-clump-c-32",
+      "modelId": "poppy-clump-c",
+      "x": 7.928,
+      "yaw": 279,
+      "z": 19.017
+    },
+    {
+      "id": "gen-poppy-clump-c-33",
+      "modelId": "poppy-clump-c",
+      "x": 25.761,
+      "yaw": 215,
+      "z": 14.475
+    },
+    {
+      "id": "gen-poppy-clump-c-34",
+      "modelId": "poppy-clump-c",
+      "x": 35.906,
+      "yaw": 283,
+      "z": 2.305
+    },
+    {
+      "id": "gen-poppy-clump-c-35",
+      "modelId": "poppy-clump-c",
+      "x": 28.323,
+      "yaw": 240,
+      "z": 31.258
+    },
+    {
+      "id": "gen-poppy-clump-c-36",
+      "modelId": "poppy-clump-c",
+      "x": 31.048,
+      "yaw": 1,
+      "z": 38.832
+    },
+    {
+      "id": "gen-poppy-clump-c-37",
+      "modelId": "poppy-clump-c",
+      "x": 9.021,
+      "yaw": 76,
+      "z": 18.681
+    },
+    {
+      "id": "gen-poppy-clump-c-38",
+      "modelId": "poppy-clump-c",
+      "x": 36.497,
+      "yaw": 331,
+      "z": 10.37
+    },
+    {
+      "id": "gen-poppy-clump-c-39",
+      "modelId": "poppy-clump-c",
+      "x": 8.451,
+      "yaw": 142,
+      "z": 29.692
+    },
+    {
+      "id": "gen-poppy-clump-c-40",
+      "modelId": "poppy-clump-c",
+      "x": 9.831,
+      "yaw": 6,
+      "z": 31.927
+    },
+    {
+      "id": "gen-poppy-clump-c-41",
+      "modelId": "poppy-clump-c",
+      "x": 23.601,
+      "yaw": 250,
+      "z": 25.969
+    },
+    {
+      "id": "gen-poppy-clump-c-42",
+      "modelId": "poppy-clump-c",
+      "x": 8.631,
+      "yaw": 90,
+      "z": 39.766
+    },
+    {
+      "id": "gen-poppy-clump-c-43",
+      "modelId": "poppy-clump-c",
+      "x": 34.434,
+      "yaw": 14,
+      "z": 1.261
+    },
+    {
+      "id": "gen-poppy-clump-c-44",
+      "modelId": "poppy-clump-c",
+      "x": 37.716,
+      "yaw": 285,
+      "z": 32.068
+    },
+    {
+      "id": "gen-poppy-clump-c-45",
+      "modelId": "poppy-clump-c",
+      "x": 38.135,
+      "yaw": 200,
+      "z": 30.016
+    },
+    {
+      "id": "gen-poppy-clump-c-46",
+      "modelId": "poppy-clump-c",
+      "x": 33.419,
+      "yaw": 128,
+      "z": 2.835
+    },
+    {
+      "id": "gen-poppy-clump-c-47",
+      "modelId": "poppy-clump-c",
+      "x": 16.183,
+      "yaw": 81,
+      "z": 4.206
+    },
+    {
+      "id": "gen-poppy-clump-c-48",
+      "modelId": "poppy-clump-c",
+      "x": 32.29,
+      "yaw": 121,
+      "z": 27.683
+    },
+    {
+      "id": "gen-poppy-clump-c-49",
+      "modelId": "poppy-clump-c",
+      "x": 10.66,
+      "yaw": 99,
+      "z": 18.208
+    },
+    {
+      "id": "gen-poppy-clump-c-50",
+      "modelId": "poppy-clump-c",
+      "x": 7.49,
+      "yaw": 34,
+      "z": 38.681
+    },
+    {
+      "id": "gen-poppy-clump-c-51",
+      "modelId": "poppy-clump-c",
+      "x": 12.858,
+      "yaw": 136,
+      "z": 10.603
+    },
+    {
+      "id": "gen-poppy-clump-c-52",
+      "modelId": "poppy-clump-c",
+      "x": 12.71,
+      "yaw": 128,
+      "z": 27.579
+    },
+    {
+      "id": "gen-poppy-clump-c-53",
+      "modelId": "poppy-clump-c",
+      "x": 11.298,
+      "yaw": 272,
+      "z": 27.961
+    },
+    {
+      "id": "gen-poppy-clump-c-54",
+      "modelId": "poppy-clump-c",
+      "x": 12.578,
+      "yaw": 248,
+      "z": 19.063
+    },
+    {
+      "id": "gen-poppy-clump-c-55",
+      "modelId": "poppy-clump-c",
+      "x": 16.026,
+      "yaw": 212,
+      "z": 7.014
+    },
+    {
+      "id": "gen-poppy-clump-c-56",
+      "modelId": "poppy-clump-c",
+      "x": 30.947,
+      "yaw": 243,
+      "z": 25.625
+    },
+    {
+      "id": "gen-poppy-clump-c-57",
+      "modelId": "poppy-clump-c",
+      "x": 12.774,
+      "yaw": 105,
+      "z": 38.889
+    },
+    {
+      "id": "gen-poppy-clump-c-58",
+      "modelId": "poppy-clump-c",
+      "x": 14.758,
+      "yaw": 79,
+      "z": 5.002
+    },
+    {
+      "id": "gen-poppy-clump-c-59",
+      "modelId": "poppy-clump-c",
+      "x": 28.038,
+      "yaw": 198,
+      "z": 14.436
+    },
+    {
+      "id": "gen-poppy-clump-c-60",
+      "modelId": "poppy-clump-c",
+      "x": 9.617,
+      "yaw": 286,
+      "z": 39.113
+    },
+    {
+      "id": "gen-poppy-clump-c-61",
+      "modelId": "poppy-clump-c",
+      "x": 13.525,
+      "yaw": 249,
+      "z": 4.785
+    },
+    {
+      "id": "gen-poppy-clump-c-62",
+      "modelId": "poppy-clump-c",
+      "x": 34.387,
+      "yaw": 294,
+      "z": 10.77
+    },
+    {
+      "id": "gen-poppy-clump-c-63",
+      "modelId": "poppy-clump-c",
+      "x": 38.791,
+      "yaw": 122,
+      "z": 10.769
+    },
+    {
+      "id": "gen-poppy-clump-c-64",
+      "modelId": "poppy-clump-c",
+      "x": 31.4,
+      "yaw": 92,
+      "z": 24.214
+    },
+    {
+      "id": "gen-poppy-clump-c-65",
+      "modelId": "poppy-clump-c",
+      "x": 12.453,
+      "yaw": 309,
+      "z": 26.193
+    },
+    {
+      "id": "gen-poppy-clump-c-66",
+      "modelId": "poppy-clump-c",
+      "x": 9.403,
+      "yaw": 267,
+      "z": 27.136
+    },
+    {
+      "id": "gen-poppy-clump-c-67",
+      "modelId": "poppy-clump-c",
+      "x": 29.309,
+      "yaw": 264,
+      "z": 9.562
+    },
+    {
+      "id": "gen-poppy-clump-c-68",
+      "modelId": "poppy-clump-c",
+      "x": 39.07,
+      "yaw": 57,
+      "z": 27.016
+    },
+    {
+      "id": "gen-poppy-clump-c-69",
+      "modelId": "poppy-clump-c",
+      "x": 29.468,
+      "yaw": 340,
+      "z": 36.712
+    },
+    {
+      "id": "gen-poppy-clump-c-70",
+      "modelId": "poppy-clump-c",
+      "x": 12.958,
+      "yaw": 5,
+      "z": 1.404
+    },
+    {
+      "id": "gen-poppy-clump-c-71",
+      "modelId": "poppy-clump-c",
+      "x": 13.422,
+      "yaw": 228,
+      "z": 9.189
+    },
+    {
+      "id": "gen-poppy-clump-c-72",
+      "modelId": "poppy-clump-c",
+      "x": 28.257,
+      "yaw": 15,
+      "z": 10.026
+    },
+    {
+      "id": "gen-poppy-clump-c-73",
+      "modelId": "poppy-clump-c",
+      "x": 32.013,
+      "yaw": 75,
+      "z": 38.235
+    },
+    {
+      "id": "gen-poppy-clump-c-74",
+      "modelId": "poppy-clump-c",
+      "x": 34.124,
+      "yaw": 325,
+      "z": 38.083
+    },
+    {
+      "id": "gen-poppy-clump-c-75",
+      "modelId": "poppy-clump-c",
+      "x": 13.594,
+      "yaw": 335,
+      "z": 7.948
+    },
+    {
+      "id": "gen-poppy-clump-c-76",
+      "modelId": "poppy-clump-c",
+      "x": 15.151,
+      "yaw": 140,
+      "z": 3.447
+    },
+    {
+      "id": "gen-poppy-clump-c-77",
+      "modelId": "poppy-clump-c",
+      "x": 10.64,
+      "yaw": 41,
+      "z": 11.108
+    },
+    {
+      "id": "gen-poppy-clump-c-78",
+      "modelId": "poppy-clump-c",
+      "x": 32.702,
+      "yaw": 142,
+      "z": 26.538
+    },
+    {
+      "id": "gen-poppy-clump-c-79",
+      "modelId": "poppy-clump-c",
+      "x": 13.184,
+      "yaw": 311,
+      "z": 21.569
+    },
+    {
+      "id": "gen-poppy-clump-c-80",
+      "modelId": "poppy-clump-c",
+      "x": 36.496,
+      "yaw": 75,
+      "z": 37.785
+    },
+    {
+      "id": "gen-poppy-clump-c-81",
+      "modelId": "poppy-clump-c",
+      "x": 39.776,
+      "yaw": 148,
+      "z": 25.524
+    },
+    {
+      "id": "gen-poppy-clump-c-82",
+      "modelId": "poppy-clump-c",
+      "x": 32.652,
+      "yaw": 328,
+      "z": 1.636
+    },
+    {
+      "id": "gen-poppy-clump-c-83",
+      "modelId": "poppy-clump-c",
+      "x": 32.694,
+      "yaw": 326,
+      "z": 24.941
+    },
+    {
+      "id": "gen-poppy-clump-c-84",
+      "modelId": "poppy-clump-c",
+      "x": 36.026,
+      "yaw": 345,
+      "z": 30.302
+    },
+    {
+      "id": "gen-poppy-clump-c-85",
+      "modelId": "poppy-clump-c",
+      "x": 21.986,
+      "yaw": 206,
+      "z": 26.251
+    },
+    {
+      "id": "gen-poppy-clump-c-86",
+      "modelId": "poppy-clump-c",
+      "x": 23.739,
+      "yaw": 81,
+      "z": 29.678
+    },
+    {
+      "id": "gen-poppy-clump-c-87",
+      "modelId": "poppy-clump-c",
+      "x": 12.886,
+      "yaw": 175,
+      "z": 3.772
+    },
+    {
+      "id": "gen-poppy-clump-c-88",
+      "modelId": "poppy-clump-c",
+      "x": 11.49,
+      "yaw": 16,
+      "z": 2.513
+    },
+    {
+      "id": "gen-poppy-clump-c-89",
+      "modelId": "poppy-clump-c",
+      "x": 10.029,
+      "yaw": 211,
+      "z": 1.48
+    },
+    {
+      "id": "gen-poppy-clump-c-90",
+      "modelId": "poppy-clump-c",
+      "x": 39.533,
+      "yaw": 333,
+      "z": 8.181
+    },
+    {
+      "id": "gen-poppy-clump-c-91",
+      "modelId": "poppy-clump-c",
+      "x": 33.206,
+      "yaw": 195,
+      "z": 39.571
+    },
+    {
+      "id": "gen-poppy-clump-c-92",
+      "modelId": "poppy-clump-c",
+      "x": 24.972,
+      "yaw": 348,
+      "z": 29.668
+    },
+    {
+      "id": "gen-poppy-clump-c-93",
+      "modelId": "poppy-clump-c",
+      "x": 26.937,
+      "yaw": 101,
+      "z": 12.5
+    },
+    {
+      "id": "gen-poppy-clump-c-94",
+      "modelId": "poppy-clump-c",
+      "x": 39.15,
+      "yaw": 58,
+      "z": 9.557
+    },
+    {
+      "id": "gen-poppy-clump-c-95",
+      "modelId": "poppy-clump-c",
+      "x": 36.972,
+      "yaw": 176,
+      "z": 1.734
+    },
+    {
+      "id": "gen-poppy-clump-c-96",
+      "modelId": "poppy-clump-c",
+      "x": 29.426,
+      "yaw": 212,
+      "z": 3.692
+    },
+    {
+      "id": "gen-poppy-clump-c-97",
+      "modelId": "poppy-clump-c",
+      "x": 39.56,
+      "yaw": 213,
+      "z": 33.745
+    },
+    {
+      "id": "gen-poppy-clump-c-98",
+      "modelId": "poppy-clump-c",
+      "x": 12.445,
+      "yaw": 171,
+      "z": 36.306
+    },
+    {
+      "id": "gen-poppy-clump-c-99",
+      "modelId": "poppy-clump-c",
+      "x": 37.942,
+      "yaw": 157,
+      "z": 4.002
+    },
+    {
+      "id": "gen-poppy-clump-c-100",
+      "modelId": "poppy-clump-c",
+      "x": 28.714,
+      "yaw": 305,
+      "z": 35.682
+    },
+    {
+      "id": "gen-poppy-clump-c-101",
+      "modelId": "poppy-clump-c",
+      "x": 13.973,
+      "yaw": 233,
+      "z": 11.958
+    },
+    {
+      "id": "gen-poppy-clump-c-102",
+      "modelId": "poppy-clump-c",
+      "x": 13.939,
+      "yaw": 339,
+      "z": 2.005
+    },
+    {
+      "id": "gen-poppy-clump-c-103",
+      "modelId": "poppy-clump-c",
+      "x": 13.296,
+      "yaw": 220,
+      "z": 23.464
+    },
+    {
+      "id": "gen-poppy-clump-c-104",
+      "modelId": "poppy-clump-c",
+      "x": 25.064,
+      "yaw": 2,
+      "z": 26.311
+    },
+    {
+      "id": "gen-poppy-clump-c-105",
+      "modelId": "poppy-clump-c",
+      "x": 6.274,
+      "yaw": 169,
+      "z": 39.749
+    },
+    {
+      "id": "gen-poppy-clump-c-106",
+      "modelId": "poppy-clump-c",
+      "x": 37.378,
+      "yaw": 343,
+      "z": 12.953
+    },
+    {
+      "id": "gen-poppy-clump-c-107",
+      "modelId": "poppy-clump-c",
+      "x": 27.434,
+      "yaw": 158,
+      "z": 36.528
+    },
+    {
+      "id": "gen-poppy-clump-c-108",
+      "modelId": "poppy-clump-c",
+      "x": 31.239,
+      "yaw": 204,
+      "z": 27.053
+    },
+    {
+      "id": "gen-poppy-clump-c-109",
+      "modelId": "poppy-clump-c",
+      "x": 6.946,
+      "yaw": 136,
+      "z": 17.2
+    },
+    {
+      "id": "gen-poppy-clump-c-110",
+      "modelId": "poppy-clump-c",
+      "x": 14.196,
+      "yaw": 307,
+      "z": 27.693
+    },
+    {
+      "id": "gen-poppy-clump-c-111",
+      "modelId": "poppy-clump-c",
+      "x": 34.657,
+      "yaw": 320,
+      "z": 12.234
+    },
+    {
+      "id": "gen-poppy-clump-c-112",
+      "modelId": "poppy-clump-c",
+      "x": 29.78,
+      "yaw": 182,
+      "z": 39.382
+    },
+    {
+      "id": "gen-poppy-clump-c-113",
+      "modelId": "poppy-clump-c",
+      "x": 31.873,
+      "yaw": 110,
+      "z": 10.183
+    },
+    {
+      "id": "gen-poppy-clump-c-114",
+      "modelId": "poppy-clump-c",
+      "x": 38.492,
+      "yaw": 345,
+      "z": 12.075
+    },
+    {
+      "id": "gen-poppy-clump-c-115",
+      "modelId": "poppy-clump-c",
+      "x": 36.78,
+      "yaw": 289,
+      "z": 28.769
+    },
+    {
+      "id": "gen-poppy-clump-c-116",
+      "modelId": "poppy-clump-c",
+      "x": 25.298,
+      "yaw": 142,
+      "z": 13.198
+    },
+    {
+      "id": "gen-poppy-clump-c-117",
+      "modelId": "poppy-clump-c",
+      "x": 24.84,
+      "yaw": 215,
+      "z": 27.463
+    },
+    {
+      "id": "gen-poppy-clump-c-118",
+      "modelId": "poppy-clump-c",
+      "x": 38.467,
+      "yaw": 36,
+      "z": 36.2
+    },
+    {
+      "id": "gen-poppy-clump-c-119",
+      "modelId": "poppy-clump-c",
+      "x": 11.761,
+      "yaw": 205,
+      "z": 1.274
+    },
+    {
+      "id": "gen-poppy-clump-c-120",
+      "modelId": "poppy-clump-c",
+      "x": 30.012,
+      "yaw": 298,
+      "z": 24.101
+    },
+    {
+      "id": "gen-poppy-clump-c-121",
+      "modelId": "poppy-clump-c",
+      "x": 8.468,
+      "yaw": 195,
+      "z": 31.21
+    },
+    {
+      "id": "gen-poppy-clump-c-122",
+      "modelId": "poppy-clump-c",
+      "x": 7.654,
+      "yaw": 12,
+      "z": 27.689
+    },
+    {
+      "id": "gen-poppy-clump-c-123",
+      "modelId": "poppy-clump-c",
+      "x": 11.409,
+      "yaw": 304,
+      "z": 39.363
+    },
+    {
+      "id": "gen-poppy-clump-c-124",
+      "modelId": "poppy-clump-c",
+      "x": 29.297,
+      "yaw": 132,
+      "z": 12.255
+    },
+    {
+      "id": "gen-poppy-clump-c-125",
+      "modelId": "poppy-clump-c",
+      "x": 11.243,
+      "yaw": 125,
+      "z": 12.394
+    },
+    {
+      "id": "gen-poppy-clump-c-126",
+      "modelId": "poppy-clump-c",
+      "x": 39.141,
+      "yaw": 42,
+      "z": 24.196
+    },
+    {
+      "id": "gen-poppy-clump-c-127",
+      "modelId": "poppy-clump-c",
+      "x": 28.584,
+      "yaw": 336,
+      "z": 15.959
+    },
+    {
+      "id": "gen-poppy-clump-c-128",
+      "modelId": "poppy-clump-c",
+      "x": 38.815,
+      "yaw": 35,
+      "z": 28.169
+    },
+    {
+      "id": "gen-poppy-clump-c-129",
+      "modelId": "poppy-clump-c",
+      "x": 15.571,
+      "yaw": 339,
+      "z": 1.633
+    },
+    {
+      "id": "gen-poppy-clump-c-130",
+      "modelId": "poppy-clump-c",
+      "x": 32.271,
+      "yaw": 354,
+      "z": 3.11
+    },
+    {
+      "id": "gen-poppy-clump-c-131",
+      "modelId": "poppy-clump-c",
+      "x": 31.18,
+      "yaw": 36,
+      "z": 28.976
+    },
+    {
+      "id": "gen-poppy-clump-c-132",
+      "modelId": "poppy-clump-c",
+      "x": 39.177,
+      "yaw": 176,
+      "z": 6.524
+    },
+    {
+      "id": "gen-poppy-clump-c-133",
+      "modelId": "poppy-clump-c",
+      "x": 29.005,
+      "yaw": 240,
+      "z": 8.346
+    },
+    {
+      "id": "gen-poppy-clump-c-134",
+      "modelId": "poppy-clump-c",
+      "x": 6.534,
+      "yaw": 129,
+      "z": 37.608
+    },
+    {
+      "id": "gen-poppy-clump-c-135",
+      "modelId": "poppy-clump-c",
+      "x": 35.942,
+      "yaw": 167,
+      "z": 13.585
+    },
+    {
+      "id": "gen-poppy-clump-c-136",
+      "modelId": "poppy-clump-c",
+      "x": 24.848,
+      "yaw": 114,
+      "z": 2.104
+    },
+    {
+      "id": "gen-poppy-clump-c-137",
+      "modelId": "poppy-clump-c",
+      "x": 29.958,
+      "yaw": 319,
+      "z": 2.606
+    },
+    {
+      "id": "gen-poppy-clump-c-138",
+      "modelId": "poppy-clump-c",
+      "x": 17.529,
+      "yaw": 148,
+      "z": 34.92
+    },
+    {
+      "id": "gen-poppy-clump-c-139",
+      "modelId": "poppy-clump-c",
+      "x": 38.363,
+      "yaw": 280,
+      "z": 25.559
+    },
+    {
+      "id": "gen-poppy-clump-c-140",
+      "modelId": "poppy-clump-c",
+      "x": 39.572,
+      "yaw": 116,
+      "z": 4.121
+    },
+    {
+      "id": "gen-poppy-clump-c-141",
+      "modelId": "poppy-clump-c",
+      "x": 13.202,
+      "yaw": 298,
+      "z": 6.279
+    },
+    {
+      "id": "gen-poppy-clump-c-142",
+      "modelId": "poppy-clump-c",
+      "x": 12.422,
+      "yaw": 269,
+      "z": 37.733
+    },
+    {
+      "id": "gen-poppy-clump-c-143",
+      "modelId": "poppy-clump-c",
+      "x": 39.167,
+      "yaw": 21,
+      "z": 13.296
+    },
+    {
+      "id": "gen-poppy-clump-c-144",
+      "modelId": "poppy-clump-c",
+      "x": 27.062,
+      "yaw": 244,
+      "z": 13.773
+    },
+    {
+      "id": "gen-poppy-clump-c-145",
+      "modelId": "poppy-clump-c",
+      "x": 12.586,
+      "yaw": 208,
+      "z": 11.728
+    },
+    {
+      "id": "gen-poppy-clump-c-146",
+      "modelId": "poppy-clump-c",
+      "x": 23.119,
+      "yaw": 140,
+      "z": 27.458
+    },
+    {
+      "id": "gen-poppy-clump-c-147",
+      "modelId": "poppy-clump-c",
+      "x": 28.484,
+      "yaw": 149,
+      "z": 2.305
+    },
+    {
+      "id": "gen-poppy-clump-c-148",
+      "modelId": "poppy-clump-c",
+      "x": 35.429,
+      "yaw": 109,
+      "z": 39.14
+    },
+    {
+      "id": "gen-poppy-clump-c-149",
+      "modelId": "poppy-clump-c",
+      "x": 34.816,
+      "yaw": 303,
+      "z": 15.44
+    },
+    {
+      "id": "gen-poppy-clump-c-150",
+      "modelId": "poppy-clump-c",
+      "x": 24.274,
+      "yaw": 4,
+      "z": 28.577
+    },
+    {
+      "id": "gen-poppy-clump-c-151",
+      "modelId": "poppy-clump-c",
+      "x": 12.851,
+      "yaw": 6,
+      "z": 2.501
+    },
+    {
+      "id": "gen-poppy-clump-c-152",
+      "modelId": "poppy-clump-c",
+      "x": 24.548,
+      "yaw": 119,
+      "z": 24.996
+    },
+    {
+      "id": "gen-poppy-clump-c-153",
+      "modelId": "poppy-clump-c",
+      "x": 28.215,
+      "yaw": 4,
+      "z": 12.531
+    },
+    {
+      "id": "gen-poppy-clump-c-154",
+      "modelId": "poppy-clump-c",
+      "x": 11.324,
+      "yaw": 62,
+      "z": 10.22
+    },
+    {
+      "id": "gen-poppy-clump-c-155",
+      "modelId": "poppy-clump-c",
+      "x": 9.813,
+      "yaw": 290,
+      "z": 29.547
+    },
+    {
+      "id": "gen-poppy-clump-c-156",
+      "modelId": "poppy-clump-c",
+      "x": 8.592,
+      "yaw": 126,
+      "z": 3.076
+    },
+    {
+      "id": "gen-poppy-clump-c-157",
+      "modelId": "poppy-clump-c",
+      "x": 35.284,
+      "yaw": 255,
+      "z": 28.705
+    },
+    {
+      "id": "gen-poppy-clump-c-158",
+      "modelId": "poppy-clump-c",
+      "x": 8.827,
+      "yaw": 129,
+      "z": 1.291
+    },
+    {
+      "id": "gen-poppy-clump-c-159",
+      "modelId": "poppy-clump-c",
+      "x": 27.787,
+      "yaw": 252,
+      "z": 39.585
+    },
+    {
+      "id": "gen-poppy-clump-c-160",
+      "modelId": "poppy-clump-c",
+      "x": 14.558,
+      "yaw": 171,
+      "z": 7.299
+    },
+    {
+      "id": "gen-poppy-clump-c-161",
+      "modelId": "poppy-clump-c",
+      "x": 37.717,
+      "yaw": 164,
+      "z": 24.001
+    },
+    {
+      "id": "gen-poppy-clump-c-162",
+      "modelId": "poppy-clump-c",
+      "x": 37.638,
+      "yaw": 318,
+      "z": 10.524
+    },
+    {
+      "id": "gen-poppy-clump-c-163",
+      "modelId": "poppy-clump-c",
+      "x": 38.112,
+      "yaw": 48,
+      "z": 37.871
+    },
+    {
+      "id": "gen-poppy-clump-c-164",
+      "modelId": "poppy-clump-c",
+      "x": 31.133,
+      "yaw": 250,
+      "z": 1.242
+    },
+    {
+      "id": "gen-poppy-clump-c-165",
+      "modelId": "poppy-clump-c",
+      "x": 12.712,
+      "yaw": 294,
+      "z": 24.647
+    },
+    {
+      "id": "gen-poppy-clump-c-166",
+      "modelId": "poppy-clump-c",
+      "x": 39.442,
+      "yaw": 95,
+      "z": 35.294
+    },
+    {
+      "id": "gen-poppy-clump-c-167",
+      "modelId": "poppy-clump-c",
+      "x": 8.605,
+      "yaw": 293,
+      "z": 17.458
+    },
+    {
+      "id": "gen-poppy-clump-c-168",
+      "modelId": "poppy-clump-c",
+      "x": 37.953,
+      "yaw": 313,
+      "z": 9.344
+    },
+    {
+      "id": "gen-poppy-clump-c-169",
+      "modelId": "poppy-clump-c",
+      "x": 33.106,
+      "yaw": 287,
+      "z": 10.713
+    },
+    {
+      "id": "gen-poppy-clump-c-170",
+      "modelId": "poppy-clump-c",
+      "x": 30.073,
+      "yaw": 157,
+      "z": 11.094
+    },
+    {
+      "id": "gen-poppy-clump-c-171",
+      "modelId": "poppy-clump-c",
+      "x": 15.689,
+      "yaw": 177,
+      "z": 11.476
+    },
+    {
+      "id": "gen-poppy-clump-c-172",
+      "modelId": "poppy-clump-c",
+      "x": 7.575,
+      "yaw": 332,
+      "z": 31.961
+    },
+    {
+      "id": "gen-poppy-clump-c-173",
+      "modelId": "poppy-clump-c",
+      "x": 24.04,
+      "yaw": 164,
+      "z": 13.334
+    },
+    {
+      "id": "gen-poppy-clump-c-174",
+      "modelId": "poppy-clump-c",
+      "x": 30.05,
+      "yaw": 65,
+      "z": 37.667
+    },
+    {
+      "id": "gen-poppy-clump-c-175",
+      "modelId": "poppy-clump-c",
+      "x": 35.285,
+      "yaw": 26,
+      "z": 37.913
+    },
+    {
+      "id": "gen-poppy-clump-c-176",
+      "modelId": "poppy-clump-c",
+      "x": 12.754,
+      "yaw": 183,
+      "z": 20.255
+    },
+    {
+      "id": "gen-poppy-clump-c-177",
+      "modelId": "poppy-clump-c",
+      "x": 36.096,
+      "yaw": 313,
+      "z": 11.756
+    },
+    {
+      "id": "gen-poppy-clump-c-178",
+      "modelId": "poppy-clump-c",
+      "x": 1.318,
+      "yaw": 30,
+      "z": 14.053
+    },
+    {
+      "id": "gen-poppy-clump-c-179",
+      "modelId": "poppy-clump-c",
+      "x": 1.553,
+      "yaw": 100,
+      "z": 15.841
+    },
+    {
+      "id": "gen-poppy-clump-c-180",
+      "modelId": "poppy-clump-c",
+      "x": 1.55,
+      "yaw": 346,
+      "z": 1.81
+    },
+    {
+      "id": "gen-poppy-clump-c-181",
+      "modelId": "poppy-clump-c",
+      "x": 1.189,
+      "yaw": 34,
+      "z": 24.184
+    },
+    {
+      "id": "gen-poppy-clump-c-182",
+      "modelId": "poppy-clump-c",
+      "x": 1.348,
+      "yaw": 164,
+      "z": 3.135
+    },
+    {
+      "id": "gen-poppy-clump-c-183",
+      "modelId": "poppy-clump-c",
+      "x": 1.246,
+      "yaw": 325,
+      "z": 32.199
+    },
+    {
+      "id": "gen-poppy-clump-c-184",
+      "modelId": "poppy-clump-c",
+      "x": 1.567,
+      "yaw": 108,
+      "z": 37.049
+    },
+    {
+      "id": "gen-poppy-clump-b-1",
+      "modelId": "poppy-clump-b",
+      "x": 40,
+      "yaw": 119,
+      "z": 39.338
+    },
+    {
+      "id": "gen-poppy-clump-b-2",
+      "modelId": "poppy-clump-b",
+      "x": 0.878,
+      "yaw": 357,
+      "z": 28.533
+    },
+    {
+      "id": "gen-poppy-clump-b-3",
+      "modelId": "poppy-clump-b",
+      "x": 6.509,
+      "yaw": 245,
+      "z": 9.719
+    },
+    {
+      "id": "gen-poppy-clump-b-4",
+      "modelId": "poppy-clump-b",
+      "x": 0.647,
+      "yaw": 94,
+      "z": 33.557
+    },
+    {
+      "id": "gen-poppy-clump-b-5",
+      "modelId": "poppy-clump-b",
+      "x": 22.753,
+      "yaw": 213,
+      "z": 24.831
+    },
+    {
+      "id": "gen-poppy-clump-b-6",
+      "modelId": "poppy-clump-b",
+      "x": 40.255,
+      "yaw": 49,
+      "z": 38.421
+    },
+    {
+      "id": "gen-poppy-clump-b-7",
+      "modelId": "poppy-clump-b",
+      "x": 40.379,
+      "yaw": 251,
+      "z": 5.421
+    },
+    {
+      "id": "gen-poppy-clump-b-8",
+      "modelId": "poppy-clump-b",
+      "x": 27.456,
+      "yaw": 156,
+      "z": 8.222
+    },
+    {
+      "id": "gen-poppy-clump-b-9",
+      "modelId": "poppy-clump-b",
+      "x": 0.716,
+      "yaw": 61,
+      "z": 10.365
+    },
+    {
+      "id": "gen-poppy-clump-b-10",
+      "modelId": "poppy-clump-b",
+      "x": 39.091,
+      "yaw": 226,
+      "z": 39.969
+    },
+    {
+      "id": "gen-poppy-clump-b-11",
+      "modelId": "poppy-clump-b",
+      "x": 14.141,
+      "yaw": 204,
+      "z": 25.66
+    },
+    {
+      "id": "gen-poppy-clump-b-12",
+      "modelId": "poppy-clump-b",
+      "x": 21.558,
+      "yaw": 175,
+      "z": 17.195
+    },
+    {
+      "id": "gen-poppy-clump-b-13",
+      "modelId": "poppy-clump-b",
+      "x": 10.553,
+      "yaw": 180,
+      "z": 14.868
+    },
+    {
+      "id": "gen-poppy-clump-b-14",
+      "modelId": "poppy-clump-b",
+      "x": 1.634,
+      "yaw": 331,
+      "z": 28.338
+    },
+    {
+      "id": "gen-poppy-clump-b-15",
+      "modelId": "poppy-clump-b",
+      "x": 35.72,
+      "yaw": 81,
+      "z": 23.471
+    },
+    {
+      "id": "gen-poppy-clump-b-16",
+      "modelId": "poppy-clump-b",
+      "x": 1.818,
+      "yaw": 317,
+      "z": 33.905
+    },
+    {
+      "id": "gen-poppy-clump-b-17",
+      "modelId": "poppy-clump-b",
+      "x": 38.282,
+      "yaw": 184,
+      "z": 39.529
+    },
+    {
+      "id": "gen-poppy-clump-b-18",
+      "modelId": "poppy-clump-b",
+      "x": 5.601,
+      "yaw": 280,
+      "z": 6.658
+    },
+    {
+      "id": "gen-poppy-clump-b-19",
+      "modelId": "poppy-clump-b",
+      "x": 5.781,
+      "yaw": 250,
+      "z": 4.583
+    },
+    {
+      "id": "gen-poppy-clump-b-20",
+      "modelId": "poppy-clump-b",
+      "x": 6.074,
+      "yaw": 160,
+      "z": 34.59
+    },
+    {
+      "id": "gen-poppy-clump-b-21",
+      "modelId": "poppy-clump-b",
+      "x": 0.673,
+      "yaw": 104,
+      "z": 17.763
+    },
+    {
+      "id": "gen-poppy-clump-b-22",
+      "modelId": "poppy-clump-b",
+      "x": 40.31,
+      "yaw": 179,
+      "z": 30.22
+    },
+    {
+      "id": "gen-poppy-clump-b-23",
+      "modelId": "poppy-clump-b",
+      "x": 36.394,
+      "yaw": 217,
+      "z": 3.719
+    },
+    {
+      "id": "gen-poppy-clump-b-24",
+      "modelId": "poppy-clump-b",
+      "x": 1.06,
+      "yaw": 80,
+      "z": 22.617
+    },
+    {
+      "id": "gen-poppy-clump-b-25",
+      "modelId": "poppy-clump-b",
+      "x": 0.738,
+      "yaw": 235,
+      "z": 4.911
+    },
+    {
+      "id": "gen-poppy-clump-b-26",
+      "modelId": "poppy-clump-b",
+      "x": 7.256,
+      "yaw": 53,
+      "z": 0.621
+    },
+    {
+      "id": "gen-poppy-clump-b-27",
+      "modelId": "poppy-clump-b",
+      "x": 11.268,
+      "yaw": 267,
+      "z": 37.343
+    },
+    {
+      "id": "gen-poppy-clump-b-28",
+      "modelId": "poppy-clump-b",
+      "x": 24.279,
+      "yaw": 71,
+      "z": 14.965
+    },
+    {
+      "id": "gen-poppy-clump-a-1",
+      "modelId": "poppy-clump-a",
+      "x": 32.03,
+      "yaw": 81,
+      "z": 30.604
+    },
+    {
+      "id": "gen-poppy-clump-a-2",
+      "modelId": "poppy-clump-a",
+      "x": 33.761,
+      "yaw": 192,
+      "z": 23.651
+    },
+    {
+      "id": "gen-poppy-clump-a-3",
+      "modelId": "poppy-clump-a",
+      "x": 36.831,
+      "yaw": 148,
+      "z": 25.52
+    },
+    {
+      "id": "gen-poppy-clump-a-4",
+      "modelId": "poppy-clump-a",
+      "x": 23.581,
+      "yaw": 231,
+      "z": 11.699
+    },
+    {
+      "id": "gen-poppy-clump-a-5",
+      "modelId": "poppy-clump-a",
+      "x": 17.926,
+      "yaw": 105,
+      "z": 40.153
+    },
+    {
+      "id": "gen-poppy-clump-a-6",
+      "modelId": "poppy-clump-a",
+      "x": 26.687,
+      "yaw": 169,
+      "z": 31.241
+    },
+    {
+      "id": "gen-poppy-clump-a-7",
+      "modelId": "poppy-clump-a",
+      "x": 30.412,
+      "yaw": 116,
+      "z": 6.643
+    },
+    {
+      "id": "gen-poppy-clump-a-8",
+      "modelId": "poppy-clump-a",
+      "x": 37.13,
+      "yaw": 321,
+      "z": 26.229
+    },
+    {
+      "id": "gen-poppy-clump-a-9",
+      "modelId": "poppy-clump-a",
+      "x": 14.213,
+      "yaw": 293,
+      "z": 39.63
+    },
+    {
+      "id": "gen-poppy-clump-a-10",
+      "modelId": "poppy-clump-a",
+      "x": 40.373,
+      "yaw": 140,
+      "z": 1.365
+    },
+    {
+      "id": "gen-poppy-clump-a-11",
+      "modelId": "poppy-clump-a",
+      "x": 0.786,
+      "yaw": 295,
+      "z": 11.918
+    },
+    {
+      "id": "gen-poppy-clump-a-12",
+      "modelId": "poppy-clump-a",
+      "x": 1.74,
+      "yaw": 126,
+      "z": 9.579
+    },
+    {
+      "id": "gen-poppy-clump-a-13",
+      "modelId": "poppy-clump-a",
+      "x": 29.988,
+      "yaw": 179,
+      "z": 5.183
+    },
+    {
+      "id": "gen-poppy-clump-a-14",
+      "modelId": "poppy-clump-a",
+      "x": 16.359,
+      "yaw": 183,
+      "z": 33.906
+    },
+    {
+      "id": "gen-poppy-clump-a-15",
+      "modelId": "poppy-clump-a",
+      "x": 11.907,
+      "yaw": 16,
+      "z": 8.362
+    },
+    {
+      "id": "gen-poppy-clump-a-16",
+      "modelId": "poppy-clump-a",
+      "x": 40.347,
+      "yaw": 95,
+      "z": 28.696
+    },
+    {
+      "id": "gen-poppy-clump-a-17",
+      "modelId": "poppy-clump-a",
+      "x": 35.042,
+      "yaw": 260,
+      "z": 3.863
+    },
+    {
+      "id": "gen-poppy-clump-a-18",
+      "modelId": "poppy-clump-a",
+      "x": 28.086,
+      "yaw": 236,
+      "z": 18.231
+    },
+    {
+      "id": "gen-poppy-clump-a-19",
+      "modelId": "poppy-clump-a",
+      "x": 1.59,
+      "yaw": 319,
+      "z": 26.901
+    },
+    {
+      "id": "gen-poppy-clump-a-20",
+      "modelId": "poppy-clump-a",
+      "x": 6.296,
+      "yaw": 24,
+      "z": 8.402
+    },
+    {
+      "id": "gen-poppy-clump-a-21",
+      "modelId": "poppy-clump-a",
+      "x": 19.662,
+      "yaw": 216,
+      "z": 37.394
+    },
+    {
+      "id": "gen-poppy-clump-a-22",
+      "modelId": "poppy-clump-a",
+      "x": 31.025,
+      "yaw": 329,
+      "z": 36.619
+    },
+    {
+      "id": "gen-poppy-clump-a-23",
+      "modelId": "poppy-clump-a",
+      "x": 23.862,
+      "yaw": 345,
+      "z": 6.029
+    },
+    {
+      "id": "gen-poppy-clump-a-24",
+      "modelId": "poppy-clump-a",
+      "x": 16.118,
+      "yaw": 340,
+      "z": 0.638
+    },
+    {
+      "id": "gen-poppy-clump-a-25",
+      "modelId": "poppy-clump-a",
+      "x": 6.353,
+      "yaw": 34,
+      "z": 33.228
+    },
+    {
+      "id": "gen-poppy-clump-a-26",
+      "modelId": "poppy-clump-a",
+      "x": 26.608,
+      "yaw": 163,
+      "z": 26.237
+    },
+    {
+      "id": "gen-poppy-clump-a-27",
+      "modelId": "poppy-clump-a",
+      "x": 22.727,
+      "yaw": 116,
+      "z": 14.846
+    },
+    {
+      "id": "gen-poppy-clump-a-28",
+      "modelId": "poppy-clump-a",
+      "x": 17.24,
+      "yaw": 46,
+      "z": 1.694
+    },
+    {
+      "id": "gen-poppy-clump-a-29",
+      "modelId": "poppy-clump-a",
+      "x": 6.086,
+      "yaw": 301,
+      "z": 26.542
+    },
+    {
+      "id": "gen-poppy-clump-a-30",
+      "modelId": "poppy-clump-a",
+      "x": 35.76,
+      "yaw": 190,
+      "z": 17.919
+    },
+    {
+      "id": "gen-poppy-clump-a-31",
+      "modelId": "poppy-clump-a",
+      "x": 7.414,
+      "yaw": 119,
+      "z": 13.042
+    },
+    {
+      "id": "gen-poppy-clump-a-32",
+      "modelId": "poppy-clump-a",
+      "x": 14.353,
+      "yaw": 180,
+      "z": 35.336
+    },
+    {
+      "id": "gen-poppy-clump-a-33",
+      "modelId": "poppy-clump-a",
+      "x": 22.402,
+      "yaw": 200,
+      "z": 29.64
+    },
+    {
+      "id": "gen-poppy-clump-a-34",
+      "modelId": "poppy-clump-a",
+      "x": 30.871,
+      "yaw": 165,
+      "z": 4.488
+    },
+    {
+      "id": "gen-poppy-clump-a-35",
+      "modelId": "poppy-clump-a",
+      "x": 27.206,
+      "yaw": 122,
+      "z": 28.661
+    },
+    {
+      "id": "gen-poppy-clump-a-36",
+      "modelId": "poppy-clump-a",
+      "x": 26.108,
+      "yaw": 330,
+      "z": 16.237
+    },
+    {
+      "id": "gen-poppy-clump-a-37",
+      "modelId": "poppy-clump-a",
+      "x": 22.505,
+      "yaw": 171,
+      "z": 12.991
+    },
+    {
+      "id": "gen-poppy-clump-a-38",
+      "modelId": "poppy-clump-a",
+      "x": 36.802,
+      "yaw": 51,
+      "z": 8.503
+    },
+    {
+      "id": "gen-poppy-clump-a-39",
+      "modelId": "poppy-clump-a",
+      "x": 34.147,
+      "yaw": 43,
+      "z": 30.439
+    },
+    {
+      "id": "gen-poppy-clump-a-40",
+      "modelId": "poppy-clump-a",
+      "x": 29.734,
+      "yaw": 165,
+      "z": 34.81
+    },
+    {
+      "id": "gen-poppy-clump-a-41",
+      "modelId": "poppy-clump-a",
+      "x": 26.112,
+      "yaw": 320,
+      "z": 23.719
+    }
+  ],
+  "sights": [
+    {
+      "arms": [
+        {
+          "land": "EdariaSquare",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "EarlySummer",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "Savanna",
+          "placement": "way-arm-3"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
+    }
+  ],
+  "size": {
+    "depth": 40.96,
+    "width": 40.96
+  },
+  "things": [
+    {
+      "doneModelId": "wake-bell-rung",
+      "group": "wake-bells",
+      "id": "bell-1",
+      "placement": "wake-bell-1",
+      "verb": "ring"
+    },
+    {
+      "doneModelId": "wake-bell-rung",
+      "group": "wake-bells",
+      "id": "bell-2",
+      "placement": "wake-bell-2",
+      "verb": "ring"
+    },
+    {
+      "doneModelId": "wake-bell-rung",
+      "group": "wake-bells",
+      "id": "bell-3",
+      "placement": "wake-bell-3",
+      "verb": "ring"
+    },
+    {
+      "doneModelId": "wake-bell-rung",
+      "group": "wake-bells",
+      "id": "bell-4",
+      "placement": "wake-bell-4",
+      "verb": "ring"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-1",
+      "placement": "tall-poppy-1",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-2",
+      "placement": "tall-poppy-2",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-3",
+      "placement": "tall-poppy-3",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-4",
+      "placement": "tall-poppy-4",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-5",
+      "placement": "tall-poppy-5",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-6",
+      "placement": "tall-poppy-6",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "tall-poppy-cut",
+      "group": "tall-poppies",
+      "id": "tall-poppy-7",
+      "placement": "tall-poppy-7",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "sun-lamp-lit",
+      "group": "old-lamps",
+      "id": "old-lamp",
+      "placement": "sun-lamp-1",
+      "verb": "light"
+    }
+  ]
+}

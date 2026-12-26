@@ -1,16 +1,17 @@
 /**
  * The marks over the carriers with a quest for the player, an NPC or a fixture, by its carrier id:
  * a gold ! over one who gives a quest they may take on, a gold ? over one a quest of theirs is ready
- * to be turned in at, and a gray ? over one a quest of theirs not finished yet is turned in at. A
- * mark hangs on an NPC's body node beside its model holder, never in it, so no portrait shows it,
- * or on a fixture's anchor, and faces the camera as a plaque does, a gap above the head or the
- * model's top. The marks come from a pool of fixed size, and a carrier past it shows none. They draw
- * with one of three materials, compiled in the scene's prewarm, and add no light. Their pictures come
- * from the asset pack, loaded in the prewarm too, and a mark shows nothing until its own is in.
+ * to be turned in at, the same in blue for a bounty, and a gray ? over one a quest or bounty of theirs
+ * not finished yet is turned in at. A mark hangs on an NPC's body node beside its model holder, never
+ * in it, so no portrait shows it, or on a fixture's anchor, and faces the camera as a nameplate does, a
+ * gap above the head or the model's top. The marks come from a pool of fixed size, and a carrier past
+ * it shows none. They draw with one of five materials, compiled in the scene's prewarm, and add no
+ * light. Their pictures come from the asset pack, loaded in the prewarm too, and a mark shows nothing
+ * until its own is in.
  */
 import * as THREE from 'three';
 import type { QuestMarker } from '@somnio/core';
-import { footPlate, overlayMaterial } from './overlayArt';
+import { cssColor, footPlate, overlayMaterial } from './overlayArt';
 
 /** The name every mark's mesh carries. */
 export const QUEST_MARKER_NAME = 'somnio-quest-marker';
@@ -21,14 +22,29 @@ export const QUEST_MARKER_POOL_SIZE = 8;
 /** The gold of the marks' pictures, in which the HUD says a quest to take on or to turn in. */
 export const QUEST_MARKER_GOLD = 0xf4ad3e;
 
+/** The blue a bounty to take on or to turn in is marked in: lighter and greener than a rare item's. */
+const BOUNTY_MARKER_BLUE = 0x5ccfff;
+
 /** The muted gray the HUD marks a quest not finished yet in. */
 export const QUEST_MARKER_GRAY = 0xb8b8b8;
 
-/** The picture of each mark, `colorless` for one drawn in gray. */
-export const QUEST_MARKER_PICTURES: Readonly<Record<QuestMarker, { url: string; colorless: boolean }>> = {
+/** The marks that are a quest's. A bounty has marks of its own but for `inProgress`, which the two share. */
+export type QuestOwnMarker = Exclude<QuestMarker, 'bountyOffer' | 'bountyTurnIn'>;
+
+/** The picture of each quest's mark, `colorless` for one drawn in gray. */
+export const QUEST_MARKER_PICTURES: Readonly<Record<QuestOwnMarker, { url: string; colorless: boolean }>> = {
   offer: { url: '/assets/UI/Kit/quest-offer.png', colorless: false },
   turnIn: { url: '/assets/UI/Kit/quest-ready.png', colorless: false },
   inProgress: { url: '/assets/UI/Kit/quest-ready.png', colorless: true },
+};
+
+/** Every mark's picture of the pack's, and what recolors it: a bounty's is the quest's in its blue. */
+const MARKS: Readonly<Record<QuestMarker, { url: string; recolor?: readonly ['hue' | 'saturation', string] }>> = {
+  offer: { url: QUEST_MARKER_PICTURES.offer.url },
+  turnIn: { url: QUEST_MARKER_PICTURES.turnIn.url },
+  bountyOffer: { url: QUEST_MARKER_PICTURES.offer.url, recolor: ['hue', cssColor(BOUNTY_MARKER_BLUE)] },
+  bountyTurnIn: { url: QUEST_MARKER_PICTURES.turnIn.url, recolor: ['hue', cssColor(BOUNTY_MARKER_BLUE)] },
+  inProgress: { url: QUEST_MARKER_PICTURES.inProgress.url, recolor: ['saturation', '#808080'] },
 };
 
 /** How large a picture is, and how many overlay pixels a mark is drawn across. */
@@ -122,13 +138,20 @@ export class QuestMarkers {
     if (this.picturesAsked) return;
     this.picturesAsked = true;
     const loader = new THREE.ImageLoader();
-    for (const marker of Object.keys(QUEST_MARKER_PICTURES) as QuestMarker[]) {
-      const { url, colorless } = QUEST_MARKER_PICTURES[marker];
+    const pictures = new Map<string, Promise<HTMLImageElement>>();
+    const pictureAt = (url: string): Promise<HTMLImageElement> => {
+      const asked = pictures.get(url) ?? loader.loadAsync(url);
+      pictures.set(url, asked);
+      return asked;
+    };
+    for (const marker of Object.keys(MARKS) as QuestMarker[]) {
+      const { url, recolor } = MARKS[marker];
       const { canvas, material } = this.art[marker];
-      loader
-        .loadAsync(url)
-        .then((picture) => {
-          paintPicture(canvas, picture, colorless);
+      pictureAt(url)
+        .then((glyph) => {
+          const context = canvas.getContext('2d');
+          if (context === null) return;
+          context.drawImage(recolor === undefined ? glyph : recolored(glyph, ...recolor), 0, 0, canvas.width, canvas.height);
           material.map!.needsUpdate = true;
         })
         .catch((error: unknown) => console.error(`quest mark "${marker}" has no picture`, error));
@@ -143,7 +166,7 @@ export class QuestMarkers {
   }
 
   private get art(): MarkArt {
-    this.drawn ??= { offer: markArt(), turnIn: markArt(), inProgress: markArt() };
+    this.drawn ??= { offer: markArt(), turnIn: markArt(), bountyOffer: markArt(), bountyTurnIn: markArt(), inProgress: markArt() };
     return this.drawn;
   }
 
@@ -174,15 +197,18 @@ function markArt(): MarkArt[QuestMarker] {
   return { canvas, material: overlayMaterial(texture), geometry };
 }
 
-/** Paints a mark's picture, or its lights and darks alone. A blend rather than a canvas `filter`, which Safari lacks. */
-function paintPicture(canvas: HTMLCanvasElement, picture: HTMLImageElement, colorless: boolean): void {
+/** The picture with `color` blended over it by its `blend`, its lights and darks kept. A blend rather than a canvas `filter`, which Safari lacks. */
+function recolored(picture: HTMLImageElement, blend: 'hue' | 'saturation', color: string): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  canvas.width = PICTURE_SIZE.file;
+  canvas.height = PICTURE_SIZE.file;
   const context = canvas.getContext('2d');
-  if (context === null) return;
+  if (context === null) return canvas;
   context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-  if (!colorless) return;
-  context.globalCompositeOperation = 'saturation';
-  context.fillStyle = '#808080';
+  context.globalCompositeOperation = blend;
+  context.fillStyle = color;
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.globalCompositeOperation = 'destination-in';
   context.drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas;
 }

@@ -3,7 +3,7 @@ import { WORLD_TIME_RATE } from '@somnio/core';
 import { SUN_SHADOW } from './dayNightSun';
 import { RestoredContext } from './restoredContext';
 
-// The shadow layers, past the portraits' 1 to 3 and before the target-of-target portrait's 11. Every
+// The shadow layers, beside the portraits' 1 to 3, 11, and 12 (`PORTRAIT_LAYERS`). Every
 // mesh of the world keeps layer 0, so the world's camera still draws it, and these layers say which
 // shadow passes draw it too. Only the merge casters and the capture light leave layer 0, since no
 // camera of the world may draw them.
@@ -11,16 +11,33 @@ import { RestoredContext } from './restoredContext';
 /** The moving casters, drawn into both suns' maps every frame. */
 export const MOVING_SHADOW_LAYER = 5;
 /**
- * The static casters, split in two halves so a snapshot can be captured over two frames, neither
- * drawing more than half of them.
+ * The static casters, split in four parts so a snapshot can be captured over four frames, none
+ * drawing more than about a quarter of them.
  */
-export const STATIC_SHADOW_LAYERS = [4, 9] as const;
+export const STATIC_SHADOW_LAYERS = [4, 9, 13, 14] as const;
 /** Each sun's merge caster, which only that sun's shadow camera draws. */
-const MERGE_LAYERS = [6, 7] as const;
+export const MERGE_LAYERS = [6, 7] as const;
 /** The capture light, which only the capture camera sees, so no other render collects it. */
-const CAPTURE_LAYER = 8;
-/** The merge caster that brings a capture's first half into its second. */
-const CAPTURE_MERGE_LAYER = 10;
+export const CAPTURE_LAYER = 8;
+/** The merge caster that brings a capture's parts so far into its next. */
+export const CAPTURE_MERGE_LAYER = 10;
+
+/**
+ * Enrolls a subtree in shadow casting, on one of the sun's static layers for what is captured in its
+ * snapshots or its moving layer for what is drawn into its maps every frame.
+ *
+ * Called per added subtree rather than once over the scene, because models resolve asynchronously. A
+ * single sweep would miss every model still to come, and those are exactly the props whose missing
+ * shadows read as floating.
+ */
+export function enableShadows(root: THREE.Object3D, layer: number): void {
+  root.traverse((object) => {
+    if (!(object as THREE.Mesh).isMesh) return;
+    object.castShadow = true;
+    object.receiveShadow = true;
+    object.layers.enable(layer);
+  });
+}
 
 /** One snapshot of the static casters: the direction the sun cast from as it was taken, the box's center, and the static content as it stood. */
 export interface SnapshotKey {
@@ -182,7 +199,7 @@ export class SunSnapshots {
   ];
   /** Counts each change to the static casters, which no snapshot taken before it holds. */
   private version = 0;
-  /** Whether the next capture takes every snapshot that differs, as at a reveal, rather than one half of one. */
+  /** Whether the next capture takes every snapshot that differs, as at a reveal, rather than a part of one. */
   private atOnce = false;
   /** Whether the first sun follows the clock alone, captured whole each frame its snapshot is stale, as while the clock outruns the snapshots (`follow`). */
   private following = false;
@@ -190,10 +207,11 @@ export class SunSnapshots {
   private intensity = 0;
   private fade = 0;
   private readonly merges = MERGE_LAYERS.map(mergeCaster);
-  /** A capture's first half, waiting for its second: the snapshot it is for, and what it was taken as. */
-  private pending: { target: THREE.WebGLRenderTarget; key: SnapshotKey } | undefined;
-  private readonly firstHalf = shadowTarget(false);
-  private readonly firstHalfMerge = mergeCaster(CAPTURE_MERGE_LAYER);
+  /** A capture under way: the snapshot it is for, what it was taken as, and how many of the static casters' parts it holds. */
+  private pending: { target: THREE.WebGLRenderTarget; key: SnapshotKey; parts: number } | undefined;
+  /** The parts captured so far, in one of the two while the next is drawn into the other. */
+  private readonly partial = [shadowTarget(false), shadowTarget(false)] as const;
+  private readonly partialMerge = mergeCaster(CAPTURE_MERGE_LAYER);
   private readonly captureLight = new SunLight();
   private readonly captureCamera = new THREE.OrthographicCamera();
   private readonly captureTarget = new THREE.WebGLRenderTarget(1, 1);
@@ -222,10 +240,9 @@ export class SunSnapshots {
     });
     this.captureLight.layers.set(CAPTURE_LAYER);
     this.captureCamera.layers.set(CAPTURE_LAYER);
-    this.firstHalfMerge.mesh.visible = true;
-    this.firstHalfMerge.snapshot.value = this.firstHalf.depthTexture;
+    this.partialMerge.mesh.visible = true;
     this.helpers.name = 'somnio-sun-snapshots';
-    this.helpers.add(...this.merges.map((merge) => merge.mesh), this.firstHalfMerge.mesh, this.captureLight, this.captureLight.target);
+    this.helpers.add(...this.merges.map((merge) => merge.mesh), this.partialMerge.mesh, this.captureLight, this.captureLight.target);
   }
 
   /** What the scene holds for the snapshots: the suns and their targets, and the group of the merge casters and the capture light. */
@@ -260,7 +277,7 @@ export class SunSnapshots {
 
   /**
    * Lights the first sun alone, its snapshot cast from `direction`, for a clock that outruns the snapshots (`outrunsSnapshots`).
-   * No snapshot could be captured in halves before the next is due, and a sun sweeping that fast shows no
+   * No snapshot could be captured in parts before the next is due, and a sun sweeping that fast shows no
    * flicker, so its snapshot is captured whole each frame it is stale. A second snapshot no longer as
    * wanted, taken from elsewhere or before the static casters changed, is let go, so the second sun stays
    * dark until it is captured again. One still as wanted, as at night or in a room, is kept.
@@ -275,19 +292,27 @@ export class SunSnapshots {
 
   /**
    * The static casters changed, so no snapshot held shows them. `atOnce` captures both on the next
-   * frame, for a change no snapshot may outlive by a frame, such as a new space revealed.
+   * frame, for a change no snapshot may outlive by a frame, such as a new space revealed. Answers the
+   * number `capturedSince` knows the change by.
    */
-  markDirty(atOnce = false): void {
+  markDirty(atOnce = false): number {
     this.version += 1;
     for (const key of this.wanted) key.version = this.version;
     this.atOnce ||= atOnce;
+    return this.version;
+  }
+
+  /** Whether every snapshot the suns show was taken after the change `markDirty` numbered so. */
+  capturedSince(change: number): boolean {
+    return this.held.every((key) => key === undefined || key.version >= change);
   }
 
   /**
-   * Captures half of the snapshot the suns most need, if any. The first half of the static casters goes
-   * into a map of its own. On the next frame the second goes straight into the snapshot with the first
-   * merged in, so a sun never shows a snapshot half taken. While following the clock, or after a change
-   * no frame may show, it captures whole instead what is due. It answers whether it captured anything.
+   * Captures a quarter of the snapshot the suns most need, if any. The first parts of the static casters
+   * go into maps of their own, a part a frame, each with those before it merged in. The last goes
+   * straight into the snapshot, so a sun never shows a snapshot part taken. While following the clock, or
+   * after a change no snapshot may outlive (`markDirty`), it captures whole instead what is due. It answers
+   * whether it captured anything.
    */
   capture(renderer: THREE.WebGLRenderer, scene: THREE.Scene): boolean {
     this.restored.watch(renderer.domElement);
@@ -309,7 +334,7 @@ export class SunSnapshots {
         }
         captured = true;
         if (!whole) {
-          this.captureHalf(renderer, scene, capture);
+          this.capturePart(renderer, scene, capture);
           break;
         }
         this.captureWhole(renderer, scene, capture);
@@ -327,26 +352,29 @@ export class SunSnapshots {
   }
 
   /**
-   * Captures one half of the snapshot at `index`. A first half still finishes after the static casters
-   * changed, as they do each frame while a sector builds. The snapshot then keeps the version the capture
-   * began with, so it is captured again afterwards rather than never finished.
+   * Captures the next part of the snapshot at `index`. One under way still finishes after the static
+   * casters changed, as they do each frame while a sector builds. The snapshot then keeps the version the
+   * capture began with, so it is captured again afterwards rather than never finished.
    */
-  private captureHalf(renderer: THREE.WebGLRenderer, scene: THREE.Scene, index: 0 | 1): void {
+  private capturePart(renderer: THREE.WebGLRenderer, scene: THREE.Scene, index: 0 | 1): void {
     const target = this.snapshots[index];
     const wanted = this.wanted[index];
-    const pending = this.pending;
-    if (pending?.target === target && sameView(pending.key, wanted)) {
-      this.render(renderer, scene, pending.key, target, STATIC_SHADOW_LAYERS[1], CAPTURE_MERGE_LAYER);
-      this.held[index] = pending.key;
-      this.pending = undefined;
-    } else {
-      const key = copyKey(wanted);
-      this.render(renderer, scene, key, this.firstHalf, STATIC_SHADOW_LAYERS[0]);
-      this.pending = { target, key };
+    if (this.pending?.target !== target || !sameView(this.pending.key, wanted)) this.pending = { target, key: copyKey(wanted), parts: 0 };
+    const { key, parts } = this.pending;
+    const last = parts === STATIC_SHADOW_LAYERS.length - 1;
+    const layers: number[] = [STATIC_SHADOW_LAYERS[parts]!];
+    if (parts > 0) {
+      this.partialMerge.snapshot.value = this.partial[(parts - 1) % 2]!.depthTexture;
+      layers.push(CAPTURE_MERGE_LAYER);
     }
+    this.render(renderer, scene, key, last ? target : this.partial[parts % 2]!, ...layers);
+    this.pending.parts += 1;
+    if (!last) return;
+    this.held[index] = key;
+    this.pending = undefined;
   }
 
-  /** Captures a snapshot whole on this frame, both halves of the static casters in one pass, and drops any first half waiting. */
+  /** Captures a snapshot whole on this frame, every part of the static casters in one pass, and drops any capture under way. */
   private captureWhole(renderer: THREE.WebGLRenderer, scene: THREE.Scene, index: 0 | 1): void {
     const key = copyKey(this.wanted[index]);
     this.render(renderer, scene, key, this.snapshots[index], ...STATIC_SHADOW_LAYERS);

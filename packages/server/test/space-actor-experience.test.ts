@@ -123,7 +123,7 @@ function meadowAndSquare(): Arena {
 
 /** A dreamer of the level and experience holding the errand Verna takes, beside her, their pools full but for `pools`. */
 function holdingEastOfTheGate(world: Arena, progress: LevelProgress, pools: Partial<Energy> = {}, outbox = new ConnectionOutbox(4096)) {
-  const quests: QuestLog = { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand'] };
+  const quests: QuestLog = { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand'], bounties: [] };
   return attachPlayer(world.space, AT_VERNA, 'alice', {
     character: { progression: { ...NO_PROGRESSION, ...progress }, quests, energy: energy(pools) },
     outbox,
@@ -313,7 +313,7 @@ describe('experience for a quest', () => {
       const world = meadowAndSquare();
       const bounty = offered(DAY)[0]!;
       const questId = bountyIdOf(bounty);
-      const quests: QuestLog = { active: [{ questId, progress: [bounty.count], definition: bounty }], done: [] };
+      const quests: QuestLog = { active: [{ questId, progress: [bounty.count], definition: bounty }], done: [], bounties: [] };
       const saved = attachPlayer(world.space, AT_BOARD, 'alice', { character: { ...atLevel({}, level), quests } });
       const { checkpoint } = world.space.handOver(saved.entityId, true)!;
       world.space.attach(checkpoint.character, checkpoint.inventory, new ConnectionOutbox(4096), 0, 'en');
@@ -341,7 +341,7 @@ describe('a level gained', () => {
 
   it('counts nothing of a piece worn above the level until the level reaches it, and fills the pools to the maxima it raises then', () => {
     const world = meadowAndSquare();
-    const quests: QuestLog = { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand'] };
+    const quests: QuestLog = { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand'], bounties: [] };
     const alice = attachPlayer(world.space, AT_VERNA, 'alice', {
       character: { progression: { ...NO_PROGRESSION, experience: 1550 }, quests, energy: energy({ healthCurrent: 90 }) },
       inventory: wearing({ ...TROUSERS, requiredLevel: 2 }, { id: '00000000-0000-7000-8000-000000000011', ...common('cap') }),

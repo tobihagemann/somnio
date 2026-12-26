@@ -168,7 +168,7 @@ describe("the peoples' parity", () => {
     expect(issues).toContainEqual(expect.stringMatching(/^time to win, fighter-blades against the skeleton-warrior, umbrae: -[\d.]+% from the peoples' mean/));
   });
 
-  it('fails in endurance alone: fighter-blades against skeleton-warriors, with the Sopors given 60 Health more', () => {
+  it('fails in endurance alone: fighter-blades against skeleton-warriors, with the Sopors given 60 Health more', { timeout: 90_000 }, () => {
     const { leans } = PEOPLE_TRAITS.sopors;
     const { encounter, runs } = ENDURANCE['fighter-blades']!;
     const issues = whileMoved([[leans, { healthMax: (leans.healthMax ?? 0) + 60 }]], () =>

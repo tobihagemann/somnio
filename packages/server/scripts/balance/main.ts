@@ -1,5 +1,5 @@
 // Measures the balance of the committed world and prints it as markdown: every fight of
-// `SCENARIOS`, how long spring takes each role alone, and every band `npm test` holds but the peoples' parity.
+// `SCENARIOS`, how long spring takes each role and summer each path alone, and every band `npm test` holds but the peoples' parity.
 //
 // Run by hand from the repository root, after changing combat, gear, or the lands:
 //
@@ -9,9 +9,9 @@
 // row there must be was not printed.
 
 import { parseArgs } from 'node:util';
-import { SPEC_GRANTS, isSpec, monsterKind, nightmareLabelKey, roleLabelKey } from '@somnio/core';
+import { SEASON_LEVELS, SPEC_GRANTS, SPEC_LEVEL, isSpec, monsterKind, nightmareLabelKey, roleLabelKey } from '@somnio/core';
 import type { DropRank } from '@somnio/core';
-import { ROLES } from '@somnio/protocol';
+import { ROLES, SPECS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import { SCENARIOS, expectedRows, simulateScenario } from '../../test/support/balance.ts';
 import type { ChainFight, Scenario } from '../../test/support/balance.ts';
@@ -143,8 +143,15 @@ function fightCell(scenario: Scenario, fights: readonly ChainFight[]): string {
   );
 }
 
+/** A land of summer's minutes, and the levels on reaching it and on leaving it. */
+function summerCell({ minutes, arrivalLevel, leavingLevel }: LandTime): string {
+  if (minutes === undefined) return 'not finished';
+  return `${minutes.toFixed(1)}, ${arrivalLevel.toFixed(1)} to ${leavingLevel.toFixed(1)}`;
+}
+
 function printPlayTime(): void {
   const times = ROLES.map((role) => ({ role, time: measures.playTime(role) }));
+  const summers = SPECS.map((path) => ({ path, time: measures.summerTime(path) }));
   const line = (label: string, cell: (time: PlayTime, role: Role) => string): string[] => [label, ...times.map(({ time, role }) => cell(time, role))];
 
   const { landMinutes, springHours } = BALANCE_TARGETS;
@@ -211,17 +218,33 @@ function printPlayTime(): void {
         line('All together', ({ spring }) => (spring === undefined ? 'not finished' : sum(Object.values(spring.coinsPerHour)).toFixed(0))),
       ],
     ),
+    '### The whole of summer',
+    `One dreamer alone through summer's lands in their order, setting out from Edaria's south gate at level 7 and taking their path at level ${SPEC_LEVEL}, over its ${summers[0]!.time.quests} quests: ` +
+      "the minutes in each land and the levels on first reaching and on last leaving it, then the whole of it, and what they have gathered on reaching Aestas' Heart. Its goal is to end near level 14.",
+    table(
+      ['Land', ...summers.map(({ path }) => SPEC_GRANTS[path].labelKey)],
+      [
+        ...summers[0]!.time.lands.map(({ land }, index) => [landName(land), ...summers.map(({ time }) => summerCell(time.lands[index]!))]),
+        ['Hours for the route', ...summers.map(({ time }) => time.hours.toFixed(1))],
+        ['Level at the end', ...summers.map(({ time }) => time.level.toFixed(2))],
+        ['Falls', ...summers.map(({ time }) => time.falls.toFixed(1))],
+        ['Coins at the Heart', ...summers.map(({ time }) => time.atTheHeart.coins.toFixed(0))],
+        ['What all they dropped sells for', ...summers.map(({ time }) => time.atTheHeart.sales.toFixed(0))],
+        ['Rares at the Heart', ...summers.map(({ time }) => time.atTheHeart.rares.toFixed(1))],
+        ['Set pieces at the Heart', ...summers.map(({ time }) => time.atTheHeart.setPieces.toFixed(1))],
+      ],
+    ),
     "### The climb to winter's Heart, a projection",
-    'A projection, checked against nothing, since no later season is built: from the level spring ends at, the even kills each level asks for ' +
-      "(nightmares of the dreamer's own level), at spring's seconds a kill, with kills giving the share of the experience they gave in spring.",
+    `A projection, checked against nothing, since neither autumn nor winter is built: from the start of autumn (level ${SEASON_LEVELS.autumn.first}) on, the even ` +
+      "kills each level asks for (nightmares of the dreamer's own level), at spring's seconds a kill, with kills giving the share of the experience they gave in spring.",
     table(
       ['Season', ...ROLE_NAMES],
       [
         ...CLIMB_SEASONS.map((season) =>
           line(`Hours through ${season}`, ({ spring }) => (spring === undefined ? 'not finished' : climbHours(spring, season).toFixed(1))),
         ),
-        line("Hours from spring's end to winter's Heart", ({ spring }) =>
-          spring === undefined ? 'not finished' : climbHours(spring, 'winter', true).toFixed(1),
+        line(`Hours from the start of autumn (level ${SEASON_LEVELS.autumn.first}) to winter's Heart`, ({ spring }) =>
+          spring === undefined ? 'not finished' : CLIMB_SEASONS.reduce((hours, season) => hours + climbHours(spring, season), 0).toFixed(1),
         ),
       ],
     ),

@@ -1,6 +1,6 @@
 import { SOMNIO_CONSTANTS } from '@somnio/core';
 import { SECTOR_KINDS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
+import { FLOOR_MATERIAL_IDS } from '@/scene/groundMaterials';
 import { element, field, select, setHidden } from '@/ui/dom';
 import type { SectorSettings } from '../document';
 import { isValidSectorName } from '../sectorName';
@@ -61,7 +61,7 @@ export class SectorForm {
     const brightness = numberField('Light', { min: 0, max: 100, step: 1, value: 100 });
     const backgroundMaterial = select(
       'Ground material',
-      GROUND_MATERIAL_IDS.map((id) => ({ value: id, label: id })),
+      FLOOR_MATERIAL_IDS.map((id) => ({ value: id, label: id })),
     );
     this.nameInput = name.input;
     this.kindInput = kind.input;

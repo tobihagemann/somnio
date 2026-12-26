@@ -3,6 +3,7 @@ import type { Point, Rect } from './geometry.ts';
 import type { Heading } from './heading.ts';
 import { monsterKind } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
+import type { NamedEliteId } from './namedElites.ts';
 import type { DialogStep } from './npcDialog.ts';
 import type { People } from './people.ts';
 
@@ -35,7 +36,15 @@ export interface SectorNPC {
   service?: Service;
   /** What an NPC drawn in a people's body wears and holds: items, and pieces of the model registry's `npcWear`. */
   outfit?: Outfit;
+  /** How its body lies or sits in place of standing. */
+  pose?: NPCPose;
+  /** For one lying: the sector's thing, by its record id, whose handling wakes it. For each dreamer who did that, it sits up. */
+  wokenBy?: string;
 }
+
+/** The poses an NPC may hold in place of standing. */
+export const NPC_POSES = ['lying', 'sitting'] as const;
+export type NPCPose = (typeof NPC_POSES)[number];
 
 /** A greeting an NPC says to a dreamer of one people in place of its own. */
 export interface PeopleGreeting {
@@ -63,6 +72,19 @@ export interface MonsterSpawn {
   hours?: SpawnHours;
   /** The whole seconds it waits to refill a slot, in place of its kind's `respawnSeconds`. */
   respawnSeconds?: number;
+  /** The named elite it keeps, one alive, in place of rolling for an elite by chance. */
+  named?: NamedEliteId;
+  /** What its eggs hatch (`HATCHING`), for a spawn of eggs. An egg's slot stays taken until what hatched of it is driven off. */
+  hatches?: Hatches;
+}
+
+/**
+ * What an egg hatches: a nightmare of `kind`. A dreamer who did all the things of the sector's group
+ * `calmedBy` stirs no egg, neither by coming near nor by a fight beside it.
+ */
+export interface Hatches {
+  kind: MonsterKindId;
+  calmedBy?: string;
 }
 
 /** The hours a monster spawn may keep its monsters to: `night`, while the sun is down. */
@@ -105,6 +127,8 @@ export function sectorView(sector: Sector): SectorView {
     blockers: sector.blockers,
     doors: sector.doors,
     fixtures: sector.fixtures,
+    things: sector.things,
+    sights: sector.sights,
   };
 }
 

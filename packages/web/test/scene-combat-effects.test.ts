@@ -15,11 +15,12 @@ import {
   telegraphCovers,
 } from '@somnio/core';
 import type { CueId } from '@somnio/core';
-import type { Heading, ModelRegistry, People, Point } from '@somnio/core';
+import type { Heading, ModelRegistry, People, Point, Rect } from '@somnio/core';
 import { RARITIES } from '@somnio/protocol';
 import type { Condition, GroundMark, TelegraphMessage } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { WorldScene } from '@/scene/worldScene';
+import { KEEP_TO_FLOOR_GLSL } from '@/scene/floorBounds';
 import { rasterizeGround } from '@/scene/groundField';
 import type { GroundRasterizer } from '@/scene/groundRasterizer';
 import {
@@ -36,6 +37,7 @@ import {
   LUNGE_MIN_LANDS_IN_SECONDS,
   LUNGE_SETTLE_SECONDS,
   LUNGE_VIEWER_DELAY_SECONDS,
+  MAX_SHAKE_METERS,
   MOONLIGHT,
   STRIKE_AT,
   SUMMON_COLOR,
@@ -49,11 +51,13 @@ import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { ROPE_NAME } from '@/scene/ropes';
+import { BLOOM, BloomLook, DeadlyLook, NOON, NoonLook, WAIL, WailLook } from '@/scene/deadlyMoves';
+import { Sea } from '@/scene/sea';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_LABEL_ORDER, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
 import { ORTHO_RIG, offsetDirection } from '@/scene/cameraRig';
 import { CHALLENGE_MARK, OVERLAY_METERS_PER_PIXEL, renderOutlinedText } from '@/scene/overlayArt';
 import { CHARACTER_SCALE } from '@/scene/placement';
-import { DANCE_PHRASES, POSE_CLIPS } from '@/scene/animation';
+import { DANCE_PHRASES, HIDE_SECONDS, POSE_CLIPS } from '@/scene/animation';
 import { phraseBag } from '@/scene/dancePhrases';
 import { PORTRAIT_LAYERS } from '@/scene/portraits';
 import { ClientWorld } from '@/client';
@@ -64,6 +68,7 @@ import { patchedShader } from './helpers/patchedShader';
 import { programVariants, recordingCompiler, sceneLightCount } from './helpers/programVariants';
 import { clientEntity, outfit } from './helpers/worldFixture';
 import { stubModelAssets } from './helpers/modelAssets';
+import { silentSink } from './helpers/silentSink';
 
 const CLIP_SECONDS = 1;
 const SLICE = 'Melee_1H_Attack_Slice_Horizontal';
@@ -107,9 +112,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** A skinned body one unit tall, bound to one bone, as the pack's models are skinned. */
-function skinnedBody(): THREE.Object3D {
-  const bone = new THREE.Bone();
+/** A skinned body one unit tall, bound to one bone, `carriedBy`, as the pack's models are skinned. */
+function skinnedBody(carriedBy = ''): THREE.Object3D {
+  const bone = Object.assign(new THREE.Bone(), { name: carriedBy });
   const geometry = new THREE.BoxGeometry(0.2, 1, 0.2).translate(0, 0.5, 0);
   const vertices = geometry.getAttribute('position').count;
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Array<number>(vertices * 4).fill(0), 4));
@@ -147,6 +152,8 @@ function combatScene(
     rasterizer?: GroundRasterizer;
     /** Bones named so a look anchored to them finds them, on every body. */
     bones?: readonly string[];
+    /** The name of the one bone every body hangs on. */
+    carriedBy?: string;
   } = {},
 ): {
   scene: WorldScene;
@@ -156,7 +163,7 @@ function combatScene(
   const models: THREE.Object3D[] = [];
   const assets = stubModelAssets({
     character: () => {
-      const model = skinnedBody();
+      const model = skinnedBody(options.carriedBy);
       // Bodies hold what a hand holds only where the scene is given hand models.
       if (options.hand !== undefined) model.add(handSlot('handslotr', -0.25), handSlot('handslotl', 0.25));
       for (const name of options.bones ?? []) model.add(Object.assign(new THREE.Bone(), { name }));
@@ -4316,6 +4323,9 @@ describe('a look the server times', () => {
 describe('a telegraph', () => {
   const WAIL = { id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 10, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 } as const;
 
+  /** The Queen's Wing Gust, a circle that flares as it strikes, as every area but a deadly move's does. */
+  const GUST = { ...WAIL, kind: 'wing-gust' } as const;
+
   /** A Necromancer drawn a little off the circle's center, as one still gliding to where it stands, and the player beside it, a frame drawn. */
   function wailing(options: { reducedMotion?: boolean } = {}) {
     const combat = combatScene(options);
@@ -4329,10 +4339,10 @@ describe('a telegraph', () => {
 
   it('fills its circle where it was telegraphed over its seconds, and flares as it strikes', () => {
     const { scene } = wailing();
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     scene.tick(0.01);
     const [circle] = visible(circles(scene));
-    expect([circle!.position.x, circle!.position.z, circle!.scale.x]).toEqual([10, 10, 4]);
+    expect([circle!.position.x, circle!.position.z, circle!.scale.x]).toEqual([10, 10, 3]);
     expect(fill(scene)[0]).toBeLessThan(0.02);
     for (const layer of Object.values(PORTRAIT_LAYERS)) expect(circle!.layers.isEnabled(layer)).toBe(false);
     run(scene, 1.24);
@@ -4366,10 +4376,10 @@ describe('a telegraph', () => {
 
   it('fills by the wall clock at five frames a second, though each frame reaches the effects as a tenth of a second, and strikes on time', () => {
     const { scene } = wailing();
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     for (let frame = 1; frame <= 12; frame += 1) {
       scene.tick(0.2);
-      expect(fill(scene)[0]).toBeCloseTo((frame * 0.2) / WAIL.seconds, 5);
+      expect(fill(scene)[0]).toBeCloseTo((frame * 0.2) / GUST.seconds, 5);
     }
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
     // The first frame past its 2.5 s.
@@ -4380,7 +4390,7 @@ describe('a telegraph', () => {
 
   it('flares as it strikes when frames come 0.4 s apart, short of a stall, and the first past the strike finds it struck', () => {
     const { scene } = wailing();
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     run(scene, 2.4, 0.4);
     expect(ringsIn(scene, TELEGRAPH_COLOR)).toEqual([]);
     // 0.3 s past its 2.5 s.
@@ -4448,7 +4458,7 @@ describe('a telegraph', () => {
     ['gone from view', (scene: WorldScene) => scene.removeEntity('monster:1')],
   ])('ends at once, with no flare, once its caster is %s', (_label, end) => {
     const { scene } = wailing();
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     run(scene, 1);
     end(scene);
     scene.tick(0.01);
@@ -4458,7 +4468,7 @@ describe('a telegraph', () => {
 
   it('holds its rim steady under reduced motion, still filling as the strike nears, and strikes with no flare', () => {
     const { scene } = wailing({ reducedMotion: true });
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     const beats: number[] = [];
     for (let tick = 0; tick < 100; tick += 1) {
       scene.tick(0.02);
@@ -4486,7 +4496,7 @@ describe('a telegraph', () => {
     const { scene, models, hide } = wailing();
     hide(2000);
     const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
-    scene.showTelegraph(WAIL);
+    scene.showTelegraph(GUST);
     expect((play.mock.contexts as THREE.AnimationAction[]).some((action) => action.getRoot() === models[1])).toBe(false);
     scene.tick(0.01);
     expect(fill(scene)[0]).toBeLessThan(0.02);
@@ -5162,6 +5172,260 @@ describe("spring's bosses", () => {
   });
 });
 
+describe('the Sunmane', () => {
+  const CLIPS = (
+    [
+      ['Idle', 6],
+      ['Death', 94 / 24],
+      ['Melee_1H_Attack_Slice_Horizontal', 1],
+      ['HitReact', 20 / 24],
+      ['ChargeReady', 2.5],
+      ['Charge', 1],
+      ['Crash', 22 / 24],
+      ['SpentHold', 2],
+      ['SpentRecover', 28 / 24],
+      ['Roar', 6.5],
+    ] as const
+  ).map(([name, seconds]) => new THREE.AnimationClip(name, seconds, []));
+  /** A charge east down 6 m, over 5 m of which he runs, in 5/7 s. */
+  const CHARGE = { id: 'telegraph-1', casterId: 'monster:1', kind: 'charge', x: 10, z: 10, heading: 90, reach: 6, seconds: 2.5, totalSeconds: 2.5 } as const;
+
+  function sunmane() {
+    const combat = combatScene({ clips: CLIPS, bones: ['ManeBib', 'Head'] });
+    place(combat.scene, 'self', { x: 14, z: 14 });
+    place(combat.scene, 'monster:1', { x: 10, z: 10 }, { characterModelId: 'sunmane' });
+    combat.scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const boss = combat.models[1]!;
+    const played = (model = boss): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === model).map((action) => action.getClip().name);
+    const sounds = boundSounds(combat.scene);
+    const cues = (): string[] => sounds.map(([cue]) => cue);
+    /** Runs `seconds` with him drawn at `at(elapsed)`, as the session draws a run. */
+    const drawn = (seconds: number, at: (elapsed: number) => number): void => {
+      for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += 0.01) {
+        combat.scene.updatePosition('monster:1', { x: at(elapsed), z: 10 }, 90, 90);
+        combat.scene.tick(0.01);
+      }
+    };
+    return { ...combat, boss, played, cues, drawn };
+  }
+
+  const passed = (scene: WorldScene): number[] =>
+    visible(effects(scene).children).flatMap((child) => {
+      const uniforms = ((child as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms;
+      return uniforms?.['uPassed'] === undefined ? [] : [uniforms['uPassed'].value as number];
+    });
+
+  it('readies through his warning, gallops down the line, which goes out behind him, and stands again at its end', () => {
+    const { scene, played, cues, drawn } = sunmane();
+    scene.showTelegraph(CHARGE);
+    expect(played()).toEqual(['ChargeReady']);
+    expect(cues()).toEqual(['boss-sunmane-charge-cast']);
+    run(scene, 2.45);
+    expect(passed(scene)).toEqual([0]);
+    drawn(0.1, () => 10);
+    expect(played()).toEqual(['ChargeReady', 'Charge']);
+    expect(cues()).toEqual(['boss-sunmane-charge-cast', 'boss-sunmane-charge']);
+    drawn(0.4, (elapsed) => 10 + 7 * elapsed);
+    expect(passed(scene)[0]).toBeCloseTo((7 * 0.39) / 6, 1);
+    drawn(0.4, (elapsed) => Math.min(15, 12.8 + 7 * elapsed));
+    expect(passed(scene)).toEqual([]);
+    drawn(0.4, () => 15);
+    expect(played().slice(0, 3)).toEqual(['ChargeReady', 'Charge', 'Idle']);
+    expect(cues()).toHaveLength(2);
+  });
+
+  it('shows on a dreamer in his line as he is drawn reaching them, not on one beside it', () => {
+    const { scene, models, played, drawn } = sunmane();
+    place(scene, 'in-line', { x: 14, z: 10.5 }, { kind: 'peer' });
+    place(scene, 'beside', { x: 14, z: 11.5 }, { kind: 'peer' });
+    scene.showTelegraph(CHARGE);
+    run(scene, 2.5);
+    drawn(0.35, (elapsed) => 10 + 7 * elapsed);
+    expect(played(models[2])).not.toContain('HitReact');
+    drawn(0.1, (elapsed) => 12.5 + 7 * elapsed);
+    expect(played(models[2])).toContain('HitReact');
+    expect(played(models[3])).not.toContain('HitReact');
+  });
+
+  it('shows on everyone he ran over while one long frame drew him from before them to past them, at his start and his end as well', () => {
+    const { scene, models, played } = sunmane();
+    for (const [id, x] of [
+      ['near', 10.5],
+      ['midway', 13],
+      ['last', 15.9],
+    ] as const)
+      place(scene, id, { x, z: 10.4 }, { kind: 'peer' });
+    const caught = (): boolean[] => [2, 3, 4].map((index) => played(models[index]).includes('HitReact'));
+    scene.showTelegraph(CHARGE);
+    run(scene, 2.45);
+    // Frames that end 2.1 m down the line, 4.2 m, and at its end, 5 m, which he comes to in 0.71 s.
+    const frames = [
+      [0.35, 12.1],
+      [0.3, 14.2],
+      [0.3, 15],
+    ] as const;
+    const shown = frames.map(([seconds, x]) => {
+      scene.updatePosition('monster:1', { x, z: 10 }, 90, 90);
+      scene.tick(seconds);
+      return caught();
+    });
+    expect(shown).toEqual([
+      [true, true, false],
+      [true, true, false],
+      [true, true, true],
+    ]);
+    expect(passed(scene)).toEqual([]);
+  });
+
+  it('shows on one at the very end of his line though his last frame drew him short of it', () => {
+    const { scene, models, played } = sunmane();
+    place(scene, 'last', { x: 15.9, z: 10.4 }, { kind: 'peer' });
+    scene.showTelegraph(CHARGE);
+    run(scene, 2.5);
+    scene.updatePosition('monster:1', { x: 14.48, z: 10 }, 90, 90);
+    scene.tick(0.64);
+    expect(played(models[2])).not.toContain('HitReact');
+    scene.tick(0.1);
+    expect(played(models[2])).toContain('HitReact');
+  });
+
+  it("shows on none he had passed though he stands at the line's end by the first frame after he was told of on his way", () => {
+    const { scene, models, played } = sunmane();
+    place(scene, 'passed', { x: 13.5, z: 10.4 }, { kind: 'peer' });
+    scene.updatePosition('monster:1', { x: 14.7, z: 10 }, 90, 90);
+    scene.showTelegraph({ ...CHARGE, seconds: 0 });
+    scene.updatePosition('monster:1', { x: 15, z: 10 }, 90, 90);
+    scene.tick(0.5);
+    expect(played()).toEqual(['Charge']);
+    expect(played(models[2])).not.toContain('HitReact');
+  });
+
+  it('crashes into rock: his run ends there, the crash sounds as his brow meets it, and he lies down out of it until he gets up over its last second', () => {
+    const { scene, played, cues, drawn } = sunmane();
+    scene.showTelegraph(CHARGE);
+    run(scene, 2.5);
+    drawn(0.5, (elapsed) => 10 + 7 * elapsed);
+    scene.showBossMoment('monster:1', 'crash');
+    scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 6 }]);
+    expect(passed(scene)).toEqual([]);
+    expect(played()).toEqual(['ChargeReady', 'Charge', 'Crash']);
+    expect(cues().slice(2)).toEqual(['boss-sunmane-crash']);
+    run(scene, 0.8);
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.2);
+    expect(played().slice(2)).toEqual(['Crash', 'SpentHold']);
+    run(scene, 3.7);
+    expect(played().slice(2)).toEqual(['Crash', 'SpentHold']);
+    run(scene, 0.3);
+    expect(played().slice(2)).toEqual(['Crash', 'SpentHold', 'SpentRecover']);
+  });
+
+  it('enters a roar of his second half part-way into its clip and its breath, and lies down with no crash once it catches no one', () => {
+    const { scene, played, cues } = sunmane();
+    const start = vi.spyOn(THREE.AnimationAction.prototype, 'reset');
+    scene.showTelegraph({ id: 'telegraph-2', casterId: 'monster:1', kind: 'roar', x: 10, z: 10, heading: 90, seconds: 3.4, totalSeconds: 3.4 });
+    const roar = (start.mock.contexts as THREE.AnimationAction[]).find((action) => action.getClip().name === 'Roar')!;
+    expect(roar.time).toBeCloseTo(1.1, 2);
+    run(scene, 3.41);
+    scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+    // It rings out first.
+    run(scene, 0.7);
+    expect(played()).toEqual(['Roar']);
+    run(scene, 0.2);
+    expect(played()).toEqual(['Roar', 'Crash']);
+    expect(cues()).toEqual(['boss-sunmane-roar-cast', 'boss-sunmane-roar']);
+  });
+
+  it('takes a charge told of with nothing left of its warning as one he is running, without the sound of its start and with nothing shown on whom he has passed', () => {
+    const { scene, models, played, cues, drawn } = sunmane();
+    place(scene, 'passed', { x: 10.5, z: 10.4 }, { kind: 'peer' });
+    place(scene, 'ahead', { x: 13.5, z: 10.4 }, { kind: 'peer' });
+    scene.updatePosition('monster:1', { x: 12, z: 10 }, 90, 90);
+    scene.showTelegraph({ ...CHARGE, seconds: 0 });
+    drawn(0.1, (elapsed) => 12 + 7 * elapsed);
+    expect([2, 3].map((index) => played(models[index]).includes('HitReact'))).toEqual([false, true]);
+    expect(played()).toEqual(['Charge']);
+    expect(passed(scene)[0]).toBeGreaterThan(2 / 6);
+    expect(cues()).toEqual([]);
+  });
+
+  it('stands again out of a run or a slump that ended while the tab was hidden, or as he fell and stood up in one', () => {
+    /** What he plays before and after `ends` ends the loop `begins` brings, a while after. */
+    const around = (begins: 'charging' | 'spentHold', ends: (combat: ReturnType<typeof sunmane>) => void): unknown[] => {
+      const combat = sunmane();
+      const { scene } = combat;
+      const plays = (): string | undefined => entityStateOf(scene, 'monster:1').oneShot?.kind;
+      if (begins === 'charging') {
+        scene.showTelegraph(CHARGE);
+        run(scene, 2.5);
+        combat.drawn(0.3, (elapsed) => 10 + 7 * elapsed);
+      } else {
+        scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+        run(scene, 2);
+      }
+      const before = plays();
+      ends(combat);
+      run(scene, 2);
+      return [before, plays()];
+    };
+
+    expect(around('charging', ({ hide }) => hide(9000))).toEqual(['charging', undefined]);
+    expect(
+      around('charging', ({ scene, hide }) => {
+        hide(2000);
+        scene.showBossMoment('monster:1', 'crash');
+        scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+        hide(9000);
+        scene.showEffects('monster:1', []);
+      }),
+    ).toEqual(['charging', undefined]);
+    expect(
+      around('charging', ({ scene, hide }) => {
+        hide(2000);
+        scene.showBossMoment('monster:1', 'crash');
+        scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+      }),
+    ).toEqual(['charging', 'spentHold']);
+    expect(around('spentHold', ({ hide }) => hide(9000))).toEqual(['spentHold', undefined]);
+    expect(
+      around('spentHold', ({ scene, hide }) => {
+        hide(9000);
+        scene.showEffects('monster:1', []);
+      }),
+    ).toEqual(['spentHold', undefined]);
+    for (const begins of ['charging', 'spentHold'] as const) {
+      expect(
+        around(begins, ({ scene }) => {
+          scene.showBlow('self', 'monster:1', true);
+          scene.updateCondition('monster:1', 'fallen');
+          scene.tick(0.01);
+          expect(entityStateOf(scene, 'monster:1').oneShot?.kind, 'until the blow that felled him lands').toBe(begins);
+          scene.updateCondition('monster:1', 'hale');
+        }),
+      ).toEqual([begins, undefined]);
+    }
+  });
+
+  it('glows red in his mane with each Taste of Blood, apart from the Queen’s amber', () => {
+    const { scene } = sunmane();
+    const glow = (): THREE.MeshBasicMaterial | undefined =>
+      visible(effects(scene).children)
+        .map((child) => (child as THREE.Mesh).material as THREE.MeshBasicMaterial | undefined)
+        .find((material) => material?.color?.getHex() === 0xff3b1c);
+    scene.showEffects('monster:1', [{ effectId: 'blood-1' }]);
+    run(scene, 0.5);
+    const one = glow()!.opacity;
+    scene.showEffects('monster:1', [{ effectId: 'blood-3' }]);
+    scene.tick(0.01);
+    expect(glow()!.opacity).toBeGreaterThan(one);
+    scene.showEffects('monster:1', []);
+    scene.tick(0.01);
+    expect(glow()).toBeUndefined();
+  });
+});
+
 describe('the Werewolf', () => {
   it('drops onto all fours into its gallop and rears up as it stops, and walks upright with a plain blend', () => {
     const clips = (
@@ -5208,6 +5472,84 @@ describe('the Werewolf', () => {
     const ear = listening(scene);
     scene.showBlow('monster:3', 'self', true);
     expect(heardOf(ear, 'swing').map(({ event }) => event.landsIn)).toEqual([(CLIP_SECONDS * 4) / 32]);
+  });
+});
+
+describe('a nightmare that lies in wait', () => {
+  /** The clips of the Reed Crocodile, and of the Horned Viper, which has none to hide by. */
+  const CROCODILE = { hidden: 'Submerged', out: 'Surface', clips: ['Submerged', 'Surface', 'Sink'] };
+  const VIPER = { hidden: 'Buried', out: 'Emerge', clips: ['Buried', 'Emerge'] };
+
+  function lying(characterModelId: string, own: readonly string[]) {
+    const clips = ['Idle', 'Walking_A', 'Running_A', 'Punch', 'HitReact', ...own].map(
+      (name) => new THREE.AnimationClip(name, name === 'HitReact' ? 0.5 : 1, []),
+    );
+    const { scene } = combatScene({ clips });
+    place(scene, 'self', { x: 11, z: 10 });
+    place(scene, 'monster:1', { x: 10, z: 10 }, { characterModelId, gait: 'walk' });
+    const drawn = (): string => entityStateOf(scene, 'monster:1').action!.getClip().name;
+    return { scene, drawn };
+  }
+
+  it.each([
+    ['horned-viper', VIPER],
+    ['reed-crocodile', CROCODILE],
+  ])('lies hidden from the frame it is placed at a walk, and comes out as its gait changes: %s', (characterModelId, { hidden, out, clips }) => {
+    const { scene, drawn } = lying(characterModelId, clips);
+    const played = boundSounds(scene);
+    expect(drawn()).toBe(hidden);
+    run(scene, 1.5);
+    expect(drawn()).toBe(hidden);
+    expect(played).toEqual([]);
+    scene.updateGait('monster:1', 'run');
+    run(scene, 0.1);
+    expect(drawn()).toBe(out);
+    run(scene, 1);
+    expect(drawn()).toBe('Idle');
+    expect(played.map(([cueId]) => cueId)).toEqual([`creature-${characterModelId}-${out.toLowerCase()}`]);
+  });
+
+  it('is placed standing while it is in a fight', () => {
+    const { scene } = lying('horned-viper', VIPER.clips);
+    place(scene, 'monster:2', { x: 14, z: 10 }, { characterModelId: 'horned-viper', gait: 'run' });
+    expect(entityStateOf(scene, 'monster:2').action!.getClip().name).toBe('Idle');
+  });
+
+  it('hides again at rest: the crocodile sinks, and the viper blends into the sand', () => {
+    const crocodile = lying('reed-crocodile', CROCODILE.clips);
+    crocodile.scene.updateGait('monster:1', 'run');
+    run(crocodile.scene, 1.5);
+    crocodile.scene.updateGait('monster:1', 'walk');
+    run(crocodile.scene, 0.1);
+    expect(crocodile.drawn()).toBe('Sink');
+    run(crocodile.scene, 1);
+    expect(crocodile.drawn()).toBe('Submerged');
+
+    const viper = lying('horned-viper', VIPER.clips);
+    viper.scene.updateGait('monster:1', 'run');
+    run(viper.scene, 1.5);
+    viper.scene.updateGait('monster:1', 'walk');
+    run(viper.scene, HIDE_SECONDS / 2);
+    expect(viper.drawn()).toBe('Buried');
+    const weight = entityStateOf(viper.scene, 'monster:1').action!.getEffectiveWeight();
+    expect(weight).toBeGreaterThan(0.3);
+    expect(weight).toBeLessThan(0.9);
+  });
+
+  it('plays no flinch while it lies or comes out, and one once it stands', () => {
+    const { scene, drawn } = lying('horned-viper', VIPER.clips);
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.4);
+    expect(drawn()).toBe('Buried');
+    scene.updateGait('monster:1', 'run');
+    run(scene, 0.05);
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.4);
+    expect(drawn()).toBe('Emerge');
+    run(scene, 1);
+    scene.showBlow('self', 'monster:1', true);
+    run(scene, 0.3);
+    expect(drawn()).toBe('HitReact');
   });
 });
 
@@ -5298,6 +5640,24 @@ describe('the pools and the programs', () => {
     place(scene, 'peer', { x: 11, z: 10 });
     return scene;
   }
+
+  /** GLSL leaves a step whose edges are the other way round undefined, so it may draw differently from one GPU to the next. */
+  it('gives every smooth step its edges in order', () => {
+    const scene = fight();
+    everything(scene);
+    for (const kind of ['noon', 'bloom', 'roar'] as const) {
+      scene.showTelegraph({ id: `telegraph-${kind}`, casterId: 'monster:1', kind, x: 10, z: 10.8, heading: 0, seconds: 1, totalSeconds: 1 });
+    }
+    run(scene, 0.1);
+    const edges = new Set<string>();
+    effects(scene).traverse((object) => {
+      const { material } = object as THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
+      const shaders = material?.isShaderMaterial === true ? `${material.vertexShader}${material.fragmentShader}` : '';
+      for (const [, from, to] of shaders.matchAll(/smoothstep\(\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*,/g)) edges.add(`${from} to ${to}`);
+    });
+    expect(edges.size).toBeGreaterThan(10);
+    expect([...edges].filter((edge) => Number(edge.split(' to ')[0]) >= Number(edge.split(' to ')[1]))).toEqual([]);
+  });
 
   it('hands out the oldest mesh again past each pool size, so a long fight draws no more meshes', () => {
     const scene = fight();
@@ -5432,7 +5792,7 @@ describe('the pools and the programs', () => {
     scene.showAbility('monster:2', 'brace', undefined);
     run(scene, 0.5, 0.05);
     expect(variants()).toEqual(firstVariants);
-    expect(firstVariants.size).toBeLessThanOrEqual(20);
+    expect(firstVariants.size).toBeLessThanOrEqual(22);
   });
 
   /** A program compiled on its first draw stalls the frame it draws in, which in a browser can take half a second. */
@@ -5566,6 +5926,371 @@ describe('the pools and the programs', () => {
   });
 });
 
+describe('a move that fells a healthy dreamer in one blow', () => {
+  const KINDS = ['noon', 'bloom', 'wail'] as const;
+  type Kind = (typeof KINDS)[number];
+  const AT = { x: 14, z: 14 };
+  const cast = (kind: Kind, id = 'telegraph-1'): TelegraphMessage => {
+    const { seconds } = TELEGRAPHS[kind];
+    return { id, casterId: 'monster:1', kind, ...AT, heading: 0, seconds, totalSeconds: seconds };
+  };
+  const LOOKS = { noon: NoonLook, bloom: BloomLook, wail: WailLook } as const;
+  const looks = (scene: WorldScene): DeadlyLook[] => effects(scene).children.filter((child) => child instanceof DeadlyLook);
+  /** A uniform of the part of a look that lies on the ground, its first. */
+  const onGround = (look: DeadlyLook, name: string) => ((look.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms[name]!.value as number;
+  /** The seconds the longest trace lies. */
+  const TRACE_SECONDS = Math.max(NOON.burnGone, BLOOM.gone, WAIL.frostGone) + 1;
+
+  function facing(options: { reducedMotion?: boolean } = {}, self: Point = { x: 15, z: 18 }) {
+    const combat = combatScene(options);
+    place(combat.scene, 'self', self);
+    place(combat.scene, 'monster:1', { x: 10, z: 10 });
+    combat.scene.tick(0.01);
+    return combat;
+  }
+
+  /** How far the camera is shaken along each of the screen's axes at most as the scene stands. */
+  function shaken(scene: WorldScene): number {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+    const offset = new THREE.Vector3();
+    (scene as unknown as { effects: CombatEffects }).effects.shakeOffset(scene.camera, offset);
+    vi.mocked(Math.random).mockRestore();
+    return offset.length() / Math.SQRT2;
+  }
+
+  it.each(KINDS)('gathers its own look round %s, under the red area, strikes in place of the area’s flare, and is gone once its trace has faded', (kind) => {
+    const { scene } = facing();
+    scene.showTelegraph(cast(kind));
+    run(scene, 0.5);
+    const [look] = visible(looks(scene));
+    expect(look).toBeInstanceOf(LOOKS[kind]);
+    expect([look!.position.x, look!.position.z]).toEqual([AT.x, AT.z]);
+    const early = onGround(look!, 'uGather');
+    run(scene, TELEGRAPHS[kind].seconds - 0.7);
+    expect(onGround(look!, 'uGather')).toBeGreaterThan(early);
+    expect(onGround(look!, 'uStruck')).toBe(-1);
+    const [area] = filling(scene);
+    expect(uniformOf(area!, 'uFill')).toBeGreaterThan(0.9);
+    expect((look!.children[0] as THREE.Mesh).renderOrder).toBeLessThan(area!.renderOrder);
+    expect((ringUniforms(area!)!['uColor']!.value as THREE.Color).getHex()).toBe(TELEGRAPH_COLOR);
+    run(scene, 0.25);
+    expect(onGround(look!, 'uStruck')).toBeGreaterThanOrEqual(0);
+    expect([visible(circles(scene)), ringsIn(scene, TELEGRAPH_COLOR)]).toEqual([[], []]);
+    run(scene, 1);
+    expect(look!.visible).toBe(true);
+    run(scene, TRACE_SECONDS);
+    expect(visible(looks(scene))).toEqual([]);
+  });
+
+  it.each(KINDS)('ends %s at once where it ends unstruck, its caster driven off or gone', (kind) => {
+    for (const end of [(scene: WorldScene) => scene.updateCondition('monster:1', 'fallen'), (scene: WorldScene) => scene.removeEntity('monster:1')]) {
+      const { scene } = facing();
+      scene.showTelegraph(cast(kind));
+      // A frame short of its strike, which the frame after the end would have shown.
+      run(scene, TELEGRAPHS[kind].seconds - 0.01);
+      expect(visible(looks(scene))).toHaveLength(1);
+      end(scene);
+      run(scene, 0.03);
+      expect(visible(looks(scene))).toEqual([]);
+      expect(shaken(scene)).toBe(0);
+    }
+  });
+
+  it.each(KINDS)('shows a %s told of part-way as far as it has come, and nothing of one that struck while the tab was hidden', (kind) => {
+    const { scene, hide } = facing();
+    const { seconds } = TELEGRAPHS[kind];
+    scene.showTelegraph({ ...cast(kind), seconds: seconds / 4 });
+    run(scene, 0.02);
+    expect(onGround(visible(looks(scene))[0]!, 'uGather')).toBeCloseTo(0.75, 1);
+    hide(2000);
+    scene.tick(0.01);
+    expect(visible(looks(scene))).toEqual([]);
+    expect(shaken(scene)).toBe(0);
+  });
+
+  it.each(KINDS)('strikes %s harder than any swing, the less the farther off the player stands', (kind) => {
+    const struck = (self: Point): number => {
+      const { scene } = facing({}, self);
+      scene.showTelegraph(cast(kind));
+      run(scene, TELEGRAPHS[kind].seconds + 0.01);
+      return shaken(scene);
+    };
+    const [inside, off, away] = [struck(AT), struck({ x: AT.x + 20, z: AT.z }), struck({ x: AT.x + 40, z: AT.z })];
+    expect(inside).toBeGreaterThan(0.1);
+    expect(inside).toBeLessThanOrEqual(MAX_SHAKE_METERS);
+    expect(off).toBeGreaterThan(0);
+    expect(off).toBeLessThan(inside);
+    expect(away).toBe(0);
+  });
+
+  it.each(KINDS)('holds %s still under reduced motion: it grows and leaves its trace, with no flash, no shake, and nothing flung', (kind) => {
+    const { scene } = facing({ reducedMotion: true });
+    scene.showTelegraph(cast(kind));
+    run(scene, 1);
+    const [look] = visible(looks(scene));
+    const early = onGround(look!, 'uGather');
+    run(scene, 1);
+    expect(onGround(look!, 'uGather')).toBeGreaterThan(early);
+    expect(onGround(look!, 'uT')).toBe(0);
+    run(scene, TELEGRAPHS[kind].seconds - 2 + 0.05);
+    const moving = { noon: ['uFlash', 'uShock'], bloom: ['uFlash', 'uShock'], wail: ['uBlack', 'uCry'] }[kind];
+    expect(moving.map((name) => onGround(look!, name))).toEqual([0, 0]);
+    expect(shaken(scene)).toBe(0);
+    // The ground, and the flowers of Bloom's ring with the light round its heart, alone.
+    expect(visible(look!.children)).toHaveLength(kind === 'bloom' ? 3 : 1);
+    run(scene, TRACE_SECONDS);
+    expect(visible(looks(scene))).toEqual([]);
+  });
+
+  it('draws cast after cast with the looks it has, and waits for one where each still shows', () => {
+    const { scene } = facing();
+    for (let round = 0; round < 3; round += 1) {
+      for (const kind of KINDS) for (const twin of [1, 2, 3]) scene.showTelegraph(cast(kind, `${kind}-${round}-${twin}`));
+      run(scene, 4.5, 0.05);
+    }
+    const count = (kind: Kind): number => looks(scene).filter((look) => look instanceof LOOKS[kind]).length;
+    expect(KINDS.map(count)).toEqual([EFFECT_POOL_SIZES.noons, EFFECT_POOL_SIZES.blooms, EFFECT_POOL_SIZES.wails]);
+  });
+
+  it('compiles every program the three draw in the prewarm, and adds no light', async () => {
+    const { scene } = facing();
+    const { renderer, uncompiled } = recordingCompiler();
+    const lights = sceneLightCount(scene.scene);
+    await scene.prewarm(renderer);
+    for (const kind of KINDS) scene.showTelegraph(cast(kind, kind));
+    run(scene, 3.8);
+    expect(visible(looks(scene))).toHaveLength(KINDS.length);
+    expect(uncompiled(effects(scene))).toEqual([]);
+    expect(sceneLightCount(scene.scene)).toBe(lights);
+  });
+
+  const flowersOf = (look: DeadlyLook) =>
+    look.children.find((child): child is THREE.Mesh => (child as THREE.Mesh).geometry.getAttribute('aSpot') !== undefined)!;
+
+  it('grows Bloom’s flowers over its ring alone, none in its safe heart', () => {
+    const { scene } = facing();
+    scene.showTelegraph(cast('bloom'));
+    run(scene, 0.02);
+    const spots = flowersOf(visible(looks(scene))[0]!).geometry.getAttribute('aSpot');
+    const { innerRadius, radius } = TELEGRAPHS.bloom.area;
+    for (let index = 0; index < spots.count; index += 1) {
+      const away = Math.hypot(spots.getX(index), spots.getZ(index));
+      expect(away).toBeGreaterThan(innerRadius);
+      expect(away).toBeLessThan(radius);
+    }
+  });
+
+  it('keeps Bloom’s flowers low round each dreamer in its ring as they walk, and round no one else', () => {
+    const { scene } = facing({}, { x: AT.x + 4, z: AT.z });
+    place(scene, 'peer', { x: AT.x, z: AT.z + 5 }, { kind: 'peer' });
+    place(scene, 'peer-far', { x: AT.x + 20, z: AT.z }, { kind: 'peer' });
+    scene.showTelegraph(cast('bloom'));
+    run(scene, 0.02);
+    const look = visible(looks(scene))[0]!;
+    const clearings = (): number[][] =>
+      ((flowersOf(look).material as THREE.ShaderMaterial).uniforms['uClear']!.value as THREE.Vector2[]).filter(({ x }) => x < 100).map(({ x, y }) => [x, y]);
+    expect(clearings()).toEqual([
+      [4, 0],
+      [0, 5],
+    ]);
+    scene.removeEntity('peer');
+    run(scene, 0.02);
+    expect(clearings()).toEqual([[4, 0]]);
+  });
+});
+
+describe('Aestas', () => {
+  const CLIPS = (
+    [
+      ['Idle', 5.5],
+      ['Punch', 33 / 24],
+      ['HitReact', 22 / 24],
+      ['Wave', 148 / 24],
+      ['Pull', 112 / 24],
+      ['Noon', 128 / 24],
+      ['SpentEnter', 0.5],
+      ['SpentHold', 5],
+      ['SpentRecover', 0.5],
+      ['Soothed', 5],
+      ['Waving', 2],
+    ] as const
+  ).map(([name, seconds]) => new THREE.AnimationClip(name, seconds, []));
+  const SPOT = { x: 10, z: 10 };
+  /** Her first wave over the lanes but the second and the last, 7 m of sand before the tide line. */
+  const WAVE: TelegraphMessage = {
+    id: 'telegraph-1',
+    casterId: 'monster:1',
+    kind: 'wave',
+    ...SPOT,
+    heading: 0,
+    reach: 7,
+    lanes: [0, 2, 3],
+    seconds: 4.2,
+    totalSeconds: 4.2,
+  };
+
+  function aestas(options: { reducedMotion?: boolean } = {}) {
+    const combat = combatScene({ ...options, clips: CLIPS, carriedBy: 'Sun0' });
+    combat.scene.showTide({ sector: 'Heart', ...SPOT, meters: 7, to: 7 });
+    place(combat.scene, 'self', { x: 6, z: 12 });
+    place(combat.scene, 'monster:1', SPOT, { characterModelId: 'aestas' });
+    combat.scene.tick(0.01);
+    const play = vi.spyOn(THREE.AnimationAction.prototype, 'play');
+    const played = (model = combat.models[1]!): string[] =>
+      (play.mock.contexts as THREE.AnimationAction[]).filter((action) => action.getRoot() === model).map((action) => action.getClip().name);
+    const sounds = boundSounds(combat.scene);
+    const area = (): THREE.Mesh | undefined => visible(circles(combat.scene))[0];
+    return { ...combat, played, sounds, cues: () => sounds.map(([cue]) => cue), area };
+  }
+
+  it('marks the lanes her wave will flood alone, from the tide line up, and only ahead of it once it rolls', () => {
+    const { scene, area, played, cues } = aestas();
+    scene.showTelegraph(WAVE);
+    run(scene, 2.1);
+    expect([uniformOf(area()!, 'uLanes'), uniformOf(area()!, 'uPassed')]).toEqual([5, 0]);
+    // The lay's first lane is the last of the beach, coming up it.
+    expect(uniformOf(area()!, 'uMask')).toBe(2 ** 4 + 2 ** 2 + 2 ** 1);
+    expect(uniformOf(area()!, 'uFill')).toBeCloseTo(0.5, 1);
+    // Its middle lies halfway between the beach's north end, 2 m north of her, and the tide line.
+    expect(area()!.position.z).toBeCloseTo(10 - 2 + 3.5);
+    run(scene, 2.1);
+    expect(cues()).toEqual(['boss-aestas-wave-cast', 'boss-aestas-wave']);
+    run(scene, 0.7);
+    expect(uniformOf(area()!, 'uPassed')).toBeCloseTo((5 * 0.7) / 7, 1);
+    run(scene, 1);
+    expect(area()).toBeUndefined();
+    expect(played()).toEqual(['Wave']);
+    expect(cues()).toHaveLength(2);
+  });
+
+  it('shows her wave on each dreamer as its water is drawn reaching them, and on none in a lane that stays dry', () => {
+    const { scene, models, played } = aestas();
+    place(scene, 'low', { x: 10, z: 14 }, { kind: 'peer' });
+    place(scene, 'high', { x: 10.5, z: 11.4 }, { kind: 'peer' });
+    const caught = (): boolean[] => [0, 2, 3].map((index) => played(models[index]).includes('HitReact'));
+    scene.showTelegraph(WAVE);
+    // 6 and 3.4 m down the beach, whose water comes from 7.
+    run(scene, 4.15);
+    expect(caught()).toEqual([false, false, false]);
+    run(scene, 0.35);
+    expect(caught()).toEqual([false, true, false]);
+    run(scene, 1);
+    expect(caught()).toEqual([false, true, true]);
+  });
+
+  it('shows her wave on one its water reaches in the long frame that ends it', () => {
+    const { scene, models, played } = aestas();
+    place(scene, 'highest', { x: 10.5, z: 8.2 }, { kind: 'peer' });
+    scene.showTelegraph(WAVE);
+    // 0.2 m down the beach, 0.3 m short of which the water stands.
+    run(scene, 5.5);
+    expect(played(models[2])).not.toContain('HitReact');
+    scene.tick(0.3);
+    expect(played(models[2])).toContain('HitReact');
+  });
+
+  it('takes a wave told of as it rolls from where it is by then, with no sound of its breaking', () => {
+    const { scene, area, cues } = aestas();
+    scene.showTelegraph({ ...WAVE, seconds: 0, ran: 0.7 });
+    run(scene, 0.02);
+    expect(uniformOf(area()!, 'uPassed')).toBeCloseTo(0.5, 1);
+    run(scene, 0.9);
+    expect(area()).toBeUndefined();
+    expect(cues()).toEqual([]);
+  });
+
+  it('shows a wave told of as it rolls on whoever it is still to reach, and on none its water is already past', () => {
+    const { scene, models, played } = aestas();
+    place(scene, 'passed', { x: 10, z: 14.5 }, { kind: 'peer' });
+    place(scene, 'ahead', { x: 10.5, z: 9.5 }, { kind: 'peer' });
+    scene.tick(0.01);
+    // 6.5 and 1.5 m down the beach, whose water has come from 7 to 3.5.
+    scene.showTelegraph({ ...WAVE, seconds: 0, ran: 0.7 });
+    run(scene, 0.8);
+    expect([2, 3].map((index) => played(models[index]).includes('HitReact'))).toEqual([false, true]);
+  });
+
+  it('waits a first cast’s extra second before she raises the wave and sings', () => {
+    const { scene, played, sounds } = aestas();
+    scene.showTelegraph({ ...WAVE, seconds: 5.2, totalSeconds: 5.2 });
+    expect(sounds.map(([cue, request]) => [cue, request.landsIn])).toEqual([['boss-aestas-wave-cast', 1]]);
+    run(scene, 0.9);
+    expect(played()).toEqual([]);
+    run(scene, 0.2);
+    expect(played()).toEqual(['Wave']);
+  });
+
+  it('goes down on her knees as a wave breaks on her, foam bursting round her, and stands again as she pulls', () => {
+    const { scene, played, cues } = aestas();
+    const splash = vi.spyOn(Sea.prototype, 'splash');
+    scene.showTelegraph(WAVE);
+    run(scene, 4.2 + 1.55);
+    scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+    expect(splash).toHaveBeenCalledOnce();
+    run(scene, 1.4);
+    expect(played()).toEqual(['Wave', 'SpentEnter', 'SpentHold']);
+    expect(cues().at(-1)).toBe('boss-aestas-spent');
+    scene.showTelegraph({ ...WAVE, id: 'telegraph-2', kind: 'pull', lanes: [1, 4], seconds: 3, totalSeconds: 3 });
+    run(scene, 0.8);
+    expect(
+      played()
+        .slice(3)
+        .filter((clip) => clip !== 'Idle'),
+    ).toEqual(['SpentRecover', 'Pull']);
+    run(scene, 2.3);
+    // Its water shows it bursting out, so its area ends with no flare.
+    expect([filling(scene), flashing(scene)]).toEqual([[], []]);
+    expect(cues().slice(-2)).toEqual(['boss-aestas-pull-cast', 'boss-aestas-pull']);
+  });
+
+  it('burns High Noon’s sand up to where the sea’s edge runs, and sand alone where no beach is in view', () => {
+    const noon: TelegraphMessage = { id: 'telegraph-3', casterId: 'monster:1', kind: 'noon', x: 11, z: 14, heading: 0, seconds: 3.6, totalSeconds: 3.6 };
+    const shore = (scene: WorldScene): THREE.Vector2 => {
+      scene.showTelegraph(noon);
+      run(scene, 3.65);
+      const look = effects(scene).children.find((child) => child instanceof NoonLook)!;
+      return ((look.children[0] as THREE.Mesh).material as THREE.ShaderMaterial).uniforms['uShore']!.value as THREE.Vector2;
+    };
+    const { scene } = aestas();
+    const line = vi.spyOn(Sea.prototype, 'lineAt').mockImplementation((x) => 15 + (x - 11) * 0.1);
+    const { x, y } = shore(scene);
+    expect(x).toBeCloseTo(1);
+    expect(y).toBeCloseTo(0.1);
+    line.mockReturnValue(undefined);
+    expect(shore(aestas().scene).x).toBeGreaterThan(1000);
+  });
+
+  it('keeps a dreamer who waves apart from her wave, so a blow still flinches them', () => {
+    const { scene, models, played } = aestas();
+    scene.showEmote('self', 'wave');
+    expect(played(models[0])).toEqual(['Waving']);
+    scene.showBlow('monster:1', 'self', true);
+    run(scene, 0.6);
+    expect(played(models[0])).toContain('HitReact');
+  });
+
+  it('dims the sun behind her while she is spent, and lets it go out as she is soothed, on her own body alone', () => {
+    const { scene } = aestas();
+    const lights = (): number[] => {
+      const found: number[] = [];
+      scene.scene.traverse((object) => {
+        const material = (object as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+        if ((object as THREE.SkinnedMesh).isSkinnedMesh && material?.isMeshStandardMaterial === true) found.push(material.color.r);
+      });
+      return found;
+    };
+    scene.showEffects('monster:1', [{ effectId: 'spent', seconds: 5 }]);
+    run(scene, 1.6);
+    expect(Math.min(...lights())).toBeLessThan(0.5);
+    expect(Math.max(...lights())).toBe(1);
+    run(scene, 4.5);
+    expect(Math.min(...lights())).toBeGreaterThan(0.95);
+    scene.updateCondition('monster:1', 'fallen');
+    run(scene, 5);
+    expect(Math.min(...lights())).toBeLessThan(0.45);
+  });
+});
+
 function materialsOf(root: THREE.Object3D): THREE.Material[] {
   const materials: THREE.Material[] = [];
   root.traverse((object) => {
@@ -5603,19 +6328,22 @@ function listening(scene: WorldScene) {
     spacesLeft: 0,
     heard: [] as { event: CombatSound; voice: FakeVoice }[],
     standing: [] as readonly Sighting[],
+    changed: [] as [string, string, Point][],
   };
-  scene.setSoundSink({
-    footsteps: bundledSoundRegistry().footsteps,
-    sound: (event) => {
-      const voice = fakeVoice(ear.audible ? 'scheduled' : 'skipped');
-      ear.heard.push({ event, voice });
-      return voice;
-    },
-    standing: (sightings) => (ear.standing = sightings),
-    dragged: () => {},
-    audible: () => ear.audible,
-    silenceSpace: () => (ear.spacesLeft += 1),
-  });
+  scene.setSoundSink(
+    silentSink({
+      footsteps: bundledSoundRegistry().footsteps,
+      sound: (event) => {
+        const voice = fakeVoice(ear.audible ? 'scheduled' : 'skipped');
+        ear.heard.push({ event, voice });
+        return voice;
+      },
+      chamberChanged: (...change) => ear.changed.push(change),
+      standing: (sightings) => (ear.standing = sightings),
+      audible: () => ear.audible,
+      silenceSpace: () => (ear.spacesLeft += 1),
+    }),
+  );
   return ear;
 }
 
@@ -6226,6 +6954,55 @@ describe('footsteps', () => {
       walker,
     ]);
     expect(stride(unpainted.scene, unpainted.ear, [walker], 1.75, 4).map(({ event }) => event.surface)).toEqual(['wood', 'wood', 'wood', 'wood']);
+
+    const flooded = stepping(outdoorSector('Pool', { x: 0, z: 0 }, { ground: { backgroundMaterialId: 'still-water', marks: [] } }), [walker]);
+    expect(stride(flooded.scene, flooded.ear, [walker], 1.75, 4).map(({ event }) => event.surface)).toEqual(['water', 'water', 'water', 'water']);
+  });
+
+  it("puts a heavy body's feet down as its own clip sets them down, each at its level", () => {
+    const rhino = { id: 'monster:1', from: { x: 4, z: 2 }, travel: 0, facing: 0 };
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), [{ ...rhino, overrides: { characterModelId: 'dust-rhino' } }]);
+
+    const heard = stride(scene, ear, [rhino], 2.9);
+
+    const { gain, contacts, gains } = bundledSoundRegistry().footsteps.bodies['dust-rhino']!;
+    const run = contacts['Running_A']!.map((at, index) => ({ at, gainDb: gain + gains['Running_A']![index]! }));
+    const first = run.findIndex(({ gainDb }) => gainDb === heard[0]!.event.heavy!.gainDb);
+    const due = heard.map((_, index) => {
+      const turn = first + index;
+      return { at: Math.floor(turn / run.length) * CLIP_SECONDS + run[turn % run.length]!.at, gainDb: run[turn % run.length]!.gainDb };
+    });
+    expect(heard.length).toBeGreaterThanOrEqual(8);
+    expect(heard.map(({ event }) => event.heavy!.gainDb)).toEqual(due.map(({ gainDb }) => gainDb));
+    heard.forEach(({ at }, index) => expect(at - heard[0]!.at).toBeCloseTo(due[index]!.at - due[0]!.at, 1));
+  });
+
+  it("hears a heavy body's foot only once its gait draws most of it, not as the loop starts on a contact", () => {
+    const raider = { id: 'monster:1', from: { x: 4, z: 2 }, travel: 0, facing: 0 };
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), [{ ...raider, overrides: { characterModelId: 'troll-raider' } }]);
+
+    const heard = stride(scene, ear, [raider], 1.75);
+
+    expect(bundledSoundRegistry().footsteps.bodies['troll-raider']!.contacts['Running_A']).toEqual([0, 0.5]);
+    expect(heard).toHaveLength(3);
+    heard.forEach(({ at }, index) => expect(at).toBeCloseTo([0.5, 1, 1.5][index]!, 1));
+  });
+
+  it('hears the six nearest of a herd walking, every step of theirs, and none of the rest', () => {
+    const herd = [9, 3, 8, 4, 7, 5, 6, 10].map((x) => ({
+      id: `monster:${x}`,
+      from: { x, z: 2 },
+      travel: 0,
+      facing: 0,
+      overrides: { characterModelId: 'boar' },
+    }));
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), herd);
+
+    const heard = stride(scene, ear, herd, 2);
+
+    const steps = (id: string): number => heard.filter(({ event }) => event.entityId === id).length;
+    for (const x of [3, 4, 5, 6, 7, 8]) expect(steps(`monster:${x}`)).toBeGreaterThanOrEqual(4);
+    expect([steps('monster:9'), steps('monster:10')]).toEqual([0, 0]);
   });
 
   it('sounds no body past hearing, nor a wolf beside the player', () => {
@@ -6247,7 +7024,7 @@ describe('marks on ground the caster does not stand level with', () => {
   /** Ground rising 5 cm a meter eastward, as off a dais, with a caster standing on it at x 10. */
   const groundHeight = (point: Point) => 0.05 * point.x;
 
-  function raised(ground: (point: Point) => number = groundHeight): { effects: CombatEffects; tick: (seconds: number) => void } {
+  function raised(ground: (point: Point) => number = groundHeight, floor?: Rect): { effects: CombatEffects; tick: (seconds: number) => void } {
     let nowMs = 0;
     const node = new THREE.Object3D();
     node.position.set(10, ground({ x: 10, z: 10 }), 10);
@@ -6275,6 +7052,7 @@ describe('marks on ground the caster does not stand level with', () => {
       overlayScale: () => 1,
       now: () => nowMs,
       groundHeight: ground,
+      floor: () => floor,
     };
     const effects = new CombatEffects(host, new THREE.Quaternion(), false);
     const tick = (seconds: number) => {
@@ -6291,7 +7069,7 @@ describe('marks on ground the caster does not stand level with', () => {
 
   it('lays a telegraph’s area and its strike’s ring on the ground at its point', () => {
     const { effects, tick } = raised();
-    effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wail', x: 13, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 });
+    effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'wing-gust', x: 13, z: 10, heading: 0, seconds: 2.5, totalSeconds: 2.5 });
     tick(0.1);
     expect(areas(effects).map((area) => area.position.y)).toEqual([groundHeight({ x: 13, z: 10 }) + GROUND_RING_LIFT]);
     tick(2.45);
@@ -6302,6 +7080,31 @@ describe('marks on ground the caster does not stand level with', () => {
         ringUniforms(child as THREE.Mesh)?.['uMax'] !== undefined,
     );
     expect(flare.map((ring) => ring.position.y)).toEqual([groundHeight({ x: 13, z: 10 }) + GROUND_RING_LIFT]);
+  });
+
+  it("keeps a telegraph's area and its strike's ring to the floor of a room, and lets them run on outdoors", () => {
+    for (const [floor, corners] of [
+      [{ x: 0, z: 0, width: 15, depth: 12 }, [0, 0, 15, 12]],
+      [undefined, [-1e6, -1e6, 1e6, 1e6]],
+    ] as const) {
+      const { effects, tick } = raised(groundHeight, floor);
+      effects.telegraph({ id: 'telegraph-1', casterId: 'monster:1', kind: 'roar', x: 13, z: 10, heading: 0, seconds: 1, totalSeconds: 1 });
+      const drawn: THREE.Mesh[] = [];
+      for (let step = 0; step < 12; step += 1) {
+        tick(0.1);
+        for (const child of effects.root.children) if (child.visible) drawn.push(child as THREE.Mesh);
+      }
+      const marks = [...new Set(drawn)].filter((mesh) => ringUniforms(mesh)?.['uFill'] !== undefined || ringUniforms(mesh)?.['uMax'] !== undefined);
+      expect(marks).toHaveLength(2);
+      for (const mark of marks) {
+        expect((ringUniforms(mark)!['uFloor']!.value as THREE.Vector4).toArray()).toEqual(corners);
+        const { fragmentShader } = mark.material as THREE.ShaderMaterial;
+        expect(fragmentShader).toContain(KEEP_TO_FLOOR_GLSL);
+        expect(fragmentShader).toContain('keepToFloor(vGround);');
+      }
+    }
+    // Past any edge: the north-west corner's bound it from below, the south-east one's from above.
+    expect(KEEP_TO_FLOOR_GLSL).toContain('if (any(lessThan(at, uFloor.xy)) || any(greaterThan(at, uFloor.zw))) discard;');
   });
 
   it('lays a line over the step its caster stands on and over the floor past it, each part on the ground under it', () => {

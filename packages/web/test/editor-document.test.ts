@@ -18,7 +18,7 @@ function initializedDocument(): EditorDocument {
 }
 
 function blocker(id: string, x = 0) {
-  return { id, x, z: 0, width: 1, depth: 1 };
+  return { id, x, z: 0, width: 1, depth: 1, yaw: 0 };
 }
 
 function stubFetch(handler: (url: string, init?: RequestInit) => Response): void {
@@ -194,6 +194,8 @@ describe('dirty checkpoint', () => {
       blockers: [],
       doors: [],
       fixtures: [],
+      things: [],
+      sights: [],
       npcs: [],
       monsterSpawns: [],
     });

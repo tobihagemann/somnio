@@ -8,6 +8,7 @@ import {
   gaitAllowed,
   gaitMetersPerSecond,
   headingFromVector,
+  inReach,
   isLegalMove,
   leapEnd,
   pointAhead,
@@ -15,7 +16,7 @@ import {
   resolveMove,
   speedMultiplier,
 } from '@somnio/core';
-import type { Body, EffectId, Heading, Point, ResolvedDoor } from '@somnio/core';
+import type { Body, EffectId, Heading, Point, ReachTarget, ResolvedDoor } from '@somnio/core';
 import type { ConnectionState, OverlayKind } from './connectionController';
 import type { Gait, SeatRef, SomnioMessage } from '@somnio/protocol';
 import { drivenOff } from './clientWorld';
@@ -70,9 +71,14 @@ const PROGRESS_METERS = 1e-3;
 /** How far ahead along its heading autorun aims each tick. */
 const AUTORUN_AIM_METERS = 8;
 
-/** What a walk does once the player stands within `within` meters of its destination, at most once. */
+/** What a walk does once the player stands within its range, at most once. */
 export interface Arrival {
-  within: number;
+  /**
+   * The range the walk acts in: so many meters of its destination, or the reach of a target. With a target
+   * the walk heads for the nearest spot in its reach, on any side. A target with a `stance` is walked up
+   * to before the walk acts, and any other is acted on as it comes in reach.
+   */
+  within: number | ReachTarget;
   act: () => void;
   /**
    * The place a walk to a seat sits the player on as it arrives. Sitting down starts from a body
@@ -122,6 +128,11 @@ export type Walk =
 function headingToward(from: Point, to: Point | undefined): Heading | undefined {
   if (to === undefined || distance(from, to) <= FACING_DEADZONE_METERS) return undefined;
   return headingFromVector(to.x - from.x, to.z - from.z);
+}
+
+/** Whether a player at the point stands within an arrival's range of the walk's destination. */
+function inRange(within: Arrival['within'], destination: Point, at: Point): boolean {
+  return typeof within === 'object' ? inReach(within, at) : distance(at, destination) <= within;
 }
 
 function doorKeyOf(door: ClientDoor): string {
@@ -504,10 +515,11 @@ export class GameplayPredictor {
     const arrive = walk.arrive;
     if (arrive === undefined || this.doorPending || (this.walking !== walk && this.walking !== undefined)) return;
     if (arrive.seat !== undefined && heldStill) return;
-    if (distance(position, walk.destination) > arrive.within || arrive.ready?.() === false) {
+    if (!inRange(arrive.within, walk.destination, position) || arrive.ready?.() === false) {
       if (this.walking === undefined) this.ended = 'short';
       return;
     }
+    if (typeof arrive.within === 'object' && arrive.within.stance !== undefined && this.walking === walk) return;
     walk.arrive = undefined;
     if (this.walking === walk) this.walking = undefined;
     this.flush();
@@ -560,7 +572,12 @@ export class GameplayPredictor {
     const towardId = walking.arrive?.towardId;
     const entities = [...this.session.entities.values()].filter((entity) => entity.id !== towardId);
     const { npcs, bodies } = entityBlockers(entities, self);
-    const found = world.findPath(self.position, walking.destination, [...npcs, ...bodies], walking.excludedEdges);
+    const blockers = [...npcs, ...bodies];
+    const target = walking.arrive?.within;
+    const found =
+      typeof target === 'object'
+        ? world.findPathBeside(self.position, target, blockers, walking.excludedEdges)
+        : world.findPath(self.position, walking.destination, blockers, walking.excludedEdges);
     walking.waypoints = found.waypoints;
     walking.progressAtMs = nowMs;
     if (found.waypoints.length > 0) walking.searchAtMs = undefined;

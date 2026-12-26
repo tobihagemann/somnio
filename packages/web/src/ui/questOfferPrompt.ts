@@ -1,17 +1,18 @@
-import { bountyQuest, heldOrDone, quest, turnInExperience } from '@somnio/core';
+import { bountyQuest, bountyReplacedBy, heldOrDone, quest, turnInExperience } from '@somnio/core';
 import type { QuestLog } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { wholeSecondsLeft } from '@/client';
 import type { ClientQuestOffer } from '@/client';
-import { t } from '@/i18n';
+import { bountyTitleIn, t } from '@/i18n';
 import { button, element, setHidden } from './dom';
-import { bountyTurnInLine, questLines, questTitle, rewardRow, takeRefusal } from './questText';
+import { bountyTurnInLine, questLines, questTitle, rewardRow, shareRefusal } from './questText';
 
 /**
  * What a player sees when a dreamer near them shares a quest: who shares it, the quest with what it
- * asks and pays and where it is turned in, the seconds left to answer, and the two answers. Take is
- * grayed out beside a line saying why while the player's own quest log is full or, for a bounty,
- * once they have taken three of its day. Take is hidden while they hold the quest or have turned it
+ * asks and pays and where it is turned in, which of the player's own bounties of the day a bounty
+ * takes the place of, the seconds left to answer, and the two answers. Take is grayed out beside a
+ * line saying why while the player's own quest log is full or, for a bounty, once they have taken
+ * all of theirs of the day. Take is hidden while they hold the quest or have turned it
  * in. The prompt shows while the offer waits, and goes once it is answered, its seconds run out, or
  * the session lets it go.
  */
@@ -22,6 +23,8 @@ export class QuestOfferPrompt {
   private readonly body: HTMLElement;
   private readonly secondsLeft: HTMLElement;
   private readonly actions: HTMLElement;
+  /** The player's own bounty that taking the one offered gives up for the day. */
+  private readonly replaced: HTMLElement;
   /** Why Take is grayed out, shown beside it while it is. */
   private readonly refusal: HTMLElement;
   private readonly onAnswer: (offerId: number, take: boolean) => void;
@@ -38,11 +41,12 @@ export class QuestOfferPrompt {
     this.body = element('div', { className: 'quest-offer-prompt__body fantasy-scroll' });
     this.secondsLeft = element('p', { className: 'form-note' });
     this.actions = element('div', { className: 'form-actions' });
+    this.replaced = element('p', { className: 'form-note' });
     this.refusal = element('p', { className: 'form-error' });
     this.root = element('section', {
       className: 'fantasy-panel fantasy-panel--opaque quest-offer-prompt hidden',
       attributes: { 'aria-live': 'polite' },
-      children: [this.title, this.body, this.refusal, this.secondsLeft, this.actions],
+      children: [this.title, this.body, this.replaced, this.refusal, this.secondsLeft, this.actions],
     });
   }
 
@@ -59,10 +63,16 @@ export class QuestOfferPrompt {
     // A quest the player took on elsewhere while the prompt shows, or has turned in, is not theirs
     // to take again, so its Take goes rather than waiting on a remedy.
     const taken = offer !== undefined && heldOrDone(offer.questId, quests);
-    const refusal = offer === undefined || taken ? undefined : takeRefusal(offer.bounty, quests);
+    const refusal = offer === undefined || taken ? undefined : shareRefusal(offer.bounty, quests);
     if (this.take !== undefined) {
       setHidden(this.take, taken);
       this.take.disabled = refusal !== undefined;
+    }
+    const replaced = offer?.bounty === undefined || taken ? undefined : bountyReplacedBy(offer.bounty, quests);
+    setHidden(this.replaced, replaced === undefined);
+    if (replaced !== undefined) {
+      const text = t('It replaces "%@" today.', bountyTitleIn(replaced.land, t));
+      if (this.replaced.textContent !== text) this.replaced.textContent = text;
     }
     setHidden(this.refusal, refusal === undefined);
     if (refusal !== undefined && this.refusal.textContent !== refusal) this.refusal.textContent = refusal;

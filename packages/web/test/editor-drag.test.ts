@@ -45,8 +45,8 @@ function npc(at: Point, facing = headingFromCardinal('south')): SectorNPC {
   return { id: 'libus', name: 'Libus', characterModelId: 'hero', ...at, facing, dialog: [] };
 }
 
-function blocker(id: string, x: number, z: number, width = 1, depth = 1) {
-  return { id, x, z, width, depth };
+function blocker(id: string, x: number, z: number, width = 1, depth = 1, yaw = 0) {
+  return { id, x, z, width, depth, yaw };
 }
 
 function box(id: string, x: number, z: number, yaw = 0) {
@@ -252,7 +252,7 @@ describe('placement', () => {
     const body = emptySector();
     for (const tool of ['placement', 'blocker', 'npc', 'monsterSpawn'] as const) placeRecord(tool, { x: 3, z: 4, ...TAP_SIZE }, body, DEFAULTS);
     expect(body.placements).toEqual([{ id: 'box-1', modelId: 'box', x: 3, z: 4, yaw: 0, elevation: 0 }]);
-    expect(body.blockers).toEqual([{ id: 'blocker-1', x: 3, z: 4, width: 1, depth: 1 }]);
+    expect(body.blockers).toEqual([{ id: 'blocker-1', x: 3, z: 4, width: 1, depth: 1, yaw: 0 }]);
     expect(body.npcs).toEqual([{ id: 'npc-1', name: '', characterModelId: 'hero', x: 3, z: 4, facing: 0, dialog: [] }]);
     expect(body.monsterSpawns).toEqual([{ id: 'spawn-1', kind: 'ghost', x: 3, z: 4, width: 1, depth: 1, maxAlive: 1, eliteChance: 0 }]);
   });
@@ -312,6 +312,15 @@ describe('rotate', () => {
     body.placements[0]!.yaw = 45;
     applyFacing(selection, facing, body);
     expect(body.placements[0]?.yaw).toBe(yaw);
+  });
+
+  it('shows a turned blocker by its east side, reaching from its center, and turns it back from there', () => {
+    const ctx = dragContext();
+    const body = emptySector({ blockers: [blocker('wall', 3, 4, 4, 2, 30)] });
+    const selection: EditorSelection = { kind: 'blocker', id: 'wall' };
+    expect(turnable(selection, body, ctx)).toEqual({ center: { x: 5, z: 5 }, reach: 2, facing: 120 });
+    applyFacing(selection, 80, body);
+    expect(body.blockers[0]).toEqual(blocker('wall', 3, 4, 4, 2, 350));
   });
 
   it('turns an NPC and the spawn point by their facing', () => {
@@ -397,7 +406,7 @@ describe('session classification', () => {
       kind: 'resize',
       selection: { kind: 'blocker', id: 'wall' },
       handle: 'bottomRight',
-      rect: { x: 2, z: 2, width: 4, depth: 4 },
+      rect: { x: 2, z: 2, width: 4, depth: 4, yaw: 0 },
     });
     expect(begun.selection).toEqual([{ kind: 'blocker', id: 'wall' }]);
   });
@@ -531,7 +540,7 @@ describe('commit guards', () => {
       ctx,
       DEFAULTS,
     );
-    expect(document.sector.blockers).toEqual([{ id: 'blocker-1', x: 2, z: 2, width: 1, depth: 1 }]);
+    expect(document.sector.blockers).toEqual([{ id: 'blocker-1', x: 2, z: 2, width: 1, depth: 1, yaw: 0 }]);
     expect(selection).toEqual([{ kind: 'blocker', id: 'blocker-1' }]);
     expect(document.undoDepth).toBe(before + 1);
   });
@@ -557,6 +566,18 @@ describe('commit guards', () => {
     expect(selection).toEqual(kept);
     expect(document.sector.npcs).toEqual([]);
     expect(document.undoDepth).toBe(before);
+  });
+
+  it('resizes a turned blocker along its own axes, its far edge staying where it stands', () => {
+    const ctx = dragContext(0.5);
+    // 4 m by 2 m about (5, 5), its east end turned north.
+    const document = documentWith(emptySector({ blockers: [blocker('a', 3, 4, 4, 2, 90)] }));
+    const selection: EditorSelection[] = [{ kind: 'blocker', id: 'a' }];
+    const press = viewportPoint({ x: 5, z: 3 }, ctx);
+    const { session } = beginSession(press, 'select', false, document.sector, selection, ctx);
+    expect(session).toMatchObject({ kind: 'resize', handle: 'right' });
+    endSession(session!, press, viewportPoint({ x: 5, z: 2 }, ctx), false, document, document.sector, selection, ctx, DEFAULTS);
+    expect(document.sector.blockers[0]).toEqual(blocker('a', 2.5, 3.5, 5, 2, 90));
   });
 
   it('commits no mutation on a zero-travel resize', () => {

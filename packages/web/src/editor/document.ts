@@ -57,6 +57,8 @@ function uninitializedSector(): Sector {
     blockers: [],
     doors: [],
     fixtures: [],
+    things: [],
+    sights: [],
     npcs: [],
     monsterSpawns: [],
   };

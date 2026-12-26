@@ -6,7 +6,7 @@ import { buildSpaceCollision, isLegalMove } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, setPieceItem } from '../src/items.ts';
-import type { Item } from '../src/items.ts';
+import type { Item, SetTier } from '../src/items.ts';
 import { distance } from '../src/geometry.ts';
 import { headingFromVector } from '../src/heading.ts';
 import {
@@ -39,10 +39,11 @@ import {
 } from '../src/loot.ts';
 import type { DropRoll, Luck, SetSlot } from '../src/loot.ts';
 import type { BossKindId } from '../src/monsterKinds.ts';
-import { BOSS_MOVES, MONSTER_KINDS, MONSTER_KIND_IDS, bossMoves } from '../src/monsterKinds.ts';
+import { BOSS_KIND_IDS, MONSTER_KINDS, MONSTER_KIND_IDS, rotationMoves } from '../src/monsterKinds.ts';
 import { PATHFINDING } from '../src/pathfinding.ts';
 import { QUESTS } from '../src/quests.ts';
 import { specRole } from '../src/specs.ts';
+import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
 const SAMPLES = 20_000;
@@ -275,7 +276,7 @@ function bossKills(
 }
 
 /** The set pieces of the slots, of the role's set at the tier. */
-const piecesOf = (slots: readonly SetSlot[], role: Role, tier: 1 | 3): Item[] => slots.map((slot) => ({ ...setPieceItem(setSlotBase(slot), tier, role, 1) }));
+const piecesOf = (slots: readonly SetSlot[], role: Role, tier: SetTier): Item[] => slots.map((slot) => ({ ...setPieceItem(setSlotBase(slot), tier, role, 1) }));
 
 describe('set pieces', () => {
   it('gives a set piece by a chance that rises a tenth from a quarter with each kill without one, and is certain at the ninth', () => {
@@ -283,21 +284,18 @@ describe('set pieces', () => {
     expect(SET_CERTAIN_AFTER).toBe(8);
   });
 
-  it.each(Object.keys(BOSS_SET_SLOTS) as BossKindId[])(
-    "gives each sharer with a role at most one piece a %s kill, of the boss's own slots, its tier, and their line",
-    (bossKind) => {
-      for (const role of ROLES) {
-        const random = seededSequence(hashString(`boss set ${bossKind} ${role}`));
-        const kills = bossKills(SAMPLES / 4, bossKind, role, random);
-        const tier = MONSTER_KINDS[bossKind].tier;
-        expect(kills.every(({ pieces }) => pieces.length <= 1)).toBe(true);
-        const pieces = kills.flatMap(({ pieces: given }) => given);
-        expect(pieces.every((piece) => piece.tier === tier && piece.line === role && piece.affixes.length === 0)).toBe(true);
-        const slots: readonly SetSlot[] = BOSS_SET_SLOTS[bossKind];
-        expect(new Set(pieces.map((piece) => piece.baseId))).toEqual(new Set(slots.map(setSlotBase)));
-      }
-    },
-  );
+  it.each(BOSS_KIND_IDS)("gives each sharer with a role at most one piece a %s kill, of the boss's own slots, its tier, and their line", (bossKind) => {
+    for (const role of ROLES) {
+      const random = seededSequence(hashString(`boss set ${bossKind} ${role}`));
+      const kills = bossKills(SAMPLES / 4, bossKind, role, random);
+      const tier = MONSTER_KINDS[bossKind].tier;
+      expect(kills.every(({ pieces }) => pieces.length <= 1)).toBe(true);
+      const pieces = kills.flatMap(({ pieces: given }) => given);
+      expect(pieces.every((piece) => piece.tier === tier && piece.line === role && piece.affixes.length === 0)).toBe(true);
+      const slots: readonly SetSlot[] = BOSS_SET_SLOTS[bossKind];
+      expect(new Set(pieces.map((piece) => piece.baseId))).toEqual(new Set(slots.map(setSlotBase)));
+    }
+  });
 
   it("starts a boss's count over with a piece, counts one more with a kill that gives none, and gives one for certain at the ninth", () => {
     const random = seededSequence(hashString('set waits'));
@@ -373,8 +371,15 @@ describe('set pieces', () => {
       { bossKind: 'hive-queen', slots: BOSS_SET_SLOTS['hive-queen'] },
       { bossKind: 'ver', slots: BOSS_SET_SLOTS.ver },
     ]);
+    expect(setBosses(2)).toEqual([
+      { bossKind: 'sunmane', slots: BOSS_SET_SLOTS.sunmane },
+      { bossKind: 'aestas', slots: BOSS_SET_SLOTS.aestas },
+    ]);
     expect(setBosses(3)).toEqual([{ bossKind: 'necromancer', slots: BOSS_SET_SLOTS.necromancer }]);
-    expect(new Set(setBosses(1).flatMap(({ slots }) => slots)).size).toBe(9);
+    for (const tier of SET_TIERS) {
+      const slots = setBosses(tier).flatMap((boss) => boss.slots);
+      expect([slots.length, new Set(slots).size], `tier ${tier}`).toEqual([9, 9]);
+    }
     expect(setQuests(1)).toEqual(['the-queen-in-the-comb', 'soothing-ver']);
     expect(setQuests(3)).toEqual(['into-the-crypt']);
   });
@@ -454,8 +459,9 @@ describe('rollQuestGear', () => {
 
 describe('set pieces in the data', () => {
   // A set piece is made only at a tier of `SET_TIERS`, so a boss or a set piece reward at another tier would give an ordinary item instead.
-  it('come only from a boss and a quest reward at a tier set pieces are made at', () => {
-    const bossTiers = Object.keys(BOSS_MOVES).map((kind) => [kind, MONSTER_KINDS[kind as keyof typeof BOSS_MOVES].tier] as const);
+  it('come only from a boss some sector keeps and a quest reward at a tier set pieces are made at', () => {
+    const kept = new Set(loadSectorFixtures().flatMap(({ monsterSpawns }) => monsterSpawns.map(({ kind }) => kind)));
+    const bossTiers = BOSS_KIND_IDS.filter((kind) => kept.has(kind)).map((kind) => [kind, MONSTER_KINDS[kind].tier] as const);
     const rewardTiers = Object.entries(QUESTS).flatMap(([questId, quest]) => (quest.reward?.setPiece === true ? [[questId, quest.reward.gear] as const] : []));
     expect(bossTiers.length).toBeGreaterThan(0);
     expect(rewardTiers.length).toBeGreaterThan(0);
@@ -466,11 +472,13 @@ describe('set pieces in the data', () => {
 describe('PICKUP_REACH', () => {
   /**
    * A path stops where a walker clears a body's disk, which lies up to half a cell's diagonal off the
-   * cell it ends on. A boss that holds where it rests is left out: it never steps over a drop, its
-   * own drops fall as it lies, and its summons drop nothing.
+   * cell it ends on. A rotation boss is left out, however wide. It is alone in its chamber, its summons
+   * drop nothing, and its own drops fall as it lies, so it stands over no drop but one a dreamer threw
+   * down there. One that holds where it rests never steps over such a drop, and one that chases steps
+   * off it again.
    */
   it('reaches a drop under the widest nightmare that walks from where a path stops beside it', () => {
-    const walkers = MONSTER_KIND_IDS.filter((id) => bossMoves(id)?.schedule !== 'rotation');
+    const walkers = MONSTER_KIND_IDS.filter((id) => rotationMoves(id) === undefined);
     const widest = Math.max(...walkers.map((id) => MONSTER_KINDS[id].radius));
     const pathStop = widest + SOMNIO_CONSTANTS.playerRadius + PATHFINDING.bodyMargin + (PATHFINDING.cell * Math.SQRT2) / 2;
     expect(PICKUP_REACH).toBeGreaterThan(pathStop);
@@ -488,8 +496,8 @@ describe('throwLanding', () => {
           { x: 0, z: 0 },
           {
             blockers: [
-              { id: 'north', x: 5.4, z: 0, width: 0.2, depth: 9.85 },
-              { id: 'south', x: 5.4, z: 10.15, width: 0.2, depth: 9.85 },
+              { id: 'north', x: 5.4, z: 0, width: 0.2, depth: 9.85, yaw: 0 },
+              { id: 'south', x: 5.4, z: 10.15, width: 0.2, depth: 9.85, yaw: 0 },
             ],
           },
         ),
@@ -542,13 +550,23 @@ describe('scatterLandings', () => {
     }
   });
 
+  it('leaves the drops of one driven off in deep water by the shore, where a dreamer comes', () => {
+    const lake = { id: 'lake', x: 8, z: 7, width: 5, depth: 6, yaw: 0, deepWater: true as const };
+    const collision = buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { blockers: [lake] })] }, TEST_REGISTRY);
+    for (const landing of scatterLandings(collision, FROM, 6, [], random)) {
+      expect(landing.x).toBeLessThan(lake.x);
+      const stood = { x: lake.x - SOMNIO_CONSTANTS.playerRadius - 0.1, z: FROM.z };
+      expect(distance(stood, landing)).toBeLessThanOrEqual(SCATTER_DISTANCE.max + 0.3);
+    }
+  });
+
   it('lands every drop short of the walls round where the nightmare stood', () => {
     /** Walls closer than the scatter distance on every side. */
     const walls = [
-      { id: 'north', x: 8, z: 8.6, width: 4, depth: 0.2 },
-      { id: 'south', x: 8, z: 11.2, width: 4, depth: 0.2 },
-      { id: 'west', x: 8.6, z: 8, width: 0.2, depth: 4 },
-      { id: 'east', x: 11.2, z: 8, width: 0.2, depth: 4 },
+      { id: 'north', x: 8, z: 8.6, width: 4, depth: 0.2, yaw: 0 },
+      { id: 'south', x: 8, z: 11.2, width: 4, depth: 0.2, yaw: 0 },
+      { id: 'west', x: 8.6, z: 8, width: 0.2, depth: 4, yaw: 0 },
+      { id: 'east', x: 11.2, z: 8, width: 0.2, depth: 4, yaw: 0 },
     ];
     const boxed = buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { blockers: walls })] }, TEST_REGISTRY);
     for (let sample = 0; sample < 200; sample += 1) {

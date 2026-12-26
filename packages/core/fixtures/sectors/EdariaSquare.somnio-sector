@@ -837,14 +837,14 @@
           "points": [
             {
               "x": 20.48,
-              "z": 40.184
+              "z": 40.635
             },
             {
-              "x": 20.518,
-              "z": 40.184
+              "x": 20.55,
+              "z": 40.635
             }
           ],
-          "radius": 1.6
+          "radius": 1.15
         }
       },
       {
@@ -1360,7 +1360,7 @@
         {
           "baseId": "tunic",
           "slot": "chest",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "trousers",
@@ -1370,7 +1370,7 @@
         {
           "baseId": "boots",
           "slot": "feet",
-          "tier": 2
+          "tier": 5
         }
       ],
       "x": 37.6,
@@ -1380,10 +1380,45 @@
       "characterModelId": "dreamer-lumina",
       "dialog": [
         {
+          "text": "The gate was cool this morning, $name. I laid my hand on it twice, to be sure.",
+          "when": {
+            "quest": "soothing-aestas",
+            "state": "done"
+          }
+        },
+        {
+          "text": "From Custos? Then I didn't imagine it. The gate has been warm to the touch for days.",
+          "when": {
+            "quest": "the-warmth-goes-south",
+            "state": "held"
+          }
+        },
+        {
           "text": "Summer lies south of this gate, the year at its brightest. My people were born of it."
         },
         {
           "text": "Edaria keeps no season of its own. That is why it is so calm here."
+        },
+        {
+          "text": "The sun goes down out there, and nothing cools. Flammea is among the poppies. Look in on her?",
+          "when": {
+            "quest": "south-of-the-gate",
+            "state": "offered"
+          }
+        },
+        {
+          "text": "Flammea rings a bell, $name. Walk toward it, and don't sit down on the way.",
+          "when": {
+            "quest": "south-of-the-gate",
+            "state": "held"
+          }
+        },
+        {
+          "text": "You found Flammea? Was she sitting down, for once? No. She never does.",
+          "when": {
+            "quest": "south-of-the-gate",
+            "state": "done"
+          }
         }
       ],
       "facing": 300,
@@ -1404,7 +1439,7 @@
         {
           "baseId": "trousers",
           "slot": "legs",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "boots",
@@ -1418,6 +1453,20 @@
     {
       "characterModelId": "dreamer-umbrae",
       "dialog": [
+        {
+          "text": "From the south? So that was it. The board turned gold today, and I couldn't read a word.",
+          "when": {
+            "quest": "the-evening-goes-west",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Dry leaves at the west gate, $name. Memor, out by the graves, says something is stirring.",
+          "when": {
+            "quest": "the-evening-goes-west",
+            "state": "done"
+          }
+        },
         {
           "text": "Autumn lies west of here, where my people come from. They say the dead walk there."
         },
@@ -1433,17 +1482,17 @@
         {
           "baseId": "cap",
           "slot": "head",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "shoulders",
           "slot": "shoulders",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "gloves",
           "slot": "hands",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "trousers",
@@ -1456,8 +1505,8 @@
           "tier": 1
         }
       ],
-      "x": 16.9,
-      "z": 17.3
+      "x": 17.25,
+      "z": 18.98
     },
     {
       "characterModelId": "dreamer-sopors",
@@ -1474,7 +1523,7 @@
         {
           "baseId": "tunic",
           "slot": "chest",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "gloves",
@@ -1484,12 +1533,12 @@
         {
           "baseId": "trousers",
           "slot": "legs",
-          "tier": 2
+          "tier": 5
         },
         {
           "baseId": "boots",
           "slot": "feet",
-          "tier": 2
+          "tier": 5
         }
       ],
       "x": 23.5,
@@ -2092,6 +2141,43 @@
       "z": 18.1
     },
     {
+      "id": "way-post-1",
+      "modelId": "way-post",
+      "x": 23.2,
+      "z": 23.2
+    },
+    {
+      "elevation": 1.18,
+      "id": "way-arm-1",
+      "modelId": "way-arm-a",
+      "x": 23.315,
+      "yaw": 90,
+      "z": 22.98
+    },
+    {
+      "elevation": 0.95,
+      "id": "way-arm-2",
+      "modelId": "way-arm-b",
+      "x": 23.42,
+      "z": 23.315
+    },
+    {
+      "elevation": 0.72,
+      "id": "way-arm-3",
+      "modelId": "way-arm-c",
+      "x": 23.085,
+      "yaw": 270,
+      "z": 23.42
+    },
+    {
+      "elevation": 0.49,
+      "id": "way-arm-4",
+      "modelId": "way-arm-a",
+      "x": 22.98,
+      "yaw": 180,
+      "z": 23.085
+    },
+    {
       "id": "gen-tree-3-a-1",
       "modelId": "tree-3-a",
       "x": 14.004,
@@ -2375,6 +2461,31 @@
       "x": 10.9,
       "yaw": 90,
       "z": 22.095
+    }
+  ],
+  "sights": [
+    {
+      "arms": [
+        {
+          "land": "NorthMeadow",
+          "placement": "way-arm-1"
+        },
+        {
+          "land": "BlossomMeadow",
+          "placement": "way-arm-2"
+        },
+        {
+          "land": "PoppyMeadow",
+          "placement": "way-arm-3"
+        },
+        {
+          "land": "WestMeadow",
+          "placement": "way-arm-4"
+        }
+      ],
+      "id": "signpost",
+      "placement": "way-post-1",
+      "title": "Signpost"
     }
   ],
   "size": {

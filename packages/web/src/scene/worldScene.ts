@@ -7,7 +7,7 @@ import { drivenOff } from '@/client/clientWorld';
 import { REMOTE_INTERPOLATION_SECONDS } from '@/client/remoteInterpolation';
 import type { ClientEntity, ClientWorld } from '@/client/clientWorld';
 import type { AbilityShown, OwnLeap, RaiseOutcome, RaiseProgress, Refusal, SpeechBubbleRequest, TargetMark, WorldRenderSurface } from '@/client/renderSurface';
-import { contactsPassed, footContacts, footstepSurface } from '@/audio/footsteps';
+import { footContacts, footDown, footstepOn, groundSurface } from '@/audio/footsteps';
 import { HEARING_SILENT_METERS } from '@/audio/hearing';
 import type { Drag } from '@/audio/dragVoices';
 import type { Sighting } from '@/audio/flightVoices';
@@ -16,8 +16,10 @@ import {
   ABILITIES,
   BOSS_KIND_IDS,
   BOSS_MOVES,
+  BUD_MODEL_ID,
   EDGE_TOLERANCE,
   FALLEN_BODY_BEHIND,
+  HANDLING,
   MONSTER_KINDS,
   MONSTER_KIND_IDS,
   angularDistance,
@@ -34,22 +36,33 @@ import {
   isCompanionKind,
   gaitMetersPerSecond,
   groundHeightAt,
+  groundSlopeAt,
+  handModelStem,
   hashString,
   heading,
   headingFromVector,
+  headingVector,
   heldInHand,
   headingRadians,
   pointAhead,
   hourOfDay,
   isBossKindId,
   isSummonedKindId,
+  movementBetween,
   itemLabelKey,
   looksAround,
+  lyingStem,
+  modelForCharacter,
   modelToWorld,
+  monsterKind,
   neighborSectors,
   nightmareLabelKey,
   isObstacle,
+  moundHeightAt,
+  isFlame,
+  isPeople,
   objectModel,
+  outfitStems,
   paddedRasterRect,
   peopleScale,
   placementElevation,
@@ -62,28 +75,42 @@ import {
   sameSeat,
   sectorAt,
   sectorOrigin,
+  sectorPointInSpace,
   sectorRect,
   seatOf,
   seededSequence,
+  spaceIdOf,
   trophyLabelKey,
+  trophyModelStem,
   turnedFacing,
   widenedRect,
   wornLook,
   worldSecondsAt,
   worldToModel,
+  thingChanges,
+  sightId,
+  thingId,
 } from '@somnio/core';
 import type {
   ActionVoice,
   AbilityId,
+  BossKindId,
   CompanionKind,
+  Daylight,
   EffectId,
   EliteTraitId,
+  FlameKind,
+  Flameholder,
   FootstepSounds,
-  FootstepSurface,
+  GroundSurface,
+  HeavySteps,
   Heading,
+  ModelMovement,
   ModelRegistry,
   MonsterKindId,
+  Mound,
   NPCWearRow,
+  ObjectModelRule,
   People,
   PlacedSeat,
   SoundBodyKind,
@@ -95,6 +122,7 @@ import type {
   SpaceCollision,
   WardrobeRow,
   WorldClockReading,
+  ThingStanding,
 } from '@somnio/core';
 import { CONDITIONS, HANDS, POSES, sameOutfit } from '@somnio/protocol';
 import type {
@@ -106,6 +134,8 @@ import type {
   ForcedMove,
   Gait,
   Hand,
+  HandlingMessage,
+  JoiningDreamer,
   LandedMessage,
   LootMessage,
   Outfit,
@@ -118,11 +148,16 @@ import type {
   SectorView,
   SensedBearingMessage,
   TelegraphMessage,
+  TideMessage,
   ThrownFromMessage,
+  Thing,
+  ThingAlso,
 } from '@somnio/protocol';
 import { t } from '@/i18n';
 import {
   BODY_TURN_SECONDS,
+  COMING_OUT_CLIPS,
+  HIDE_SECONDS,
   CLIP_FRAMES_PER_SECOND,
   CLIP_TRANSITION_DURATION,
   DANCE_PHRASES,
@@ -153,13 +188,15 @@ import {
   SWAP_DRAW,
   TORSO_BONES,
   movementPose,
-  poseLead,
+  poseLeads,
   resolveClipName,
   resolveOneShotClipName,
   turnsOver,
+  LOOPED_ONE_SHOTS,
   easeOutCubic,
   isGesture,
   loopShare,
+  HANDLING_GESTURES,
 } from './animation';
 import type { AnimationPose, Gesture, OneShot } from './animation';
 import { ONE_SHOT_VOICES, POSE_VOICES, Utterance } from './actionSounds';
@@ -180,18 +217,19 @@ import type { BudModel, CombatSound } from './combatEffects';
 import { HEALTH_LOW_TEXT, sayCombatText } from './combatText';
 import type { BlowTold, MendTold } from './combatText';
 import { phraseBag } from './dancePhrases';
+import { DaylitSurfaces, dayShare, shineAsDaylight, showsByDay } from './daylight';
 import { BOSS_FIGHT_LIGHT, SUN_SHADOW, castStrength, doorLightState, lampLevel, longestShadow, nightFloorHemisphere, sunState } from './dayNightSun';
-import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
-import { groundFieldChannels, groundFieldKey, rasterizeGround } from './groundField';
+import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, enableShadows, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
+import { groundFieldChannels, groundFieldKey, groundFieldSea, rasterizeGround, shoreDistance } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
-import { groundFragmentChunks, groundPalette, groundProgramKey, waterFlow } from './groundMaterials';
-import type { GroundMaterialId } from './groundMaterials';
+import { SEA_PALETTE, groundFragmentChunks, groundPalette, groundProgramKey, standsIn, waterFlow } from './groundMaterials';
+import type { FloorMaterialId } from './groundMaterials';
 import { defaultGroundRasterizer } from './groundRasterizer';
 import type { GroundRasterizer } from './groundRasterizer';
 import { FLAT_TILT, GrassSpring, IMPACT_PRESS_RATE, PRESS_SETTLE_SECONDS, indexTufts } from './grassSpring';
 import type { GrassBatch, GrassContact } from './grassSpring';
-import { PEBBLE_MODEL_ID, TURF_REACH, scatterSector } from './scatter';
-import type { Scatter, ScatterFlower, ScatterPebble } from './scatter';
+import { PEBBLE_MODEL_ID, TURF_REACH, WHEAT_REACH, scatterSector } from './scatter';
+import type { Scatter, ScatterFlower, ScatterPebble, TuftKind } from './scatter';
 import { defaultScatterer } from './scatterer';
 import type { Scatterer } from './scatterer';
 import { GROUND_DRAW_ORDER, bendInstances, groundDepthMesh, thinTurf, turfMaterial, turfMesh } from './turf';
@@ -199,16 +237,27 @@ import { MAX_PIXEL_RATIO } from './detail';
 import type { Detail } from './detail';
 import { layoutBubbles, tailTip } from './bubbleLayout';
 import { EliteAuras } from './eliteAuras';
+import { Sea, seaShore } from './sea';
 import { ExpressionMarks } from './expressionMarks';
 import { FadeOccluders } from './fadeOccluders';
 import type { KeptBody } from './fadeOccluders';
+import { RestingObject } from './restingObject';
 import { RestoredContext } from './restoredContext';
+import { FirstDraws } from './firstDraws';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
+import { CHANGE_AT_ONCE, PlacementMoves } from './placementMoves';
+import type { PlacementMove } from './placementMoves';
+import { Smoke } from './smoke';
+import { HandlingSounds } from './handlingSounds';
+import type { HandlingSoundSink } from './handlingSounds';
+import { ThingGlints } from './thingGlints';
 import { Ropes } from './ropes';
 import { REFUSAL_PLATE, RefusalPlates } from './refusalPlates';
 import { BodyShades } from './bodyShades';
 import type { BodyShade } from './bodyShades';
+import { Wading, easedDepth, wadeDepth } from './wading';
+import type { WadingBody } from './wading';
 import { ContactMaps, SectorContacts, contactRect } from './contactMaps';
 import type { ContactCompiler, Standing } from './contactMaps';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
@@ -229,7 +278,7 @@ import {
 import type { RasterArt } from './overlayArt';
 import { HEALTH_COLORS, barFill, nameColor, plaquesOf, renderHealthBar, renderName } from './nameplates';
 import type { BarLook, NameLook } from './nameplates';
-import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, easedHeight, placeholderFootprint } from './placement';
+import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT, followedHeight, layRing, placeholderFootprint } from './placement';
 import {
   OUTDOOR_FLAME,
   PROP_LIGHT_COLOR,
@@ -246,15 +295,22 @@ import {
   shareLights,
   sharedLight,
 } from './propLights';
-import type { Flame, FlameKind } from './propLights';
+import type { Flame } from './propLights';
+import { CARRIED_LIGHTS, coreLeft, easeCore, litCore } from './litCores';
+import type { CarriedLight, LitCore } from './litCores';
+import { OWNED_TEXTURES, disposeSubtree, markOwned } from './ownedResources';
 import { lightStage } from './stageFraming';
 import type { StageFraming } from './stageFraming';
 import { SKINNED_DEPTH_MATERIAL, prototypeMeshesOf } from './modelAssets';
 import type { ModelAssets, PrototypeMesh } from './modelAssets';
+import { ModelOrder } from './modelOrder';
+import type { ModelPlan } from './modelPlan';
 import { noiseLattice } from './noiseLattice';
 import { PORTRAIT, PORTRAIT_LAYERS, PORTRAIT_SLOTS, PortraitPass, bodyFraming, portraitFraming, setPortraitLayer } from './portraits';
 import type { PortraitRenderer, PortraitShot, PortraitSlot, PortraitSubject } from './portraits';
+import { MODEL_WATER_FLOW } from './modelWater';
 import { yawStep } from './yawSlew';
+import { writeYield } from './yielding';
 import { guardDirectLights } from './lightGuard';
 import { smoothShadowEdges } from './shadowEdges';
 import { LOOK_REACH, LookClock, installWorldLook } from './worldLook';
@@ -278,7 +334,7 @@ interface EntityRenderState {
   /** Between the node and the model holder: the stagger and the lift of the combat effects move it, render-only, so a move never fights them. */
   jolt: THREE.Object3D;
   /** Carries the yaw and the swappable model, so a post-prewarm swap never moves the overlays. */
-  modelHolder: THREE.Object3D;
+  modelHolder: RestingObject;
   mixer: THREE.AnimationMixer | undefined;
   /** How the body's clips and its upper-body layers weigh, which the scene keeps rather than three's fades (`blendTo`). */
   clips: BodyClips;
@@ -292,6 +348,10 @@ interface EntityRenderState {
   trait: EliteTraitId | undefined;
   /** Absent for an NPC. */
   level: number | undefined;
+  /** The named elite it is, by its id. */
+  named: string | undefined;
+  /** The reach a dreamer at a thing of the land makes for it, again and again until the scene clock says `until`. */
+  handling: { oneShot: OneShot; until: number } | undefined;
   /** The dreamer whose summon it is, on a summon's alone. */
   ownerId: string | undefined;
   radius: number;
@@ -301,6 +361,10 @@ interface EntityRenderState {
   position: Point;
   /** The ground height under the entity as drawn, easing after the ground it stands on; the node stands its pose's lift above it. */
   drawnGround: number;
+  /** The ground it stood on when `drawnGround` was last brought after it, and where. */
+  stoodOn: { height: number; at: Point };
+  /** How far down the water it stands in has it drawn, under the node, which stays on the surface (`wadeDepth`). */
+  waded: number;
   travelHeading: Heading | undefined;
   currentYaw: number;
   lastMotionTime: number;
@@ -345,8 +409,10 @@ interface EntityRenderState {
    * pose for drawn while another clip rises in its place.
    */
   pose: AnimationPose | undefined;
-  /** The clip the body plays once on its way into `pose`, before the pose's loop takes over (`poseLead`), while it plays. */
+  /** The clip the body plays once on its way into `pose`, before the pose's loop takes over (`poseLeads`), while it plays. */
   poseLead: THREE.AnimationAction | undefined;
+  /** The light a boss carries that dims and flares with its fight (`litCore`). */
+  core: LitCore | undefined;
   condition: Condition;
   /**
    * A clip playing once over the looping pose. `held` keeps its last frame until the entity stands
@@ -563,8 +629,10 @@ export type PressTarget =
   | { kind: 'loot'; lootId: string }
   | { kind: 'entity'; entityId: string }
   | { kind: 'fixture'; carrierId: string }
+  | { kind: 'thing'; thingId: string }
   | { kind: 'seat'; seat: SeatRef }
   | { kind: 'door'; sector: string; doorId: string }
+  | { kind: 'sight'; sightId: string }
   | { kind: 'ground'; point: Point };
 
 /** What the layout is asked about one bubble, and what its tail points at once it is placed. */
@@ -590,17 +658,33 @@ interface PressMarker {
 interface PlacedModel {
   node: THREE.Object3D;
   placement: Placement;
+  /** What stands under the node: the model, or the box for one that failed to load. `undefined` for a model still to come. */
+  body: THREE.Object3D | undefined;
+  /** Whether `body` is not the model. */
   isPlaceholder: boolean;
   /** The flame it carries; `undefined` for a model with none. */
   emitter: Emitter | undefined;
-  /** Where the light it carries from the ceiling hangs in a room, drawing nothing; `undefined` for a model with none, and for every placement outdoors. */
-  skylight: THREE.Object3D | undefined;
+  /** The light it lets into a room; `undefined` for a model with none, and for every placement outdoors. */
+  skylight: Skylight | undefined;
+  /** Whether it shows what is seen of its daylight itself, so it is drawn by day alone. */
+  byDay: boolean;
 }
 
-/** A flame a placement carries. Its halo hangs on the placement's node, where the flame burns, so it moves and turns with it. */
+/** A light falling into a room with no flame of its own: where it hangs on its placement's node, drawing nothing, and the hour's light it is, or `undefined` for one alike at every hour. */
+interface Skylight {
+  at: THREE.Object3D;
+  daylight: Daylight | undefined;
+}
+
+/**
+ * A flame a placement carries, or could: a lamp a dreamer may light or put out has one all along, `burns` 0
+ * while it is out. Its halo hangs on the placement's node, where the flame burns, so it moves and turns with it.
+ */
 interface Emitter {
   kind: FlameKind;
   halo: THREE.Sprite;
+  /** How bright it burns, 1 its usual. */
+  burns: number;
   /** Where in its flicker it is: in a room spread over its flames as the pool is given to them (`flamePhases`), outdoors by where it stands (`flamePhaseAt`). */
   phase: number;
 }
@@ -622,8 +706,8 @@ interface DrawnSector {
   doors: { id: string; resolved: ResolvedDoor }[];
   /** The ids of its doors that open to the outdoors. */
   outdoorDoorIds: readonly string[];
-  /** Stands at the sector's origin, so its records keep their sector-relative positions. */
-  group: THREE.Object3D;
+  /** Stands at the sector's origin, so its records keep their sector-relative positions. It rests while the view reaches none of it (`restOutOfReach`). */
+  group: RestingObject;
   /** The view's placements built so far, in record order. Those past them wait to be built. */
   placements: PlacedModel[];
   fixtures: DrawnFixture[];
@@ -631,6 +715,10 @@ interface DrawnSector {
   seats: DrawnSeat[];
   /** How far a sector queued to be built can show, in the space; `undefined` for one built at once. */
   extent: SectorExtent | undefined;
+  /** How far an outdoor sector can show, however it was built; `undefined` until all of its models are measured. */
+  span: SectorExtent | undefined;
+  /** How far it could show at most, which stands for `span` while models of it are still to come. */
+  bound: SectorExtent | undefined;
 }
 
 /**
@@ -713,8 +801,36 @@ const NOON_WORLD_SECONDS = 12 * 60 * 60;
 /** How long the body of a nightmare leaving without crumbling takes to fade out. */
 const BODY_FADE_SECONDS = 1.5;
 
-/** The most script a frame spends dressing bodies, in milliseconds: the frame budget's line for loading work. */
-export const DRESSING_BUDGET_MS = 6;
+/**
+ * How much further than the view reaches an entry waits for: what the player can walk into sight of
+ * while the models beyond it follow.
+ */
+const ENTRY_MARGIN_METERS = 8;
+
+/**
+ * How an entry ends once what the player could see is here. It spends up to `drawsMs` on what still waits
+ * for its first draw (`FirstDraws`), then shows the world once the GPU has kept up for `frames` in a row,
+ * so what the first frames had it build is behind the cover, and after `atMostMs` whatever the GPU does.
+ */
+const ENTRY_SETTLES = { frames: 4, drawsMs: 250, atMostMs: 700 } as const;
+
+/** How near an obstacle still to come lets a player walk before the loading cover rises over them, so they never stop at something they cannot see. */
+const UNSEEN_OBSTACLE_METERS = 3;
+
+/** The share of how far off a body is that it counts as in the order the models load in, since it comes closer by itself. */
+const BODY_ORDER_SHARE = 0.5;
+
+/**
+ * How high over the ground a model still to come is taken to stand, a little more than any of the pack
+ * does, until it can be measured. Its registry footprint says how far it reaches.
+ */
+const UNMEASURED_HEIGHT_METERS = 10;
+
+/**
+ * The most script a frame spends on loading work, in milliseconds, the frame budget's line for it: dressing
+ * bodies, putting in models that came, parsing others, and a contact map.
+ */
+export const LOADING_BUDGET_MS = 6;
 
 /**
  * The most script a frame spends building what no render could show yet and disposing sectors that
@@ -735,9 +851,15 @@ export const SECTOR_BUDGET_MS = 1;
  */
 export const SECTOR_STEP_MS = { build: 0.3, dispose: 3.5 } as const;
 
+/** How often the sun captures the models that come in play. */
+const ARRIVED_SHADOW_SECONDS = 0.5;
+
+/** The longest putting a model in where it was waited for has taken, in milliseconds of script: a placement's, and a body's, which is measured as it stands. */
+const ARRIVAL_STEP_MS = { placement: 0.5, body: 3 } as const;
+
 /**
  * The longest a sector's contact map takes to draw, in milliseconds of script, so one is drawn only
- * where its worst case fits what the frame's loading work left of `DRESSING_BUDGET_MS`. Timed in
+ * where its worst case fits what the frame's loading work left of `LOADING_BUDGET_MS`. Timed in
  * headless Chrome on the reference at load 19 to 70, over all 38 sectors and in play round Edaria
  * Square, a map took at most 2.7 ms, but for a scene's first, which a reveal draws whatever it takes.
  */
@@ -858,47 +980,34 @@ function watchPixelRatio(onChange: () => void, signal?: AbortSignal): void {
   signal?.addEventListener('abort', stop);
 }
 
+/** How far past its prop a flame's halo shows outdoors, in meters, the widest at its fullest. */
+const OUTDOOR_HALO_REACH = (Math.max(...Object.values(PROP_LIGHT_PRESETS).map(({ halo }) => halo)) * OUTDOOR_FLAME.halo) / 2 + OUTDOOR_FLAME.lift;
+
 /** Disposes a departing body, then what its going made. */
 function letGo(body: DepartingBody): void {
   disposeSubtree(body.state.node);
   body.end?.();
 }
 
-/** The sun's static layer a sector's placement casts on, alternating by index, so each half of a capture draws about half of them. */
+/** The sun's static layer a sector's placement casts on, taking turns by index, so each part of a capture draws about a quarter of them. */
 function staticShadowLayer(placementIndex: number): number {
-  return STATIC_SHADOW_LAYERS[placementIndex % 2]!;
-}
-
-/**
- * Enrolls a subtree in shadow casting, on the sun's static layer for what is captured in its
- * snapshots or its moving layer for what is drawn into its maps every frame.
- *
- * Called per added subtree rather than once over the scene, because models resolve asynchronously
- * — a single sweep after load would miss every clone the prewarm has not produced yet, and those
- * are exactly the props whose missing shadows read as floating.
- */
-function enableShadows(root: THREE.Object3D, layer: number): void {
-  root.traverse((object) => {
-    if (!(object as THREE.Mesh).isMesh) return;
-    object.castShadow = true;
-    object.receiveShadow = true;
-    object.layers.enable(layer);
-  });
+  return STATIC_SHADOW_LAYERS[placementIndex % STATIC_SHADOW_LAYERS.length]!;
 }
 
 /**
  * Where the scene's sounds go: each combat moment, footstep, and dreamer's action, the nightmares
- * standing, the fallen dragged, whether one asked for now could start, and the space left behind.
+ * standing, the fallen dragged, what is handled, and the space left behind.
  */
-export interface SceneSoundSink {
+export interface SceneSoundSink extends HandlingSoundSink {
   /** The bodies that step audibly, and where in each gait clip their feet come down. */
   readonly footsteps: FootstepSounds;
   sound(event: CombatSound): VoiceHandle | undefined;
+  /** A fight changing its boss's chamber, heard from the point it changes round: its rocks beginning to topple, or the sea to take the beach. */
+  chamberChanged(boss: BossKindId, moment: 'rockfall' | 'tide', at: Point): void;
   /** The nightmares drawn standing this frame, which a flier's wings sound at. */
   standing(sightings: readonly Sighting[]): void;
   /** The fallen dreamers held on a rope and drawn lying this frame, which a drag's scrape sounds at. */
   dragged(drags: readonly Drag[]): void;
-  audible(): boolean;
   /** Stops every sound at a body, scheduled or playing, as the player leaves the space. */
   silenceSpace(): void;
 }
@@ -909,11 +1018,28 @@ export interface SceneSoundSink {
  */
 const GRAVE_SUMMONS: ReadonlySet<MonsterKindId> = new Set(BOSS_KIND_IDS.flatMap((id) => bossSummons(BOSS_MOVES[id])).filter((kind) => !isSummonedKindId(kind)));
 
-/** The model a boss's bud is drawn as, at its point for its warning. */
-const BUD_MODEL_ID = 'ver-bud';
-
 /** How much of its feed a summon stays whole for, through frame 15 of its 24 where the mandibles part, before it fades. */
 const FEED_HELD_SHARE = 15 / 24;
+
+/** How many heavy bodies are heard walking at once, the nearest ones. Past them the farthest go unheard, whole, so no rhythm loses single steps. */
+const HEAVY_WALKERS_HEARD = 6;
+
+/**
+ * How much of a heavy body its gait clip draws before its feet are heard. A nightmare's loop starts
+ * anywhere in its cycle, so in the first frames a contact would sound of a foot not lifted yet.
+ */
+const GAIT_HEARD_SHARE = 0.7;
+
+/** A heavy body walking within hearing this frame. */
+interface HeavyWalker {
+  id: string;
+  at: Point;
+  steps: HeavySteps;
+  /** How far it is from the player. */
+  meters: number;
+  /** dB off its feet's level where one came down this frame. */
+  gainDb: number | undefined;
+}
 
 /** How far the shade under a body reaches, in the body's own radii. */
 const BODY_SHADE_RADII = 1.4;
@@ -922,8 +1048,36 @@ const SUNLIT_SHADE = { reach: 0.65, darkness: 0.45 } as const;
 
 /** The companion kind a summon's character model is, which it is heard by. */
 const companionKindOf = (modelId: string): CompanionKind | undefined => (isCompanionKind(modelId) ? modelId : undefined);
+/** The model a boss's rock lies as once it came down. */
+const FALLEN_ROCK = BOSS_MOVES.sunmane.charge.rocks.down;
 /** The nightmare kind each character model is drawn for. */
 const MONSTER_KIND_BY_MODEL = new Map<string, MonsterKindId>(MONSTER_KIND_IDS.map((id) => [MONSTER_KINDS[id].characterModelId, id]));
+
+/** Whether the body is a nightmare of a kind that lies in wait. */
+function liesInWait({ kind, characterModelId }: EntityRenderState): boolean {
+  const monster = kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(characterModelId) : undefined;
+  return monster !== undefined && monsterKind(monster).hidesIn !== undefined;
+}
+
+/**
+ * Whether the body lies hidden: one that lies in wait, at rest. Its gait tells, a walk as long as it
+ * lies and no longer from when it starts to come out (see "Threat" in `packages/core/AGENTS.md`).
+ */
+function liesHidden(state: EntityRenderState): boolean {
+  return state.gait === 'walk' && liesInWait(state);
+}
+
+/** What three's typings leave out of a program: whether it has linked, asked without waiting for it. */
+type LinkingProgram = THREE.WebGLProgram & { isReady(): boolean };
+
+/**
+ * Takes the first use of every program linked, which reads its link log and its uniforms from the GPU
+ * process. In play that read waits milliseconds behind whatever the page paints. The read of a program
+ * still linking, as another model's may be, would stand until it has, which takes up to 0.3 s.
+ */
+function takeFirstUses({ info }: Pick<PrewarmRenderer, 'info'>): void {
+  for (const program of (info.programs ?? []) as LinkingProgram[]) if (program.isReady()) program.getUniforms();
+}
 
 /** What a sound at a body goes by: what kind of body it is, a nightmare's or a companion's kind, a dreamer's people, and what its hands hold. */
 export interface SoundSubject {
@@ -951,6 +1105,8 @@ export class WorldScene implements WorldRenderSurface {
   coarsePointer = false;
   /** Whether a sector entering or leaving in play is drawn and disposed over frames (`spreadsNow`). Left off, as in the editor, it is built and disposed at once. */
   spreadSectors = false;
+  /** Whether something opaque hides the world, so its loading work need not keep to a frame's budget. */
+  unseen = false;
 
   private readonly assets: ModelAssets;
   private readonly registry: ModelRegistry;
@@ -982,7 +1138,10 @@ export class WorldScene implements WorldRenderSurface {
   /** The flames each pool light lights, which during a held swap are still the outgoing space's. */
   private sharedLights: SharedLight[] = [];
   /** Where the skylights the pool lights first hang, which during a held swap are still the outgoing space's. */
-  private skylights: THREE.Object3D[] = [];
+  private skylights: Skylight[] = [];
+  private readonly daylitSurfaces = new DaylitSurfaces();
+  /** Whether a body on screen carried a light as the pool was last shared out. */
+  private lightCarried = false;
   /** The flames outdoors in the space being built, each from the moment its placement is built until its sector leaves. */
   private flames: OutdoorFlame[] = [];
   /** The flames outdoors the pool lights, which during a held swap are still the outgoing space's. */
@@ -1037,6 +1196,22 @@ export class WorldScene implements WorldRenderSurface {
   private sunCaptured = false;
   /** Whether `prewarm` has loaded every model it can, so one still missing has failed. */
   private modelsLoaded = false;
+  /** The models settled since the scene last put in what waited for them (`placeArrivals`), by stem: whether each came, or was given up on. */
+  private readonly arrivals = new Map<string, boolean>();
+  /** Whether one of the arrivals is being put in now, so what waited for it is drawn as it is, the box of one given up on included. */
+  private placing = false;
+  /** The registry's object models by id, which every frame asks for while models are still to come. */
+  private readonly objectRules: ReadonlyMap<string, ObjectModelRule>;
+  /** The order the models load in, once they are streamed (`streamModels`). Without it, as in the editor, `prewarm` loads the whole pack. */
+  private modelOrder: ModelOrder | undefined;
+  /** What the player will see where they are about to join, by how far off it is, and whether they wait for it. */
+  private joining: { stems: Map<string, number>; waited: boolean } | undefined;
+  /** Whether a model was put in since the sun last captured any for it, and when that was (`shadeArrivals`). */
+  private shadowsDue = false;
+  private shadedAt = Number.NEGATIVE_INFINITY;
+  /** The stems of the models that fade out as they leave, the nightmares' and the drops', and of those a see-through spot can open, every placement's. */
+  private readonly fadingStems: ReadonlySet<string>;
+  private readonly standingStems: ReadonlySet<string>;
   /**
    * A restored context has lost every contact map and every program compiled so far. In play the programs
    * compile again here, except those of what is drawn from a pool, such as the combat effects. Compiling one
@@ -1045,15 +1220,25 @@ export class WorldScene implements WorldRenderSurface {
   private readonly restored = new RestoredContext(() => {
     for (const name of this.grounds.keys()) this.contactsDue.add(name);
     this.groundPrograms.clear();
+    this.firstDraws.restart();
     const compiler = this.compiler;
     if (compiler === undefined) return;
     if (this.prewarming) this.restoredInPrewarm = true;
     else void Promise.all([this.compileKept(compiler), this.compileModels(compiler), this.compileFades(compiler)]);
   });
   private readonly bodyShades = new BodyShades();
+  /** What the water does round whoever stands in it. */
+  private readonly wading = new Wading();
+  /** What brought a new program as it came, until its first draw. */
+  private readonly firstDraws = new FirstDraws(disposeSubtree);
+  /** When all an entry waits for was first here, and for how many frames in a row it has been with the GPU keeping up, while the world is unseen. */
+  private entrySettling: { sinceMs: number; frames: number } | undefined;
   /** The spots open round the player and their target, which during a held swap are still in the outgoing space. */
   private readonly occluders = new FadeOccluders(SIGHT_POINTS.length);
   private readonly grass = new GrassSpring();
+  /** The batches whose lean the plants placed as models read (`yielding.ts`), among the grass's, and whether one that leaned has gone since they were written. */
+  private readonly plants = new Set<GrassBatch>();
+  private plantsGone = false;
   private readonly bending = new Map<GrassBatch, THREE.InstancedBufferAttribute[]>();
   /** How much of each tile of turf is drawn. */
   private turfShare = 1;
@@ -1074,7 +1259,7 @@ export class WorldScene implements WorldRenderSurface {
     groundDepthMesh(UNIT_RECT),
   ];
   /** What compiles the programs `prewarm` cannot know of before play, the grounds'; `undefined` until `prewarm` is given a renderer. */
-  private compiler: ContactCompiler | undefined;
+  private compiler: PrewarmRenderer | undefined;
   /**
    * By program key, each ground program asked for, whether it has compiled, and the ground drawn
    * nowhere that keeps it, never freed, as `programKeepers` keep theirs. A ground's program depends on
@@ -1109,6 +1294,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly gestureSpans: ReadonlyMap<string, GestureSpan>;
   /** The worn pieces still loading, by stem. */
   private readonly wearing = new Set<string>();
+  /** Those of them whose load waits until the player joins no more (`requestWear`). */
+  private readonly wearHeld = new Set<string>();
   private prewarming = false;
   /** Whether a lost context came back since `prewarm` last began to compile, which then compiles all of it once more before it ends. */
   private restoredInPrewarm = false;
@@ -1116,6 +1303,10 @@ export class WorldScene implements WorldRenderSurface {
   private readonly dressing = new Map<string, DressingJob>();
   /** The bodies crumbling or fading out of the scene, no entities of it any more (`depart`). */
   private departing: DepartingBody[] = [];
+  private readonly handlingSounds = new HandlingSounds(
+    () => this.sceneClock,
+    () => this.soundSink,
+  );
   private readonly bubbles = new Map<string, SpeechBubble>();
   /** The bubbles as last laid out. */
   private placed: PlacedBubble[] = [];
@@ -1155,7 +1346,7 @@ export class WorldScene implements WorldRenderSurface {
   private seats: () => readonly PlacedSeat[] = () => [];
   /** The world clock as last told, and when; `undefined` holds the light at noon. */
   private clock: WorldClockReading | undefined;
-  /** The floor of the room being built, which a voice from its door is shown just beyond; `undefined` outdoors. */
+  /** The floor of the room being built, which a voice from its door is shown just beyond and an effect's marks keep to; `undefined` outdoors. */
   private room: Rect | undefined;
   /** The interior light level of the space being built; `undefined` outdoors. */
   private spaceBrightness: number | undefined;
@@ -1221,7 +1412,11 @@ export class WorldScene implements WorldRenderSurface {
     body: undefined,
   };
   private portraitPass: PortraitPass | undefined;
+  /** Whether the portraits' renders are under way (`cullFor`). */
+  private portraying = false;
   private readonly effects: CombatEffects;
+  /** The sea on the beach a boss in view keeps. */
+  private readonly sea = new Sea();
   /** The drops lying on the ground for the player. They hang on the scene and go with each new space. */
   private readonly loot: LootMarkers;
   private readonly auras: EliteAuras;
@@ -1230,6 +1425,13 @@ export class WorldScene implements WorldRenderSurface {
   /** The "ha"s a laughing dreamer gives off and the tears a crying one sheds. They hang on the scene and are given out again each frame. */
   private readonly expressions: ExpressionMarks;
   private readonly questMarkers: QuestMarkers;
+  /** The glints on the things a quest asks the player to handle. */
+  private readonly glints: ThingGlints;
+  private readonly smoke: Smoke;
+  /** The placements on their way to another model. */
+  private readonly moves: PlacementMoves;
+  /** How each thing stands for the player, by its id, as the session last said. */
+  private thingStandings: ReadonlyMap<string, ThingStanding> = new Map();
   /** The plates that say a refusal where the player looks (`RefusalPlates`). They hang on the scene and go with each new space. */
   private readonly refusals: RefusalPlates;
   /** The mark each carrier of a quest shows the player, an NPC or a fixture by its carrier id, as the session last said. */
@@ -1258,6 +1460,13 @@ export class WorldScene implements WorldRenderSurface {
         idleGesture === undefined ? [] : [[id, { from: idleGesture.from / CLIP_FRAMES_PER_SECOND, to: idleGesture.to / CLIP_FRAMES_PER_SECOND }]],
       ),
     );
+    this.objectRules = new Map(registry.objectModels.map((rule) => [rule.id, rule]));
+    this.fadingStems = new Set([
+      ...Object.values(MONSTER_KINDS).flatMap(({ characterModelId }) => modelForCharacter(registry, characterModelId)?.stem ?? []),
+      ...[...registry.groundModels, ...registry.trophyModels].map(({ stem }) => stem),
+      ...registry.wardrobe.map(({ ground }) => ground),
+    ]);
+    this.standingStems = new Set([...registry.objectModels.map(({ model }) => model.stem), ...registry.movements.map(({ stem }) => stem)]);
     this.reducedMotion = reducedMotion;
     this.look = new LookClock(reducedMotion);
     this.now = now;
@@ -1286,6 +1495,19 @@ export class WorldScene implements WorldRenderSurface {
     this.auras = new EliteAuras(reducedMotion);
     this.expressions = new ExpressionMarks(OVERLAY_ORIENTATION, reducedMotion, this.occluders.hang);
     this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION, this.occluders.hang);
+    this.glints = new ThingGlints(reducedMotion, this.occluders.hang);
+    this.smoke = new Smoke(reducedMotion, this.occluders.hang);
+    this.moves = new PlacementMoves(assets, registry, this.occluders, this.sun, {
+      clock: () => this.sceneClock,
+      atOnce: () => this.reducedMotion || this.effects.stalled(this.now()),
+      isHere: (modelId) => this.modelReach(modelId) !== undefined,
+      markContactsDue: (sector) => this.markContactsDue(sector),
+      setsOut: (sector, index) => this.dropGlints(this.sectors.get(sector)!, index),
+      landed: ({ node, placement }) => {
+        if (placement.modelId === FALLEN_ROCK) this.effects.rockLands(node.getWorldPosition(new THREE.Vector3()), headingVector(heading(placement.yaw + 90)));
+      },
+      over: (sector, index) => this.takeUp(this.sectors.get(sector)!, index),
+    });
     this.refusals = new RefusalPlates(OVERLAY_ORIENTATION, reducedMotion);
     this.effects = new CombatEffects(
       {
@@ -1294,7 +1516,8 @@ export class WorldScene implements WorldRenderSurface {
         playerId: () => this.cameraFollowId,
         playOneShot: (entityId, oneShot, landsIn) => {
           const state = this.entityStates.get(entityId);
-          return state === undefined ? undefined : this.playOneShot(state, oneShot, landsIn);
+          if (state === undefined || (oneShot === 'flinch' && this.comesOut(state))) return undefined;
+          return this.playOneShot(state, oneShot, landsIn);
         },
         lungeStrikeIn: (entityId) => {
           const state = this.entityStates.get(entityId);
@@ -1313,6 +1536,10 @@ export class WorldScene implements WorldRenderSurface {
           const clip = state === undefined ? undefined : this.bodyClip(state, (names) => resolveOneShotClipName(oneShot, names));
           return clip === undefined ? undefined : strikeDelay(clip, state!.characterModelId);
         },
+        oneShotSeconds: (entityId, oneShot) => {
+          const state = this.entityStates.get(entityId);
+          return state === undefined ? undefined : this.bodyClip(state, (names) => resolveOneShotClipName(oneShot, names))?.duration;
+        },
         oneShotOf: (entityId) => this.entityStates.get(entityId)?.oneShot?.kind,
         budModel: () => this.budModel(),
         sayCombatText,
@@ -1322,6 +1549,10 @@ export class WorldScene implements WorldRenderSurface {
         sound: (event) => this.soundSink?.sound(event),
         audible: () => this.audible(),
         groundHeight: (point) => this.groundHeight(point),
+        groundSlope: (point) => this.groundSlope(point),
+        floor: () => this.room,
+        shoreAt: (x) => this.sea.lineAt(x),
+        splash: (at, scale) => this.sea.splash(at, scale, this.now()),
       },
       OVERLAY_ORIENTATION,
       reducedMotion,
@@ -1340,6 +1571,8 @@ export class WorldScene implements WorldRenderSurface {
       this.ropes.root,
       this.expressions.root,
       this.bodyShades.root,
+      this.wading.root,
+      this.firstDraws.root,
       this.spaceRoot,
     );
     // The portraits draw under the world's own lights, retuned for the pass, so their light count and programs are the world's.
@@ -1415,17 +1648,19 @@ export class WorldScene implements WorldRenderSurface {
     }
     this.loot.setOverlayScale(this.overlayScale);
     this.questMarkers.setOverlayScale(this.overlayScale);
+    this.glints.setOverlayScale(this.overlayScale);
     this.refusals.setOverlayScale(this.overlayScale);
   }
 
   /**
-   * Warms the cache, then re-resolves everything still rendering a placeholder. Given the renderer,
-   * it meanwhile compiles every combat effect's program, a drop's, an elite's aura's, a quest mark's,
-   * a rope's, a laugh's and a cry's marks', the contact maps', the bodies' shade's, a ground ring's, and
-   * the turf's, which a first use would compile mid-play. Once the models are cached, it compiles every
-   * model, the flowers, and the pebbles as play draws them, and the programs a fade draws each
-   * nightmare's body and each drop's model with, and a see-through spot each placement's. Last, it
-   * takes the first use of every program compiled.
+   * Warms the cache, then re-resolves everything still rendering a placeholder. While the models are
+   * streamed (`streamModels`) it waits for none of them. Given the renderer,
+   * it meanwhile compiles every combat effect's program, the sea's, a drop's, an elite's aura's, a quest
+   * mark's, a thing's glint's, a rope's, a laugh's and a cry's marks', the wading marks', the contact maps',
+   * the bodies' shade's, a ground ring's, and the turf's, which a first use would compile mid-play. Once the
+   * models are cached, it compiles every model that is, the flowers, and the pebbles as play draws them, and
+   * the programs a fade draws each nightmare's body and each drop's model with, and a see-through spot each
+   * placement's. Last, it takes the first use of every program compiled.
    */
   async prewarm(renderer?: PrewarmRenderer): Promise<void> {
     this.prewarming = true;
@@ -1447,30 +1682,36 @@ export class WorldScene implements WorldRenderSurface {
 
   private async warmUp(renderer: PrewarmRenderer | undefined): Promise<void> {
     this.compiler = renderer;
+    const streams = this.modelOrder !== undefined;
     if (renderer !== undefined) this.questMarkers.loadPictures();
     await Promise.all([
-      this.assets.prewarm(),
+      streams ? undefined : this.assets.prewarm(),
       renderer === undefined ? undefined : this.effects.compile(renderer, this.camera, this.scene),
+      renderer === undefined ? undefined : this.sea.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.loot.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.auras.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.questMarkers.compile(renderer, this.camera, this.scene),
+      renderer === undefined ? undefined : this.glints.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.ropes.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.expressions.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.compileKept(renderer),
     ]);
-    this.modelsLoaded = true;
+    this.modelsLoaded = !streams;
     if (renderer !== undefined) {
       await Promise.all([this.compileModels(renderer), this.compileFades(renderer)]);
-      // A program's first use reads its link log and its uniforms from the GPU process, which in play waits milliseconds behind whatever the page paints.
-      for (const program of renderer.info.programs ?? []) program.getUniforms();
+      takeFirstUses(renderer);
     }
     this.refreshResolvedModels();
   }
 
-  /** What the scene draws with one mesh or material it keeps: the bodies' shades, the contact maps, a ring, and the turf with the ground's depth under it. */
+  /**
+   * What the scene draws with one mesh or material it keeps: the bodies' shades, the marks round who wades, the
+   * contact maps, a ring, and the turf with the ground's depth under it.
+   */
   private async compileKept(renderer: ContactCompiler): Promise<void> {
     await Promise.all([
       this.bodyShades.compile(renderer, this.camera, this.scene),
+      this.wading.compile(renderer, this.camera, this.scene),
       this.contactMaps.compile(renderer),
       ...this.programKeepers.map((keeper) => renderer.compileAsync(keeper, this.camera, this.scene)),
     ]);
@@ -1493,6 +1734,7 @@ export class WorldScene implements WorldRenderSurface {
       ...this.groundDrops(),
       ...this.registry.trophyModels.map((rule) => this.assets.trophy(rule.id)),
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
+      ...this.registry.movements.map((rule) => this.assets.movement(rule.stem)),
     ].filter((model) => model !== undefined);
     models.add(this.dressedBody(bakeOutfit([]), new THREE.Skeleton([new THREE.Bone()]), new THREE.Matrix4()), ...loaded);
     enableShadows(models, MOVING_SHADOW_LAYER);
@@ -1516,10 +1758,93 @@ export class WorldScene implements WorldRenderSurface {
       ...this.groundDrops(),
       ...this.registry.trophyModels.map((rule) => this.assets.trophy(rule.id)),
     ].filter((model) => model !== undefined);
-    const objects = this.registry.objectModels.map((rule) => this.assets.object(rule.id)).filter((model) => model !== undefined);
+    const objects = [
+      ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
+      ...this.registry.movements.map((rule) => this.assets.movement(rule.stem)),
+    ].filter((model) => model !== undefined);
     const placed = [...objects, placementPlaceholder({ width: 1, depth: 1 })];
     await Promise.all([compileFadeOut(renderer, leaving, this.camera, this.scene), this.occluders.compile(renderer, placed, this.camera, this.scene)]);
     for (const model of [...leaving, ...placed]) disposeSubtree(model);
+  }
+
+  /**
+   * Has the models load by how far off `plan` says each is, each compiled as it comes and put in what
+   * waits for it by a later `tick`. What every space needs starts at once.
+   */
+  streamModels(plan: ModelPlan): void {
+    this.modelOrder = new ModelOrder(plan, this.registry);
+    this.assets.stream({
+      compile: (stem, copy) => this.compileArrival(stem, copy),
+      settled: (stem, came) => {
+        this.arrivals.set(stem, came);
+        if (came) this.wearAgain(stem);
+      },
+    });
+    this.assets.order(new Map(this.sharedStems().map((stem) => [stem, 0])), true);
+  }
+
+  /** The stems of every people's body, any of which may come into view anywhere, and of the pebble, which the scatter waits for. */
+  private sharedStems(): string[] {
+    const bodies = this.registry.peoples.map(({ model }) => modelForCharacter(this.registry, model)?.stem);
+    return [...bodies, this.objectStem(PEBBLE_MODEL_ID)].filter((stem) => stem !== undefined);
+  }
+
+  private objectStem(modelId: string): string | undefined {
+    return this.objectRules.get(modelId)?.model.stem;
+  }
+
+  /**
+   * Compiles for one model what `compileModels` and `compileFades` do for the whole pack, one use after
+   * another, so its programs do not all start in one frame. A model that brought a new program is kept for its
+   * first draw (`FirstDraws`). A see-through spot's goes ahead of the rest, since one opens within steps of any
+   * tree and draws several programs at once.
+   */
+  private async compileArrival(stem: string, copy: () => THREE.Object3D): Promise<void> {
+    if (this.compiler === undefined) return;
+    const { info } = this.compiler;
+    const renderer = this.compilerPastSpace(this.compiler);
+    const compileOne = async (compile: (model: THREE.Object3D) => Promise<unknown>, soon = false): Promise<void> => {
+      const model = copy();
+      const known = info.programs?.length ?? 0;
+      const compiled = compile(model);
+      const isNew = (info.programs?.length ?? 0) > known;
+      await compiled;
+      if (isNew) this.firstDraws.add(model, soon);
+      else disposeSubtree(model);
+    };
+    await compileOne((model) => {
+      enableShadows(model, MOVING_SHADOW_LAYER);
+      return renderer.compileAsync(model, this.camera, this.scene);
+    });
+    if (this.fadingStems.has(stem)) await compileOne((model) => compileFadeOut(renderer, [model], this.camera, this.scene));
+    if (this.standingStems.has(stem)) await compileOne((model) => this.occluders.compile(renderer, [model], this.camera, this.scene), true);
+    if (stem === this.objectStem(PEBBLE_MODEL_ID)) {
+      const pebbles = new THREE.Group();
+      this.pebbles(pebbles, prototypeMeshesOf(copy()), [{ x: 0, z: 0, yaw: 0 }]);
+      await renderer.compileAsync(pebbles, this.camera, this.scene);
+      disposeSubtree(pebbles);
+    }
+    takeFirstUses(this.compiler);
+  }
+
+  /**
+   * A compiler that leaves the space out as it gathers the scene's lights, which hang beside it, not in
+   * it. three walks all it can see of the scene for each compile, which with several lands standing took
+   * ten times what a prop's own compile does.
+   */
+  private compilerPastSpace(renderer: Pick<THREE.WebGLRenderer, 'compileAsync'>): Pick<THREE.WebGLRenderer, 'compileAsync'> {
+    return {
+      compileAsync: (...args) => {
+        const { spaceRoot } = this;
+        const shown = spaceRoot.visible;
+        spaceRoot.visible = false;
+        try {
+          return renderer.compileAsync(...args);
+        } finally {
+          spaceRoot.visible = shown;
+        }
+      },
+    };
   }
 
   /**
@@ -1540,7 +1865,9 @@ export class WorldScene implements WorldRenderSurface {
    * reads as a glitch.
    */
   enterSpace(world: ClientWorld): void {
+    this.joining = undefined;
     this.startSpace(true);
+    this.askForHeldWear();
     this.ground = () => world.collision;
     this.seats = () => world.seats;
   }
@@ -1577,6 +1904,8 @@ export class WorldScene implements WorldRenderSurface {
     this.contactsRevealed = undefined;
     this.grass.clear();
     this.bending.clear();
+    this.plantsGone = this.plants.size > 0;
+    this.plants.clear();
     this.entityStates.clear();
     this.unposed.clear();
     this.dressing.clear();
@@ -1589,11 +1918,17 @@ export class WorldScene implements WorldRenderSurface {
     this.sensed = [];
     this.markers = [];
     this.effects.clear();
+    this.sea.clear();
+    this.wading.clear();
     this.soundSink?.silenceSpace();
     this.loot.clear();
     this.auras.clear();
     this.ropes.clear();
     this.questMarkers.clear();
+    this.glints.clear();
+    this.smoke.clear();
+    this.moves.clear();
+    this.handlingSounds.clear();
     this.refusals.clear();
     this.selection = undefined;
     this.pointed = undefined;
@@ -1656,15 +1991,15 @@ export class WorldScene implements WorldRenderSurface {
    * rasterized off the frame, and the ground drawn so far stays until the new one arrives. A sector
    * entering in play (`spreadsNow`) has its view, ground, and light registered now and its placements
    * queued. They are built before the first render that could show them (`buildInReach`), or else a
-   * step at a time within the frame's budget (`workSectors`). One whose models are not all measured yet, or that
-   * replaces one drawn under its name, is built now.
+   * step at a time within the frame's budget (`workSectors`). One with a model that failed to load, whose reach
+   * is unknown, or that replaces one drawn under its name, is built now.
    */
   addSector(sector: SectorView, outdoorDoorIds: readonly string[] = []): void {
     const queued = this.spreadsNow() && !this.sectors.has(sector.name);
     this.disposeSector(sector.name);
     this.besideViews.delete(sector.name);
     const origin = sectorOrigin(sector);
-    const group = new THREE.Object3D();
+    const group = new RestingObject();
     group.position.set(origin.x, 0, origin.z);
     this.spaceRoot.add(group);
     const doors = sector.doors.flatMap((door) => {
@@ -1679,7 +2014,9 @@ export class WorldScene implements WorldRenderSurface {
       placements: [],
       fixtures: [],
       seats: [],
-      extent: queued ? this.sectorExtent(sector) : undefined,
+      extent: queued ? this.sectorExtent(sector, true) : undefined,
+      span: undefined,
+      bound: undefined,
     };
     this.sectors.set(sector.name, drawn);
     if (drawn.extent === undefined) this.buildRest(drawn);
@@ -1687,7 +2024,7 @@ export class WorldScene implements WorldRenderSurface {
     if (!this.grounds.has(sector.name)) {
       const paint = flatGroundPaint(this.groundInputs(sector));
       // Drawn at once, though its program may still compile, so the first sight of it waits on that compile. It is asked for now, and a sector comes within reach well before it comes into view.
-      this.groundProgramReady(paint.materials);
+      this.groundProgramReady(paint);
       const contacts = new SectorContacts();
       const mesh = sectorGroundMesh(sector, { columns: 1, rows: 1 }, paint, this.groundFlow, contacts);
       this.spaceRoot.add(mesh);
@@ -1715,6 +2052,266 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
+   * Stands each of `placements` in the place of the drawn sector's of its id, as a fight changed it, by the
+   * movement between the two (`changeRock`). However many rocks come down at once, they sound once, from
+   * between them.
+   */
+  changePlacements(name: string, placements: readonly Placement[]): void {
+    const drawn = this.sectors.get(name);
+    if (drawn === undefined) return;
+    const falling: Point[] = [];
+    for (const placement of placements) {
+      const index = drawn.view.placements.findIndex(({ id }) => id === placement.id);
+      if (index === -1) continue;
+      drawn.view = { ...drawn.view, placements: drawn.view.placements.with(index, placement) };
+      const was = drawn.placements[index];
+      if (was === undefined) continue;
+      if (was.placement.modelId !== FALLEN_ROCK && placement.modelId === FALLEN_ROCK) falling.push(was.node.getWorldPosition(new THREE.Vector3()));
+      this.changeRock(drawn, index, placement);
+    }
+    if (falling.length > 0 && !this.effects.stalled(this.now())) this.soundSink?.chamberChanged('sunmane', 'rockfall', centroid(falling));
+  }
+
+  /**
+   * Has a rock become `placement`: cracked the way the boss ran into it, fallen the way its shaft will lie, or
+   * stood up again. One still coming down comes down first, and goes on from there (`takeUp`), while one
+   * still cracking is cut short by its fall. A change without a movement shows at once.
+   */
+  private changeRock(drawn: DrawnSector, index: number, placement: Placement): void {
+    const was = drawn.placements[index]!;
+    const going = this.moves.of(drawn, index);
+    if (going !== undefined && was.placement.modelId === FALLEN_ROCK) return;
+    if (going !== undefined) this.moves.end(going);
+    const found = movementBetween(this.registry, was.placement.modelId, placement.modelId);
+    // A movement that ends or starts as the fallen rock lies where that does.
+    const [lying, standing] = placement.modelId === FALLEN_ROCK ? [placement, was.placement] : [was.placement, placement];
+    const run = [...this.entityStates.values()].find((state) => MONSTER_KIND_BY_MODEL.get(state.characterModelId) === 'sunmane')?.facing;
+    const aim = { stands: standing.yaw, ...(run === undefined ? {} : { run }) };
+    const move = found === undefined ? undefined : this.moves.prepare(drawn, index, found, placement.modelId, lying, aim, this.sceneClock);
+    this.replacePlacement(drawn, index, placement, move);
+    if (move === undefined) this.letStoodGo(drawn, was.node);
+    else this.moves.setOut(move);
+  }
+
+  /** Lets go of what stood where a placement changed at once: the sun and the ground's shade take the new one from here. */
+  private letStoodGo(drawn: DrawnSector, stood: THREE.Object3D): void {
+    disposeSubtree(stood);
+    this.sun.markDirty();
+    this.markContactsDue(drawn.view.name);
+  }
+
+  /**
+   * Builds the placement in the place of the one drawn at `index`. The flame a thing carries, lit or not, goes
+   * over to it, among the flames outdoors where it stands there. What stood there is no longer kept, for the
+   * caller to take away. One that changes by a `move` starts to smoke only now.
+   */
+  private replacePlacement(drawn: DrawnSector, index: number, placement: Placement, move: PlacementMove | undefined): PlacedModel {
+    const was = drawn.placements[index]!;
+    this.forgetFlame(was);
+    this.smoke.forget(was.node);
+    this.occluders.forget(was.node);
+    const placed = this.buildPlacement(placement, drawn, index, { emitter: was.emitter, ...(move === undefined ? {} : { litAt: this.sceneClock }) });
+    drawn.placements[index] = placed;
+    drawn.group.add(placed.node);
+    drawn.group.stir();
+    this.keepFlame(drawn, placed);
+    return placed;
+  }
+
+  /** `live` as the player's quests just changed, so a gate that shuts for them is seen to shut, rather than found shut as they come. */
+  showThings(standings: ReadonlyMap<string, ThingStanding>, live = false): void {
+    this.thingStandings = standings;
+    for (const drawn of this.sectors.values()) for (const thing of drawn.view.things) this.showThing(drawn, thing, live);
+  }
+
+  /**
+   * Draws a thing of a drawn sector as it stands for the player: as its done model once done, and with
+   * a glint while a quest asks for it, and what else changes with it. One the player is just done with goes
+   * on in its movement. One whose placement is not built yet is drawn right as it is built (`buildStep`).
+   */
+  private showThing(drawn: DrawnSector, thing: Thing, live = false): void {
+    for (const change of thingChanges(thing)) this.showChange(drawn, thing, change, live);
+    const index = drawn.view.placements.findIndex(({ id }) => id === thing.placement);
+    if (drawn.placements[index] === undefined) return;
+    const id = thingId(drawn.view.name, thing.id);
+    const { placement } = drawn.placements[index];
+    if (this.thingStandings.get(id) !== 'open' || this.moves.of(drawn, index)?.at !== undefined) this.glints.forget(id);
+    else if (!this.glints.has(id)) {
+      const { node } = drawn.placements[index];
+      const top = new THREE.Vector3(0, this.modelReach(placement.modelId)?.height ?? 1, 0);
+      this.glints.show(id, node, top.addScaledVector(TOWARD_CAMERA.clone().applyAxisAngle(UP, -node.rotation.y), GLINT_LIFT_METERS));
+    }
+  }
+
+  /** Stands a placement the thing changes as it stands for the player. A further one whose moment has not come yet stands as before until then (`PlacementMoves.setOut`). */
+  private showChange(drawn: DrawnSector, thing: Thing, { placement: placementId }: ThingAlso, live: boolean): void {
+    const index = drawn.view.placements.findIndex(({ id }) => id === placementId);
+    const was = drawn.placements[index];
+    if (was === undefined) return;
+    const placement = this.asShown(drawn, drawn.view.placements[index]!);
+    if (placement.modelId === was.placement.modelId) return;
+    if (placementId === thing.placement) this.glints.forget(thingId(drawn.view.name, thing.id));
+    const move = this.moveTo(drawn, index, thing, placement, live);
+    const placed = this.replacePlacement(drawn, index, placement, move);
+    if (move === undefined) this.letStoodGo(drawn, was.node);
+    else if (placementId !== thing.placement && this.sceneClock < move.startsAt) placed.node.visible = false;
+    else this.moves.setOut(move);
+  }
+
+  /**
+   * The movement by which a thing becomes `placement` for the player: the one under way since they began on it,
+   * or one that sets out only now, as a lamp's does with its flame and a gate's as it falls shut. `undefined`
+   * where it changes at once: as they come, or as a quest given up or lost takes back what was done. What else
+   * changes with the thing has its movement from the beginning on or none.
+   */
+  private moveTo(drawn: DrawnSector, index: number, thing: Thing, placement: Placement, live: boolean): PlacementMove | undefined {
+    const going = this.moves.of(drawn, index);
+    if (going !== undefined && going.back === undefined && going.to === placement.modelId) return going;
+    if (going !== undefined) this.moves.end(going);
+    if (placement.id !== thing.placement) return undefined;
+    const was = drawn.placements[index]!.placement;
+    const found = movementBetween(this.registry, was.modelId, placement.modelId);
+    const self = this.cameraFollowId;
+    if (found === undefined || self === undefined) return undefined;
+    const id = thingId(drawn.view.name, thing.id);
+    if (thing.verb === undefined) {
+      if (!live) return undefined;
+      this.handlingSounds.hear({ entityId: self, thingId: id, at: sectorPointInSpace(drawn.view, was) }, found.movement, { own: true, runs: true, done: true });
+    } else if (!this.handlingSounds.waitsForDone(self, id)) return undefined;
+    return this.moves.prepare(drawn, index, found, placement.modelId, was, {}, this.sceneClock);
+  }
+
+  /** The placement as the player is shown it: a thing done for them as its done model, and so what else it changed. What it blocks stays the same for everyone. */
+  private asShown({ view }: DrawnSector, placement: Placement): Placement {
+    for (const thing of view.things) {
+      const change = thingChanges(thing).find((each) => each.placement === placement.id);
+      if (change !== undefined && this.thingStandings.get(thingId(view.name, thing.id)) === 'done') return { ...placement, modelId: change.doneModelId };
+    }
+    return placement;
+  }
+
+  /**
+   * A dreamer begins on a thing with their hands, is done with it, or lets it go. Their gesture and its sounds
+   * are everyone's. The thing itself moves for the player alone, and only under their own hands.
+   */
+  showHandling({ entityId, thingId: id, verb, state: phase }: HandlingMessage): void {
+    const { seconds } = HANDLING[verb];
+    const state = this.entityStates.get(entityId);
+    if (state === undefined) return;
+    const oneShot = phase === 'begun' ? HANDLING_GESTURES[verb] : undefined;
+    state.handling = oneShot === undefined ? undefined : { oneShot, until: this.sceneClock + seconds };
+    this.showHands(state);
+    if (oneShot !== undefined && !this.effects.stalled(this.now())) this.playOneShot(state, oneShot);
+    if (phase === 'begun') this.beginHandling(state, id, seconds);
+    else this.endHandling(entityId, phase === 'done');
+  }
+
+  private beginHandling({ id: entityId, position }: EntityRenderState, id: string, seconds: number): void {
+    this.endHandling(entityId, false);
+    for (const drawn of this.sectors.values()) {
+      const thing = drawn.view.things.find((candidate) => thingId(drawn.view.name, candidate.id) === id);
+      const index = drawn.view.placements.findIndex((placement) => placement.id === thing?.placement);
+      const stands = drawn.view.placements[index];
+      if (thing?.doneModelId === undefined || stands === undefined) continue;
+      const found = movementBetween(this.registry, stands.modelId, thing.doneModelId);
+      if (found === undefined) return;
+      const { movement } = found;
+      const own = entityId === this.cameraFollowId;
+      // One that sets out no sooner than the thing is done is timed from there.
+      const runs = movement.start < seconds;
+      this.handlingSounds.hear({ entityId, thingId: id, at: sectorPointInSpace(drawn.view, stands) }, movement, { own, runs });
+      if (own) for (const change of thing.also ?? []) this.prepareAlso(drawn, change, seconds);
+      if (!runs || !own || drawn.placements[index]?.placement.modelId !== stands.modelId) return;
+      const going = this.moves.of(drawn, index);
+      if (going !== undefined) this.moves.end(going);
+      const { x, z } = drawn.group.position;
+      this.moves.prepare(
+        drawn,
+        index,
+        found,
+        thing.doneModelId,
+        stands,
+        { dreamer: { x: position.x - x, z: position.z - z } },
+        this.sceneClock + movement.start,
+      );
+      return;
+    }
+  }
+
+  /**
+   * Readies the change of a further placement of a thing begun on, for its own moment: by its movement, or,
+   * with none here, all at once and no sooner than the thing is done in `seconds`.
+   */
+  private prepareAlso(drawn: DrawnSector, { placement: placementId, doneModelId, after }: ThingAlso, seconds: number): void {
+    const index = drawn.view.placements.findIndex(({ id }) => id === placementId);
+    const stands = drawn.view.placements[index]!;
+    if (drawn.placements[index]?.placement.modelId !== stands.modelId) return;
+    const going = this.moves.of(drawn, index);
+    if (going !== undefined) this.moves.end(going);
+    const prepare = (found: { movement: ModelMovement; lent: boolean }, startsIn: number): PlacementMove | undefined =>
+      this.moves.prepare(drawn, index, found, doneModelId, stands, {}, this.sceneClock + startsIn);
+    const found = movementBetween(this.registry, stands.modelId, doneModelId);
+    if (found !== undefined && prepare(found, after + found.movement.start) !== undefined) return;
+    prepare({ movement: CHANGE_AT_ONCE, lent: true }, Math.max(after, seconds));
+  }
+
+  /** The dreamer's hands leave what they handle. Done, its movement and its sounds run on; broken off, it runs back to how it stood, and falls silent. */
+  private endHandling(entityId: string, done: boolean): void {
+    if (done) {
+      this.handlingSounds.finish(entityId);
+      return;
+    }
+    const leftThing = this.handlingSounds.breakOff(entityId);
+    if (leftThing === undefined || entityId !== this.cameraFollowId) return;
+    for (const move of this.moves.underWay()) {
+      const { view } = move.drawn;
+      const thing = view.things.find((each) => thingId(view.name, each.id) === leftThing);
+      if (thing === undefined || !thingChanges(thing).some(({ placement }) => placement === view.placements[move.index]!.id)) continue;
+      this.moves.breakOff(move);
+    }
+  }
+
+  /** Takes the glints off what the movement setting out there changes. */
+  private dropGlints(drawn: DrawnSector, index: number): void {
+    for (const thing of drawn.view.things) if (thing.placement === drawn.view.placements[index]!.id) this.glints.forget(thingId(drawn.view.name, thing.id));
+  }
+
+  /** Takes up what became of a placement while its movement played: a rock to stand up again, a thing to be found again. */
+  private takeUp(drawn: DrawnSector, index: number): void {
+    const shown = this.asShown(drawn, drawn.view.placements[index]!);
+    if (!standsAlike(shown, drawn.placements[index]!.placement)) this.changeRock(drawn, index, shown);
+    for (const thing of drawn.view.things) if (thing.placement === shown.id) this.showThing(drawn, thing);
+  }
+
+  /** Rocks each egg that something stirred, which its gait tells, about its foot. Under reduced motion it lies still, and its crack alone tells it stirred. */
+  private shudderEggs(): void {
+    for (const state of this.entityStates.values()) {
+      if (state.characterModelId !== monsterKind('brood-egg').characterModelId) continue;
+      const along = (this.sceneClock / SHUDDER.every) % 1;
+      const shudders = state.gait === 'run' && state.condition !== 'fallen' && !this.reducedMotion && along < SHUDDER.share;
+      const swell = shudders ? Math.sin((Math.PI * along) / SHUDDER.share) : 0;
+      const tilt = THREE.MathUtils.degToRad(SHUDDER.degrees) * swell * Math.sin(2 * Math.PI * SHUDDER.perSecond * this.sceneClock);
+      state.modelHolder.rotation.x = tilt;
+      state.modelHolder.rotation.z = tilt / 2;
+    }
+  }
+
+  /** Has each body at a thing go at it again while its time leaves room for the blow to land, and draws its hands full again once that is up. */
+  private stepHandling(): void {
+    for (const state of this.entityStates.values()) {
+      const { handling } = state;
+      if (handling === undefined) continue;
+      if (this.sceneClock < handling.until) {
+        const landsIn = strikeDelay(this.oneShotAction(state, handling.oneShot)?.getClip());
+        if (state.oneShot === undefined && this.sceneClock + landsIn < handling.until) this.playOneShot(state, handling.oneShot);
+      } else if (state.oneShot?.kind !== handling.oneShot) {
+        state.handling = undefined;
+        this.showHands(state);
+      }
+    }
+  }
+
+  /**
    * Stops drawing a sector, with its ground and its scatter, and frees the marks over its fixtures,
    * since a sector added again under its name marks them anew. Left in play (`spreadsNow`), it is
    * taken off the screen now and disposed by a later step (`workSectors`); otherwise it is disposed now.
@@ -1727,6 +2324,7 @@ export class WorldScene implements WorldRenderSurface {
     this.sectors.delete(name);
     this.grounds.delete(name);
     this.sun.markDirty();
+    this.sea.clear(name);
     this.dirtyGrounds.delete(name);
     this.contactsDue.delete(name);
     for (const neighbor of touching) this.dirtyGrounds.add(neighbor);
@@ -1736,10 +2334,7 @@ export class WorldScene implements WorldRenderSurface {
       drawn?.group.removeFromParent();
       ground?.mesh.removeFromParent();
       ground?.scatter?.group.removeFromParent();
-      for (const batch of ground?.scatter?.batches ?? []) {
-        this.bending.delete(batch);
-        this.grass.remove(batch);
-      }
+      for (const batch of ground?.scatter?.batches ?? []) this.unbend(batch);
       this.disposals.push(disposal);
     } else {
       this.disposeLeft(disposal);
@@ -1794,7 +2389,9 @@ export class WorldScene implements WorldRenderSurface {
           ground.pending === undefined &&
           ground.scatterPending === undefined
         );
-      }) && [...this.entityStates.values()].every((state) => this.isDressed(state))
+      }) &&
+      [...this.entityStates.values()].every((state) => this.isDressed(state)) &&
+      !this.awaitsModels(sectors)
     );
   }
 
@@ -1859,21 +2456,21 @@ export class WorldScene implements WorldRenderSurface {
   private installCompiledGrounds(): void {
     for (const [name, ground] of this.grounds) {
       const waiting = ground.compiling;
-      if (waiting === undefined || !this.groundProgramReady(waiting.field.materials)) continue;
+      if (waiting === undefined || !this.groundProgramReady(waiting.field)) continue;
       if (waiting.key === ground.pending) this.installGround(name, ground, waiting.key, waiting.field);
       else ground.compiling = undefined;
     }
   }
 
   /**
-   * Whether the program of a ground whose channels carry `materials` has compiled, asking for it
+   * Whether the program of a ground painted by these materials and this sea has compiled, asking for it
    * once where it has not. Without a compiler, as before `prewarm` or in the editor, a ground's
    * program compiles as it first draws.
    */
-  private groundProgramReady(materials: readonly GroundMaterialId[]): boolean {
+  private groundProgramReady({ materials, sea }: Pick<GroundPaint, 'materials' | 'sea'>): boolean {
     const compiler = this.compiler;
     if (compiler === undefined) return true;
-    const key = groundProgramKey(materials);
+    const key = groundProgramKey(materials, sea !== undefined);
     const known = this.groundPrograms.get(key);
     if (known !== undefined) return known.ready;
     const program = {
@@ -1882,7 +2479,13 @@ export class WorldScene implements WorldRenderSurface {
         UNIT_RECT,
         UNIT_RECT,
         { columns: 1, rows: 1 },
-        { materials: [...materials], weights: [new Uint8Array(4), new Uint8Array(4)], borders: new Uint8Array(1) },
+        {
+          materials: [...materials],
+          weights: [new Uint8Array(4), new Uint8Array(4)],
+          borders: new Uint8Array(1),
+          sea: sea && new Float32Array(1),
+          shore: undefined,
+        },
         this.groundFlow,
         new SectorContacts(),
       ),
@@ -1890,6 +2493,8 @@ export class WorldScene implements WorldRenderSurface {
     this.groundPrograms.set(key, program);
     void compiler.compileAsync(program.keeper, this.camera, this.scene).then(() => {
       program.ready = true;
+      // A mesh of its own, since letting go of the keeper would free the program it keeps.
+      this.firstDraws.add(new THREE.Mesh(program.keeper.geometry, program.keeper.material));
     });
     return false;
   }
@@ -1904,7 +2509,7 @@ export class WorldScene implements WorldRenderSurface {
    */
   private installGround(name: string, ground: DrawnGround, key: string, field: GroundField, now = false): void {
     ground.compiling = undefined;
-    if (!now && !this.groundProgramReady(field.materials)) {
+    if (!now && !this.groundProgramReady(field)) {
       ground.compiling = { key, field };
       return;
     }
@@ -1915,6 +2520,7 @@ export class WorldScene implements WorldRenderSurface {
     ground.key = key;
     ground.field = field;
     ground.pending = undefined;
+    this.shoreTide(name);
     // What still grows for the field before would stand on this one.
     ground.scatterPending = undefined;
     this.scatterDue.add(name);
@@ -1944,28 +2550,31 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Draws what the world's render reads from maps of its own: the sun's snapshots, then a contact map where
-   * the frame has room for one (`drawContacts`). Run before each render of the world.
+   * the frame has room for one (`drawContacts`). It also puts into the scene what this render draws for the
+   * first time (`FirstDraws`). Run before each render of the world.
    */
   drawCaptures(renderer: THREE.WebGLRenderer): void {
+    this.firstDraws.step(renderer, this.unseen || this.joining?.waited === true, this.drawsFirst());
     this.drawSunSnapshots(renderer);
     this.drawContacts(renderer);
   }
 
   /**
    * Draws the contact map of one sector that is due, the nearest the camera first, once all its own
-   * placements are built. It is loading work, so only a frame whose tick left room for it draws one,
-   * and none does that captured any of the sun's snapshots. A reveal's frame draws the player's own
-   * whatever the frame holds, as its suns are captured whole.
+   * placements are built and none waits for its model. It is loading work, so only a frame whose tick left room
+   * for it draws one, and none does that captured any of the sun's snapshots. A reveal's frame draws the
+   * player's own whatever the frame holds, as its suns are captured whole. A frame in which nothing of the
+   * world is seen draws one too.
    */
   drawContacts(renderer: THREE.WebGLRenderer): void {
     this.restored.watch(renderer.domElement);
     const revealed = this.contactsRevealed;
     this.contactsRevealed = undefined;
-    const due = [...this.contactsDue].filter((name) => !this.unbuilt(this.sectors.get(name)!));
+    const due = this.contactsReady();
     if (due.length === 0) return;
     let next: string | undefined;
     if (revealed !== undefined && due.includes(revealed)) next = revealed;
-    else if (!this.sunCaptured && this.loadingMs + CONTACT_MAP_MS <= DRESSING_BUDGET_MS)
+    else if (this.unseen || (!this.sunCaptured && this.loadingMs + CONTACT_MAP_MS <= LOADING_BUDGET_MS))
       next = due.reduce((best, name) => (this.distanceToSector(name) < this.distanceToSector(best) ? name : best));
     if (next === undefined) return;
     this.contactsDue.delete(next);
@@ -1974,16 +2583,31 @@ export class WorldScene implements WorldRenderSurface {
     this.contactMaps.draw(renderer, this.grounds.get(next)!.contacts, covered, standing);
   }
 
-  /** A sector's placements that may reach into `rect`. A placeholder's box is not what stands there, so none is among them. */
+  /** The sectors whose contact map is due and can be drawn, all that stands on them being built and here. */
+  private contactsReady(): string[] {
+    return [...this.contactsDue].filter((name) => !this.unbuilt(this.sectors.get(name)!) && !this.awaitsPlacement(name));
+  }
+
+  /** Whether a placement of the drawn sector still waits for its model. */
+  private awaitsPlacement(name: string): boolean {
+    return this.sectors.get(name)!.placements.some(({ isPlaceholder, placement }) => isPlaceholder && this.awaitsObject(placement.modelId));
+  }
+
+  /**
+   * A sector's placements that may reach into `rect`. A placeholder's box is not what stands there, and what is
+   * drawn by day alone stands nowhere at night, so neither is among them.
+   */
   private placementsReaching(name: string, rect: Rect): Standing[] {
     const drawn = this.sectors.get(name);
     if (drawn === undefined) return [];
     const { x, z } = drawn.group.position;
-    return drawn.placements.flatMap(({ node, placement, isPlaceholder }) => {
+    return drawn.placements.flatMap(({ node, placement, isPlaceholder, byDay }, index): Standing[] => {
+      if (isPlaceholder || (byDay && !node.visible)) return [];
+      const solid = isObstacle(objectModel(this.registry, placement.modelId)!);
+      const move = this.moves.of(drawn, index);
+      if (drawn.view.kind === 'interior' && move?.at !== undefined && move.movement !== undefined) return [{ node: move.movement.node, solid }];
       const across = this.modelReach(placement.modelId)?.across ?? Infinity;
-      return isPlaceholder || distanceToRect({ x: x + node.position.x, z: z + node.position.z }, rect) > across
-        ? []
-        : [{ node, solid: isObstacle(objectModel(this.registry, placement.modelId)!) }];
+      return distanceToRect({ x: x + node.position.x, z: z + node.position.z }, rect) > across ? [] : [{ node, solid }];
     });
   }
 
@@ -2009,7 +2633,9 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     if (key === ground.scatterPending && !now) return;
-    const pebble = this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ?? (this.modelsLoaded ? [] : undefined);
+    const pebble =
+      this.assets.prototypeMeshes(PEBBLE_MODEL_ID) ??
+      (this.modelsLoaded || (this.modelOrder !== undefined && !this.awaitsObject(PEBBLE_MODEL_ID)) ? [] : undefined);
     if (pebble === undefined) return;
     ground.scatterPending = key;
     const generation = this.groundGeneration;
@@ -2032,7 +2658,7 @@ export class WorldScene implements WorldRenderSurface {
     const turf = scatter.turf.map((tile) => {
       const mesh = addScatterMesh(group, turfMesh(tile, material), true);
       thinTurf(mesh, this.turfShare);
-      batches.push(this.bend([mesh], { roots: tile.roots, index: tile.index, halfWidth: TURF_HALF_WIDTH }));
+      batches.push(this.bend([mesh], { roots: tile.roots, index: tile.index, ...TUFT_YIELDS[tile.kind] }));
       return mesh;
     });
     if (turf.length > 0) {
@@ -2046,6 +2672,11 @@ export class WorldScene implements WorldRenderSurface {
       const roots = new Float32Array(scatter.flowers.flatMap((flower) => [flower.x, flower.z]));
       batches.push(this.bend(this.flowers(group, scatter.flowers), { roots, index: indexTufts(roots), halfWidth: FLOWER_HEAD_RADIUS }));
     }
+    if (scatter.plants !== undefined) {
+      const batch = this.bend([], { ...scatter.plants, halfWidth: PLANT_YIELDS });
+      batches.push(batch);
+      this.plants.add(batch);
+    }
     this.dropScatter(ground);
     this.spaceRoot.add(group);
     ground.scatter = { group, key, batches, turf };
@@ -2053,10 +2684,7 @@ export class WorldScene implements WorldRenderSurface {
 
   private dropScatter(ground: DrawnGround): void {
     if (ground.scatter === undefined) return;
-    for (const batch of ground.scatter.batches) {
-      this.grass.remove(batch);
-      this.bending.delete(batch);
-    }
+    for (const batch of ground.scatter.batches) this.unbend(batch);
     disposeSubtree(ground.scatter.group);
     ground.scatter = undefined;
   }
@@ -2066,13 +2694,20 @@ export class WorldScene implements WorldRenderSurface {
    * draw it: three tests a mesh by the sphere round all it holds, against the camera's frustum or a
    * shadow's. A ground and what grows on it are flat, so their spheres reach as far up and down as
    * across. The world camera's long view, tilted 45°, meets them well past what it shows, so the view
-   * tests each ground and its scatter by its box. Each body is left out while neither it nor its shadow
+   * tests each ground and its scatter by its box. A sector's props are left out whole while the view
+   * reaches none of them (`restOutOfReach`). Each body is left out while neither it nor its shadow
    * reaches the view (`hideBodyOutside`), which takes it out of the suns' shadow passes this render
-   * runs too. Every other render, a capture's or a portrait's, takes them all as three culls them.
+   * runs too. A portrait's render draws a body alone, so every sector's props are left out of it. Every
+   * other render, a capture's, takes them all as three culls them.
    */
   private cullFor(camera: THREE.Camera): void {
+    if (this.portraying) {
+      for (const { group } of this.sectors.values()) this.hide(group);
+      return;
+    }
     if (camera !== this.camera) return;
     const volume = viewVolume(this.camera, this.cullView);
+    for (const { group } of this.sectors.values()) if (group.resting) this.hide(group);
     for (const ground of this.grounds.values()) {
       this.hideBoxOutside(ground.mesh, volume);
       for (const scatter of ground.scatter?.group.children ?? []) this.hideBoxOutside(scatter, volume);
@@ -2080,7 +2715,10 @@ export class WorldScene implements WorldRenderSurface {
     // The door's light casts from the doorway rather than along the suns' fall, so while it shadows, every body stays in.
     if (!this.litDoor) {
       const falls = this.sun.shadowFalls();
-      for (const state of this.entityStates.values()) this.hideBodyOutside(state, volume, falls);
+      for (const state of this.entityStates.values()) {
+        if (!state.modelHolder.resting) this.hideBodyOutside(state, volume, falls);
+        else if (state.modelHolder.visible) this.hide(state.modelHolder);
+      }
     }
   }
 
@@ -2209,6 +2847,12 @@ export class WorldScene implements WorldRenderSurface {
     return batch;
   }
 
+  private unbend(batch: GrassBatch): void {
+    if (this.plants.delete(batch)) this.plantsGone ||= this.grass.leaningOf(batch).size > 0;
+    this.bending.delete(batch);
+    this.grass.remove(batch);
+  }
+
   /** A copy of the material whose vertex stage tilts each instance as the turf's does (`bendInstances`). */
   private bendingMaterial(source: THREE.Material): THREE.Material {
     let bending = this.bendingMaterials.get(source);
@@ -2225,17 +2869,22 @@ export class WorldScene implements WorldRenderSurface {
    * each drop lying in it presses flat, leaning and springing back.
    */
   private bendGrass(dt: number): void {
-    if (this.bending.size === 0) return;
+    if (this.bending.size === 0 && !this.plantsGone) return;
     const contacts: GrassContact[] = [];
     const at = new THREE.Vector3();
     for (const [id, state] of this.entityStates) {
-      if (state.grassBones.length === 0 || this.unposed.has(id)) continue;
+      if (this.unposed.has(id)) continue;
+      // A body without feet of its own to brush by, such as a snake's, brushes by where it lies.
+      if (state.grassBones.length === 0) {
+        if (state.clearance <= WADES_BELOW_CLEARANCE) contacts.push({ x: state.node.position.x, z: state.node.position.z, radius: state.radius * 0.6 });
+        continue;
+      }
       const touching: THREE.Object3D[] = state.grassBones.map(({ bone }) => bone);
       for (const hand of HANDS) if (state.heldProps[hand]?.visible === true) touching.push(state.heldProps[hand]);
       updateWorldMatricesUnder(state.node, touching);
       for (const { bone, foot } of state.grassBones) {
         at.setFromMatrixPosition(bone.matrixWorld);
-        if (foot && at.y - state.node.position.y > GRASS_FOOT_CONTACT_HEIGHT) continue;
+        if (foot && at.y - state.node.position.y > GRASS_FOOT_CONTACT_HEIGHT - state.waded) continue;
         contacts.push({ x: at.x, z: at.z, radius: foot ? GRASS_FOOT_RADIUS : GRASS_LEG_RADIUS });
       }
       for (const hand of HANDS) {
@@ -2251,9 +2900,13 @@ export class WorldScene implements WorldRenderSurface {
       const contact = grassContact(model, measuredReach(this.lyingReaches, key, model), FLAT_TILT, IMPACT_PRESS_RATE);
       if (contact !== undefined) contacts.push(contact);
     }
+    let plantsLean = this.plantsGone;
     for (const batch of this.grass.step(contacts, dt)) {
       for (const attribute of this.bending.get(batch) ?? []) attribute.needsUpdate = true;
+      plantsLean ||= this.plants.has(batch);
     }
+    if (plantsLean) writeYield(this.grass, this.plants);
+    this.plantsGone = false;
   }
 
   /** The lowest index no other nightmare of the entity's model holds (`loopIndex`), or `undefined` for a body that is no nightmare. */
@@ -2273,7 +2926,7 @@ export class WorldScene implements WorldRenderSurface {
       const gestureDraws = seededSequence(hashString(entity.id));
       const node = new THREE.Object3D();
       const jolt = new THREE.Object3D();
-      const modelHolder = new THREE.Object3D();
+      const modelHolder = new RestingObject();
       node.add(jolt);
       jolt.add(modelHolder);
       this.spaceRoot.add(node);
@@ -2291,12 +2944,16 @@ export class WorldScene implements WorldRenderSurface {
         name: entity.name,
         trait: entity.trait,
         level: entity.level,
+        named: entity.named,
+        handling: undefined,
         ownerId: entity.ownerId,
         radius: entity.radius,
         facing: entity.facing,
         gait: entity.gait,
         position: entity.position,
         drawnGround: this.groundHeight(entity.position),
+        stoodOn: { height: this.groundHeight(entity.position), at: entity.position },
+        waded: 0,
         travelHeading: undefined,
         currentYaw: headingRadians(entity.facing),
         lastMotionTime: Number.NEGATIVE_INFINITY,
@@ -2317,6 +2974,7 @@ export class WorldScene implements WorldRenderSurface {
         healthBar: undefined,
         pose: undefined,
         poseLead: undefined,
+        core: undefined,
         condition: entity.condition,
         oneShot: undefined,
         fallsAt: undefined,
@@ -2351,6 +3009,7 @@ export class WorldScene implements WorldRenderSurface {
     }
     state.name = entity.name;
     state.trait = entity.trait;
+    state.named = entity.named;
     state.level = entity.level;
     // A state placed new takes the entity's condition without `updateCondition`, so one placed lying is kept from its aura here.
     if (!drivenOff(entity)) this.auras.show(entity.id, state.jolt, entity.radius, entity.trait);
@@ -2367,7 +3026,8 @@ export class WorldScene implements WorldRenderSurface {
       state.position = entity.position;
     }
     // A placement stands at its ground height at once; only later steps are eased.
-    state.drawnGround = this.groundHeight(entity.position);
+    this.standOn(state, this.groundHeight(entity.position));
+    state.waded = this.wadeDepthOf(state);
     this.placeNode(state);
     state.modelHolder.rotation.y = state.currentYaw;
     if (arriving) this.effects.arrive(entity.id);
@@ -2401,7 +3061,8 @@ export class WorldScene implements WorldRenderSurface {
     const state = this.entityStates.get(entityId);
     if (state === undefined) return;
     state.position = position;
-    state.drawnGround = this.groundHeight(position);
+    this.standOn(state, this.groundHeight(position));
+    state.waded = this.wadeDepthOf(state);
     this.placeNode(state);
     this.faceAtOnce(state, facing);
   }
@@ -2606,11 +3267,22 @@ export class WorldScene implements WorldRenderSurface {
     return state !== undefined && (this.isDressed(state) || (state.dressed === undefined && this.wornRows(state).length === 0));
   }
 
-  /** Loads again each piece the local player wears that is still loading, for a load that stalls. */
-  retryOwnOutfit(): void {
-    const state = this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId);
-    if (state === undefined) return;
-    this.assets.retryWear(this.wornRows(state).flatMap(({ stem }) => (this.wearing.has(stem) ? [stem] : [])));
+  /**
+   * Starts over the load of every model a join or an entry waits for, for one that stalls. An entry's are what
+   * every space needs, each placement and body in reach, and what the bodies in view wear and hold.
+   */
+  retryEntry(): void {
+    if (this.joining?.waited === true) {
+      this.assets.retry([...this.joining.stems.keys()].filter((stem) => this.assets.awaitsFile(stem)));
+      return;
+    }
+    const reach = this.viewReach() + ENTRY_MARGIN_METERS;
+    const stems = [
+      ...this.sharedStems(),
+      ...[...this.bodyStems(reach, (state) => this.inView(state))].map(({ stem }) => stem),
+      ...[...this.awaitedPlacements(reach)].map(({ rule }) => rule.model.stem),
+    ];
+    this.assets.retry([...new Set(stems)].filter((stem) => this.wearing.has(stem) || this.assets.awaits(stem)));
   }
 
   showBlow(attackerId: string, targetId: string, hit: boolean, evaded = false, hand?: 'offHand', edgeMends = 0, told?: BlowTold): void {
@@ -2647,6 +3319,22 @@ export class WorldScene implements WorldRenderSurface {
 
   showLevelUp(entityId: string): void {
     this.effects.levelUp(entityId);
+  }
+
+  /** The tide taking more of the beach than a wave does sounds from the middle of its line, unless its beach only now came into view. */
+  showTide(tide: TideMessage): void {
+    const taken = this.sea.turn(tide, this.now());
+    this.spaceRoot.add(this.sea.root);
+    this.shoreTide(tide.sector);
+    const { beach, fedMeters } = BOSS_MOVES.aestas.tide;
+    if (taken > fedMeters && !this.effects.stalled(this.now()))
+      this.soundSink?.chamberChanged('aestas', 'tide', { x: tide.x, z: tide.z - beach.northMeters + tide.meters });
+  }
+
+  /** Has the sheet of a sector's tide lie along the sea the sector paints. */
+  private shoreTide(name: string): void {
+    const sector = this.sectors.get(name)?.view;
+    if (sector !== undefined) this.sea.shore(name, this.grounds.get(name)?.field?.sea, paddedRasterRect(sector));
   }
 
   showTelegraph(telegraph: TelegraphMessage): void {
@@ -2687,6 +3375,9 @@ export class WorldScene implements WorldRenderSurface {
       case 'fullBloom':
         this.effects.fullBloom(bossId);
         return;
+      case 'crash':
+        this.effects.crash(bossId);
+        return;
     }
   }
 
@@ -2709,17 +3400,7 @@ export class WorldScene implements WorldRenderSurface {
       this.removeEntity(entityId);
       return;
     }
-    this.depart(entityId, clip?.duration ?? BODY_FADE_SECONDS, ({ node }) => {
-      const fade = fadeOut(node);
-      return {
-        step: (k) => {
-          const out = clamp((k - FEED_HELD_SHARE) / (1 - FEED_HELD_SHARE), 0, 1);
-          fade.to(out);
-          return 1 - out;
-        },
-        end: () => fade.end(false),
-      };
-    });
+    this.fadeOver(entityId, clip?.duration ?? BODY_FADE_SECONDS, FEED_HELD_SHARE);
   }
 
   /** A model of a bud, drawn as a body is, casting as bodies do. */
@@ -2948,6 +3629,7 @@ export class WorldScene implements WorldRenderSurface {
       if (at === undefined) return undefined;
       const ring = groundRingMesh(PRESS_MARKER_RADIUS, SELECTION_RING_COLOR, RING_OPACITY * QUEUE_RING_OPACITY_SHARE);
       ring.position.set(at.x, at.height + GROUND_RING_LIFT, at.z);
+      layRing(ring, this.groundSlope(at));
       this.scene.add(ring);
       return ring;
     });
@@ -2991,6 +3673,7 @@ export class WorldScene implements WorldRenderSurface {
     }
     const rise = this.reducedMotion ? 0 : (1 - down) * PRESS_MARKER_DROP_METERS;
     marker.mesh.position.set(marker.at.x, marker.at.height + GROUND_RING_LIFT + rise, marker.at.z);
+    layRing(marker.mesh, this.groundSlope(marker.at));
     (marker.mesh.material as THREE.MeshBasicMaterial).opacity = RING_OPACITY * down;
     return true;
   }
@@ -3001,10 +3684,11 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * What a press at a point of the viewport, in normalized device coordinates, lands on: a drop's
-   * name first, then another body, a drop's model, a fixture's model, a seat's model, a door, and
-   * the ground. A body is picked up to its feet, so it covers a drop's model under it, and the name
-   * under the model is what a press reaches the drop by. The player's own body is no part of it: a
-   * press there lands on what lies under it. `undefined` before a space is entered and over nothing.
+   * name first, then another body, a drop's model, a fixture's model, a thing a quest asks for, a
+   * seat's model, a door, a sight, and the ground. A body is picked up to its feet, so it covers a drop's model
+   * under it, and the name under the model is what a press reaches the drop by. The player's own body is no
+   * part of it: a press there lands on what lies under it. `undefined` before a space is entered and over
+   * nothing.
    */
   pressTargetAt(x: number, y: number): PressTarget | undefined {
     const label = this.loot.labelAt(this.raycasterAt(x, y));
@@ -3015,10 +3699,14 @@ export class WorldScene implements WorldRenderSurface {
     if (model !== undefined) return { kind: 'loot', lootId: model };
     const carrierId = this.fixtureAt(x, y);
     if (carrierId !== undefined) return { kind: 'fixture', carrierId };
+    const thing = this.thingAt(x, y);
+    if (thing !== undefined) return { kind: 'thing', thingId: thing };
     const seat = this.seatAt(x, y);
     if (seat !== undefined) return { kind: 'seat', seat };
     const door = this.doorAt(x, y);
     if (door !== undefined) return { kind: 'door', ...door };
+    const sight = this.sightAt(x, y);
+    if (sight !== undefined) return { kind: 'sight', sightId: sight };
     const ground = this.groundPointAt(x, y);
     return ground === undefined ? undefined : { kind: 'ground', point: { x: ground.x, z: ground.z } };
   }
@@ -3072,6 +3760,68 @@ export class WorldScene implements WorldRenderSurface {
       nearest = hit.distance;
     }
     return picked;
+  }
+
+  /**
+   * The thing a quest asks the player to handle that is drawn under a point of the viewport, in
+   * normalized device coordinates: the one whose bounds, as drawn, the camera's ray enters first, wider
+   * under a finger. Bounds rather than meshes, since a bell or a lamp is thin. No other thing takes a press.
+   */
+  thingAt(x: number, y: number): string | undefined {
+    return this.boundsAt(this.rayAt(x, y), this.openThings());
+  }
+
+  /**
+   * The sight drawn under a point of the viewport, in normalized device coordinates: by its bounds as a
+   * thing is picked, but for one so wide (`WIDE_SIGHT_METERS`), as a wreck, that they take in the ground
+   * round it, which its meshes alone pick.
+   */
+  sightAt(x: number, y: number): string | undefined {
+    const raycaster = this.raycasterAt(x, y);
+    const picked = this.drawnSights().filter(({ node }) => {
+      const { x: width, z: depth } = this.fixtureBounds.setFromObject(node).getSize(new THREE.Vector3());
+      return Math.max(width, depth) <= WIDE_SIGHT_METERS || raycaster.intersectObject(node, true).length > 0;
+    });
+    return this.boundsAt(raycaster.ray, picked);
+  }
+
+  /** Of what is drawn, the id of the one whose node's bounds, widened a little, the ray enters first. */
+  private boundsAt(ray: THREE.Ray, drawn: readonly { id: string; node: THREE.Object3D }[]): string | undefined {
+    let picked: string | undefined;
+    let nearest = Number.POSITIVE_INFINITY;
+    for (const { id, node } of drawn) {
+      const bounds = this.fixtureBounds.setFromObject(node).expandByScalar(this.coarsePointer ? COARSE_THING_PICK_METERS : THING_PICK_METERS);
+      const met = ray.intersectBox(bounds, new THREE.Vector3());
+      if (met === null) continue;
+      const away = met.distanceTo(ray.origin);
+      if (away >= nearest) continue;
+      picked = id;
+      nearest = away;
+    }
+    return picked;
+  }
+
+  /** The sights of the drawn sectors that say anything to the player, each with every node it is drawn by: a signpost's boards beside its post. */
+  private drawnSights(): { id: string; node: THREE.Object3D }[] {
+    return [...this.sectors.values()].flatMap((drawn) =>
+      drawn.view.sights.flatMap(({ id, placement: placementId, arms = [] }) => {
+        const thing = drawn.view.things.find(({ placement }) => placement === placementId);
+        if (thing !== undefined && this.thingStandings.get(thingId(drawn.view.name, thing.id)) !== 'done') return [];
+        const parts = new Set([placementId, ...arms.map(({ placement }) => placement)]);
+        return drawn.placements.flatMap((placed) => (parts.has(placed.placement.id) ? [{ id: sightId(drawn.view.name, id), node: drawnBy(placed) }] : []));
+      }),
+    );
+  }
+
+  /** The things a quest asks the player to handle, each with the node it is drawn by. */
+  private openThings(): { id: string; node: THREE.Object3D }[] {
+    return [...this.sectors.values()].flatMap((drawn) =>
+      drawn.view.things.flatMap((thing) => {
+        const id = thingId(drawn.view.name, thing.id);
+        const placed = drawn.placements.find(({ placement }) => placement.id === thing.placement);
+        return placed === undefined || this.thingStandings.get(id) !== 'open' ? [] : [{ id, node: drawnBy(placed) }];
+      }),
+    );
   }
 
   /**
@@ -3191,6 +3941,7 @@ export class WorldScene implements WorldRenderSurface {
   silenceSoundInFlight(): void {
     this.effects.silenceInFlight();
     for (const state of this.entityStates.values()) this.hushActions(state);
+    this.handlingSounds.silence();
   }
 
   /** What a sound at the entity's body goes by, while it is drawn. */
@@ -3425,11 +4176,11 @@ export class WorldScene implements WorldRenderSurface {
     const feet = state.node.position;
     const bone = state.headBone;
     const height = state.headHeight + rise;
-    if (!heldInPose(state) || bone === undefined) return new THREE.Vector3(feet.x, feet.y + height, feet.z);
+    if (!heldInPose(state) || bone === undefined) return new THREE.Vector3(feet.x, feet.y - state.waded + height, feet.z);
     // The mixer sets only local transforms, so the bone's world matrix is stale until asked for.
     bone.updateWorldMatrix(true, false);
     const point = bone.getWorldPosition(new THREE.Vector3());
-    const share = clamp((point.y - feet.y) / state.headBoneRest, 0, 1);
+    const share = clamp((point.y - feet.y + state.waded) / state.headBoneRest, 0, 1);
     return point.setY(point.y + (height - state.headBoneRest) * share);
   }
 
@@ -3508,6 +4259,40 @@ export class WorldScene implements WorldRenderSurface {
     });
   }
 
+  /** Has the entity depart over `seconds`, whole for the first `heldShare` of them and fading out over the rest. */
+  private fadeOver(entityId: string, seconds: number, heldShare: number): void {
+    this.depart(entityId, seconds, ({ node }) => {
+      const fade = fadeOut(node);
+      return {
+        step: (k) => {
+          const out = clamp((k - heldShare) / (1 - heldShare), 0, 1);
+          fade.to(out);
+          return 1 - out;
+        },
+        end: () => fade.end(false),
+      };
+    });
+  }
+
+  /**
+   * An egg whose `leave` carries `hatched` breaks open as a blow would break it, and fades over the clip
+   * (`depart`), its hatchling standing where it lay. It has strained since it stirred and its hatchling comes
+   * at once, so its shell comes open at once too, the clip's straining (`HATCH_OPENS_AT_SECONDS`) left out.
+   */
+  hatchEntity(entityId: string): void {
+    this.effects.hatch(entityId);
+    const state = this.entityStates.get(entityId);
+    const clip = state === undefined ? undefined : this.playOneShot(state, 'fallen');
+    if (state === undefined || clip === undefined) {
+      this.fadeOver(entityId, BODY_FADE_SECONDS, HATCH_HELD_SHARE);
+      return;
+    }
+    const opensAt = Math.min(HATCH_OPENS_AT_SECONDS, clip.duration);
+    this.cutTo(state, state.oneShot!.action);
+    state.action!.time = opensAt;
+    this.fadeOver(entityId, clip.duration - opensAt, HATCH_HELD_SHARE);
+  }
+
   /**
    * A nightmare that leaves without crumbling fades from opaque to clear where it is over
    * `BODY_FADE_SECONDS` (`depart`). Its fade draws it with clones of its materials, so no other body
@@ -3567,6 +4352,7 @@ export class WorldScene implements WorldRenderSurface {
     if (this.pointed === entityId) this.pointed = undefined;
     this.queueRings.delete(entityId);
     state?.utterance?.cut();
+    this.endHandling(entityId, false);
     if (state !== undefined) for (const slot of PORTRAIT_SLOTS) setPortraitLayer(state.modelHolder, PORTRAIT_LAYERS[slot], false);
     return state;
   }
@@ -3604,6 +4390,67 @@ export class WorldScene implements WorldRenderSurface {
     this.showSpeechBubble({ ...carried.request, source: player.position, lifetimeMs: carried.expiresAtMs - this.now() });
   }
 
+  /**
+   * How deep the body stands in the water painted where it is: a sector's water, the sea past its line, or
+   * past where a boss's tide has it. A body on the wing, on a walk surface, or lying hidden under the water
+   * stands in none.
+   */
+  private wadeDepthOf(state: EntityRenderState): number {
+    const { position } = state;
+    if (state.clearance > WADES_BELOW_CLEARANCE || this.groundHeight(position) > 0) return 0;
+    let meters = 0;
+    for (const [name, { field }] of this.grounds) {
+      if (field === undefined || (field.shore === undefined && field.sea === undefined)) continue;
+      const sector = this.sectors.get(name);
+      if (sector === undefined || !rectContains(sectorRect(sector.view), position)) continue;
+      meters = Math.max(meters, shoreDistance(field, position.x, position.z), this.sea.past(name, position));
+    }
+    return meters === 0 ? 0 : wadeDepth(meters, state.headHeight, heldInPose(state)) * (1 - this.hiddenShare(state));
+  }
+
+  /** Marks the water round every body drawn standing in it. A held swap leaves the marks of the space still on screen. */
+  private stirWater(): void {
+    if (this.pendingPlayerReveal) return;
+    const bodies = [...this.entityStates.entries()].flatMap(([id, state]): WadingBody[] => {
+      if (state.waded === 0) return [];
+      const { node, jolt } = state;
+      // A body a leap or a blow has in the air is out of the water.
+      const depth = state.waded - Math.max(0, jolt.position.y);
+      if (depth <= 0) return [];
+      const moving = this.sceneClock - state.lastMotionTime < MOTION_GRACE_WINDOW;
+      // The node stands at the middle of a body a fall laid down.
+      return [
+        {
+          id,
+          x: node.position.x + jolt.position.x,
+          z: node.position.z + jolt.position.z,
+          reach: state.radius * (heldInPose(state) ? WADED_REACH.posed : WADED_REACH.standing),
+          depth,
+          moving,
+          running: moving && state.gait === 'run',
+        },
+      ];
+    });
+    this.wading.tick(bodies, this.look.seconds, this.reducedMotion);
+  }
+
+  /** Lays the ring round the target along the ground under it. */
+  private laySelection(): void {
+    const state = this.selection === undefined ? undefined : this.entityStates.get(this.selection.id);
+    if (state !== undefined) layRing(this.selection!.mesh, state.drawnGround > 0 ? this.groundSlope(state.node.position) : { x: 0, z: 0 });
+  }
+
+  /** Has the body stand on ground so high, drawn there or, on its way to it, at `drawn`. */
+  private standOn(state: EntityRenderState, height: number, drawn = height): void {
+    state.drawnGround = drawn;
+    state.stoodOn = { height, at: state.position };
+  }
+
+  /** The way the ground at a point slopes (`groundSlopeAt`). */
+  private groundSlope(position: Point): Point {
+    return this.ground === undefined ? { x: 0, z: 0 } : groundSlopeAt(this.ground(), position);
+  }
+
   private groundHeight(position: Point): number {
     return this.ground === undefined ? 0 : groundHeightAt(this.ground(), position);
   }
@@ -3616,12 +4463,15 @@ export class WorldScene implements WorldRenderSurface {
     this.look.tick(dt);
     this.wind.value = this.look.seconds;
     this.groundFlow.value = waterFlow(this.look.seconds);
+    MODEL_WATER_FLOW.value = this.groundFlow.value;
     this.ticks += 1;
+    this.followEntry();
     this.stepFightLight(dt);
     this.relight();
     const stalled = this.effects.stalled(this.now());
     const ear = stalled ? undefined : this.bodyEar();
     const sightings: Sighting[] = [];
+    const heavy: HeavyWalker[] = [];
 
     for (const [id, state] of this.entityStates) {
       const standing = state.kind === 'monster' && state.condition !== 'fallen' && !this.effects.wingsFolded(id);
@@ -3629,7 +4479,16 @@ export class WorldScene implements WorldRenderSurface {
       if (monsterKind !== undefined) sightings.push({ entityId: id, monsterKind });
       // The simulation's height is discrete, a tread at a time; the rendered one eases after it.
       const ground = this.groundHeight(state.position);
-      if (state.drawnGround !== ground) state.drawnGround = easedHeight(state.drawnGround, ground, dt);
+      if (state.drawnGround !== ground) {
+        const { height, at } = state.stoodOn;
+        const sloped = [at, state.position].some((point) => {
+          const { x, z } = this.groundSlope(point);
+          return x !== 0 || z !== 0;
+        });
+        this.standOn(state, ground, followedHeight(state.drawnGround, height, ground, sloped, dt));
+      }
+      const waded = this.wadeDepthOf(state);
+      if (state.waded !== waded) state.waded = easedDepth(state.waded, waded, dt);
       if (state.pendingMotion) {
         state.lastMotionTime = this.sceneClock;
         state.pendingMotion = false;
@@ -3657,7 +4516,11 @@ export class WorldScene implements WorldRenderSurface {
         const legs = isMoving && move === undefined;
         if (playing) this.carryOneShot(state, legs);
         // Read after the hand-over, which leaves the legs to the movement pose while the torso plays the one-shot.
-        if (!playing || state.oneShot?.torso === true) this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : this.standingPose(state), state);
+        if (!playing || state.oneShot?.torso === true) {
+          const lay = state.pose === 'hidden';
+          this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : this.standingPose(state), state);
+          if (lay && state.pose !== 'hidden') ear?.sink.sound({ kind: 'comingOut', entityId: id, landsIn: 0, fromStart: true });
+        }
       }
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
       if (!this.effects.frozen(id)) {
@@ -3671,7 +4534,7 @@ export class WorldScene implements WorldRenderSurface {
         if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt, this.posesThisFrame(id, state));
         this.passIdleGesture(state, action, from);
         this.turnHead(state, dt);
-        if (ear !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, ear);
+        if (ear !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, ear, heavy);
         if (ear !== undefined && sheathing !== undefined) {
           const handsAway = layerHidesHands(sheathing);
           if (handsAway !== handsWereAway) this.soundHands(id, state, handsAway, ear);
@@ -3692,31 +4555,49 @@ export class WorldScene implements WorldRenderSurface {
       stepClips(state.mixer, state.clips, 0);
       this.unposed.delete(id);
     }
+    if (ear !== undefined) this.soundHeavyFootfalls(heavy, ear);
     this.soundSink?.standing(sightings);
     this.soundSink?.dragged(this.drags(ear));
     // After the bodies and the focus have moved, so what the view could show is built as it will render.
     const started = this.now();
     const builtInReach = this.buildInReach();
     const disposed = this.workSectors(started, builtInReach);
+    this.restOutOfReach();
     // Before the effects, so a flash or an outline over a body dressed again this frame is built over its new mesh.
-    this.dressQueued(started, builtInReach || disposed);
+    const spent = this.placeArrivals(started, builtInReach || disposed);
+    this.shadeArrivals();
+    this.dressQueued(started, builtInReach || disposed || spent);
     this.loadingMs = this.now() - started;
     // After the focus has moved and placements are built, so a flame is lit in the frame that first draws it.
+    this.moves.tick(dt, stalled);
     this.updatePropLights();
     this.openSpots(dt);
     // After the clips move on, so a drop leaving a hand leaves it where this frame draws the hand.
     this.loot.tick(this.sceneClock, stalled);
     this.stepDeparting(dt, stalled);
-    this.auras.tick(this.sceneClock);
-    this.questMarkers.place((carrierId) => this.entityStates.get(carrierId)?.headHeight ?? this.fixtureTop(carrierId));
+    this.auras.tick(this.sceneClock, (id) => 1 - this.hiddenShare(this.entityStates.get(id)!));
+    this.questMarkers.place((carrierId) => {
+      const state = this.entityStates.get(carrierId);
+      return state === undefined ? this.fixtureTop(carrierId) : state.headHeight - state.waded;
+    });
     for (const state of this.entityStates.values()) this.placeName(state);
+    this.glints.tick(this.sceneClock);
+    this.smoke.tick(this.sceneClock);
+    this.stepHandling();
+    this.handlingSounds.tick(stalled);
+    this.shudderEggs();
     this.refusals.tick(this.now());
     this.effects.tick(dt);
+    // After the effects, which say how far a wave has rolled.
+    this.sea.tick(dt, this.look.seconds, this.now(), this.effects.beachMoves());
+    this.easeCores(dt);
     // After the effects, so a rope ends on a hand or a wrist where a stagger moves it.
     this.ropes.tick(this.sceneClock, stalled, (entityId) => this.entityStates.get(entityId));
     // After the effects too, so a mark leaves the head where a stagger moves it.
     this.expressions.tick(this.entityStates, stalled, this.viewportHeight === undefined ? 0 : (this.camera.top - this.camera.bottom) / this.viewportHeight);
     this.shadeBodies();
+    this.stirWater();
+    this.laySelection();
     this.camera.position.sub(this.shake);
     this.effects.shakeOffset(this.camera, this.shake);
     this.camera.position.add(this.shake);
@@ -3725,8 +4606,10 @@ export class WorldScene implements WorldRenderSurface {
     this.installCompiledGrounds();
     this.updateGrounds();
     this.growScatter();
-    // Where there is no worker, a ground is rasterized and its scatter placed right here.
+    this.orderModels();
+    // Counted as loading work, since where there is no worker a ground is rasterized and its scatter placed in the calls just timed.
     this.loadingMs += this.now() - growing;
+    this.parseArrived();
     this.bendGrass(dt);
     // Overlays run out on wall time, not on the clamped frame delta: a hidden tab gets no frames, and a
     // line said before it was hidden must not hang on after it returns.
@@ -3752,7 +4635,7 @@ export class WorldScene implements WorldRenderSurface {
     this.occluders.step(
       dt,
       [...this.keptInSight()].map((kept) => this.keptBody(kept)),
-      () => [...this.sectors.values()].flatMap(({ placements }) => placements.map(({ node }) => node)),
+      () => [...this.sectors.values()].flatMap((drawn) => drawn.placements.map(({ node }, index) => this.moves.of(drawn, index)?.stood ?? node)),
     );
   }
 
@@ -3800,20 +4683,39 @@ export class WorldScene implements WorldRenderSurface {
    * The shade of a body on the ground it is over, fainter the higher it is drawn off that ground, as in
    * the air, on a seat, or on the wing. Under a body that a fall or a pose holds, it stretches from where
    * the body's feet stood to its head, so it lies under all of one lying down. It is smaller and fainter the
-   * more strongly the sun casts a shadow of the body beside it.
+   * more strongly the sun casts a shadow of the body beside it. Under one that lies hidden it goes out, since
+   * what little shows of it stands beside the body's middle.
    */
-  private shadeUnder(state: EntityRenderState, shown: number): BodyShade {
+  private shadeUnder(state: EntityRenderState, present: number): BodyShade {
     const { node, jolt, modelHolder } = state;
     const x = node.position.x + jolt.position.x + modelHolder.position.x;
     const z = node.position.z + jolt.position.z + modelHolder.position.z;
     const { lerp } = THREE.MathUtils;
     const across = state.radius * BODY_SHADE_RADII * lerp(1, SUNLIT_SHADE.reach, this.sunlit);
     const height = node.position.y + jolt.position.y + state.clearance - state.drawnGround;
-    const upright = { x, y: state.drawnGround, z, heading: 0, along: across, across, height, shown: shown * lerp(1, SUNLIT_SHADE.darkness, this.sunlit) };
+    const shown = present * (1 - this.hiddenShare(state)) * lerp(1, SUNLIT_SHADE.darkness, this.sunlit);
+    const upright = {
+      x,
+      y: state.drawnGround,
+      z,
+      heading: 0,
+      along: across,
+      across,
+      height,
+      shown,
+      ...(state.drawnGround > 0 ? { slope: this.groundSlope({ x, z }) } : {}),
+    };
     if (!heldInPose(state)) return upright;
     const head = this.headPoint(state);
     const [toX, toZ] = [head.x - x, head.z - z];
     return { ...upright, x: x + toX / 2, z: z + toZ / 2, heading: Math.atan2(toX, toZ), along: across + Math.hypot(toX, toZ) / 2 };
+  }
+
+  /** How far the body is drawn in its hidden pose, from 0 to 1. */
+  private hiddenShare(state: EntityRenderState): number {
+    if (state.mixer === undefined || !liesInWait(state)) return 0;
+    const hidden = this.bodyClip(state, (names) => resolveClipName('hidden', names));
+    return [...layerWeights(state.clips.body, state.mixer.time)].reduce((sum, [action, weight]) => (action.getClip() === hidden ? sum + weight : sum), 0);
   }
 
   /** Whether the body's clips draw it this frame, keeping `unposed` to the bodies whose clips move on unposed (`pausesPose`). */
@@ -3862,20 +4764,43 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Sounds each foot a stepping body within hearing put down as its gait clip ran on from `from`
-   * seconds this frame, on the floor under it. A body out of hearing is passed over first, so no
-   * clip or ground is read for it.
+   * Sounds the foot a stepping body within hearing put down as its gait clip ran on from `from`
+   * seconds this frame, on the floor under it, or adds a heavy one to those `soundHeavyFootfalls`
+   * chooses from. A body out of hearing is passed over first, so no clip or ground is read for it.
    */
-  private soundFootfalls(id: string, state: EntityRenderState, action: THREE.AnimationAction, from: number, ear: { at: Point; sink: SceneSoundSink }): void {
-    if (distance(state.node.position, ear.at) > HEARING_SILENT_METERS) return;
+  private soundFootfalls(
+    id: string,
+    state: EntityRenderState,
+    action: THREE.AnimationAction,
+    from: number,
+    ear: { at: Point; sink: SceneSoundSink },
+    heavy: HeavyWalker[],
+  ): void {
+    const meters = distance(state.node.position, ear.at);
+    if (meters > HEARING_SILENT_METERS) return;
     const clip = action.getClip();
-    const contacts = footContacts(ear.sink.footsteps, state.characterModelId, clip.name);
+    const { footsteps } = ear.sink;
+    const contacts = footContacts(footsteps, state.characterModelId, clip.name);
     if (contacts === undefined) return;
-    const steps = contactsPassed(contacts, from / clip.duration, action.time / clip.duration);
-    if (steps === 0) return;
-    const surface = this.footstepSurfaceAt(state.position);
-    if (surface === undefined) return;
-    for (let step = 0; step < steps; step += 1) ear.sink.sound({ kind: 'footstep', entityId: id, surface, landsIn: 0, fromStart: true });
+    const steps = footsteps.bodies[state.characterModelId];
+    const gains = steps?.gains[clip.name];
+    const foot = footDown(contacts, gains, from / clip.duration, action.time / clip.duration);
+    if (steps !== undefined) {
+      const lifted = foot !== undefined && (layerWeights(state.clips.body, action.getMixer().time).get(action) ?? 0) >= GAIT_HEARD_SHARE;
+      heavy.push({ id, at: state.position, steps, meters, gainDb: lifted ? steps.gain + gains![foot]! : undefined });
+      return;
+    }
+    const surface = foot === undefined ? undefined : this.groundSurfaceAt(state.position);
+    if (surface !== undefined) ear.sink.sound({ kind: 'footstep', entityId: id, surface, landsIn: 0, fromStart: true });
+  }
+
+  /** Sounds the feet the heavy bodies walking within hearing put down this frame, those of the nearest `HEAVY_WALKERS_HEARD` alone. */
+  private soundHeavyFootfalls(walkers: readonly HeavyWalker[], ear: { sink: SceneSoundSink }): void {
+    if (walkers.every(({ gainDb }) => gainDb === undefined)) return;
+    for (const { id, at, steps, gainDb } of walkers.toSorted((a, b) => a.meters - b.meters).slice(0, HEAVY_WALKERS_HEARD)) {
+      const surface = gainDb === undefined ? undefined : this.groundSurfaceAt(at);
+      if (surface !== undefined) ear.sink.sound({ kind: 'footstep', entityId: id, surface, heavy: { steps, gainDb: gainDb! }, landsIn: 0, fromStart: true });
+    }
   }
 
   /** Sounds what the hands hold, once for both, as a sheathe or a draw changes them at its contact. */
@@ -3925,15 +4850,16 @@ export class WorldScene implements WorldRenderSurface {
       if (state?.condition !== 'fallen') continue;
       const falling = state.fallsAt !== undefined || state.oneShot?.action.isRunning() === true;
       if (falling || distance(state.node.position, ear.at) > HEARING_SILENT_METERS) continue;
-      drags.push({ heldId, surface: this.footstepSurfaceAt(state.position) });
+      const surface = this.groundSurfaceAt(state.position);
+      drags.push({ heldId, surface: surface === undefined ? undefined : footstepOn(surface) });
     }
     return drags;
   }
 
   /** What a foot at `at` comes down on, or `undefined` off every sector drawn. */
-  private footstepSurfaceAt(at: Point): FootstepSurface | undefined {
+  private groundSurfaceAt(at: Point): GroundSurface | undefined {
     const sector = this.sectorUnder(at);
-    return sector === undefined ? undefined : footstepSurface(this.grounds.get(sector.name)?.field, sector.ground.backgroundMaterialId, at);
+    return sector === undefined ? undefined : groundSurface(this.grounds.get(sector.name)?.field, sector.ground.backgroundMaterialId, at);
   }
 
   /**
@@ -4081,7 +5007,8 @@ export class WorldScene implements WorldRenderSurface {
     const played = clip === undefined ? undefined : cut(clip);
     if (played === undefined) return undefined;
     const action = state.mixer.clipAction(played);
-    action.setLoop(THREE.LoopOnce, 1);
+    if (LOOPED_ONE_SHOTS.has(oneShot)) action.setLoop(THREE.LoopRepeat, Infinity);
+    else action.setLoop(THREE.LoopOnce, 1);
     action.clampWhenFinished = true;
     return action;
   }
@@ -4143,8 +5070,8 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Starts an action from its beginning, whole, in place of every clip of the body's own layer, with
-   * no fade. Only for a pose never seen (`layFallen`, `layPosed`, `layStance`), so nothing drawn jumps.
-   * `pose` names the movement pose `next` plays, as `fadeTo`'s does.
+   * no fade. Only for a pose never seen (`layFallen`, `layPosed`, `layStance`), so nothing drawn jumps, and for
+   * a shell that bursts (`hatchEntity`). `pose` names the movement pose `next` plays, as `fadeTo`'s does.
    */
   private cutTo(state: EntityRenderState, next: THREE.AnimationAction, pose?: AnimationPose): void {
     const layer = state.clips.body;
@@ -4204,7 +5131,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Takes the body into a movement pose, through the clip that leads into it where its model carries
-   * one (`poseLead`), which the pose's own loop takes over from as it nears its end
+   * one (`poseLeads`), which the pose's own loop takes over from as it nears its end
    * (`followPoseLead`).
    */
   private applyPose(pose: AnimationPose, state: EntityRenderState, fadeSeconds = CLIP_TRANSITION_DURATION): void {
@@ -4220,15 +5147,16 @@ export class WorldScene implements WorldRenderSurface {
     // the pose.
     state.pose = pose;
     state.poseLead = undefined;
-    const leadClip = poseLead(from, pose);
-    const lead = leadClip === undefined ? undefined : this.poseAction(state, leadClip, false);
+    const lead = poseLeads(from, pose)
+      .map((name) => this.poseAction(state, name, false))
+      .find((action) => action !== undefined);
     if (lead !== undefined) {
       state.poseLead = this.fadeTo(state, lead, fadeSeconds, 0);
       state.pose = pose;
       return;
     }
     const next = this.movementAction(state, pose);
-    if (next !== undefined) this.fadeTo(state, next, fadeSeconds, this.loopStart(state, next), pose);
+    if (next !== undefined) this.fadeTo(state, next, pose === 'hidden' ? HIDE_SECONDS : fadeSeconds, this.loopStart(state, next), pose);
   }
 
   /** Hands a clip leading into the body's pose over to the pose's loop as it nears its end, or forgets it once something else took the body's clips. */
@@ -4313,15 +5241,25 @@ export class WorldScene implements WorldRenderSurface {
     return target?.kind === 'monster';
   }
 
-  /** The movement pose a body standing still takes: squared up while `attacking`, and idle otherwise. */
-  private standingPose(state: EntityRenderState): 'combatIdle' | 'idle' {
-    return this.attacking(state) ? 'combatIdle' : 'idle';
+  /** The movement pose a body standing still takes: squared up while `attacking`, hidden while it lies in wait (`liesHidden`), and idle otherwise. */
+  private standingPose(state: EntityRenderState): 'combatIdle' | 'hidden' | 'idle' {
+    if (this.attacking(state)) return 'combatIdle';
+    return liesHidden(state) ? 'hidden' : 'idle';
   }
 
-  /** Puts a body placed squared up for a fight straight into the stance, cut from the idle pose it was measured in, which was never seen. */
+  /** Puts a body placed in a stance, squared up for a fight or hidden, straight into it, cut from the idle pose it was measured in, which was never seen. */
   private layStance(state: EntityRenderState): void {
-    const stance = this.movementAction(state, 'combatIdle');
-    if (stance !== undefined) this.cutTo(state, stance, 'combatIdle');
+    const pose = this.standingPose(state);
+    const stance = this.movementAction(state, pose);
+    if (stance === undefined) return;
+    const start = this.loopStart(state, stance);
+    this.cutTo(state, stance, pose);
+    if (start !== undefined) stance.time = start;
+  }
+
+  /** Whether the body lies hidden or still plays its way out of hiding, when a flinch would have it above the ground too soon. */
+  private comesOut(state: EntityRenderState): boolean {
+    return state.pose === 'hidden' || (state.poseLead !== undefined && COMING_OUT_CLIPS.includes(state.poseLead.getClip().name));
   }
 
   /**
@@ -4663,7 +5601,7 @@ export class WorldScene implements WorldRenderSurface {
   private placeNode(state: EntityRenderState): boolean {
     const drawn = this.postureShiftNow(state);
     const [across, along] = [Math.sin(state.currentYaw), Math.cos(state.currentYaw)];
-    state.modelHolder.position.set(across * drawn.bodyAhead, 0, along * drawn.bodyAhead);
+    state.modelHolder.position.set(across * drawn.bodyAhead, -state.waded, along * drawn.bodyAhead);
     const x = drawn.x + across * drawn.ahead;
     const y = state.drawnGround + drawn.lift;
     const z = drawn.z + along * drawn.ahead;
@@ -4839,15 +5777,15 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Whether the hands are drawn empty: sheathed, held in a pose, drawn posed until the body stands,
-   * put away for a gesture, or lying fallen. While a sheathe plays they are put away from its
-   * contact on, and while a draw plays they come back at its contact.
+   * put away for a gesture or to reach for a thing, or lying fallen. While a sheathe plays they are put away
+   * from its contact on, and while a draw plays they come back at its contact.
    */
   private handsHidden(state: EntityRenderState): boolean {
     const layer = state.sheathing;
     // A tool as long as a pole would pass through the floor on its way to the belt, so it is put away for the whole of either clip.
     const away =
       layer === undefined
-        ? state.posture?.sheathed === true || state.emoteSequence !== undefined
+        ? state.posture?.sheathed === true || state.emoteSequence !== undefined || state.handling?.oneShot === 'reach'
         : layerHidesHands(layer) || handPieces(state.outfit).some((piece) => piece.wearId !== undefined);
     return away || state.posture?.pose !== undefined || state.posing !== undefined || this.liesFallen(state);
   }
@@ -5022,17 +5960,18 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Plaques are never hidden by each other's depth, so which draws over which is their draw order: the
-   * target's, the more hurt over the less hurt, then the rest, nearer the camera over further. A name
-   * shows through the world, and so does the bar of a body the player looks at, while any other bar is
-   * hidden by it.
+   * target's, the more hurt over the less hurt, then the rest, nearer the camera over further. The name
+   * and the bar of a body the player looks at show through the world, while any other is hidden by it.
    */
   private orderPlaques(): void {
     for (const [id, state] of this.entityStates) {
       const order = this.occluders.overSpots(this.plaqueOrder(id, state.condition));
-      if (state.namePlaque !== undefined) state.namePlaque.plate.renderOrder = order;
-      if (state.healthBar === undefined) continue;
-      state.healthBar.plate.renderOrder = order;
-      state.healthBar.plate.material.depthTest = !this.looksAt(id);
+      const throughWorld = this.looksAt(id);
+      for (const plaque of [state.namePlaque, state.healthBar]) {
+        if (plaque === undefined) continue;
+        plaque.plate.renderOrder = order;
+        plaque.plate.material.depthTest = !throughWorld;
+      }
     }
   }
 
@@ -5085,9 +6024,17 @@ export class WorldScene implements WorldRenderSurface {
   private plaqueLooks(state: EntityRenderState): { name: NameLook | undefined; bar: BarLook | undefined } {
     const { id, kind, condition } = state;
     const targeted = this.isTarget(id);
-    const shows = plaquesOf({ kind, condition, own: kind === 'player', targeted, pointed: this.pointed === id, speaking: this.bubbles.has(id) });
+    const shows = plaquesOf({
+      kind,
+      condition,
+      own: kind === 'player',
+      targeted,
+      pointed: this.pointed === id,
+      speaking: this.bubbles.has(id),
+      bodiless: state.isPlaceholder && this.coming(this.bodyStem(state)) && !liesInWait(state),
+    });
     // A nightmare's name is its kind's catalog key, or an elite's, and a summon is a Shade; a dreamer's or an NPC's is their own.
-    const text = kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait)) : kind === 'summon' ? t('Shade') : state.name;
+    const text = kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait, state.named)) : kind === 'summon' ? t('Shade') : state.name;
     const share = (targeted ? this.targetHealth : undefined) ?? conditionMidpoint(condition);
     return {
       name: shows.name ? { text, color: nameColor(state, this.ownLevel) } : undefined,
@@ -5104,7 +6051,7 @@ export class WorldScene implements WorldRenderSurface {
       container.position.copy(this.headPoint(state, this.headRise(state))).sub(state.node.position);
     } else {
       const { up, tall } = this.questMarkers.reach();
-      container.position.set(0, state.headHeight + up, 0);
+      container.position.set(0, state.headHeight - state.waded + up, 0);
       lift = tall / this.overlayScale;
     }
     plate.position.y = lift + plate.geometry.parameters.height / 2;
@@ -5120,7 +6067,7 @@ export class WorldScene implements WorldRenderSurface {
       0,
       container.position
         .clone()
-        .setY(container.position.y - state.headHeight)
+        .setY(container.position.y - state.headHeight + state.waded)
         .dot(UP_VIEW) + top,
     );
   }
@@ -5159,6 +6106,7 @@ export class WorldScene implements WorldRenderSurface {
     // The new model is measured standing at the node, whatever shift the old one lay at.
     state.modelHolder.position.set(0, 0, 0);
     state.headTurns = [];
+    state.core = undefined;
     const model = this.assets.character(state.characterModelId);
     if (model === undefined) {
       state.modelHolder.scale.setScalar(1);
@@ -5168,6 +6116,8 @@ export class WorldScene implements WorldRenderSurface {
       state.isPlaceholder = true;
       state.mixer = undefined;
       state.headHeight = this.measureBody(state).headHeight;
+      // A body still to come shows as its name over its shade until it does. The box stands for one that failed.
+      if (this.coming(this.bodyStem(state))) disposeSubtree(placeholder);
       state.bodyReach = 0;
       state.clearance = 0;
       state.headBone = undefined;
@@ -5181,6 +6131,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const mesh of bodyMeshes(model)) mesh.morphTargetInfluences?.fill(0);
     enableShadows(model, MOVING_SHADOW_LAYER);
     state.modelHolder.add(model);
+    state.core = litCore(model, state.characterModelId);
     const people = state.people === undefined ? undefined : peopleScale(this.registry, state.people);
     if (people === undefined) state.modelHolder.scale.setScalar(CHARACTER_SCALE);
     else state.modelHolder.scale.set(...people).multiplyScalar(CHARACTER_SCALE);
@@ -5200,7 +6151,7 @@ export class WorldScene implements WorldRenderSurface {
     this.hangHeldProps(state);
     // A fall still waiting for its blow plays from the start once the blow lands (`fallsAt`).
     if (state.condition === 'fallen' && state.fallsAt === undefined) this.layFallen(state);
-    else if (this.attacking(state)) this.layStance(state);
+    else if (this.standingPose(state) !== 'idle') this.layStance(state);
     else if (state.condition !== 'fallen' && state.posture !== undefined) this.layPosed(state, state.posture);
     this.dressBody(state);
   }
@@ -5235,7 +6186,7 @@ export class WorldScene implements WorldRenderSurface {
    */
   private heldModel(state: EntityRenderState, piece: OutfitPiece & { slot: Hand }): THREE.Object3D | undefined {
     if (piece.baseId !== undefined) return this.assets.hand(piece.baseId);
-    const stem = state.people === undefined ? undefined : wornLook(this.registry, piece, state.people)?.stem;
+    const stem = this.toolStem(state, piece);
     if (stem === undefined) return undefined;
     const tool = this.heldTools.get(stem);
     if (tool === undefined) this.requestTool(stem);
@@ -5254,10 +6205,12 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   private holdsTool(state: EntityRenderState, stem: string): boolean {
-    const people = state.people;
-    return (
-      people !== undefined && handPieces(state.outfit).some((piece) => piece.wearId !== undefined && wornLook(this.registry, piece, people)?.stem === stem)
-    );
+    return handPieces(state.outfit).some((piece) => piece.wearId !== undefined && this.toolStem(state, piece) === stem);
+  }
+
+  /** What an NPC's tool is drawn with in a hand of its people. */
+  private toolStem({ people }: EntityRenderState, piece: OutfitPiece): string | undefined {
+    return people === undefined ? undefined : wornLook(this.registry, piece, people)?.stem;
   }
 
   /**
@@ -5281,10 +6234,18 @@ export class WorldScene implements WorldRenderSurface {
     });
   }
 
-  /** Starts loading a worn piece not loaded or loading yet. Once it comes, every body wearing it is queued to be dressed again. */
-  private requestWear(stem: string): void {
-    if (this.wornModels.has(stem) || this.wearing.has(stem)) return;
+  /**
+   * Starts loading a worn piece not loaded or loading yet. Once it comes, every body wearing it is queued to be
+   * dressed again. While the player waits to join, what the reel's bodies wear beside what they wait for is held
+   * back (`askForHeldWear`), so no shot opens on a body undressed.
+   */
+  private requestWear(stem: string | undefined): void {
+    if (stem === undefined || this.wornModels.has(stem) || this.wearing.has(stem)) return;
     this.wearing.add(stem);
+    if (this.joining?.waited === true && !this.joining.stems.has(stem)) {
+      this.wearHeld.add(stem);
+      return;
+    }
     void this.assets.wear(stem).then((loaded) => {
       this.wearing.delete(stem);
       const model = loaded !== undefined && skinnedMeshes(loaded).length === 0 ? undefined : loaded;
@@ -5295,22 +6256,35 @@ export class WorldScene implements WorldRenderSurface {
     });
   }
 
-  /** Whether a body is drawn in all it wears: nothing of it loading and nothing of it queued. A placeholder has nothing to dress. */
+  /** Asks again for the worn pieces held back while the player waited to join, for the bodies still here. */
+  private askForHeldWear(): void {
+    if (this.wearHeld.size === 0) return;
+    for (const stem of this.wearHeld) this.wearing.delete(stem);
+    this.wearHeld.clear();
+    for (const state of this.entityStates.values()) this.dressBody(state);
+  }
+
+  /**
+   * Whether a body is drawn in all it wears: nothing of it loading and nothing of it queued. The box of a body
+   * that failed to load counts as dressed, and a body still to come does not.
+   */
   private isDressed(state: EntityRenderState): boolean {
-    return state.isPlaceholder || (!this.dressing.has(state.id) && this.wornRows(state).every(({ stem }) => !this.wearing.has(stem)));
+    if (state.isPlaceholder) return !this.coming(this.bodyStem(state));
+    return !this.dressing.has(state.id) && this.wornRows(state).every(({ stem }) => !this.wearing.has(stem));
   }
 
   /**
    * Dresses the queued bodies a step at a time, the local player's first, then the rest in the order
    * they were queued. A step starts only while the frame's loading work since `started` plus that
-   * step's worst case stays within `DRESSING_BUDGET_MS`. The frame's first step always runs unless the
+   * step's worst case stays within `LOADING_BUDGET_MS`. The frame's first step always runs unless the
    * frame's loading work already took much of it, building in reach or disposing a sector (`spent`), so
-   * the queue moves on however long a step may take, and neither adds a second overrun.
+   * the queue moves on however long a step may take, and neither adds a second overrun. While nothing of
+   * the world is seen it dresses every body at once.
    */
   private dressQueued(started: number, spent: boolean): void {
     for (let first = !spent; ; first = false) {
       const step = this.nextDressingStep();
-      if (step === undefined || (!first && this.now() - started + WARDROBE_STEP_MS[step.kind] > DRESSING_BUDGET_MS)) return;
+      if (step === undefined || (!first && !this.unseen && this.now() - started + WARDROBE_STEP_MS[step.kind] > LOADING_BUDGET_MS)) return;
       step.run();
     }
   }
@@ -5481,11 +6455,14 @@ export class WorldScene implements WorldRenderSurface {
     this.sun.markDirty();
   }
 
-  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, flames, and spots. */
+  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, glints, flames, smoke, spots, and movements. */
   private forgetDrawn(drawn: DrawnSector | undefined): void {
     this.forgetMarks(drawn);
+    for (const thing of drawn?.view.things ?? []) this.glints.forget(thingId(drawn!.view.name, thing.id));
     this.forgetFlames(drawn);
+    for (const { node } of drawn?.placements ?? []) this.smoke.forget(node);
     this.forgetOccluders(drawn);
+    if (drawn !== undefined) this.moves.forget(drawn);
   }
 
   /** Gives back the quest marks over a drawn sector's fixtures, which belong to the pool rather than to the sector. */
@@ -5495,10 +6472,7 @@ export class WorldScene implements WorldRenderSurface {
 
   /** Takes a drawn sector's flames off those the pool lights. */
   private forgetFlames(drawn: DrawnSector | undefined): void {
-    for (const { emitter } of drawn?.placements ?? []) {
-      const index = this.flames.findIndex((flame) => flame.emitter === emitter);
-      if (index !== -1) this.flames.splice(index, 1);
-    }
+    for (const placed of drawn?.placements ?? []) this.forgetFlame(placed);
   }
 
   /** Draws a drawn sector's placements whole again, with no spot in them. */
@@ -5522,9 +6496,11 @@ export class WorldScene implements WorldRenderSurface {
    * one, and pickable as a seat for a model with places to sit.
    */
   private buildStep(drawn: DrawnSector): void {
-    const placed = this.buildPlacement(drawn.view.placements[drawn.placements.length]!, drawn.view.kind, staticShadowLayer(drawn.placements.length));
+    const placement = this.asShown(drawn, drawn.view.placements[drawn.placements.length]!);
+    const placed = this.buildPlacement(placement, drawn, drawn.placements.length);
     drawn.placements.push(placed);
     drawn.group.add(placed.node);
+    drawn.group.stir();
     this.sun.markDirty();
     if (!this.unbuilt(drawn)) this.markContactsDue(drawn.view.name);
     for (const fixture of drawn.view.fixtures) {
@@ -5536,11 +6512,8 @@ export class WorldScene implements WorldRenderSurface {
       drawn.fixtures.push({ carrierId, node: placed.node, anchor });
       this.questMarkers.show(carrierId, anchor, this.questMarkerOf.get(carrierId));
     }
-    if (placed.emitter !== undefined && drawn.view.kind === 'outdoor') {
-      const { x, y, z } = placed.node.getWorldPosition(new THREE.Vector3());
-      placed.emitter.phase = flamePhaseAt({ x, z });
-      this.flames.push({ x, y, z, intensity: PROP_LIGHT_PRESETS[placed.emitter.kind].intensity, emitter: placed.emitter });
-    }
+    this.keepFlame(drawn, placed);
+    for (const thing of drawn.view.things) if (thing.placement === placed.placement.id) this.showThing(drawn, thing);
     if (objectModel(this.registry, placed.placement.modelId)?.seats !== undefined) {
       // A placement never moves once built, and a press may come before the render that would place it.
       placed.node.updateWorldMatrix(true, true);
@@ -5548,25 +6521,51 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
+  /** The flame a lamp a dreamer may light burns with once lit; `undefined` for any other placement. */
+  private flameToLight({ view }: DrawnSector, placementId: string): Flameholder | undefined {
+    const change = view.things.flatMap(thingChanges).find(({ placement }) => placement === placementId);
+    const light = change === undefined ? undefined : objectModel(this.registry, change.doneModelId)?.light;
+    return isFlame(light) ? light : undefined;
+  }
+
+  /** Puts the flame a placement outdoors carries among those the pool lights. */
+  private keepFlame(drawn: DrawnSector, { node, emitter }: PlacedModel): void {
+    if (emitter === undefined || drawn.view.kind !== 'outdoor') return;
+    const { x, y, z } = node.getWorldPosition(new THREE.Vector3());
+    emitter.phase = flamePhaseAt({ x, z });
+    this.flames.push({ x, y, z, intensity: PROP_LIGHT_PRESETS[emitter.kind].intensity, emitter });
+  }
+
+  private forgetFlame({ emitter }: PlacedModel): void {
+    const index = this.flames.findIndex((flame) => flame.emitter === emitter);
+    if (index !== -1) this.flames.splice(index, 1);
+  }
+
   /**
    * How far the sector's drawing can reach, in the space: its ground, and every placement as far as
    * its model reaches across the ground and as far beyond as the camera's pitch shows its top. A
-   * placement of a model not measured yet leaves it unknown (`undefined`), so the sector is built at once.
+   * placement of a model not measured yet leaves it unknown (`undefined`). With `bounded`, one still to come is
+   * taken to reach as far as it could, and only one that failed leaves it unknown.
    */
-  private sectorExtent(sector: SectorView): SectorExtent | undefined {
+  private sectorExtent(sector: SectorView, bounded = false): SectorExtent | undefined {
     const origin = sectorOrigin(sector);
     const pitch = THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees);
     let rect = sectorRect(sector);
     let height = 0;
     for (const placement of sector.placements) {
-      const reach = this.modelReach(placement.modelId);
+      const reach = this.modelReach(placement.modelId) ?? (bounded ? this.reachToCome(placement.modelId) : undefined);
       if (reach === undefined) return undefined;
-      const top = reach.height + placementElevation(placement, objectModel(this.registry, placement.modelId));
+      const top = reach.height + placementElevation(placement, this.objectRules.get(placement.modelId));
       const grown = top / Math.tan(pitch) + reach.across;
       rect = rectUnion(rect, { x: origin.x + placement.x - grown, z: origin.z + placement.z - grown, width: 2 * grown, depth: 2 * grown });
       height = Math.max(height, top);
     }
     return { rect, height };
+  }
+
+  /** How far a model still to come could reach from its origin. */
+  private reachToCome(modelId: string): ModelReach | undefined {
+    return this.awaitsObject(modelId) ? { height: UNMEASURED_HEIGHT_METERS, across: halfDiagonal(this.objectRules.get(modelId)!.footprint) } : undefined;
   }
 
   /** How far an object model reaches from its origin, measured the first time it is asked for once its prototype has loaded; `undefined` while it has not. */
@@ -5594,26 +6593,49 @@ export class WorldScene implements WorldRenderSurface {
    */
   private buildInReach(): boolean {
     let built = false;
-    const reach = viewReach(this.camera.right, this.camera.top, this.focus.y);
+    const reach = this.viewReach();
     for (const drawn of this.sectors.values()) {
       if (drawn.extent === undefined || !this.unbuilt(drawn)) continue;
-      const sectorReach = drawn.view.fixtures.length === 0 ? reach : reach + this.markReach();
-      if (distanceToRect(this.focus, shadowedAlong(drawn.extent, this.shadowDirection)) > sectorReach) continue;
+      if (!this.reaches(drawn.view, drawn.extent, reach)) continue;
       this.buildRest(drawn);
       built = true;
     }
     return built;
   }
 
+  /** Whether a view reaching `reach` from the focus could show anything of a sector that shows as far as `extent`. */
+  private reaches(sector: SectorView, extent: SectorExtent, reach: number): boolean {
+    const sectorReach = sector.fixtures.length === 0 ? reach : reach + this.markReach();
+    return distanceToRect(this.focus, shadowedAlong(extent, this.shadowDirection)) <= sectorReach;
+  }
+
+  /**
+   * Has every outdoor sector's props rest while the view could show none of them, measured as
+   * `buildInReach` measures it and a flame's halo further, and the model of every nightmare whose clips
+   * move on unposed (`pausesPose`) but one a portrait shows. The world's render leaves both out (`cullFor`).
+   */
+  private restOutOfReach(): void {
+    const reach = this.viewReach() + OUTDOOR_HALO_REACH;
+    for (const drawn of this.sectors.values()) {
+      if (drawn.view.kind === 'interior') continue;
+      drawn.span ??= this.sectorExtent(drawn.view);
+      if (drawn.span === undefined) drawn.bound ??= this.sectorExtent(drawn.view, true);
+      const extent = drawn.span ?? drawn.bound;
+      drawn.group.resting = extent !== undefined && !this.reaches(drawn.view, extent, reach);
+    }
+    const shown = Object.values(this.portraitSubjects);
+    for (const [id, state] of this.entityStates) state.modelHolder.resting = this.unposed.has(id) && !shown.includes(id);
+  }
+
   /**
    * Whether a camera sweeping the ground as `sweep` says could show anything of `sector` at any point
    * of the sweep: its ground, what grows on it, a prop's crown, a prop's shadow, or a fixture's quest
    * mark. It is the reach `buildInReach` builds a sector by, measured from every point the focus crosses,
-   * at the sweep's widest scale, and with every shadow the sun casts over the sweep's hours. A sector with
-   * a model not measured yet could show anything, as `buildInReach` builds one at once.
+   * at the sweep's widest scale, and with every shadow the sun casts over the sweep's hours. A model still to
+   * come counts as far as it could reach. A sector with one that failed to load could show anything.
    */
   framesSector(sector: SectorView, sweep: ViewSweep): boolean {
-    const extent = this.sectorExtent(sector);
+    const extent = this.sectorExtent(sector, true);
     if (extent === undefined) return true;
     const grown = widenedRect(sectorRect(sector), SCATTER_REACH);
     const reach = viewReach(sweep.scale * sweep.aspect, sweep.scale, 0) + (sector.fixtures.length === 0 ? 0 : this.markReach());
@@ -5676,26 +6698,44 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A placement stands at its record's position and yaw; the model's own origin is its
    * ground-footprint center. A model that carries a flame hangs its halo where the flame burns, which
-   * outdoors shows only once `lightFlamesOutdoors` lights it. In a room, one that carries a skylight hangs an
-   * empty anchor where its light does.
+   * outdoors shows only once `lightFlamesOutdoors` lights it. A lamp the player may light hangs one too, dark,
+   * so a room shares its lights out among all the flames it may ever hold. A placement that takes another's
+   * place takes over its `emitter`, and one lit just now smokes from `litAt` on. In a room, one that carries a
+   * skylight or a daylight hangs an empty anchor where its light does.
    */
-  private buildPlacement(placement: Placement, kind: SectorView['kind'], shadowLayer: number): PlacedModel {
+  private buildPlacement(
+    placement: Placement,
+    drawn: DrawnSector,
+    index: number,
+    { emitter, litAt }: { emitter?: Emitter | undefined; litAt?: number } = {},
+  ): PlacedModel {
+    const { kind } = drawn.view;
     const rule = objectModel(this.registry, placement.modelId);
     const model = this.assets.object(placement.modelId);
     const node = new THREE.Object3D();
-    node.add(model ?? placementPlaceholder(placeholderFootprint(rule)));
-    enableShadows(node, shadowLayer);
+    const body = model ?? (this.awaitsObject(placement.modelId) ? undefined : placementPlaceholder(placeholderFootprint(rule)));
+    if (body !== undefined) node.add(body);
+    enableShadows(node, staticShadowLayer(index));
     node.position.set(placement.x, placementElevation(placement, rule), placement.z);
     node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
-    const light = rule?.light;
+    const light = rule?.light ?? this.flameToLight(drawn, placement.id);
+    const burns = rule?.light === undefined ? 0 : 1;
     const isPlaceholder = model === undefined;
-    if (light === undefined || (light.kind === 'skylight' && kind === 'outdoor'))
-      return { node, placement, isPlaceholder, emitter: undefined, skylight: undefined };
-    if (light.kind === 'skylight') {
-      const skylight = new THREE.Object3D();
-      skylight.position.set(light.x, light.y, light.z);
-      node.add(skylight);
-      return { node, placement, isPlaceholder, emitter: undefined, skylight };
+    const unlit = { node, placement, body, isPlaceholder, emitter: undefined, skylight: undefined, byDay: kind === 'interior' && rule?.byDay === true };
+    if (kind === 'interior' && model !== undefined) this.daylitSurfaces.add(model);
+    if (placement.modelId === SMOKING_MODEL) this.smoke.add(node, litAt);
+    if (emitter !== undefined) {
+      emitter.burns = burns;
+      node.add(emitter.halo);
+      return { ...unlit, emitter };
+    }
+    if (light === undefined) return unlit;
+    if (!isFlame(light)) {
+      if (kind === 'outdoor') return unlit;
+      const at = new THREE.Object3D();
+      at.position.set(light.x, light.y, light.z);
+      node.add(at);
+      return { ...unlit, skylight: { at, daylight: light.kind === 'daylight' ? light : undefined } };
     }
     this.haloMaterial ??= new THREE.SpriteMaterial({ map: flameHaloTexture(), blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const halo = new THREE.Sprite(this.haloMaterial);
@@ -5707,7 +6747,7 @@ export class WorldScene implements WorldRenderSurface {
       halo.visible = false;
     }
     node.add(halo);
-    return { node, placement, isPlaceholder, emitter: { kind: light.kind, halo, phase: 0 }, skylight: undefined };
+    return { ...unlit, emitter: { kind: light.kind, halo, burns, phase: 0 } };
   }
 
   /**
@@ -5715,28 +6755,312 @@ export class WorldScene implements WorldRenderSurface {
    * that wins the race against prewarm self-heals instead of leaving permanent gray boxes.
    */
   private refreshResolvedModels(): void {
-    for (const sector of this.sectors.values()) {
-      for (const [index, placed] of sector.placements.entries()) {
-        if (!placed.isPlaceholder) continue;
-        const model = this.assets.object(placed.placement.modelId);
-        if (model === undefined) continue;
-        this.occluders.forget(placed.node);
-        // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo and the skylight stay.
-        for (const child of [...placed.node.children]) if (child !== placed.emitter?.halo && child !== placed.skylight) disposeSubtree(child);
-        placed.node.add(model);
-        enableShadows(model, staticShadowLayer(index));
-        placed.isPlaceholder = false;
-        this.sun.markDirty();
-        this.markContactsDue(sector.view.name);
+    for (const { run } of this.arrivalSteps(() => true)) run();
+    this.shadeArrivals();
+  }
+
+  /**
+   * Each step that puts a model into what waited for it, or a box where it was given up on and none
+   * stands yet: the bodies' first, then the placements', the nearest sector's first, and last one for the drops
+   * and the scatter. `came` says whether a model came or was given up on, `undefined` while neither.
+   */
+  private *arrivalSteps(came: (stem: string | undefined) => boolean | undefined): Generator<{ kind: keyof typeof ARRIVAL_STEP_MS; run: () => void }> {
+    const isDue = (stem: string | undefined, boxStands: boolean): boolean => (boxStands ? came(stem) === true : came(stem) !== undefined);
+    for (const [id, state] of this.entityStates) {
+      if (state.isPlaceholder) {
+        if (!isDue(this.bodyStem(state), state.modelHolder.children.length > 0)) continue;
+        yield {
+          kind: 'body',
+          run: () => {
+            this.resolveEntityModel(state);
+            this.redrawPlaques(state);
+            this.refreshPortraitLayers(id, state);
+          },
+        };
+      } else if (handPieces(state.outfit).some(({ slot, baseId }) => state.heldProps[slot] === undefined && came(this.handStem(baseId)) === true)) {
+        yield {
+          kind: 'placement',
+          run: () => {
+            this.hangHeldProps(state);
+            this.refreshPortraitLayers(id, state);
+          },
+        };
       }
     }
-    this.loot.refreshModels();
-    // A sector whose scatter waited for its models is placed over the next frames, from the same fields.
-    for (const name of this.grounds.keys()) this.scatterDue.add(name);
-    for (const [id, state] of this.entityStates) {
-      if (!state.isPlaceholder) continue;
-      this.resolveEntityModel(state);
-      this.refreshPortraitLayers(id, state);
+    for (const drawn of [...this.sectors.values()].sort((one, other) => this.distanceToSector(one.view.name) - this.distanceToSector(other.view.name))) {
+      for (const [index, placed] of drawn.placements.entries()) {
+        if (!placed.isPlaceholder || !isDue(this.objectStem(placed.placement.modelId), placed.body !== undefined)) continue;
+        yield { kind: 'placement', run: () => this.replaceBody(drawn, index, placed) };
+      }
+    }
+    yield {
+      kind: 'placement',
+      run: () => {
+        this.loot.refreshModels();
+        // A sector whose scatter waited for its models is placed over the next frames, from the same fields.
+        if (came(this.objectStem(PEBBLE_MODEL_ID)) !== undefined) for (const name of this.grounds.keys()) this.scatterDue.add(name);
+      },
+    };
+  }
+
+  /** Puts the placement's model under its node now that it is here, or the box that stands for it now that it is given up on. */
+  private replaceBody(drawn: DrawnSector, index: number, placed: PlacedModel): void {
+    const { node, placement } = placed;
+    const model = this.assets.object(placement.modelId);
+    if (model === undefined && placed.body !== undefined) return;
+    this.occluders.forget(node);
+    // The placeholder owns its `BoxGeometry`, so it is disposed rather than just unparented. The halo and the skylight stay.
+    disposeSubtree(placed.body);
+    placed.body = model ?? placementPlaceholder(placeholderFootprint(this.objectRules.get(placement.modelId)));
+    placed.isPlaceholder = model === undefined;
+    node.add(placed.body);
+    enableShadows(placed.body, staticShadowLayer(index));
+    // Measured as the first of each comes, or a contact map would measure all of a land's at once.
+    this.modelReach(placement.modelId);
+    if (model !== undefined && drawn.view.kind === 'interior') this.daylitSurfaces.add(model);
+    drawn.group.stir();
+    this.shadowsDue = true;
+    this.markContactsDue(drawn.view.name);
+    // A glint stands over the model's top, which could not be measured until now.
+    for (const thing of drawn.view.things) {
+      if (thing.placement !== placement.id) continue;
+      this.glints.forget(thingId(drawn.view.name, thing.id));
+      this.showThing(drawn, thing);
+    }
+  }
+
+  /**
+   * Puts the models that came into what waited for them, a step at a time within the frame's loading
+   * budget as `dressQueued` dresses bodies, or all at once while nothing of the world is seen. Answers
+   * whether any waited, even where the frame had no room left for one.
+   */
+  private placeArrivals(started: number, spent: boolean): boolean {
+    if (this.arrivals.size === 0) return false;
+    let first = !spent;
+    for (const step of this.arrivalSteps((stem) => (stem === undefined ? undefined : this.arrivals.get(stem)))) {
+      if (!this.unseen && !first && this.now() - started + ARRIVAL_STEP_MS[step.kind] > LOADING_BUDGET_MS) return true;
+      this.placing = true;
+      step.run();
+      this.placing = false;
+      first = false;
+    }
+    this.arrivals.clear();
+    return !first;
+  }
+
+  /**
+   * Has the sun capture the models put in, at most every `ARRIVED_SHADOW_SECONDS` in play: as they come
+   * one after another for seconds, a capture for each would leave no frame for a contact map.
+   */
+  private shadeArrivals(): void {
+    if (!this.shadowsDue || (!this.unseen && this.sceneClock - this.shadedAt < ARRIVED_SHADOW_SECONDS)) return;
+    this.shadowsDue = false;
+    this.shadedAt = this.sceneClock;
+    this.sun.markDirty();
+  }
+
+  /** Puts on a piece or a tool that a later try brought after it was given up on. */
+  private wearAgain(stem: string): void {
+    if (this.wornModels.get(stem) === null) {
+      this.wornModels.delete(stem);
+      for (const state of this.entityStates.values()) if (this.wornRows(state).some((worn) => worn.stem === stem)) this.dressBody(state);
+    }
+    if (this.heldTools.get(stem) === null) {
+      this.heldTools.delete(stem);
+      for (const state of this.entityStates.values()) if (this.holdsTool(state, stem)) this.hangHeldProps(state);
+    }
+  }
+
+  private bodyStem({ characterModelId }: EntityRenderState): string | undefined {
+    return modelForCharacter(this.registry, characterModelId)?.stem;
+  }
+
+  private handStem(baseId: string | undefined): string | undefined {
+    return baseId === undefined ? undefined : handModelStem(this.registry, baseId);
+  }
+
+  private awaitsObject(modelId: string): boolean {
+    return this.coming(this.objectStem(modelId));
+  }
+
+  /** Whether the model is on its way, or here and not yet put into what waits for it. */
+  private coming(stem: string | undefined): boolean {
+    return stem !== undefined && ((this.arrivals.has(stem) && !this.placing) || this.assets.awaits(stem));
+  }
+
+  /** Whether the body is still to come, or, for one `inView`, a piece it wears or what a hand of it holds. */
+  private awaitsBody(state: EntityRenderState, inView = true): boolean {
+    if (state.isPlaceholder) return this.coming(this.bodyStem(state));
+    if (!inView) return false;
+    if (this.wornRows(state).some(({ stem }) => this.wearing.has(stem))) return true;
+    return handPieces(state.outfit).some(
+      (piece) =>
+        state.heldProps[piece.slot] === undefined &&
+        (piece.baseId === undefined ? this.toolsLoading.has(this.toolStem(state, piece) ?? '') : this.coming(this.handStem(piece.baseId))),
+    );
+  }
+
+  /** The placements still to come whose footprint lies within `meters` of where the view looks. */
+  private *awaitedPlacements(meters: number): Generator<{ rule: ObjectModelRule; away: number }> {
+    for (const { view, placements } of this.sectors.values()) {
+      const origin = sectorOrigin(view);
+      for (const { isPlaceholder, placement } of placements) {
+        if (!isPlaceholder || !this.awaitsObject(placement.modelId)) continue;
+        const rule = this.objectRules.get(placement.modelId)!;
+        const away = distance(this.focus, { x: origin.x + placement.x, z: origin.z + placement.z }) - halfDiagonal(rule.footprint);
+        if (away <= meters) yield { rule, away };
+      }
+    }
+  }
+
+  prepareJoin(dreamer: JoiningDreamer | undefined, waited: boolean): void {
+    this.joining = undefined;
+    this.modelOrder?.restart();
+    this.askForHeldWear();
+    if (dreamer === undefined || this.modelOrder === undefined || !this.assets.streaming) return;
+    const { people, outfit, place } = dreamer;
+    const stems = this.modelOrder.plan.near(place.spaceId, place, this.viewReach() + ENTRY_MARGIN_METERS);
+    for (const stem of this.sharedStems()) stems.set(stem, 0);
+    if (isPeople(people)) {
+      for (const stem of outfitStems(this.registry, outfit, people)) stems.set(stem, 0);
+    }
+    this.joining = { stems, waited };
+    if (isPeople(people)) for (const piece of wornPieces(outfit)) this.requestWear(wornLook(this.registry, piece, people)?.stem);
+    if (waited) this.assets.order(stems, true);
+  }
+
+  joinPrepared(): boolean {
+    return this.joining === undefined || ![...this.joining.stems.keys()].some((stem) => this.assets.awaitsFile(stem));
+  }
+
+  surroundingsDrawn(): boolean {
+    if (!this.assets.streaming && this.arrivals.size === 0) return true;
+    if (!this.unseen) return this.surroundingsHere();
+    const { entrySettling } = this;
+    if (entrySettling === undefined) return false;
+    return entrySettling.frames >= ENTRY_SETTLES.frames || (this.now() - entrySettling.sinceMs >= ENTRY_SETTLES.atMostMs && this.surroundingsHere());
+  }
+
+  /**
+   * While an entry is unseen, counts the frames in a row with all it waits for here, the GPU keeping up, and
+   * nothing left that `drawsFirst` still lets it draw.
+   */
+  private followEntry(): void {
+    if (!this.unseen || this.cameraFollowId === undefined) {
+      this.entrySettling = undefined;
+      return;
+    }
+    const here = this.surroundingsHere();
+    if (here) this.entrySettling ??= { sinceMs: this.now(), frames: 0 };
+    if (this.entrySettling === undefined) return;
+    const settled = here && this.firstDraws.caughtUp && !(this.firstDraws.due && this.drawsFirst());
+    this.entrySettling.frames = settled ? this.entrySettling.frames + 1 : 0;
+  }
+
+  /**
+   * Whether this frame may draw what waits for its first draw. It may while the player waits for a join's
+   * files, when nothing moves for them that could be seen to halt, and while the world is unseen. During
+   * an entry it may once all the entry waits for is here, since what still loads comes first, and for as
+   * long as an entry may take over it.
+   */
+  private drawsFirst(): boolean {
+    if (this.joining?.waited === true) return true;
+    if (!this.unseen) return false;
+    const { entrySettling } = this;
+    return entrySettling === undefined ? this.cameraFollowId === undefined : this.now() - entrySettling.sinceMs < ENTRY_SETTLES.drawsMs;
+  }
+
+  /**
+   * Whether all an entry waits for is drawn or failed: the scatter's pebble, every placement and body round the
+   * player, and what the bodies in view wear and hold.
+   */
+  private surroundingsHere(): boolean {
+    if (this.awaitsObject(PEBBLE_MODEL_ID)) return false;
+    const reach = this.viewReach() + ENTRY_MARGIN_METERS;
+    for (const state of this.bodiesWithin(reach)) if (this.awaitsBody(state, this.inView(state))) return false;
+    return this.awaitedPlacements(reach).next().done === true;
+  }
+
+  /** How far from where it looks the view reaches across the ground now. */
+  private viewReach(): number {
+    return viewReach(this.camera.right, this.camera.top, this.focus.y);
+  }
+
+  private bodiesWithin(meters: number): EntityRenderState[] {
+    return [...this.entityStates.values()].filter(({ position }) => distance(this.focus, position) <= meters);
+  }
+
+  private inView({ position }: EntityRenderState): boolean {
+    return distance(this.focus, position) <= this.viewReach();
+  }
+
+  /** The stems of what the bodies within `meters` are drawn with, each with how far off its body is: the body, and what those `dressed` wear and hold. */
+  private *bodyStems(meters: number, dressed: (state: EntityRenderState) => boolean): Generator<{ stem: string; away: number }> {
+    for (const state of this.bodiesWithin(meters)) {
+      const away = state.id === this.cameraFollowId ? 0 : distance(this.focus, state.position);
+      const outfit = state.people !== undefined && dressed(state) ? outfitStems(this.registry, state.outfit ?? [], state.people) : [];
+      for (const stem of [this.bodyStem(state), ...outfit]) if (stem !== undefined) yield { stem, away };
+    }
+  }
+
+  unseenObstacleNear(): boolean {
+    if (!this.assets.streaming) return false;
+    for (const { rule } of this.awaitedPlacements(UNSEEN_OBSTACLE_METERS)) if (isObstacle(rule)) return true;
+    return false;
+  }
+
+  /** Whether anything in the drawn sectors named, or in any of them, still waits for its model, a body of the space included. */
+  awaitsModels(sectors: readonly string[] = [...this.sectors.keys()]): boolean {
+    if (!this.assets.streaming && this.arrivals.size === 0) return false;
+    return (
+      this.awaitsObject(PEBBLE_MODEL_ID) ||
+      [...this.entityStates.values()].some((state) => this.awaitsBody(state)) ||
+      sectors.some((name) => this.sectors.has(name) && this.awaitsPlacement(name))
+    );
+  }
+
+  /**
+   * Parses the models that have arrived, as many as the frame's loading budget leaves room for, beside a
+   * contact map that is due. It comes last and is counted by what each is reckoned to take, since a parse
+   * runs on past the tick.
+   */
+  private parseArrived(): void {
+    if (!this.assets.streaming) return;
+    const room = LOADING_BUDGET_MS - this.loadingMs - (this.contactsReady().length > 0 ? CONTACT_MAP_MS : 0);
+    this.loadingMs += this.assets.parse(this.unseen ? Infinity : room, room > LOADING_BUDGET_MS - 1);
+  }
+
+  /**
+   * Puts the models still to come in order now and then. While nothing of the world is seen, since what
+   * is shown next waits for its models, those alone may load, the nearest first. From then on all may, by
+   * where what is in the space waits for one, a placement, a body, its gear, or a drop, however it came
+   * there, and by how far off each is on foot. What no committed land shows comes last.
+   */
+  private orderModels(): void {
+    // What a join waits for was ordered as the wait began.
+    if (this.joining?.waited === true) return;
+    const drawn = [...this.sectors.values()][0];
+    if (this.modelOrder === undefined || drawn === undefined || this.pendingPlayerReveal || !this.assets.streaming) return;
+    const entering = this.unseen && (this.cameraFollowId === undefined ? this.awaitsModels() : !this.surroundingsHere());
+    const at = { x: this.focus.x, z: this.focus.z };
+    const meters = this.modelOrder.next(spaceIdOf(drawn.view), at, entering, this.now(), this.awaitedStems(entering));
+    if (meters !== undefined) this.assets.order(meters, entering);
+  }
+
+  /**
+   * The stems of what waits for its model in the space, each with how far off it counts, and of what the
+   * player joins. Of a world they are about to see, that is what they could see of it.
+   */
+  private *awaitedStems(entering: boolean): Generator<{ stem: string; away: number }> {
+    for (const stem of this.sharedStems()) yield { stem, away: 0 };
+    const inWorld = entering && this.cameraFollowId !== undefined;
+    const within = inWorld ? this.viewReach() + ENTRY_MARGIN_METERS : Infinity;
+    for (const { stem, away } of this.bodyStems(within, (state) => !inWorld || this.inView(state))) yield { stem, away: away * BODY_ORDER_SHARE };
+    for (const { rule, away } of this.awaitedPlacements(within)) yield { stem: rule.model.stem, away };
+    for (const [stem, away] of this.joining?.stems ?? []) yield { stem, away };
+    for (const { contents, at } of this.loot.bare()) {
+      const stem = lootStem(this.registry, contents);
+      if (stem !== undefined) yield { stem, away: distance(this.focus, at) };
     }
   }
 
@@ -5762,10 +7086,11 @@ export class WorldScene implements WorldRenderSurface {
     this.litFlames = this.flames;
     const placements = drawn.flatMap((sector) => (sector.view.kind === 'interior' ? sector.placements : []));
     const skylights = placements.flatMap((placed) => placed.skylight ?? []);
-    this.skylights = skylights.slice(0, PROP_LIGHT_POOL_SIZE - flameLights(skylights.length));
+    const pool = PROP_LIGHT_POOL_SIZE - (this.lightCarried ? 1 : 0);
+    this.skylights = skylights.slice(0, pool - flameLights(skylights.length, pool));
     this.shareFlames(
       placements.flatMap((placed) => placed.emitter ?? []),
-      flameLights(skylights.length),
+      flameLights(skylights.length, pool),
     );
     const door = this.spillDoor(drawn);
     this.litDoor = door !== undefined;
@@ -5805,40 +7130,59 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Lights the pool for this frame. Flames outdoors take it by `lightFlamesOutdoors`. In a room, the pool's
-   * first lights hang where the skylights do, steady (`SKYLIGHT`). Each halo flickers on its own beat. Each
-   * pool light after them stands over the halos it lights (`sharedLight`), so a moved lamp takes its light
-   * along, and is as bright as all of them, each as its own flicker has it. A stage takes the last lights.
+   * first lights hang where the skylights do, steady: alike at every hour (`SKYLIGHT`) or by the hour
+   * (`shineAsDaylight`). Each light after those stands over the halos it lights (`sharedLight`), so a moved
+   * lamp takes its light along, and is as bright as all of them. Each halo flickers on its own beat. A stage
+   * takes the last lights. A space held on screen keeps its shares until the reveal, and the light a body
+   * carried in it as it was.
    */
   private updatePropLights(): void {
+    const carried = this.pendingPlayerReveal ? undefined : this.carriedLight();
+    if (!this.pendingPlayerReveal && (carried !== undefined) !== this.lightCarried) {
+      // The light a body carries is the pool's last, which a room's flames give up while it stands there.
+      this.lightCarried = carried !== undefined;
+      this.lightDrawnSpace();
+      return;
+    }
     if (this.litFlames.length > 0) {
       this.lightFlamesOutdoors();
       return;
     }
-    this.propLights.forEach((light, index) => {
+    const day = dayShare(hourOfDay(this.worldSeconds()));
+    this.showByDay(day);
+    const ofTheRoom = this.lightCarried ? this.propLights.slice(0, -1) : this.propLights;
+    ofTheRoom.forEach((light, index) => {
       const skylight = this.skylights[index];
       if (skylight !== undefined) {
-        skylight.getWorldPosition(light.position);
+        skylight.at.getWorldPosition(light.position);
+        if (skylight.daylight !== undefined) {
+          shineAsDaylight(light, skylight.daylight, day);
+          return;
+        }
         light.color.setHex(SKYLIGHT.color);
         light.distance = SKYLIGHT.distance;
         light.decay = SKYLIGHT.decay;
         light.intensity = SKYLIGHT.intensity;
         return;
       }
-      const shared = this.sharedLights[index - this.skylights.length];
-      if (shared === undefined) {
+      const share = this.sharedLights[index - this.skylights.length];
+      if (share === undefined) {
         light.intensity = 0;
         return;
       }
       let intensity = 0;
-      for (const [member, emitter] of shared.emitters.entries()) {
+      for (const [member, emitter] of share.emitters.entries()) {
         const preset = PROP_LIGHT_PRESETS[emitter.kind];
         const flicker = this.reducedMotion ? 1 : flameFlicker(this.sceneClock, emitter.phase);
-        emitter.halo.scale.setScalar(preset.halo * flicker);
-        intensity += preset.intensity * flicker;
-        const flame = shared.flames[member]!;
+        const shining = emitter.burns * flicker;
+        emitter.halo.visible = shining > 0;
+        emitter.halo.scale.setScalar(preset.halo * shining);
+        intensity += preset.intensity * shining;
+        const flame = share.flames[member]!;
+        flame.burns = emitter.burns;
         ({ x: flame.x, y: flame.y, z: flame.z } = emitter.halo.getWorldPosition(this.flamePosition));
       }
-      const at = sharedLight(shared.flames);
+      const at = sharedLight(share.flames);
       light.position.set(at.x, at.y, at.z);
       light.color.setHex(PROP_LIGHT_COLOR);
       light.distance = at.reach;
@@ -5846,6 +7190,54 @@ export class WorldScene implements WorldRenderSurface {
       light.intensity = intensity;
     });
     if (this.stage !== undefined) lightStage(this.propLights, this.stage);
+    if (carried === undefined) return;
+    const { bone, color, intensity, distance, towardCamera } = carried.light;
+    const light = this.propLights.at(-1)!;
+    (carried.state.modelHolder.getObjectByName(bone) ?? carried.state.modelHolder)
+      .getWorldPosition(light.position)
+      .addScaledVector(TOWARD_CAMERA, towardCamera);
+    light.color.setHex(color);
+    light.distance = distance;
+    light.decay = PROP_LIGHT_DECAY;
+    light.intensity = intensity * (this.reducedMotion ? 1 : flameFlicker(this.sceneClock, 0));
+  }
+
+  /** Has a room show as much of the day as falls into it: the surfaces the daylight lies on, and the models drawn by day alone. */
+  private showByDay(day: number): void {
+    this.daylitSurfaces.light(day);
+    const shown = showsByDay(day);
+    for (const { view, placements } of this.sectors.values()) {
+      if (view.kind !== 'interior') continue;
+      for (const placed of placements) {
+        if (!placed.byDay || placed.node.visible === shown) continue;
+        placed.node.visible = shown;
+        this.sun.markDirty();
+        this.markContactsDue(view.name);
+      }
+    }
+  }
+
+  /** Has the light each boss in view carries burn as its fight asks (`CombatEffects.coreGlow`), and go out as one soothed lets it go. */
+  private easeCores(dt: number): void {
+    for (const [id, { core, condition, oneShot }] of this.entityStates) {
+      if (core === undefined) continue;
+      const fallenSeconds = oneShot?.kind === 'fallen' ? oneShot.action.time : 0;
+      easeCore(core, condition === 'fallen' ? coreLeft(fallenSeconds) : this.effects.coreGlow(id), dt);
+    }
+  }
+
+  /** The body that stands in the room on screen carrying a light of its own (`CARRIED_LIGHTS`), or where none stands one that lies driven off. */
+  private carriedLight(): { state: EntityRenderState; light: CarriedLight } | undefined {
+    if (this.room === undefined || this.litFlames.length > 0) return undefined;
+    let lying: { state: EntityRenderState; light: CarriedLight } | undefined;
+    for (const state of this.entityStates.values()) {
+      const kind = state.kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined;
+      const light = kind === undefined ? undefined : CARRIED_LIGHTS[kind];
+      if (light === undefined) continue;
+      if (state.condition !== 'fallen') return { state, light };
+      lying = { state, light };
+    }
+    return lying;
   }
 
   /**
@@ -5855,13 +7247,15 @@ export class WorldScene implements WorldRenderSurface {
   private lightFlamesOutdoors(): void {
     const flames = this.litFlames;
     const level = lampLevel(hourOfDay(this.worldSeconds()));
-    for (const { emitter } of flames) emitter.halo.visible = level > 0;
-    const lit = level > 0 ? flames : [];
+    const lit = flames.filter(({ emitter }) => {
+      emitter.halo.visible = level * emitter.burns > 0;
+      return emitter.halo.visible;
+    });
     for (const flame of lit) ({ x: flame.x, y: flame.y, z: flame.z } = flame.emitter.halo.getWorldPosition(this.flamePosition));
     const shares = nearestFlames(lit, this.focus);
     let used = 0;
     for (const [index, { emitter, intensity, x, y, z }] of lit.entries()) {
-      const shining = level * (this.reducedMotion ? 1 : flameFlicker(this.sceneClock, emitter.phase));
+      const shining = level * emitter.burns * (this.reducedMotion ? 1 : flameFlicker(this.sceneClock, emitter.phase));
       emitter.halo.scale.setScalar(PROP_LIGHT_PRESETS[emitter.kind].halo * OUTDOOR_FLAME.halo * shining);
       const share = shares[index]!;
       if (share === 0) continue;
@@ -5912,7 +7306,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * Captures what the sun's snapshots have due, if anything: half of one, or every one whole after a
+   * Captures what the sun's snapshots have due, if anything: a part of one, or every one whole after a
    * change no frame may show, then lifts the fill for the suns as they now stand (`floorFill`).
    */
   drawSunSnapshots(renderer: THREE.WebGLRenderer): void {
@@ -5944,6 +7338,7 @@ export class WorldScene implements WorldRenderSurface {
    * frame may show half done, as the editor opening a document.
    */
   markStaticShadowsDirty(atOnce = false): void {
+    for (const drawn of this.sectors.values()) drawn.group.stir();
     this.sun.markDirty(atOnce);
   }
 
@@ -6054,7 +7449,9 @@ export class WorldScene implements WorldRenderSurface {
       return { ...view, framing };
     });
     this.lightPortraits();
+    this.portraying = true;
     this.portraitPass.draw(renderer, this.scene, shots, ({ key }) => this.aimPortraitKey(key));
+    this.portraying = false;
     this.restoreWorldLights();
   }
 
@@ -6120,7 +7517,7 @@ export class WorldScene implements WorldRenderSurface {
   private portraitSubjectOf(entityId: string | undefined): PortraitSubject | undefined {
     const state = entityId === undefined ? undefined : this.entityStates.get(entityId);
     if (state === undefined) return undefined;
-    const feet = state.node.position;
+    const feet = state.node.position.clone().setY(state.node.position.y - state.waded);
     const height = state.headHeight + this.headRise(state);
     const bone = state.headBone;
     // A dreamer's frame circle shows their head alone, from its bone to the top of what it wears, along the way the
@@ -6138,7 +7535,7 @@ export class WorldScene implements WorldRenderSurface {
       const point = bone.getWorldPosition(new THREE.Vector3());
       head.set(point.x, head.y, point.z);
     }
-    return { head, feet, height, yaw: state.currentYaw };
+    return { head, feet, height, yaw: state.currentYaw, ...(bone === undefined ? {} : { headBone: state.headBoneRest }) };
   }
 
   /** A model put in afresh carries the layers of the portraits that show its entity. */
@@ -6156,6 +7553,11 @@ export class WorldScene implements WorldRenderSurface {
     let count = 0;
     for (const sector of this.sectors.values()) count += sector.placements.filter((placed) => placed.isPlaceholder).length;
     return count;
+  }
+
+  /** Test seam: whether models are still streamed. */
+  _modelsLoading(): boolean {
+    return this.assets.streaming;
   }
 
   /** Test seam: the pose last selected for an entity. */
@@ -6221,6 +7623,44 @@ export class WorldScene implements WorldRenderSurface {
       if (this.fixtureAt(point.x, point.y) === carrierId) return { x: point.x, y: point.y };
     }
     return undefined;
+  }
+
+  /**
+   * Where a thing a quest asks the player to handle is drawn, in normalized device coordinates: the
+   * middle of its bounds, which `pressTargetAt` picks it at. `undefined` for any other thing, and for one covered there.
+   */
+  _viewportPointOfThing(id: string): { x: number; y: number } | undefined {
+    const open = this.openThings().find((thing) => thing.id === id);
+    if (open === undefined) return undefined;
+    this.camera.updateMatrixWorld();
+    const point = this.fixtureBounds.setFromObject(open.node).getCenter(new THREE.Vector3()).project(this.camera);
+    const picked = this.pressTargetAt(point.x, point.y);
+    return picked?.kind === 'thing' && picked.thingId === id ? { x: point.x, y: point.y } : undefined;
+  }
+
+  /** The part of the viewport a sight is drawn in, in normalized device coordinates, by the corners of its bounds: `undefined` for one not drawn. */
+  viewportBoxOfSight(id: string): { left: number; right: number; top: number; bottom: number } | undefined {
+    const nodes = this.drawnSights().flatMap((drawn) => (drawn.id === id ? [drawn.node] : []));
+    return nodes.length === 0 ? undefined : this.viewportBoxOf(nodes);
+  }
+
+  /** The part of the viewport a fixture is drawn in, as `viewportBoxOfSight` gives a sight's. */
+  viewportBoxOfFixture(carrierId: string): { left: number; right: number; top: number; bottom: number } | undefined {
+    const fixture = this.drawnFixtures().find((drawn) => drawn.carrierId === carrierId);
+    return fixture === undefined ? undefined : this.viewportBoxOf([fixture.node]);
+  }
+
+  private viewportBoxOf(nodes: readonly THREE.Object3D[]): { left: number; right: number; top: number; bottom: number } {
+    this.camera.updateMatrixWorld();
+    const bounds = this.fixtureBounds.makeEmpty();
+    for (const node of nodes) bounds.expandByObject(node);
+    const { min, max } = bounds;
+    const corners = [min.x, max.x].flatMap((cx) =>
+      [min.y, max.y].flatMap((cy) => [min.z, max.z].map((cz) => new THREE.Vector3(cx, cy, cz).project(this.camera))),
+    );
+    const xs = corners.map((corner) => corner.x);
+    const ys = corners.map((corner) => corner.y);
+    return { left: Math.min(...xs), right: Math.max(...xs), top: Math.max(...ys), bottom: Math.min(...ys) };
   }
 
   /**
@@ -6304,6 +7744,7 @@ export class WorldScene implements WorldRenderSurface {
 function groundHit(collision: SpaceCollision, ray: THREE.Ray): { x: number; z: number; height: number } {
   let hit = { ...pointOnRayAt(ray, 0), height: 0 };
   for (const model of collision.models) {
+    if (model.mound !== undefined) hit = moundHit(model, model.mound, ray, hit);
     if (model.walkSurfaces.length === 0) continue;
     const top = Math.max(...model.walkSurfaces.map((surface) => surface.height));
     if (distance(model.transform, closestOnSegment(model.transform, { a: pointOnRayAt(ray, top), b: pointOnRayAt(ray, 0) })) > model.reach + EDGE_TOLERANCE)
@@ -6313,6 +7754,25 @@ function groundHit(collision: SpaceCollision, ray: THREE.Ray): { x: number; z: n
       const point = pointOnRayAt(ray, surface.height);
       if (rectContains(surface, worldToModel(model.transform, point), EDGE_TOLERANCE)) hit = { ...point, height: surface.height };
     }
+  }
+  return hit;
+}
+
+/** How far a ray falls between two looks at whether it has met a mound, in meters. */
+const MOUND_LOOK = 0.02;
+
+/** Where the ray first meets the model's mound over `hit`, else `hit`. */
+function moundHit(
+  model: SpaceCollision['models'][number],
+  mound: Mound,
+  ray: THREE.Ray,
+  hit: { x: number; z: number; height: number },
+): { x: number; z: number; height: number } {
+  const top = Math.max(...mound.rows.flat()) / 100;
+  if (distance(model.transform, closestOnSegment(model.transform, { a: pointOnRayAt(ray, top), b: pointOnRayAt(ray, 0) })) > model.reach) return hit;
+  for (let height = top; height > hit.height; height -= MOUND_LOOK) {
+    const point = pointOnRayAt(ray, height);
+    if (moundHeightAt(mound, worldToModel(model.transform, point)) >= height) return { ...point, height };
   }
   return hit;
 }
@@ -6521,6 +7981,35 @@ const PRESS_MARKER_RADIUS = 0.22;
 const PRESS_MARKER_SECONDS = 0.15;
 /** How far above the ground it drops from, and rises to. */
 const PRESS_MARKER_DROP_METERS = 0.5;
+/** Whether two states of a placement draw alike. */
+function standsAlike(one: Placement, other: Placement): boolean {
+  return one.modelId === other.modelId && one.x === other.x && one.z === other.z && one.yaw === other.yaw;
+}
+
+/** What a placement is drawn by, without the halo and the glint its node carries beside it, or all its node carries while its model is still to come. */
+function drawnBy({ node, body }: PlacedModel): THREE.Object3D {
+  return body ?? node;
+}
+
+/** A sight wider than this either way across the ground is picked by its meshes rather than its bounds. */
+const WIDE_SIGHT_METERS = 2.5;
+
+/** The model that smokes: a smudge pot burning. */
+const SMOKING_MODEL = 'smudge-pot-lit';
+/** How far toward the camera from a thing's top its glint hangs, so its model does not hide it. */
+const GLINT_LIFT_METERS = 0.45;
+/** How far into the breaking of an egg its shell comes open, in the pack's `BroodEgg` clip. */
+const HATCH_OPENS_AT_SECONDS = 0.42;
+/** The share of its breaking an egg that hatched stays whole for, before what is left of it fades. */
+const HATCH_HELD_SHARE = 0.4;
+/**
+ * How an egg about to hatch shudders: in bursts that come `every` seconds and fill `share` of them, each a rock
+ * of up to `degrees` that swings `perSecond` times.
+ */
+const SHUDDER = { every: 1.4, share: 0.45, perSecond: 9, degrees: 9 } as const;
+/** How far past its bounds a press still picks a thing or a sight, and how far under a finger. */
+const THING_PICK_METERS = 0.08;
+const COARSE_THING_PICK_METERS = 0.35;
 /** The least radius of the capsule an entity is picked by under a finger, which need not land on the body itself. */
 const COARSE_PICK_METERS = 0.6;
 /** The longest a thrower winds up before the item leaves the hand: their throw starts part-way in, so a drop asked for flies soon. */
@@ -6531,67 +8020,6 @@ const THROWN_FROM_HEIGHT = 0.4;
 const BURST_FROM_HEIGHT = 0.55;
 /** Advance past the point where the below-the-feet quad clears the floor plane. */
 const PLAQUE_FLOOR_CLEARANCE = 0.15;
-
-/**
- * `userData` keys marking which GPU resources a mesh allocated itself, and may therefore dispose.
- *
- * Two flags rather than one because ownership genuinely differs: the placeholders allocate their own
- * `BoxGeometry` but share the module-level `PLACEHOLDER_MATERIAL`, so disposing their material would
- * blank every other placeholder in the scene.
- */
-const OWNS_GEOMETRY = 'somnioOwnsGeometry';
-const OWNS_MATERIAL = 'somnioOwnsMaterial';
-/** On a material's `userData`: textures it binds as uniforms rather than as its `map`, which it owns. */
-const OWNED_TEXTURES = 'somnioOwnedTextures';
-
-/** Marks a mesh's allocations as this file's to release. */
-function markOwned(mesh: THREE.Mesh, options: { geometry: boolean; material: boolean }): void {
-  mesh.userData[OWNS_GEOMETRY] = options.geometry;
-  mesh.userData[OWNS_MATERIAL] = options.material;
-}
-
-/**
- * Releases the GPU resources a detached subtree owned, then detaches it.
- *
- * `removeFromParent()` alone drops the reference but leaves the geometry, material, and texture in
- * `WebGLRenderer`'s internal maps, so every door and every plaque rebuilt would accumulate VRAM
- * until the context is lost — the world going black with nothing the player can act on. Three.js
- * documents disposal as the caller's job for exactly this reason.
- *
- * A model clone's `geometry` and `material` are skipped, because `SkeletonUtils.clone` shares both
- * with the cached prototype and disposing a clone's would break every other clone *and* the cache
- * entry. Its **skeleton** is the exception, and the reason this traversal cannot key on the ownership
- * flags alone: `SkeletonUtils.clone` assigns `sourceMesh.skeleton.clone()`, so every clone gets its
- * own `Skeleton`, and `WebGLRenderer` lazily allocates a per-`Skeleton` bone `DataTexture` on first
- * render. Nothing in three.js reclaims it — there is no `FinalizationRegistry`, so collecting the JS
- * wrapper leaves the GL texture allocated, and `Skeleton.dispose()` is the only release path. A clone
- * therefore owns exactly one GPU resource while carrying neither flag.
- *
- * This is the detach-and-dispose entry point on purpose. A bare `removeFromParent()` on a flagged
- * mesh puts it beyond the reach of any later cleanup, so the flags stop meaning anything. A sector
- * left in play (`WorldScene.removeSector`) is detached at once, but it stays within reach on the
- * disposal queue until its step disposes it here.
- */
-function disposeSubtree(root: THREE.Object3D | undefined): void {
-  if (root === undefined) return;
-  root.traverse((object) => {
-    const skinned = object as THREE.SkinnedMesh;
-    if (skinned.isSkinnedMesh) skinned.skeleton?.dispose();
-    // Frees the instance matrix and color buffers, which belong to the mesh and not to its geometry.
-    if ((object as THREE.InstancedMesh).isInstancedMesh) (object as THREE.InstancedMesh).dispose();
-    const mesh = object as THREE.Mesh;
-    if (mesh.userData[OWNS_GEOMETRY] === true) mesh.geometry.dispose();
-    if (mesh.userData[OWNS_MATERIAL] !== true) return;
-    for (const material of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      // Safe to take the map with the material because every owned material's map is a texture this
-      // file minted: each overlay rasterizes a fresh `CanvasTexture`.
-      (material as THREE.MeshBasicMaterial).map?.dispose();
-      for (const texture of (material.userData[OWNED_TEXTURES] as THREE.Texture[] | undefined) ?? []) texture.dispose();
-      material.dispose();
-    }
-  });
-  root.removeFromParent();
-}
 
 /** A flat quad drawing overlay art: its canvas texture on a plane as large as the art. */
 type OverlayPlate = THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -6737,17 +8165,17 @@ function flameHaloTexture(): THREE.Texture {
   return texture;
 }
 
-/** What a ground is painted by: the floor materials its channels carry, its weights, and where they change. */
-type GroundPaint = Pick<GroundField, 'materials' | 'weights' | 'borders'>;
+/** What a ground is painted by: the floor materials its channels carry, its weights, where they change, its sea, and how far its water lies from the shore. */
+type GroundPaint = Pick<GroundField, 'materials' | 'weights' | 'borders' | 'sea' | 'shore'>;
 
 /** The flat background a sector draws on until its field arrives: one texel of its own background, in the channel its field will carry it in. */
 function flatGroundPaint(inputs: GroundFieldInputs): GroundPaint {
   const materials = groundFieldChannels(inputs);
   // A background with no recipe draws the first channel, as the field draws its first material.
-  const channel = Math.max(0, materials.indexOf(inputs.sector.ground.backgroundMaterialId as GroundMaterialId));
+  const channel = Math.max(0, materials.indexOf(inputs.sector.ground.backgroundMaterialId as FloorMaterialId));
   const weights: [Uint8Array, Uint8Array] = [new Uint8Array(4), new Uint8Array(4)];
   weights[channel < 4 ? 0 : 1][channel % 4] = 255;
-  return { materials, weights, borders: new Uint8Array(1) };
+  return { materials, weights, borders: new Uint8Array(1), sea: groundFieldSea(inputs), shore: undefined };
 }
 
 /**
@@ -6770,7 +8198,13 @@ function addScatterMesh(group: THREE.Group, mesh: THREE.InstancedMesh, ownsMater
   return mesh;
 }
 
-/** A sector's ground, painted by its weights over its padded raster. `flow` is the uniform its water runs by, and `contacts` what stands on it. */
+/** The middle of `points`, one or more. */
+function centroid(points: readonly Point[]): Point {
+  const sum = points.reduce((total, { x, z }) => ({ x: total.x + x, z: total.z + z }), { x: 0, z: 0 });
+  return { x: sum.x / points.length, z: sum.z / points.length };
+}
+
+/** A sector's ground, painted by its weights, and its sea, over its padded raster. `flow` is the uniform its water runs by, and `contacts` what stands on it. */
 function sectorGroundMesh(
   sector: SectorView,
   size: { columns: number; rows: number },
@@ -6783,8 +8217,8 @@ function sectorGroundMesh(
 
 /**
  * One plane over `rect`, painted by the floor recipes of its channels' materials from the weight
- * textures, which cover `padded`. Every ground whose channels carry the same materials shares one
- * shader program.
+ * textures, which cover `padded`, and the sea over them. Grounds whose channels carry the same materials share
+ * one shader program, those with a sea apart from those without.
  */
 function groundMesh(
   rect: Rect,
@@ -6794,7 +8228,8 @@ function groundMesh(
   flow: THREE.IUniform<number[]>,
   contacts: SectorContacts,
 ): THREE.Mesh {
-  const programKey = groundProgramKey(paint.materials);
+  const shore = paint.sea === undefined ? undefined : seaShore(paint.sea, padded);
+  const programKey = groundProgramKey(paint.materials, shore !== undefined);
   const textures = paint.weights.map((bytes) => {
     const texture = new THREE.DataTexture(bytes, size.columns, size.rows, THREE.RGBAFormat, THREE.UnsignedByteType);
     texture.magFilter = THREE.LinearFilter;
@@ -6806,10 +8241,30 @@ function groundMesh(
   const borders = new THREE.DataTexture(paint.borders, size.columns, size.rows, THREE.RedFormat, THREE.UnsignedByteType);
   borders.unpackAlignment = 1;
   borders.needsUpdate = true;
+  const shoreRect = paint.shore?.rect ?? padded;
+  const shoreBytes = !paint.materials.some(standsIn)
+    ? undefined
+    : new THREE.DataTexture(
+        paint.shore?.bytes ?? new Uint8Array(1),
+        paint.shore?.columns ?? 1,
+        paint.shore?.rows ?? 1,
+        THREE.RedFormat,
+        THREE.UnsignedByteType,
+      );
+  if (shoreBytes !== undefined) {
+    shoreBytes.unpackAlignment = 1;
+    shoreBytes.magFilter = shoreBytes.minFilter = THREE.LinearFilter;
+    shoreBytes.needsUpdate = true;
+  }
   const material = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
   // The look takes the ground's own contact shade and noise (see `worldLook.ts`).
   material.defines = { ...material.defines, LOOK_GROUND: '' };
-  material.userData[OWNED_TEXTURES] = [...textures, borders];
+  material.userData[OWNED_TEXTURES] = [
+    ...textures,
+    borders,
+    ...(shoreBytes === undefined ? [] : [shoreBytes]),
+    ...(shore === undefined ? [] : [shore.uSeaLine.value]),
+  ];
   material.onBeforeCompile = (shader) => {
     shader.uniforms['uGroundWeights0'] = { value: textures[0] };
     shader.uniforms['uGroundWeights1'] = { value: textures[1] };
@@ -6821,11 +8276,16 @@ function groundMesh(
     shader.uniforms['uGroundContactRect'] = contacts.rect;
     shader.uniforms['uGroundFlow'] = flow;
     shader.uniforms['uNoiseLattice'] = { value: noiseLattice() };
+    if (shoreBytes !== undefined) {
+      shader.uniforms['uGroundShore'] = { value: shoreBytes };
+      shader.uniforms['uGroundShoreRect'] = { value: new THREE.Vector4(shoreRect.x, shoreRect.z, shoreRect.width, shoreRect.depth) };
+    }
+    if (shore !== undefined) Object.assign(shader.uniforms, shore, { uSeaPalette: { value: SEA_PALETTE.map((hex) => new THREE.Color(hex)) } });
     shader.vertexShader = `varying vec3 vGroundPosition;\n${shader.vertexShader.replace(
       '#include <project_vertex>',
       '#include <project_vertex>\nvGroundPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;',
     )}`;
-    const fragment = groundFragmentChunks(paint.materials);
+    const fragment = groundFragmentChunks(paint.materials, shore !== undefined);
     shader.fragmentShader = `${fragment.declarations}\n${shader.fragmentShader
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );', fragment.color)
       .replace('#include <roughnessmap_fragment>', fragment.roughness)
@@ -6857,13 +8317,18 @@ const MIN_SHADOW_DROP = 0.1;
 const UNIT_RECT: Rect = { x: 0, z: 0, width: 1, depth: 1 };
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
 /**
- * How far past the ground it grows on the scatter can show across the ground: the tallest tuft's top as
- * the camera's pitch shows it, its reach across, and its height again, which a tuft leaning over never
- * reaches past. The flowers and the pebbles stand lower and narrower.
+ * How far past the ground it grows on the scatter can show across the ground: the tallest wheat's top as
+ * the camera's pitch shows it, its reach across, and its height again, which a clump leaning over never
+ * reaches past. The turf, the flowers, and the pebbles stand lower.
  */
-const SCATTER_REACH = TURF_REACH.height / Math.tan(THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees)) + TURF_REACH.across + TURF_REACH.height;
-/** How far from its root a body bends a tuft of turf. */
-const TURF_HALF_WIDTH = 0.06;
+const SCATTER_REACH = WHEAT_REACH.height / Math.tan(THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees)) + WHEAT_REACH.across + WHEAT_REACH.height;
+/**
+ * How far from its root a body bends a tuft, and how far over at the least. Wheat stands up to a rat's back,
+ * so it parts wide round whoever wades it and lies nearly flat at their feet.
+ */
+const TUFT_YIELDS: Readonly<Record<TuftKind, { halfWidth: number; lean?: number }>> = { turf: { halfWidth: 0.06 }, wheat: { halfWidth: 0.34, lean: 1.35 } };
+/** How far a body reaches a point of a plant placed as a model, over its own feet: about its hips' width, since a plant stands as high. */
+const PLANT_YIELDS = 0.2;
 /** A flower head's radius, which is also how far a body reaches it to bend the flower. */
 const FLOWER_HEAD_RADIUS = 0.03;
 const FLOWER_HEAD_MATERIAL = new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true });
@@ -7413,6 +8878,18 @@ const GRASS_BONES = [
   { name: 'ForeFootR', foot: true },
   { name: 'HindFootL', foot: true },
   { name: 'HindFootR', foot: true },
+  { name: 'FrontFootL', foot: true },
+  { name: 'FrontFootR', foot: true },
+  { name: 'MidFootL', foot: true },
+  { name: 'MidFootR', foot: true },
+  { name: 'Leg1FootL', foot: true },
+  { name: 'Leg1FootR', foot: true },
+  { name: 'Leg2FootL', foot: true },
+  { name: 'Leg2FootR', foot: true },
+  { name: 'Leg3FootL', foot: true },
+  { name: 'Leg3FootR', foot: true },
+  { name: 'Leg4FootL', foot: true },
+  { name: 'Leg4FootR', foot: true },
   { name: 'MidToeL', foot: true },
   { name: 'MidToeR', foot: true },
   { name: 'HindToeL', foot: true },
@@ -7430,6 +8907,10 @@ const GRASS_BONES = [
 ] as const;
 /** A foot or toe touches grass only this near the ground. */
 const GRASS_FOOT_CONTACT_HEIGHT = 0.1;
+/** A body whose lowest point hangs higher than this flies, and stands in no water. */
+const WADES_BELOW_CLEARANCE = 0.08;
+/** How far a body reaches where the water meets it, of its radius: its legs, not its shoulders, or all of one that lies or sits. */
+const WADED_REACH = { standing: 0.8, posed: 1.5 };
 const GRASS_FOOT_RADIUS = 0.06;
 const GRASS_LEG_RADIUS = 0.05;
 /**
@@ -7475,6 +8956,16 @@ function viewReach(right: number, top: number, focusHeight: number): number {
   const pitch = THREE.MathUtils.degToRad(ORTHO_RIG.pitchDegrees);
   const sine = Math.sin(pitch);
   return Math.hypot(right, top / sine) + Math.abs(focusHeight) / Math.tan(pitch) + (MAX_SHAKE_METERS * Math.SQRT2) / sine;
+}
+
+/** How far a footprint's corner lies from its center, which no model of the pack reaches past. */
+function halfDiagonal({ width, depth }: Size): number {
+  return Math.hypot(width, depth) / 2;
+}
+
+/** The stem of what a drop lies on the ground as. */
+function lootStem(registry: ModelRegistry, contents: LootMessage['contents']): string | undefined {
+  return contents.kind === 'item' ? lyingStem(registry, contents.baseId, contents.tier, contents.line) : trophyModelStem(registry, contents.monsterKind);
 }
 
 /** The rect round the extent's rect and a copy of it shifted away from the light by the shadow its highest top throws cast from `direction`. */

@@ -61,7 +61,8 @@ const REGISTRY: SoundRegistry = {
   monsters: {},
   flights: { 'field-bee': { hover: 'flight-bee', travel: undefined, stop: 0.25 } },
   falls: {},
-  footsteps: { models: [], contacts: {} },
+  movements: {},
+  footsteps: { models: [], contacts: {}, grounds: {}, bodies: {}, silent: [] },
   title: undefined,
   places: {},
   sectors: {},
@@ -328,6 +329,20 @@ describe('SoundEngine hearing', () => {
     engine.play('ui-open', { subject: 'wolf' });
     expect(context.panners.length).toBe(panners);
     expect(only(faderOf(context.sources.at(-1)!).outputs)).toBe(engine.graph!.effects);
+  });
+
+  it('hears a voice at a point from there, and stops it with the bodies’ as the player leaves the space', async () => {
+    const { engine, context } = await engineWith();
+    const listenerAt = (x: number): Listener => ({ position: { x, z: 0 }, right: { x: 1, z: 0 }, self: 'me' });
+    engine.update(listenerAt(0), () => undefined);
+    const voice = engine.play('swing', { at: { x: 12, z: 0 } });
+    const centered = engine.play('swing');
+    const { gain, panner } = placingOf(context.sources[0]!);
+    expect([gain.gain.value, panner.pan.value]).toEqual([expect.closeTo(0.5, 9), 0.7]);
+    engine.update(listenerAt(12), () => undefined);
+    expect([gain.gain.value, panner.pan.value]).toEqual([1, 0]);
+    engine.silenceSpace();
+    expect([voice.status, centered.status]).toEqual(['stopped', 'playing']);
   });
 
   it('holds a subject never located silent, before the listener is known too, and lets it be heard once it is located', async () => {
@@ -609,6 +624,19 @@ describe('SoundEngine reading the pack', () => {
     expect(fetchesOf('mend-tick-1.mp3')).toBe(1);
     expect(engine.play('block-wood').status).toBe('playing');
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+
+  it('starts no further effect while its prewarming is held, and goes on with the rest once it is let go', async () => {
+    const { engine, context, fetchesOf } = flakyPack();
+    const effects = [...new Set(Object.values(REGISTRY.cues).flatMap((cue) => cue.clips))].map((clipId) => `${clipId}.mp3`);
+    const asked = (): number => effects.filter((file) => fetchesOf(file) > 0).length;
+    void engine.clips!.prewarmEffects();
+    engine.clips!.holdPrewarm(true);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked()).toBeLessThanOrEqual(4);
+
+    engine.clips!.holdPrewarm(false);
+    await vi.waitFor(() => expect(context.decoded.toSorted()).toEqual(effects.toSorted()));
   });
 
   it('prewarms the effects again once a read the network failed may be tried, with no cue asking', async () => {

@@ -378,7 +378,7 @@ describe('Lunge', () => {
   });
 
   it('refuses a Lunge whose leap a wall cuts off, spending nothing', async () => {
-    const { space } = arena({ blockers: [{ id: 'wall', x: GHOST_AT.x - 2, z: CONTACT.z - 3, width: 4, depth: 0.2 }] });
+    const { space } = arena({ blockers: [{ id: 'wall', x: GHOST_AT.x - 2, z: CONTACT.z - 3, width: 4, depth: 0.2, yaw: 0 }] });
     const fighter = attachPlayer(space, LUNGE_FROM, 'fighter', { character: { ...LUNGER, energy: energy({ balanceCurrent: 100 }) } });
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('lunge', fighter.entityId);
@@ -389,7 +389,7 @@ describe('Lunge', () => {
   /** A blocker's side runs beside the leap short of contact by half the path tolerance: a move along the line passes, the leap at the full radius would stop on it. */
   it('refuses a Lunge whose leap grazes a blocker that a move along the same line passes', async () => {
     const graze = SOMNIO_CONSTANTS.playerRadius - SOMNIO_CONSTANTS.pathTolerance / 2;
-    const { space } = arena({ blockers: [{ id: 'block', x: GHOST_AT.x + graze, z: LUNGE_FROM.z + 2, width: 1, depth: 1 }] });
+    const { space } = arena({ blockers: [{ id: 'block', x: GHOST_AT.x + graze, z: LUNGE_FROM.z + 2, width: 1, depth: 1, yaw: 0 }] });
     const fighter = attachPlayer(space, LUNGE_FROM, 'fighter', { character: { ...LUNGER, energy: energy({ balanceCurrent: 100 }) } });
     space.handleTarget(GHOST, fighter.entityId);
     space.handleUseAbility('lunge', fighter.entityId);

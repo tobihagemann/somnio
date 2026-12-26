@@ -12,6 +12,7 @@ import type {
   EquipSlot,
   ForcedMove,
   Hand,
+  HandlingMessage,
   HeldMessage,
   LeaveMessage,
   LootContentsMessage,
@@ -34,6 +35,7 @@ import type {
   ThreatMessage,
   TradeMessage,
   UseDoorMessage,
+  BlowMessage,
 } from '@somnio/protocol';
 import {
   BODY_CLEARANCE,
@@ -58,6 +60,7 @@ import {
   abilityCost,
   abilityRefusal,
   effectSecondsFor,
+  afterMoonstrike,
   freeAbilityUses,
   abilityRank,
   abilitiesTaught,
@@ -70,9 +73,9 @@ import {
   mayPlace,
   moonlitEdgeMends,
   buyBackOf,
-  bountiesOf,
   bountyIdOf,
   bountyKeeper,
+  bountyOf,
   canStand,
   countingSetBonuses,
   designOf,
@@ -97,6 +100,7 @@ import {
   isBountyId,
   isEffectId,
   isEliteTraitId,
+  isNamedEliteId,
   isLegalMove,
   isMonsterKindId,
   isQuestId,
@@ -114,10 +118,15 @@ import {
   markerFor,
   moveBreaksChannel,
   moveRefusal,
+  leadsAsked,
+  metersFrom,
+  monsterKindIdNamed,
   objectiveLines,
-  offeredBounty,
   outsideMargins,
   pointAhead,
+  pointTarget,
+  laidArea,
+  telegraph as telegraphOf,
   poolShare,
   conditionMidpoint,
   pushLanding,
@@ -142,6 +151,7 @@ import {
   turnInGrant,
   turnedFacing,
   withinSpeakingDistance,
+  thingStanding,
   worldToModel,
 } from '@somnio/core';
 import type {
@@ -158,6 +168,7 @@ import type {
   CueId,
   EffectId,
   EngageAction,
+  FreeUseFacts,
   Heading,
   Inventory,
   ItemInstance,
@@ -166,6 +177,7 @@ import type {
   MoveState,
   ObjectiveLine,
   PlacedSeat,
+  PlacedThing,
   Point,
   QuestCarrier,
   QuestId,
@@ -328,10 +340,13 @@ export interface QuestTurnedIn {
 }
 
 /**
- * What a `quests` frame after the baseline moved, for the HUD to show over the world: a quest taken
- * on, a line of a quest held that came further, a quest held that is now done, or one turned in.
+ * What the HUD shows over the world about the player's quests. A `quests` frame after the baseline
+ * brings a quest taken on, a line of a quest held that came further, a quest held that is now done, or
+ * one turned in. A blow brings `freeFacing`.
  */
 export type QuestNews =
+  /** The first blow on the player, their gaze locked, by a nightmare a quest asks them to lead: how to turn and run. */
+  | { kind: 'freeFacing' }
   | { kind: 'accepted'; held: ActiveQuest }
   | { kind: 'progress'; held: ActiveQuest; line: ObjectiveLine }
   | { kind: 'done'; held: ActiveQuest }
@@ -405,6 +420,8 @@ const AIM_TURN_DOUBLING_DEGREES = 60;
 const PICKUP_ANSWER_MS = 2000;
 /** How far from where the player stands the pickup key gathers their own drops. */
 const PICKUP_KEY_REACH_METERS = 10;
+/** The pickup key handles a thing a quest asks for within this distance, where no drop in its reach comes first. */
+const THING_KEY_REACH_METERS = 3;
 /** How far behind the leader a follower walks, along the way the leader last travelled. */
 const FOLLOW_GAP_METERS = 1.5;
 /** How near the point behind the leader a follower comes before the walk there ends. */
@@ -590,6 +607,7 @@ export interface GameplaySessionOptions {
 
 /** The interface cue each piece of quest news plays, where it plays one. */
 const QUEST_NEWS_CUES: Readonly<Record<QuestNews['kind'], CueId | undefined>> = {
+  freeFacing: undefined,
   accepted: 'ui-quest-accept',
   progress: undefined,
   done: 'ui-quest-ready',
@@ -616,10 +634,8 @@ export class GameplaySession {
   private readonly pathsInUse = new Set<Spec>();
   /** The path asked of the master and the worn pieces that go to the bag with it, until a `progression` puts a path in use. */
   private askedPath: { spec: Spec; stowed: readonly ItemInstance[] } | undefined;
-  /** The quests the player holds and turned in, as the last `quests` frame said. */
+  /** The quests the player holds and turned in, and their bounties of the day, as the last `quests` frame said. */
   quests: QuestLog = NO_QUESTS;
-  /** The bounties of the day, as the last `quests` frame said. */
-  bounties: Bounty[] = [];
   /** The marker each carrier shows the player, by its id, as the scene was last told: in view or not. */
   questMarkers: ReadonlyMap<string, QuestMarker> = new Map();
   /** The carrier whose service panel is open. It does not close the input gate: the player walks away from it. */
@@ -666,8 +682,15 @@ export class GameplaySession {
   private turningIn: Omit<QuestTurnedIn, 'coins' | 'items'> | undefined;
   /** The fallen dreamers whose raise this player was last told they hold on to. */
   private readonly heldRaises = new Set<string>();
-  /** The quest last shared with the player, until they answer it, a fall, a new space, or its bounty being offered nowhere any longer. */
+  /**
+   * The quest last shared with the player. Their answer, a fall, a new space, and the end of its bounty's
+   * day clear it, and `questOffer` gives it only until its seconds run out.
+   */
   private offer: ClientQuestOffer | undefined;
+  /** The thing the player handles, from its beginning until it is done or broken off. */
+  private handling: PlacedThing | undefined;
+  /** Whether the player was told how to turn and run from a nightmare they lead (`tellFreeFacing`). */
+  private freeFacingTold = false;
   /**
    * The quest shared with the player that they last took, and who shared it, until a `quests` frame
    * adds it, one arrives after its seconds to answer ran out, or a new space.
@@ -706,6 +729,8 @@ export class GameplaySession {
   private slowedUntilMs = 0;
   /** The player's swings in a row that landed, as the server counts them for Heavy Moon (`freeAbilityUses`). */
   private landedInRow = 0;
+  /** The Moonstrikes the player used in this space, from their own `ability` frames, which a set's `freeMoonstrikeEvery` counts. */
+  private moonstrikes = 0;
   /** What the player's own last blows leave for their next swing, as the server holds it (`footingAfterBlow`). */
   private footing: SwingFooting = FRESH_FOOTING;
   /** The nightmares the player loosed a Dream-Bolt at in this space, from their own `ability` frames, which a set's `firstBoltFree` reads. */
@@ -886,7 +911,10 @@ export class GameplaySession {
     };
     this.controller.onPeerLeft = (leave) => this.leaderLeft(leave);
     this.controller.onPostureChanged = (entityId, previous, next, seatMove) => this.handlePostureChanged(entityId, previous, next, seatMove);
-    this.controller.onSectorArrived = () => this.showQuestMarkers();
+    this.controller.onSectorArrived = () => {
+      this.showQuestMarkers();
+      this.showThings();
+    };
     this.controller.onTeardown = () => {
       this.letGo();
       this.resetSpaceState();
@@ -904,7 +932,6 @@ export class GameplaySession {
       this.unplaced = undefined;
       this.askedPath = undefined;
       this.quests = NO_QUESTS;
-      this.bounties = [];
       this.questMarkers = new Map();
       this.controller.renderSurface.showQuestMarkers(this.questMarkers);
       this.waking = false;
@@ -929,10 +956,12 @@ export class GameplaySession {
     this.turningIn = undefined;
     this.servicePanel = undefined;
     this.heldRaises.clear();
+    this.handling = undefined;
     this.offer = undefined;
     this.takenOffer = undefined;
     this.slowedUntilMs = 0;
     this.landedInRow = 0;
+    this.moonstrikes = 0;
     this.footing = FRESH_FOOTING;
     this.boltedAt.clear();
     this.darkEndsAtMs.clear();
@@ -1192,7 +1221,10 @@ export class GameplaySession {
     this.hold = { landed: undefined, point: undefined, startedAtMs: timestampMs, steering: false, tookOver: false, on };
   }
 
-  /** A press on a drop, a fixture, a seat, or a door, as a mouse's lands on it or a finger's lifts from it. */
+  /**
+   * Acts on what was pressed: a drop, a fixture, a thing, a seat, or a door, as a mouse's press lands on it
+   * or a finger's lifts from it, or a sight, which only a finger presses, to read it.
+   */
   pressOn(on: PressedThing): void {
     switch (on.kind) {
       case 'loot':
@@ -1200,6 +1232,12 @@ export class GameplaySession {
         return;
       case 'fixture':
         this.pressFixture(on.carrierId);
+        return;
+      case 'thing':
+        this.pressThing(on.thingId);
+        return;
+      case 'sight':
+        this.onSightTapped?.(on.sightId);
         return;
       case 'seat':
         this.pressSeat(on.seat);
@@ -1303,10 +1341,11 @@ export class GameplaySession {
 
   /**
    * Walks the player within `within` of a body, following it as it moves. On the way, it runs `act`
-   * the first time they stand within `actWithin`, which may be further off. The walk ends the first
-   * time they stand within `within`, and from there already the walk under way stops. With `ready`,
-   * both wait until it holds too, and the walk heads into the body, so it comes at it through open
-   * ground.
+   * the first time they stand within `actWithin`, which may be further off. Where it is, the walk goes
+   * the shortest way there and then straight on, so it ends in front of a counter rather than going
+   * round it. The walk ends the first time they stand within `within`. If they stand there already, the
+   * walk under way stops. With `ready`, both wait until it holds too, and the walk heads into the body,
+   * so it comes at it through open ground.
    */
   private approachEntity(entityId: string, within: number, act?: () => void, actWithin = within, ready?: () => boolean): void {
     const self = this.self;
@@ -1356,13 +1395,17 @@ export class GameplaySession {
   /** Walks toward where the body stands now, in place of the walk under way. */
   private walkToward(approach: Approach, { x, z }: Point): void {
     approach.destination = { x, z };
+    const { within, actWithin } = approach;
     const ready = approach.ready === undefined ? {} : { ready: approach.ready, towardId: approach.entityId };
-    this.predictor.walkTo(approach.destination, { within: approach.within, act: () => this.arriveAt(approach), ...ready });
+    const range = actWithin > within ? pointTarget(approach.destination, actWithin, within) : within;
+    this.predictor.walkTo(approach.destination, { within: range, act: () => this.arriveAt(approach), ...ready });
   }
 
   /**
    * The walk toward a body came within range of where it headed. The body may have moved on since,
-   * so the walk ends only in range of where the body stands now, and otherwise walks on toward it.
+   * so the walk ends only in range of where the body stands now, and otherwise walks on toward it. If
+   * the body has not moved, a walk whose act came from further off ends as near as it came, as in front
+   * of a counter.
    */
   private arriveAt(approach: Approach): void {
     const self = this.self;
@@ -1371,7 +1414,9 @@ export class GameplaySession {
       if (this.approach === approach) this.approach = undefined;
       return;
     }
-    if (!this.reachIn(approach, self.position, body.position)) this.walkToward(approach, body.position);
+    if (this.reachIn(approach, self.position, body.position)) return;
+    if (distance(body.position, approach.destination) > 0) this.walkToward(approach, body.position);
+    else if (this.approach === approach) this.approach = undefined;
   }
 
   /**
@@ -1410,9 +1455,8 @@ export class GameplaySession {
 
   /**
    * A press on a fixture's drawn model. A fixture is no target, so the press walks the player into
-   * speaking distance of its placement's center and uses it there, after the final `move`. The
-   * center lies inside what the model blocks, so the walk stops short of it, wherever it comes in
-   * range. From within speaking distance it is used at once.
+   * speaking distance of its placement's center, on whichever side that is the shortest walk, and uses
+   * it there, after the final `move`. From within speaking distance it is used at once.
    */
   pressFixture(carrierId: string): void {
     const self = this.self;
@@ -1423,7 +1467,7 @@ export class GameplaySession {
       this.interact(carrierId);
       return;
     }
-    this.walkToAct(fixture.position, { within: SOMNIO_CONSTANTS.speakingDistance, act: () => this.interact(carrierId) });
+    this.walkToAct(fixture.position, { within: pointTarget(fixture.position, SOMNIO_CONSTANTS.speakingDistance), act: () => this.interact(carrierId) });
   }
 
   /**
@@ -1435,6 +1479,59 @@ export class GameplaySession {
     this.walkWaitsForChannel = false;
     this.predictor.walkTo(point, arrive);
     this.markDestination(marked);
+  }
+
+  /**
+   * A press on a thing a quest asks the player to handle: they walk up to it on whichever side that is
+   * the shortest walk and handle it from there. Nothing on any other thing, which no press picks,
+   * and nothing while they drag a body.
+   */
+  pressThing(thingId: string): void {
+    const self = this.self;
+    const placed = this.openThings().find((candidate) => candidate.id === thingId);
+    if (self === undefined || placed === undefined || !this.acting || this.holding) return;
+    this.seatInFlight = undefined;
+    this.walkToAct(placed.position, { within: placed, act: () => this.handle(placed) });
+  }
+
+  /** The things of the held sectors a quest of the player's still asks them to handle. */
+  private openThings(): PlacedThing[] {
+    return (this.controller.world?.things ?? []).filter(({ sector, thing }) => thingStanding(this.quests, sector, thing) === 'open');
+  }
+
+  /** Asks to handle the thing from where the player stands, still, turned to it. The server begins it there, or says nothing. */
+  private handle(placed: PlacedThing): void {
+    const self = this.self;
+    if (self === undefined || this.predictor.doorPending || this.holding) return;
+    this.settleMovement();
+    this.face(facingToward(self.position, placed.position, self.facing));
+    this.send({ tag: 'handle', payload: { thingId: placed.id } });
+  }
+
+  /** The scene shows how each thing stands for the player, as their quests and the held sectors change. */
+  private showThings(live = false): void {
+    const standings = (this.controller.world?.things ?? []).map(({ id, sector, thing }) => [id, thingStanding(this.quests, sector, thing)] as const);
+    this.controller.renderSurface.showThings(new Map(standings), live);
+  }
+
+  /** A dreamer handles a thing: their gesture is drawn, and the player's own holds their facing on the thing until it ends. */
+  private handleHandling(handling: HandlingMessage): void {
+    this.controller.renderSurface.showHandling(handling);
+    const { entityId, thingId, state } = handling;
+    if (entityId !== this.controller.selfId) return;
+    this.handling = state === 'begun' ? this.controller.world?.things.find((placed) => placed.id === thingId) : undefined;
+  }
+
+  /**
+   * The first time a nightmare a quest asks the player to lead lands a blow on them while their gaze is
+   * locked, a line over the world says how to turn and run.
+   */
+  private tellFreeFacing({ attackerId, targetId, hit }: BlowMessage): void {
+    if (this.freeFacingTold || !hit || targetId !== this.controller.selfId || !this.gazeLocked) return;
+    const kind = monsterKindIdNamed(this.controller.entities.get(attackerId)?.name ?? '');
+    if (kind === undefined || !leadsAsked(this.quests).includes(kind)) return;
+    this.freeFacingTold = true;
+    this.tellQuestNews({ kind: 'freeFacing' });
   }
 
   /**
@@ -1727,7 +1824,7 @@ export class GameplaySession {
     const loot = this.loot.get(lootId);
     if (loot === undefined || !this.acting || this.holding) return;
     this.seatInFlight = undefined;
-    this.walkToAct({ x: loot.x, z: loot.z }, { within: PICKUP_REACH, act: () => this.pickUp(lootId) });
+    this.walkToAct({ x: loot.x, z: loot.z }, { within: pointTarget(loot, PICKUP_REACH), act: () => this.pickUp(lootId) });
   }
 
   /**
@@ -1759,7 +1856,9 @@ export class GameplaySession {
    * a press on it is. Nearest is measured from the drop queued or asked for last in this run of
    * presses, else from the player. While the bag has no room past the items queued and asked for,
    * items are passed over and the nearest of them is said to be refused, but a trophy is still taken.
-   * Nothing happens while the player cannot act or drags a body.
+   * With no such drop and none queued, the key handles the nearest thing a quest asks for within
+   * `THING_KEY_REACH_METERS`, as a press on it does. Nothing happens while the player cannot act or
+   * drags a body.
    */
   queuePickup(): void {
     const self = this.self;
@@ -1775,6 +1874,13 @@ export class GameplaySession {
       .sort((a, b) => distance(origin, a) - distance(origin, b));
     const refused = room ? undefined : candidates.find((loot) => loot.contents.kind === 'item');
     if (refused !== undefined) this.refuseFullBag(refused.lootId);
+    if (candidates.length === 0 && this.pickupQueue.length === 0) {
+      const near = this.openThings()
+        .filter((placed) => metersFrom(placed, self.position) <= THING_KEY_REACH_METERS)
+        .sort((a, b) => metersFrom(a, self.position) - metersFrom(b, self.position))[0];
+      if (near !== undefined) this.pressThing(near.id);
+      return;
+    }
     const next = candidates.find((loot) => room || loot.contents.kind !== 'item');
     if (next === undefined) return;
     this.pickupQueue = [...this.pickupQueue, next.lootId];
@@ -1799,7 +1905,7 @@ export class GameplaySession {
     }
     const destination = { x: loot.x, z: loot.z };
     this.pickupWalk = { lootId, destination };
-    this.walkToAct(destination, { within: PICKUP_REACH, act: () => this.pickUpHead(lootId) });
+    this.walkToAct(destination, { within: pointTarget(destination, PICKUP_REACH), act: () => this.pickUpHead(lootId) });
   }
 
   /** The walk to the head of the pickup queue arrived: it is asked for, and the walk goes on to the next. */
@@ -2638,20 +2744,25 @@ export class GameplaySession {
     return bonuses;
   }
 
-  /**
-   * The abilities whose next use costs the player no Spirit, as the server judges them
-   * (`freeAbilityUses`), from their own frames: a Creeping Dark of theirs holds while its seconds
-   * run and its nightmare is still in view.
-   */
+  /** The abilities whose next use costs the player no Spirit, as the server judges them (`freeAbilityUses`). */
   private freeUses(): AbilityId[] {
+    return freeAbilityUses(this.freeUseFacts());
+  }
+
+  /**
+   * What the player's free uses are judged by, from their own frames: a Creeping Dark of theirs holds
+   * while its seconds run and its nightmare is still in view.
+   */
+  private freeUseFacts(): FreeUseFacts {
     const now = this.now();
-    return freeAbilityUses({
+    return {
       talents: this.build.talents,
       landedInRow: this.landedInRow,
+      moonstrikes: this.moonstrikes,
       bonuses: this.setBonuses,
       boltedTarget: this.target === undefined || this.boltedAt.has(this.target),
       darkHolds: [...this.darkEndsAtMs].some(([monsterId, endsAtMs]) => now < endsAtMs && this.controller.entities.has(monsterId)),
-    });
+    };
   }
 
   /** The player's build in use (`activeBuild`), which every rule reads their talents and their bar through, kept until the next `progression` frame. */
@@ -2714,6 +2825,7 @@ export class GameplaySession {
       caster: abilityBody(self, self.position),
       build: this.build,
       hands: this.inventory.equipped,
+      quests: this.quests.active,
       energy: this.energy,
       bonuses: this.setBonuses,
       freeUses: this.freeUses(),
@@ -2907,9 +3019,11 @@ export class GameplaySession {
   /**
    * What the player faces. A body holding a pose other than a sit faces nothing, so it never turns on
    * the spot. While the emote wheel holds the facing, they face that way, and while they wait for a
-   * pose they asked for, the way it was asked at (`poseFacing`). Otherwise, while the gaze is locked,
-   * they face their target where it is drawn: a nightmare always, and another dreamer or an NPC only on
-   * a tick they do not travel. While the facing is free, they face the cursor on a fine pointer.
+   * pose they asked for, the way it was asked at (`poseFacing`). Standing at a thing they handle, they
+   * face it. Otherwise, while the gaze is locked, they face their target where it is drawn: a nightmare
+   * always, and another dreamer or an NPC only on a tick they do not travel. While the facing is free,
+   * they face the cursor on a fine pointer.
+   *
    * Failing those they face nothing, so they face the way they walk and keep their facing while they
    * stand. A freed finger has no cursor, so it faces the walk. A sitter's facing is their look, which
    * their head follows and their body turns toward (`turnToLook`).
@@ -2919,6 +3033,7 @@ export class GameplaySession {
     const self = this.self;
     const held = this.heldFacing ?? this.poseFacing;
     if (held !== undefined && self !== undefined) return pointAhead(self.position, held, 1);
+    if (this.handling !== undefined && !travelling) return this.handling.position;
     const gaze = this.gazeTarget;
     if (gaze !== undefined && (gaze.kind === 'monster' || !travelling)) return gaze.position;
     // A finger's or a pen's press still to resolve turns no one, though the cursor it moves is kept.
@@ -3150,16 +3265,15 @@ export class GameplaySession {
 
   /**
    * Keeps a quest shared with the player in place of any before it, which the server ended as it
-   * shared this one. A bounty is the one of that id offered anywhere today; one offered nowhere is not shown, nor
-   * is a quest this build does not know.
+   * shared this one. A quest or a bounty this build does not know is not shown.
    */
-  private receiveQuestOffer({ offerId, fromName, questId }: QuestOfferMessage): void {
+  private receiveQuestOffer({ offerId, fromName, questId, definition }: QuestOfferMessage): void {
     const offer = { offerId, fromName, endsAtMs: this.now() + QUEST_OFFER_SECONDS * 1000 };
     if (isQuestId(questId)) {
       this.offer = { ...offer, questId, bounty: undefined };
     } else {
-      const bounty = offeredBounty(this.bounties, questId);
-      this.offer = bounty === undefined ? undefined : { ...offer, questId: bountyIdOf(bounty), bounty };
+      const bounty = definition === undefined ? undefined : bountyOf(definition);
+      this.offer = bounty !== undefined && bountyIdOf(bounty) === questId ? { ...offer, questId: bountyIdOf(bounty), bounty } : undefined;
     }
     this.onStateChanged?.();
   }
@@ -3339,13 +3453,15 @@ export class GameplaySession {
       }
       case 'quests': {
         const quests = questsOf(message.payload);
-        if (this.seen.quests) this.announceQuests(this.quests, quests);
+        const seen = this.seen.quests;
+        if (seen) this.announceQuests(this.quests, quests);
         this.seen.quests = true;
         this.quests = quests;
-        this.bounties = bountiesOf(message.payload);
-        // The server ends an offer of a bounty once it is offered nowhere.
-        if (this.offer?.bounty !== undefined && offeredBounty(this.bounties, this.offer.questId) === undefined) this.offer = undefined;
+        // The server ends an offer of a bounty when the bounty's day ends.
+        const offered = this.offer?.bounty;
+        if (offered !== undefined && !quests.bounties.some(({ day }) => day === offered.day)) this.offer = undefined;
         this.showQuestMarkers();
+        this.showThings(seen);
         this.onStateChanged?.();
         return;
       }
@@ -3389,10 +3505,14 @@ export class GameplaySession {
           message.payload,
         );
         this.answerStrike(message.payload.attackerId, message.payload.targetId);
+        this.tellFreeFacing(message.payload);
         return;
       }
       case 'raising':
         this.handleRaising(message.payload);
+        return;
+      case 'handling':
+        this.handleHandling(message.payload);
         return;
       case 'mend':
         this.controller.renderSurface.showMend(message.payload.targetId, message.payload);
@@ -3407,10 +3527,14 @@ export class GameplaySession {
         this.sensed = message.payload.bearings;
         this.controller.renderSurface.showSensed(this.sensed);
         return;
+      case 'tide':
+        this.controller.renderSurface.showTide(message.payload);
+        return;
       case 'telegraph': {
         const now = this.now();
         for (const [id, telegraph] of this.telegraphs) if (telegraph.endsAtMs <= now) this.telegraphs.delete(id);
         this.telegraphs.set(message.payload.id, { ...message.payload, endsAtMs: now + message.payload.seconds * 1000 });
+        this.startRun(message.payload, now);
         this.controller.renderSurface.showTelegraph(message.payload);
         return;
       }
@@ -3475,7 +3599,7 @@ export class GameplaySession {
           this.leapOnAnswer(abilityId, targetId);
           const { kind } = ability(abilityId).does;
           if (kind === 'strike' || kind === 'mendingBlow') this.ownStrikeAtMs = this.now();
-          if (abilityId === 'moonstrike' && this.freeUses().includes(abilityId)) this.landedInRow = 0;
+          if (abilityId === 'moonstrike') ({ landedInRow: this.landedInRow, moonstrikes: this.moonstrikes } = afterMoonstrike(this.freeUseFacts()));
           if (abilityId === 'dream-bolt' && targetId !== undefined) this.boltedAt.add(targetId);
           if (abilityId === 'creeping-dark' && targetId !== undefined) {
             this.darkEndsAtMs.set(targetId, this.now() + effectSecondsFor('creeping-dark', 1, this.setBonuses) * 1000);
@@ -3516,6 +3640,8 @@ export class GameplaySession {
   onStateChanged: (() => void) | undefined;
   /** Hears each quest taken on, each line of a quest held that came further, each quest held that is now done, and each quest turned in with what it paid. */
   onQuestNews: ((news: QuestNews) => void) | undefined;
+  /** Hears a finger tap a sight, by its id. */
+  onSightTapped: ((sightId: string) => void) | undefined;
   /** Hears each interface cue what the player did or was told calls for. */
   onInterfaceSound: ((cue: CueId) => void) | undefined;
   /** Hears each swing of the player's that lands and gives back part of the Balance it cost (`givesBalanceBack`). */
@@ -3701,7 +3827,7 @@ export class GameplaySession {
     ];
     const markers = new Map<string, QuestMarker>();
     for (const carrier of carriers) {
-      const marker = markerFor(carrier, this.quests, { ...this.progression, people: this.controller.selfPeople }, this.bounties);
+      const marker = markerFor(carrier, this.quests, { ...this.progression, people: this.controller.selfPeople });
       if (marker !== undefined) markers.set(carrier.id, marker);
     }
     this.questMarkers = markers;
@@ -3898,6 +4024,23 @@ export class GameplaySession {
   }
 
   /**
+   * Draws the caster of a line it runs down running it, from the end of the warning on the server's timing,
+   * so it reaches each body as that body is struck. A line told of with nothing left of its warning is
+   * already under way, so the caster runs on from where it is.
+   */
+  private startRun({ casterId, kind, x, z, heading: along, reach, seconds }: TelegraphMessage, now: number): void {
+    const { runs } = telegraphOf(kind);
+    const caster = this.controller.entities.get(casterId);
+    if (runs === undefined || caster === undefined) return;
+    const area = laidArea(kind, reach);
+    const meters = area.shape === 'line' ? Math.max(0, area.length - runs.frontMeters) : 0;
+    const from = seconds > 0 ? { x, z } : caster.position;
+    const to = pointAhead({ x, z }, along, meters);
+    const startMs = now + seconds * 1000;
+    this.interpolation.run(casterId, from, to, startMs, startMs + (distance(from, to) / runs.metersPerSecond) * 1000);
+  }
+
+  /**
    * One remote entity's report. The entity keeps the position it is drawn at; the report becomes
    * the target it glides to, which the predictor samples every tick. The local player never
    * appears here: its position is predicted, and the server's only word on it is `correction`.
@@ -3943,10 +4086,14 @@ export class GameplaySession {
   }
 }
 
-/** Whom an emote's line names: a nightmare by its kind's name and the elite's trait this build knows, and anyone else by name. */
-function emoteTarget({ kind, name, trait }: EmoteTargetMessage): EmoteTarget {
+/** Whom an emote's line names: a nightmare by its kind's name and the elite's trait and own name this build knows, and anyone else by name. */
+function emoteTarget({ kind, name, trait, named }: EmoteTargetMessage): EmoteTarget {
   if (kind !== 'monster') return { name };
-  return { nightmare: name, ...(trait !== undefined && isEliteTraitId(trait) ? { trait } : {}) };
+  return {
+    nightmare: name,
+    ...(trait !== undefined && isEliteTraitId(trait) ? { trait } : {}),
+    ...(named !== undefined && isNamedEliteId(named) ? { named } : {}),
+  };
 }
 
 /** The request that makes a move on `targetId`. */

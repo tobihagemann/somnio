@@ -222,6 +222,24 @@
   transform: translateX(-50%);
 }
 
+/* What Play waits for, over it: the screen's own plate, so it reads over the floor and the dreamer's feet alike. */
+.dreamer-screen__middle .loading-note {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  width: max-content;
+  padding: 8px 14px;
+  background: var(--somnio-plate);
+  transform: translateX(-50%);
+}
+
+.dreamer-screen__middle .loading-note p {
+  margin: 0;
+}
+
 /* The four peoples side by side at the panel's head: the chosen one in a golden ring on a lit card, over a golden line, the rest dimmed. */
 .people-choices {
   display: grid;

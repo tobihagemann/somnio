@@ -345,7 +345,7 @@ describe('the inventory frame', () => {
         { place: 5, item: { ...cap, baseId: 'longsword' } },
         { place: 6, item: { ...cap, tier: 9 } },
         { place: 7, item: { ...cap, affixes: [{ affixId: 'luck', value: 1 }] } },
-        { place: 8, item: { ...setPiece, id: 'tier-2-wimple', tier: 2 } },
+        { place: 8, item: { ...setPiece, id: 'tier-4-wimple', tier: 4 } },
         { place: 9, item: { ...setPiece, id: 'healers-sword', baseId: 'sword' } },
       ],
     });

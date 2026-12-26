@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NO_QUESTS, OUTDOOR_SPACE_ID, QUEST_IDS, boardTurnsAt, bountyIdOf, quest } from '@somnio/core';
-import type { Character, Inventory, Point, QuestId, QuestLog } from '@somnio/core';
+import type { Bounty, Character, Inventory, Point, QuestId, QuestLog } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { WorldRouter } from '../src/world/worldRouter.ts';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
@@ -70,7 +70,7 @@ type Dreamer = ReturnType<typeof dreamer>;
 
 /** A log holding the quest, with that much done toward each of its objectives. */
 function holding(questId: QuestId, progress: number[], done: QuestId[] = []): QuestLog {
-  return { active: [{ questId, progress }], done };
+  return { active: [{ questId, progress }], done, bounties: [] };
 }
 
 /** A log with no room left, holding none of Memor's first two quests. */
@@ -79,9 +79,11 @@ const FULL_LOG: QuestLog = {
     .slice(0, 10)
     .map((questId) => ({ questId, progress: quest(questId).objectives.map(() => 0) })),
   done: [],
+  bounties: [],
 };
 
-const questsOf = (space: SpaceActor, { entityId }: Dreamer): QuestLog => characterOf(space, entityId).quests;
+/** The quests the dreamer holds and turned in, without their bounties of the day. */
+const questsOf = (space: SpaceActor, { entityId }: Dreamer): QuestLog => ({ ...characterOf(space, entityId).quests, bounties: [] });
 const offerIdOf = ({ sent }: Dreamer): number => payloads(sent, 'questOffer').at(-1)!.offerId;
 const answersTo = ({ sent }: Dreamer) => payloads(sent, 'questShareAnswer');
 
@@ -98,23 +100,16 @@ describe('sharing a quest', () => {
     expect([...payloads(far.sent, 'questOffer'), ...payloads(fallen.sent, 'questOffer')]).toEqual([]);
   });
 
-  it('is dropped from a sharer who lies fallen, holds no such quest, holds it as a trial, or holds a bounty of the day the board does not offer', () => {
+  it('is dropped from a sharer who lies fallen, holds no such quest, or holds it as a trial', () => {
     const { space } = graveyard();
-    const stray = { ...offered(DAY)[0]!, monsterKind: 'ghost' } as const;
     const fallen = dreamer(space, AT, 'fallen', { quests: holding('restless-graves', [1]), energy: energy({ healthCurrent: 0 }) });
     const trial = dreamer(space, { x: 3, z: 2 }, 'trial', { quests: holding('fighter-trial', [0]) });
     const near = dreamer(space, { x: 4, z: 2 }, 'near');
-    const unboarded = dreamer(space, { x: 5, z: 2 }, 'unboarded', {
-      quests: { active: [{ questId: bountyIdOf(stray), progress: [1], definition: stray }], done: [] },
-    });
     space.handleShareQuest('restless-graves', fallen.entityId);
     space.handleShareQuest('restless-graves', near.entityId);
     space.handleShareQuest('fighter-trial', trial.entityId);
-    space.handleShareQuest(bountyIdOf(stray), unboarded.entityId);
     expect(
-      [fallen, trial, near, unboarded].flatMap(({ sent }) =>
-        sent.filter(({ tag }) => tag === 'questShared' || tag === 'questOffer' || tag === 'questShareAnswer'),
-      ),
+      [fallen, trial, near].flatMap(({ sent }) => sent.filter(({ tag }) => tag === 'questShared' || tag === 'questOffer' || tag === 'questShareAnswer')),
     ).toEqual([]);
   });
 
@@ -122,10 +117,10 @@ describe('sharing a quest', () => {
     const { space } = graveyard();
     const alice = dreamer(space, AT, 'alice', { quests: holding('cracked-skulls', [1], ['restless-graves']) });
     dreamer(space, { x: 3, z: 2 }, 'holder', { quests: holding('cracked-skulls', [0], ['restless-graves']) });
-    dreamer(space, { x: 4, z: 2 }, 'finished', { quests: { active: [], done: ['restless-graves', 'cracked-skulls'] } });
+    dreamer(space, { x: 4, z: 2 }, 'finished', { quests: { active: [], done: ['restless-graves', 'cracked-skulls'], bounties: [] } });
     dreamer(space, { x: 5, z: 2 }, 'full', { quests: FULL_LOG });
     dreamer(space, { x: 6, z: 2 }, 'early');
-    const ready = dreamer(space, { x: 7, z: 2 }, 'ready', { quests: { active: [], done: ['restless-graves'] } });
+    const ready = dreamer(space, { x: 7, z: 2 }, 'ready', { quests: { active: [], done: ['restless-graves'], bounties: [] } });
     space.handleShareQuest('cracked-skulls', alice.entityId);
     expect(payloads(alice.sent, 'questShared')).toEqual([{ reached: 1 }]);
     expect(alice.sent.map(({ tag }) => tag).filter((tag) => tag === 'questShared' || tag === 'questShareAnswer')).toEqual([
@@ -181,31 +176,57 @@ describe('sharing a quest', () => {
     const { space } = graveyard();
     const bounty = offered(DAY)[0]!;
     const questId = bountyIdOf(bounty);
-    const alice = dreamer(space, { x: 8, z: 15 }, 'alice', { quests: { active: [{ questId, progress: [1], definition: bounty }], done: [] } });
+    const alice = dreamer(space, { x: 8, z: 15 }, 'alice', { quests: { active: [{ questId, progress: [1], definition: bounty }], done: [], bounties: [] } });
     const bob = dreamer(space, BESIDE_BOARD, 'bob');
     space.handleShareQuest(questId, alice.entityId);
     space.handleAcceptQuest(BOARD, questId, bob.entityId);
     space.handleAnswerQuestOffer(offerIdOf(bob), true, bob.entityId);
-    expect(questsOf(space, bob)).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [] });
+    expect(questsOf(space, bob)).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [], bounties: [] });
     expect(answersTo(alice)).toEqual([{ questId, name: 'bob', outcome: 'holds' }]);
   });
 
-  it("shares a bounty the board offers today, which is taken on by the day's definition", () => {
+  it('shares a bounty with what it is, which one whose three hold it already takes on in no place but its own', () => {
     const { space } = graveyard();
     const bounty = offered(DAY)[0]!;
     const questId = bountyIdOf(bounty);
-    const alice = dreamer(space, AT, 'alice', { quests: { active: [{ questId, progress: [1], definition: bounty }], done: [] } });
+    const alice = dreamer(space, AT, 'alice', { quests: { active: [{ questId, progress: [1], definition: bounty }], done: [], bounties: [] } });
     const bob = dreamer(space, { x: 3, z: 2 }, 'bob');
     space.handleShareQuest(questId, alice.entityId);
+    expect(payloads(bob.sent, 'questOffer')).toEqual([{ offerId: offerIdOf(bob), fromName: 'alice', questId, definition: bounty }]);
     space.handleAnswerQuestOffer(offerIdOf(bob), true, bob.entityId);
-    expect(questsOf(space, bob)).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [] });
+    expect(characterOf(space, bob.entityId).quests).toEqual({ active: [{ questId, progress: [0], definition: bounty }], done: [], bounties: [bounty] });
     expect(answersTo(alice)).toEqual([{ questId, name: 'bob', outcome: 'took' }]);
+  });
+
+  it('gives a friend of another level a bounty far above them in the place of one of their own, and none once their three are taken', () => {
+    const { space } = graveyard();
+    const [own] = offered(DAY);
+    const ofLand = (land: string, monsterKind: Bounty['monsterKind']): Bounty => ({ ...own!, land, monsterKind });
+    const [first, second, third] = [ofLand('BlossomMeadow', 'petal-wisp'), ofLand('BeeFields', 'field-bee'), ofLand('Hive', 'hive-guard')];
+    const [far, farther] = [ofLand('SunkenTemple', 'sun-scarab'), ofLand('Desert', 'dust-devil')];
+    const held = (bounty: Bounty) => ({ questId: bountyIdOf(bounty), progress: [0], definition: bounty });
+    const alice = dreamer(space, AT, 'alice', {
+      progression: { ...progression('fighter'), level: 12 },
+      quests: { active: [held(far), held(farther)], done: [], bounties: [far, farther, own!] },
+    });
+    const bob = dreamer(space, { x: 3, z: 2 }, 'bob', {
+      quests: { active: [held(second)], done: [bountyIdOf(first)], bounties: [first, second, third] },
+    });
+    space.handleShareQuest(bountyIdOf(far), alice.entityId);
+    space.handleAnswerQuestOffer(offerIdOf(bob), true, bob.entityId);
+    expect(characterOf(space, bob.entityId).quests).toEqual({ active: [held(second), held(far)], done: [bountyIdOf(first)], bounties: [first, second, far] });
+    space.handleShareQuest(bountyIdOf(farther), alice.entityId);
+    expect(payloads(bob.sent, 'questOffer')).toHaveLength(1);
+    expect(answersTo(alice)).toEqual([
+      { questId: bountyIdOf(far), name: 'bob', outcome: 'took' },
+      { questId: bountyIdOf(farther), name: 'bob', outcome: 'bountiesTaken' },
+    ]);
   });
 
   it("ends a bounty's offer untaken as the board turns, so an answer after takes nothing on, and leaves an offer of a quest waiting", () => {
     const world = graveyard();
     const questId = bountyIdOf(offered(DAY)[0]!);
-    const alice = dreamer(world.space, AT, 'alice', { quests: { active: [{ questId, progress: [1], definition: offered(DAY)[0]! }], done: [] } });
+    const alice = dreamer(world.space, AT, 'alice', { quests: { active: [{ questId, progress: [1], definition: offered(DAY)[0]! }], done: [], bounties: [] } });
     const bob = dreamer(world.space, { x: 3, z: 2 }, 'bob');
     const carol = dreamer(world.space, BEYOND_ALICE, 'carol');
     const dave = dreamer(world.space, { x: 15.5, z: 2 }, 'dave', { quests: holding('restless-graves', [1]) });
@@ -375,7 +396,7 @@ describe('a quest offer', () => {
       world.space,
       BESIDE_GHOST,
       'alice',
-      { progression: progression('fighter', { strike: 25 }), quests: { active: [{ questId, progress: [0], definition: bounty }], done: [] } },
+      { progression: progression('fighter', { strike: 25 }), quests: { active: [{ questId, progress: [0], definition: bounty }], done: [], bounties: [] } },
       carrying({ coins: COINS, worn: [CUDGEL] }),
     );
     const bob = dreamer(world.space, BESIDE_BOARD, 'bob', {}, carrying({ coins: COINS }));
@@ -393,7 +414,7 @@ describe('a quest offer', () => {
     const before = [alice, bob].map(inventoryOf);
     for (const holder of [alice, bob]) world.space.handleTurnInQuest(BOARD, questId, holder.entityId);
     [alice, bob].forEach((holder, index) => {
-      expect(questsOf(world.space, holder)).toEqual({ active: [], done: [questId] });
+      expect(questsOf(world.space, holder)).toEqual({ active: [], done: [questId], bounties: [] });
       const { coins, bag } = inventoryOf(holder);
       expect(coins).toBe(before[index]!.coins + bounty.reward.coins);
       expect(bag.map(({ item }) => [item.tier, item.rarity])).toEqual([[bounty.reward.gear, 'uncommon']]);

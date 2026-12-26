@@ -3,12 +3,34 @@
  * roughness, drawn by the ground's shader from the world position, so no floor is ever a texture
  * fetched from the pack. This is the one list of floor-material ids, which every picker reads.
  */
-import type { FootstepSurface } from '@somnio/core';
+import type { GroundSurface } from '@somnio/core';
 import { glslFloat } from './glsl';
 
-type GroundPattern = 'meadow' | 'petals' | 'forest' | 'jungle' | 'litter' | 'dirt' | 'bank' | 'water' | 'cobble' | 'flagstone' | 'planks' | 'comb';
+type GroundPattern =
+  | 'meadow'
+  | 'petals'
+  | 'stubble'
+  | 'wheat'
+  | 'forest'
+  | 'jungle'
+  | 'litter'
+  | 'dirt'
+  | 'sand'
+  | 'salt'
+  | 'bank'
+  | 'wetSand'
+  | 'water'
+  | 'still'
+  | 'mirage'
+  | 'cobble'
+  | 'flagstone'
+  | 'planks'
+  | 'comb';
 
-/** The floor-material ids. A ground's channels carry at most eight of them, each field its own (see `groundField.ts`). */
+/**
+ * The floor-material ids. A ground's channels carry at most eight of them, each field its own (see
+ * `groundField.ts`). The sea takes no channel: it lies over whatever is painted under it.
+ */
 export const GROUND_MATERIAL_IDS = [
   'grass-meadow',
   'forest-floor',
@@ -22,8 +44,32 @@ export const GROUND_MATERIAL_IDS = [
   'jungle-floor',
   'honeycomb-wax',
   'wet-bank',
+  'poppy-meadow',
+  'dry-grass',
+  'tawny-grass',
+  'stubble',
+  'wheat',
+  'red-earth',
+  'den-dust',
+  'trodden-clay',
+  'desert-sand',
+  'pale-sand',
+  'white-sand',
+  'wet-sand',
+  'cracked-salt',
+  'sun-paving',
+  'clay-paving',
+  'nave-paving',
+  'ship-planks',
+  'still-water',
+  'drowned-water',
+  'false-lake',
+  'sea',
 ] as const;
 export type GroundMaterialId = (typeof GROUND_MATERIAL_IDS)[number];
+/** The materials a ground's channels carry: every one but the sea. */
+export type FloorMaterialId = Exclude<GroundMaterialId, 'sea'>;
+export const FLOOR_MATERIAL_IDS: readonly FloorMaterialId[] = GROUND_MATERIAL_IDS.filter((id) => id !== 'sea');
 
 /** The most floor materials one ground carries: its weights ride two RGBA textures. */
 export const MAX_GROUND_MATERIALS = 8;
@@ -31,16 +77,19 @@ export const MAX_GROUND_MATERIALS = 8;
 interface GroundRecipe {
   pattern: GroundPattern;
   /**
-   * Base, dark, light, and accent, as sRGB hex. The dark is the joints of paving and the deep of water,
-   * and the light its pale shallows, the seam for planks, the rim for comb, and the straw for a bank. The
-   * accent is the moss between paving, a path's pebbles, a wood's fallen leaves, a petal's pink, rust
-   * among litter, a jungle leaf's ochre, foam on water, a bank's puddle, the honey pooling in comb, and
-   * the worn tread of planks. The meadow leaves it unused.
+   * Base, dark, light, and accent, as sRGB hex. A pattern may read the last three for a part of its own.
+   * The dark is the joints of paving, the deep of water, and the cracks in salt. The light is the pale
+   * shallows of water, the seam between planks, the rim of comb, and the straw on a bank.
+   *
+   * The accent is the moss between paving, a path's pebbles, a wood's fallen leaves, a petal's pink, rust
+   * among litter, and a jungle leaf's ochre. On what is wet it is foam on water, the line round standing
+   * water, a bank's puddle, and the film on wet sand. Elsewhere it is the honey pooling in comb, the worn
+   * tread of planks, and the silt on salt. The meadow, the dry turfs, and sand leave it unused.
    */
   palette: readonly [number, number, number, number];
 }
 
-export const GROUND_RECIPES: Readonly<Record<GroundMaterialId, GroundRecipe>> = {
+export const GROUND_RECIPES: Readonly<Record<FloorMaterialId, GroundRecipe>> = {
   'grass-meadow': { pattern: 'meadow', palette: [0x7fae4c, 0x5f9140, 0xa3c764, 0xa3c764] },
   'forest-floor': { pattern: 'forest', palette: [0x66793c, 0x4a5c30, 0x8c8a4c, 0x8c6a3c] },
   'dirt-path': { pattern: 'dirt', palette: [0xbf9a66, 0x967449, 0xd9be8e, 0xa9a094] },
@@ -53,37 +102,94 @@ export const GROUND_RECIPES: Readonly<Record<GroundMaterialId, GroundRecipe>> = 
   'jungle-floor': { pattern: 'jungle', palette: [0x5a7743, 0x2c4c32, 0x768959, 0x9d7a48] },
   'honeycomb-wax': { pattern: 'comb', palette: [0xe1aa5e, 0xa9773d, 0xf4cd92, 0xc4904c] },
   'wet-bank': { pattern: 'bank', palette: [0x876e5a, 0x6e5c49, 0xc2a464, 0x67727c] },
+  'poppy-meadow': { pattern: 'petals', palette: [0x76a04a, 0x5b8840, 0x95b85e, 0xa5242f] },
+  'dry-grass': { pattern: 'stubble', palette: [0xd0be9b, 0xbca883, 0xddcfb3, 0xddcfb3] },
+  'tawny-grass': { pattern: 'meadow', palette: [0xc2a562, 0xa58849, 0xd6be7f, 0xd6be7f] },
+  stubble: { pattern: 'stubble', palette: [0xdfb75c, 0xc89f48, 0xeccf82, 0xeccf82] },
+  wheat: { pattern: 'wheat', palette: [0xcaa454, 0xab863f, 0xe2c579, 0xe2c579] },
+  'red-earth': { pattern: 'dirt', palette: [0xaa7150, 0x925c44, 0xba8460, 0x99694f] },
+  'den-dust': { pattern: 'dirt', palette: [0xc49c8e, 0xab8275, 0xd3b1a3, 0x865f59] },
+  'trodden-clay': { pattern: 'dirt', palette: [0xcda878, 0xb28b5f, 0xdfc096, 0xa98660] },
+  'desert-sand': { pattern: 'sand', palette: [0xdcae68, 0xc89550, 0xf0cf95, 0xb99b74] },
+  'pale-sand': { pattern: 'sand', palette: [0xddc08c, 0xc7a575, 0xefddb3, 0xbba681] },
+  'white-sand': { pattern: 'sand', palette: [0xead6a8, 0xd6bd8a, 0xf8ebc9, 0xcdbb98] },
+  'wet-sand': { pattern: 'wetSand', palette: [0xb39b72, 0x9b8260, 0xd0ba92, 0x9bb5ac] },
+  'cracked-salt': { pattern: 'salt', palette: [0xe6e1da, 0xc6c1c4, 0xf0ebe2, 0xdad5d2] },
+  'sun-paving': { pattern: 'flagstone', palette: [0xd2c8b2, 0x8f8878, 0xe0d8c4, 0xc2ac80] },
+  'clay-paving': { pattern: 'flagstone', palette: [0xddcba6, 0xefdfbd, 0xe2d1ae, 0xe6d5b2] },
+  'nave-paving': { pattern: 'flagstone', palette: [0xdddccb, 0xa9b4a6, 0xe9e7d7, 0xb3c2ad] },
+  'ship-planks': { pattern: 'planks', palette: [0xa9a093, 0x877f75, 0x3d3835, 0xc0b7a9] },
+  'still-water': { pattern: 'still', palette: [0x52b1ad, 0x257d83, 0x99dacc, 0xf0fdf8] },
+  'drowned-water': { pattern: 'still', palette: [0x4f908b, 0x2d6266, 0x86bdb2, 0xc6e2d7] },
+  'false-lake': { pattern: 'mirage', palette: [0xb9d3dc, 0x8fb6c8, 0xdce9ea, 0xf8fbf8] },
 };
+
+/** The sea's base, deep, pale, and foam, and the sand it wets, as sRGB hex: one sea on every coast, so two lands' meet unseen. */
+export const SEA_PALETTE = [0x4fb3a8, 0x237b86, 0xa3ddcb, 0xfafffb, 0x86693f] as const;
+
+/** Whether a floor is drawn by how far a point of it lies from its shore, so its ground binds that (`GroundField.shore`). */
+export function standsIn(id: FloorMaterialId): boolean {
+  return GROUND_RECIPES[id].pattern === 'still';
+}
+
+/** Whether a floor is water a body stands in, rather than on. The false lake is only the look of it, and the sea is no floor. */
+export function isWater(id: string): boolean {
+  return isFloorMaterialId(id) && (GROUND_RECIPES[id].pattern === 'water' || GROUND_RECIPES[id].pattern === 'still');
+}
 
 /**
  * What scatter grows on a floor (`scatterSector`): turf with flowers, the forest's sparser turf with
- * pebbles, leaf litter's pebbles alone, a path's pebbles along its edge, and nothing on a paved floor, a
- * sodden one, or a bank. Turf runs on over a floor's blend into those, thinning raggedly into a bank, and
- * flowers and pebbles stop short of the fringe of a sodden floor or a bank.
+ * pebbles, stubble half as high as turf and thinner, standing wheat, leaf litter's pebbles alone, a path's
+ * pebbles along its edge, and nothing on a bare floor (paving, boards, earth, sand, salt), a sodden one, or
+ * a bank. Turf runs on over a floor's blend into those, thinning raggedly into a bank, and flowers and
+ * pebbles stop short of the fringe of a sodden floor or a bank.
  */
-export type GroundGrowth = 'grass' | 'forest' | 'litter' | 'path' | 'paved' | 'sodden' | 'bank';
+export type GroundGrowth = 'grass' | 'forest' | 'stubble' | 'wheat' | 'litter' | 'path' | 'bare' | 'sodden' | 'bank';
+export const TURF_GROWTHS = ['grass', 'forest', 'stubble', 'wheat'] as const satisfies readonly GroundGrowth[];
 
 /** How each floor is met beyond its look: what grows on it, and what a foot coming down on it sounds as. A floor added says both. */
-export const GROUND_USES: Readonly<Record<GroundMaterialId, { growth: GroundGrowth; footstep: FootstepSurface }>> = {
+export const GROUND_USES: Readonly<Record<GroundMaterialId, { growth: GroundGrowth; footstep: GroundSurface }>> = {
   'grass-meadow': { growth: 'grass', footstep: 'grass' },
   'forest-floor': { growth: 'forest', footstep: 'grass' },
   'dirt-path': { growth: 'path', footstep: 'grass' },
-  'cobble-town': { growth: 'paved', footstep: 'stone' },
-  'stone-arena': { growth: 'paved', footstep: 'stone' },
-  'wood-warm': { growth: 'paved', footstep: 'wood' },
+  'cobble-town': { growth: 'bare', footstep: 'stone' },
+  'stone-arena': { growth: 'bare', footstep: 'stone' },
+  'wood-warm': { growth: 'bare', footstep: 'wood' },
   'leaf-litter': { growth: 'litter', footstep: 'grass' },
   'petal-meadow': { growth: 'grass', footstep: 'grass' },
-  meltwater: { growth: 'sodden', footstep: 'grass' },
+  meltwater: { growth: 'sodden', footstep: 'water' },
   'jungle-floor': { growth: 'forest', footstep: 'grass' },
   'honeycomb-wax': { growth: 'sodden', footstep: 'wood' },
   'wet-bank': { growth: 'bank', footstep: 'grass' },
+  'poppy-meadow': { growth: 'grass', footstep: 'grass' },
+  'dry-grass': { growth: 'stubble', footstep: 'grass' },
+  'tawny-grass': { growth: 'grass', footstep: 'grass' },
+  stubble: { growth: 'stubble', footstep: 'grass' },
+  wheat: { growth: 'wheat', footstep: 'grass' },
+  'red-earth': { growth: 'bare', footstep: 'grass' },
+  'den-dust': { growth: 'bare', footstep: 'sand' },
+  'trodden-clay': { growth: 'bare', footstep: 'sand' },
+  'desert-sand': { growth: 'bare', footstep: 'sand' },
+  'pale-sand': { growth: 'bare', footstep: 'sand' },
+  'white-sand': { growth: 'bare', footstep: 'sand' },
+  'wet-sand': { growth: 'bank', footstep: 'sand' },
+  'cracked-salt': { growth: 'bare', footstep: 'sand' },
+  'sun-paving': { growth: 'bare', footstep: 'stone' },
+  'clay-paving': { growth: 'bare', footstep: 'stone' },
+  'nave-paving': { growth: 'bare', footstep: 'stone' },
+  'ship-planks': { growth: 'bare', footstep: 'wood' },
+  'still-water': { growth: 'sodden', footstep: 'water' },
+  'drowned-water': { growth: 'sodden', footstep: 'water' },
+  'false-lake': { growth: 'sodden', footstep: 'sand' },
+  sea: { growth: 'sodden', footstep: 'water' },
 };
 
 /** The floors that grow turf, by whose index a tuft says which it stands on. */
-export const TURF_FLOORS = GROUND_MATERIAL_IDS.filter((id) => GROUND_USES[id].growth === 'grass' || GROUND_USES[id].growth === 'forest');
+export const TURF_FLOORS = FLOOR_MATERIAL_IDS.filter((id) => (TURF_GROWTHS as readonly GroundGrowth[]).includes(GROUND_USES[id].growth));
 
-export function isGroundMaterialId(id: string): id is GroundMaterialId {
-  return (GROUND_MATERIAL_IDS as readonly string[]).includes(id);
+/** Whether the client draws a floor of this id by a recipe of its own, as it does any but the sea and an id it does not know. */
+export function isFloorMaterialId(id: string): id is FloorMaterialId {
+  return (FLOOR_MATERIAL_IDS as readonly string[]).includes(id);
 }
 
 const glslVec2 = ([x, y]: readonly [number, number]): string => `vec2(${glslFloat(x)}, ${glslFloat(y)})`;
@@ -108,12 +214,33 @@ const WATER_LAYERS = {
 const WATER_BEND = { cells: 0.7, drifts: [-0.05, 0.04] } as const;
 /** How fast the foam breathes, in radians a second. */
 const WATER_BREATH = 1.1;
+/** The two speeds the light on standing water drifts at, one along each axis, in cells of the noise's lattice a second. */
+const STILL_DRIFTS = [0.13, 0.1] as const;
+/**
+ * The rings that open on standing water, one to a cell `apart` meters wide. A turn lasts `seconds`, `rests`
+ * times as long as the ring it begins with, and after `turns` turns the rings' places repeat.
+ */
+const STILL_RINGS = { apart: 2.4, seconds: 11, rests: 4, turns: 64 };
+/** How far from its shore water is as deep as it gets, in meters. */
+export const WATER_SHORE_METERS = 2;
+/** How many meters apart the sea's rollers come in, how many a second they run toward the shore, and after how many their pattern repeats. */
+const ROLLERS = { apart: 3.1, speed: 0.55, repeat: 64 };
 
-/** How far each part of the water has moved after `seconds`, for `uGroundFlow`: its layers' scroll, then its bend's, in lattice cells, and the foam's breath in radians. */
+/**
+ * How far each part of the water has moved after `seconds`, for `uGroundFlow`: its layers' scroll, then
+ * its bend's, in lattice cells, the foam's breath in radians, how many of the sea's rollers have run in,
+ * the drifts of the light on standing water, in cells, and how many turns its rings have had.
+ */
 export function waterFlow(seconds: number): number[] {
   const { swell, chop, net, glint } = WATER_LAYERS;
   const cells = [swell, chop, net, glint].map((layer) => WATER_SPEED * layer.pace * layer.cells[0]);
-  return [...[...cells, ...WATER_BEND.drifts].map((speed) => wrap(seconds * speed, GROUND_LATTICE_CELLS)), wrap(seconds * WATER_BREATH, 2 * Math.PI)];
+  return [
+    ...[...cells, ...WATER_BEND.drifts].map((speed) => wrap(seconds * speed, GROUND_LATTICE_CELLS)),
+    wrap(seconds * WATER_BREATH, 2 * Math.PI),
+    wrap((seconds * ROLLERS.speed) / ROLLERS.apart, ROLLERS.repeat),
+    ...STILL_DRIFTS.map((speed) => wrap(seconds * speed, GROUND_LATTICE_CELLS)),
+    wrap(seconds / STILL_RINGS.seconds, STILL_RINGS.turns),
+  ];
 }
 
 /** `value` brought into 0 to `span`, `span` itself left out. */
@@ -180,11 +307,13 @@ float groundContactShade(vec2 contact) {
  * Cell helpers, and one function per ground pattern, as GLSL. Each gives the floor's color, the slope its
  * light falls on, and its roughness at a point.
  */
-const GROUND_GLSL_FUNCTIONS = /* glsl */ `
+export const GROUND_GLSL_FUNCTIONS = /* glsl */ `
 ${TURF_GLSL_FUNCTIONS}
 // The camera never turns, so for hours each afternoon a level floor mirrors the sun into it, white where its
 // roughness is under 0.5.
 struct GroundSurface { vec3 color; vec2 slope; float roughness; };
+// Where the light is, as the look says it ('LOOK_REACH'): 1 by day, less by night, 0 in a room.
+float groundReach = 0.0;
 // Takes a lattice cell, brought within the lattice before anything is added to it.
 vec2 groundHash2(vec2 cell) {
   cell = mod(cell, ${glslFloat(GROUND_LATTICE_CELLS)});
@@ -278,6 +407,16 @@ GroundSurface groundPetals(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3
   s.color = mix(s.color, mix(pink, ivory, step(0.54, petal.hash)), petal.cover * 0.9);
   return s;
 }
+// Dry turf cut or grazed short, the ground between its blades nearly as light as they are.
+GroundSurface groundStubble(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 accent) {
+  vec3 bump = groundBump(g.at * 5.0);
+  return GroundSurface(groundTurf(g, base, dark, light) * (0.8 + 0.12 * bump.x), bump.yz * 0.1, 1.0);
+}
+// The shaded ground among standing wheat.
+GroundSurface groundWheat(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 accent) {
+  vec3 bump = groundBump(g.at * 5.0);
+  return GroundSurface(groundTurf(g, base, dark, light) * (0.5 + 0.2 * bump.x), bump.yz * 0.1, 1.0);
+}
 // A wood's floor: moss, thinning in patches to brown earth where the fallen leaves gather.
 GroundSurface groundForest(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 rust) {
   vec3 bump = groundBump(g.at * 3.4);
@@ -335,6 +474,43 @@ GroundSurface groundDirt(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 s
   c = mix(c, mix(stone, light, 0.5) * (0.8 + 0.4 * small.w), small.x * 0.9);
   return GroundSurface(c, mix(slope, small.yz * 0.6, small.x), 1.0);
 }
+// Dry sand the wind combed: runs of ripples that swell and die out, each a lit line with a hollow close
+// behind it. Every sand has the same ripples, so two of them meet by their color alone.
+GroundSurface groundSand(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 accent) {
+  vec3 swell = groundBump(g.at * 0.55 + 4.0), fine = groundBump(g.at * 1.3 + 9.0);
+  vec2 way = vec2(0.4229, 0.9062);
+  float t = fract(dot(g.at, way) * 2.3 + swell.x * 3.4 + fine.x * 0.7);
+  float lie = smoothstep(0.36, 0.7, groundNoise(g.at * vec2(0.5, 0.3) + 31.0));
+  float crest = smoothstep(0.0, 0.72, t) * (1.0 - smoothstep(0.8, 1.0, t));
+  float lit = smoothstep(0.62, 0.76, t) * (1.0 - smoothstep(0.78, 0.86, t));
+  float hollow = smoothstep(0.84, 0.94, t) * (1.0 - smoothstep(0.96, 1.0, t));
+  vec3 c = mix(base, dark, smoothstep(0.42, 0.75, g.lo) * 0.3);
+  c = mix(c, light, lit * lie * 0.34);
+  c = mix(c, dark, hollow * lie * 0.45);
+  return GroundSurface(c, way * (0.03 - 0.2 * hollow) * lie * crest + swell.yz * 0.05, 1.0);
+}
+// Salt cracked into plates 1 to 5 m across, a jittered grid stretched and squeezed by slow noise. Over
+// broad stretches the cracks all but close, and a few places have shrunk again into small plates.
+GroundSurface groundSalt(GroundPoint g, vec3 base, vec3 crack, vec3 light, vec3 silt) {
+  // Small kinks, so that a crack never runs in a smooth curve.
+  vec2 p = g.at + 0.22 * (vec2(groundNoise(g.at * 1.9 + 13.0), groundNoise(g.at * 1.9 + 57.0)) - 0.5);
+  vec2 warp = vec2(groundNoise(p * 0.19 + 3.0), groundNoise(p * 0.19 + 41.0));
+  vec4 plate = groundStones(p * 0.385 + warp * 1.5, 1.0);
+  float gap = plate.x / 0.385;
+  float whole = smoothstep(0.4, 0.56, groundFbm(p * 0.13 + 7.0));
+  float width = mix(0.022, 0.006, whole) * (0.6 + 0.8 * groundNoise(p * 2.7));
+  float open = (1.0 - smoothstep(width, width + 0.022, gap)) * mix(1.0, 0.18, whole) * smoothstep(0.12, 0.4, groundNoise(p * 0.8 + 61.0) + 0.3 * (1.0 - whole));
+  float shrunk = smoothstep(0.6, 0.7, groundFbm(p * 0.24 + 23.0)) * (1.0 - whole);
+  float fine = shrunk > 0.0 ? (1.0 - smoothstep(0.004, 0.02, groundStones(p * 1.5 + warp * 1.7, 1.0).x / 1.5)) * 0.55 * shrunk : 0.0;
+  // Salt creeps up a crack's lips.
+  float lip = (1.0 - smoothstep(width, width + 0.1, gap)) * mix(1.0, 0.25, whole);
+  vec3 grain = groundBump(p * 3.1 + 9.0);
+  vec3 c = mix(base, light, smoothstep(0.34, 0.66, g.lo) * 0.8) * (0.965 + 0.05 * grain.x);
+  c = mix(c, silt, smoothstep(0.58, 0.8, groundFbm(p * 0.4 + 71.0)) * 0.35);
+  c = mix(c, light, lip * 0.5);
+  c = mix(c, crack, max(open, fine));
+  return GroundSurface(c, plate.yz * lip * 0.16 * (1.0 - open) + grain.yz * 0.03, 0.95);
+}
 // A thawed bank: dark alluvium with cool puddles of sky, and rafts of flattened straw over their
 // shadows, the stalks of each raft lying roughly one way.
 GroundSurface groundBank(GroundPoint g, vec3 base, vec3 dark, vec3 straw, vec3 puddle) {
@@ -359,6 +535,16 @@ GroundSurface groundBank(GroundPoint g, vec3 base, vec3 dark, vec3 straw, vec3 p
   s.slope = mix(s.slope, stalk.side * -0.6, stalk.cover);
   s.roughness = mix(s.roughness, 1.0, stalk.cover);
   return s;
+}
+// Sand water has wet: darker in pools, with the faint broken lines it left as it fell and a film still on it.
+GroundSurface groundWetSand(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 film) {
+  vec3 swell = groundBump(g.at * 0.6 + 5.0);
+  vec3 c = mix(base, dark, smoothstep(0.35, 0.75, swell.x) * 0.5);
+  float lap = g.at.y + 0.9 * groundNoise(g.at * vec2(0.45, 0.2) + 3.0) + 1.6 * groundNoise(g.at * vec2(0.13, 0.31) + 27.0);
+  float line = abs(fract(lap / 0.95) - 0.5) * 0.95;
+  c = mix(c, light, (1.0 - smoothstep(0.02, 0.05, line)) * smoothstep(0.35, 0.6, groundNoise(g.at * 0.8 + 17.0)) * 0.5);
+  c = mix(c, film, smoothstep(0.6, 0.95, swell.x) * 0.12);
+  return GroundSurface(c, swell.yz * 0.05, 0.62);
 }
 // Water running along the world's x: deep where nothing stands near, pale in the shallows round what
 // stands in it and toward its own edge, with foam breathing against both.
@@ -386,6 +572,87 @@ GroundSurface groundWater(GroundPoint g, vec3 base, vec3 deep, vec3 pale, vec3 f
   // Only the crests are smooth enough to sparkle as the sun stands across from the camera.
   float sparkle = smoothstep(0.62, 0.8, crest);
   return GroundSurface(mix(c, foam, line * 0.85), swell.yz * vec2(0.1, 0.17) + chop.yz * vec2(0.08, 0.11), mix(mix(0.7, 0.5, sparkle), 1.0, line));
+}
+// Standing water, shore meters from its nearest shore: pale in its shallows and deep in its middle. Its
+// light wanders two ways at once, so it stirs and runs nowhere. A thin line laps at its edge, and a ring
+// opens here and there. Outdoors glints come and go over it in drifts, a little fainter by night.
+GroundSurface groundStill(GroundPoint g, float shore, vec3 base, vec3 deep, vec3 pale, vec3 line) {
+  vec2 p = g.at;
+  vec2 one = vec2(uGroundFlow[8], -uGroundFlow[9]), other = vec2(-uGroundFlow[9], uGroundFlow[8]);
+  vec3 swell = groundBump(p * 0.62 + one + 3.0);
+  vec3 chop = groundBump(p * vec2(1.7, 2.3) + other);
+  float d = shore + 0.35 * (swell.x - 0.5);
+  vec3 c = mix(mix(pale, base, 0.35), base, smoothstep(0.05, 0.55, d));
+  c = mix(c, deep, smoothstep(0.35, ${glslFloat(WATER_SHORE_METERS)}, d) * 0.72);
+  c = mix(c, base * 1.1, smoothstep(0.55, 0.85, 0.5 * swell.x + 0.5 * chop.x) * 0.45);
+  // Where two drifting folds of light cross they draw a net on the bottom, clearest where it is near.
+  vec2 bent = p + 0.5 * (swell.yz + chop.yz);
+  float folds = (1.0 - abs(2.0 * groundNoise(bent * 1.5 + one + 11.0) - 1.0)) * (1.0 - abs(2.0 * groundNoise(bent * 2.1 + other + 29.0) - 1.0));
+  float net = smoothstep(0.5, 0.9, folds);
+  c = mix(c, pale, net * (0.62 - 0.34 * smoothstep(0.3, 1.8, d)) * (groundReach > 0.0 ? 1.0 : 1.35));
+  c = mix(c, deep * 0.8, smoothstep(0.1, 0.7, g.contact.x) * 0.45);
+  // It laps round whatever stands in it.
+  float lapped = g.contact.y + 0.05 * sin(uGroundFlow[6] + p.x * 1.4) + 0.12 * (chop.x - 0.5);
+  c = mix(c, line, (1.0 - smoothstep(0.02, 0.07, abs(lapped - 0.36))) * 0.42);
+  vec2 slope = swell.yz * 0.07 + chop.yz * 0.09;
+  // A ring opening in some cells of a wide grid, each at a time of its own and then somewhere else.
+  vec2 cell = floor(p / ${glslFloat(STILL_RINGS.apart)});
+  float clock = uGroundFlow[10] + groundHash(cell + 5.0), turn = mod(floor(clock), ${glslFloat(STILL_RINGS.turns)}), age = fract(clock) * ${glslFloat(STILL_RINGS.rests)};
+  if (age < 1.0) {
+    vec2 at = (fract(p / ${glslFloat(STILL_RINGS.apart)}) - 0.5 - 0.44 * (groundHash2(cell + turn * 3.0) - 0.5)) * ${glslFloat(STILL_RINGS.apart)};
+    float reach = length(at), past = reach - 0.62 * sqrt(age);
+    float ring = (1.0 - smoothstep(0.0, 0.065, abs(past)) + 0.6 * (1.0 - smoothstep(0.0, 0.06, abs(past + 0.14))) * step(0.14, reach)) * (1.0 - age) * smoothstep(0.35, 0.7, shore);
+    c = mix(c, line, ring * 0.34);
+    slope += ring * 0.25 * at / max(reach, 0.01);
+  }
+  // Two thin lines lapping at the shore, the inner one coming in from the water and dying away.
+  float lap = 0.5 + 0.5 * sin(uGroundFlow[6] + groundNoise(p * 0.6 + 7.0) * 9.0);
+  float rag = 0.09 * (chop.x - 0.5);
+  float lines = (1.0 - smoothstep(0.015, 0.05, abs(shore + rag - 0.05 - 0.07 * lap))) * 0.75;
+  lines += (1.0 - smoothstep(0.01, 0.05, abs(shore + rag - 0.42 + 0.2 * lap))) * 0.4 * lap * smoothstep(0.35, 0.6, swell.x);
+  c = mix(c, line, clamp(lines, 0.0, 1.0));
+  // The glints: the sun's by day, the moon's a little fainter by night, and none in a room.
+  float day = smoothstep(${glslFloat(0.45)}, 1.0, groundReach), outdoors = smoothstep(0.0, 0.3, groundReach);
+  float drift = smoothstep(0.48, 0.8, groundNoise(p * 0.7 + other + 61.0));
+  float spark = groundNoise(p * vec2(9.0, 26.0) + one * vec2(6.0, 4.0)) * (0.5 + 0.6 * groundNoise(p * vec2(5.0, 11.0) - other * vec2(4.0, 3.0) + 40.0));
+  float glint = smoothstep(0.69, 0.88, spark + 0.1 * (drift - 0.6)) * drift * outdoors * smoothstep(0.1, 0.5, shore);
+  c = mix(c, line, glint * mix(0.75, 0.9, day));
+  // No sun stands over a room for smooth water to mirror whole, so there it is as smooth as water is and catches the lamps.
+  if (groundReach <= 0.0) return GroundSurface(c, slope * 1.7, 0.22);
+  return GroundSurface(c, slope, mix(0.62, 0.5, glint));
+}
+// Standing water's own water where it runs along way through a channel, shore meters from its nearest side:
+// the same tones, drawn out along the way it goes, and glints riding it.
+GroundSurface groundRunning(vec2 p, vec2 way, float shore, vec3 base, vec3 deep, vec3 pale, vec3 line) {
+  vec2 q = vec2(dot(p, way), dot(p, vec2(-way.y, way.x)));
+  float bend = 0.12 * (groundNoise(vec2(q.x * 1.5 - uGroundFlow[3], q.y * 2.0 + 31.0)) - 0.5);
+  vec3 swell = groundBump(vec2(q.x * 1.3 - uGroundFlow[0], (q.y + bend) * 4.5));
+  vec3 chop = groundBump(vec2(q.x * 2.9 - uGroundFlow[1], (q.y - bend) * 8.0 + 5.0));
+  float d = shore + 0.2 * (swell.x - 0.5);
+  vec3 c = mix(mix(pale, base, 0.35), base, smoothstep(0.05, 0.4, d));
+  c = mix(c, deep, smoothstep(0.35, 1.4, d) * 0.72);
+  c = mix(c, base * 1.12, smoothstep(0.5, 0.85, 0.55 * swell.x + 0.45 * chop.x) * 0.5);
+  c = mix(c, pale, smoothstep(0.62, 0.9, chop.x) * 0.35);
+  float glint = smoothstep(0.72, 0.88, groundNoise(vec2(q.x * 1.5 - uGroundFlow[3], (q.y + bend) * 17.0 + 23.0)) * (0.75 + 0.4 * swell.x));
+  c = mix(c, line, glint * (groundReach > 0.0 ? 0.75 : 0.6));
+  c = mix(c, line, (1.0 - smoothstep(0.02, 0.075, shore + 0.06 * (chop.x - 0.5))) * 0.6);
+  vec2 across = vec2(swell.y * 0.05 + chop.y * 0.06, swell.z * 0.1 + chop.z * 0.1);
+  vec2 slope = across.x * way + across.y * vec2(-way.y, way.x);
+  if (groundReach <= 0.0) return GroundSurface(c, slope, 0.22);
+  return GroundSurface(c, slope, mix(0.62, 0.5, glint));
+}
+// A lake that is not there: it stands glassy and turns slowly in place, darkens close against what stands
+// on it, and meets a floor in one thin pale line.
+GroundSurface groundMirage(GroundPoint g, vec3 base, vec3 deep, vec3 pale, vec3 line) {
+  vec2 bend = 0.6 * vec2(groundNoise(g.at * 0.5 - uGroundFlow[4]), groundNoise(g.at * 0.5 + 9.0 - uGroundFlow[5]));
+  vec3 swell = groundBump((g.at + bend) * 0.8 + 3.0);
+  vec3 c = mix(base, deep, smoothstep(0.3, 0.75, swell.x) * 0.55);
+  float net = 1.0 - smoothstep(0.0, 0.16, groundStones((g.at + bend * 1.5) * 1.1, 0.95).x);
+  c = mix(c, pale, net * 0.13);
+  c = mix(c, deep * 0.8, smoothstep(0.1, 0.7, g.contact.x) * 0.5);
+  float edge = 1.0 - smoothstep(0.55, 1.0, g.painted);
+  c = mix(c, line, (1.0 - smoothstep(0.05, 0.14, abs(edge - 0.55))) * 0.5);
+  return GroundSurface(c, swell.yz * 0.05, 0.62);
 }
 // Stones laid close, each with its own tone and lean and its edges worn round, moss in some of the joints.
 GroundSurface groundPaving(GroundPoint g, float cells, float jitter, vec3 base, vec3 dark, vec3 light, vec3 moss) {
@@ -453,6 +720,54 @@ GroundSurface groundComb(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 h
 }
 `;
 
+/**
+ * The sea, as GLSL over the ground's helpers, for the ground and for the sheet a boss's tide moves on
+ * (`sea.ts`), so the two draw one sea. `uSeaLine` holds the z of the sea's line under each column of the
+ * land's raster, and `uSeaLineAt` the x of the first and how far apart they stand. South of its line the
+ * sea is drawn by how far past it a point lies.
+ */
+export const SEA_GLSL_FUNCTIONS = /* glsl */ `
+uniform sampler2D uSeaLine;
+uniform vec2 uSeaLineAt;
+float seaLine(float x) {
+  float at = max((x - uSeaLineAt.x) / uSeaLineAt.y, 0.0);
+  int last = textureSize(uSeaLine, 0).x - 1;
+  int west = min(int(at), last);
+  return mix(texelFetch(uSeaLine, ivec2(west, 0), 0).r, texelFetch(uSeaLine, ivec2(min(west + 1, last), 0), 0).r, fract(at));
+}
+// How far past a line the point lies, the water's edge uneven and breathing.
+float seaPast(vec2 p, float line) {
+  return p.y - line + 0.34 * (groundNoise(vec2(p.x * 0.9, uGroundFlow[5])) - 0.5) + 0.1 * sin(uGroundFlow[6] + p.x * 0.35);
+}
+// The shallows by night, a good step paler, so who stands in them shows. The look's reach falls as the night comes.
+vec3 seaByNight(vec3 color, float d, vec3 pale, vec3 foam, float reach) {
+  return mix(color, mix(pale, foam, 0.55), 0.5 * smoothstep(0.0, 0.55, 1.0 - reach) * (1.0 - smoothstep(1.2, 3.6, d)));
+}
+// How much of the sand the water hides, clear at its edge.
+float seaCover(float d) { return d > 0.0 ? 0.62 + 0.36 * smoothstep(0.0, 1.6, d) : 0.0; }
+// The water at d meters past its line, against a shore to the north: pale shallows, rollers running in and
+// breaking, lace on the shallows, and a rim of foam.
+GroundSurface seaWater(vec2 p, float d, vec3 base, vec3 deep, vec3 pale, vec3 foam) {
+  vec3 swell = groundBump(p * vec2(0.5, 0.9) + vec2(2.0, 2.0 - uGroundFlow[4]));
+  vec3 chop = groundBump(p * vec2(1.3, 2.2) + vec2(uGroundFlow[5], 7.0 + uGroundFlow[0]));
+  vec3 c = mix(mix(pale, base, smoothstep(0.2, 3.2, d)), deep, smoothstep(2.5, 12.0, d + swell.x * 2.0) * 0.9);
+  c = mix(c, base * 1.15, smoothstep(0.55, 0.85, chop.x) * 0.3);
+  float roll = (d + 1.1 * groundNoise(vec2(p.x * 0.22, 11.0)) - 0.4) / ${glslFloat(ROLLERS.apart)} + uGroundFlow[7];
+  float t = fract(roll), which = mod(floor(roll), ${glslFloat(ROLLERS.repeat)});
+  float alive = smoothstep(1.2, 2.4, d) * (1.0 - smoothstep(8.0, 13.0, d) * 0.7);
+  float broken = smoothstep(0.32, 0.55, groundNoise(vec2(p.x * 0.42, which * 5.3) + 41.0));
+  float lip = smoothstep(0.0, 0.03, t) * (1.0 - smoothstep(0.05, 0.05 + 0.13 * (0.5 + chop.x), t)) * alive * broken;
+  float back = smoothstep(0.1, 0.2, t) * (1.0 - smoothstep(0.2, 0.62, t)) * alive;
+  c = mix(c, deep, smoothstep(0.86, 0.98, t) * alive * 0.4);
+  c = mix(c, pale, back * (0.3 + 0.3 * chop.x));
+  // The lace is looked for only where it shows, since it costs the most of what is drawn here.
+  float lace = d < 1.5 || (back > 0.05 && d < 7.0) ? 1.0 - smoothstep(0.0, 0.16, groundStones(p * vec2(1.7, 2.1) + swell.xy, 0.9).x) : 0.0;
+  float edge = 1.0 - smoothstep(0.16, 0.34, abs(d - 0.18 + 0.2 * (chop.x - 0.5)) + 0.1);
+  edge = max(edge, lace * (1.0 - smoothstep(0.3, 1.5, d)) * 0.7);
+  float white = clamp(max(lip, edge) + lace * back * 0.25 * (1.0 - smoothstep(4.0, 7.0, d)), 0.0, 1.0);
+  return GroundSurface(mix(c, foam, white * 0.92), swell.yz * 0.1 + chop.yz * 0.09, mix(0.58, 1.0, white));
+}`;
+
 /** How far a floor's slope tilts the way the ground faces, of what the patterns give. */
 const GROUND_RELIEF = 0.75;
 /**
@@ -472,15 +787,17 @@ export function wobbleReachTexels(texel: number): number {
 }
 
 /**
- * How a floor meets another. What grows or lies loose (`cover`) stands over a path or paving, cut crisp
- * and ragged with a shade at its foot, and melts into another cover. A bank and spilled wax keep a soft
- * edge in layers, and soften whatever meets them.
+ * How a floor meets another. What grows or lies loose (`cover`) stands over sand, a path, or paving, cut
+ * crisp and ragged with a shade at its foot, and melts into another cover. Sand drifts over paving and earth,
+ * and all of it, dry or wet, lies as one floor whose colors run into each other as they are painted. A bank,
+ * salt, and spilled wax keep a soft edge in layers, and soften whatever meets them.
  */
-type GroundEdge = 'cover' | 'path' | 'paving' | 'water' | 'soft';
+type GroundEdge = 'cover' | 'sand' | 'path' | 'paving' | 'water' | 'soft';
 
 /** How high each stands where two floors meet, over its own weight. `groundRag` is noise from 0 to 1. */
 const EDGE_HEIGHTS: Readonly<Record<GroundEdge, string>> = {
   cover: '0.1 + 0.3 * groundRag',
+  sand: '0.04 + 0.16 * groundRag',
   path: '0.0',
   paving: '0.04 + 0.05 * groundRag',
   water: '0.0',
@@ -491,25 +808,32 @@ const EDGE_HEIGHTS: Readonly<Record<GroundEdge, string>> = {
 const PATTERNS: Readonly<Record<GroundPattern, { draw: string; edge: GroundEdge }>> = {
   meadow: { draw: 'groundMeadow', edge: 'cover' },
   petals: { draw: 'groundPetals', edge: 'cover' },
+  stubble: { draw: 'groundStubble', edge: 'cover' },
+  wheat: { draw: 'groundWheat', edge: 'cover' },
   forest: { draw: 'groundForest', edge: 'cover' },
   jungle: { draw: 'groundJungle', edge: 'cover' },
   litter: { draw: 'groundLitter', edge: 'cover' },
   dirt: { draw: 'groundDirt', edge: 'path' },
+  sand: { draw: 'groundSand', edge: 'sand' },
+  salt: { draw: 'groundSalt', edge: 'soft' },
   bank: { draw: 'groundBank', edge: 'soft' },
+  wetSand: { draw: 'groundWetSand', edge: 'sand' },
   water: { draw: 'groundWater', edge: 'water' },
+  still: { draw: 'groundStill', edge: 'water' },
+  mirage: { draw: 'groundMirage', edge: 'water' },
   cobble: { draw: 'groundCobble', edge: 'paving' },
   flagstone: { draw: 'groundFlagstone', edge: 'paving' },
   planks: { draw: 'groundPlanks', edge: 'paving' },
   comb: { draw: 'groundComb', edge: 'soft' },
 };
 
-/** The cache key of the program drawing a ground whose channels carry these materials: one program for each set a field carries. */
-export function groundProgramKey(materials: readonly GroundMaterialId[]): string {
-  return `somnio-ground:${materials.join(',')}`;
+/** The cache key of the program drawing a ground whose channels carry these materials, with a sea over them or none: one program for each set a field carries. */
+export function groundProgramKey(materials: readonly FloorMaterialId[], sea: boolean): string {
+  return `somnio-ground:${[...materials, ...(sea ? ['sea'] : [])].join(',')}`;
 }
 
 /** The palette of each channel carrying these materials, in channel order, four sRGB hex colors a channel. */
-export function groundPalette(materials: readonly GroundMaterialId[]): number[] {
+export function groundPalette(materials: readonly FloorMaterialId[]): number[] {
   return materials.flatMap((id) => GROUND_RECIPES[id].palette);
 }
 
@@ -522,21 +846,28 @@ export function groundPalette(materials: readonly GroundMaterialId[]): number[] 
  * the borders texture says so, since both are costly. The weights are renormalized, and each channel with
  * weight is drawn by its material's recipe in its palette (`groundPalette`).
  *
+ * With a `sea`, the water lies over all of that past its line, and the sand before it is wet.
+ *
  * It sets `groundContact`, the shade of what stands on the ground, which the look's chunks read from a
  * material that defines `LOOK_GROUND` (see `worldLook.ts`).
  */
-export function groundFragmentChunks(materials: readonly GroundMaterialId[]): { declarations: string; color: string; normal: string; roughness: string } {
+export function groundFragmentChunks(
+  materials: readonly FloorMaterialId[],
+  sea: boolean,
+): { declarations: string; color: string; normal: string; roughness: string } {
   const painted = materials.map((_, channel) => `groundWeights${Math.floor(channel / 4)}.${'rgba'[channel % 4]}`);
   const patterns = materials.map((id) => PATTERNS[GROUND_RECIPES[id].pattern]);
   const edges = patterns.map((pattern) => pattern.edge);
   const each = (line: (channel: number) => string): string => materials.map((_, channel) => line(channel)).join('\n');
   const terms = each((channel) => {
     const colors = [0, 1, 2, 3].map((color) => `uGroundPalette[${channel * 4 + color}]`).join(', ');
-    const point = `GroundPoint(p, lo, mid, ${painted[channel]}, groundNear)`;
+    const point = `GroundPoint(p, lo, mid, ${painted[channel]}, groundNear)${standsIn(materials[channel]!) ? ', groundShore' : ''}`;
     return `if (groundShare[${channel}] > 0.002) groundAdd(ground, groundShare[${channel}], ${patterns[channel]!.draw}(${point}, ${colors}));`;
   });
+  const standing = materials.some(standsIn);
   return {
     declarations: `varying vec3 vGroundPosition;
+${standing ? 'uniform sampler2D uGroundShore;\nuniform vec4 uGroundShoreRect;' : ''}
 uniform sampler2D uGroundWeights0;
 uniform sampler2D uGroundWeights1;
 uniform sampler2D uGroundBorders;
@@ -547,6 +878,7 @@ uniform sampler2D uGroundContacts;
 uniform vec4 uGroundContactRect;
 uniform float uGroundFlow[${waterFlow(0).length}];
 ${GROUND_GLSL_FUNCTIONS}
+${sea ? `uniform vec3 uSeaPalette[${SEA_PALETTE.length}];\n${SEA_GLSL_FUNCTIONS}` : ''}
 void groundAdd(inout GroundSurface ground, float share, GroundSurface layer) {
   ground.color += share * layer.color;
   ground.slope += share * layer.slope;
@@ -570,17 +902,39 @@ ${comparison(painted, edges)}
 vec2 groundNear = groundStanding(uGroundContacts, uGroundContactRect, p).rg;
 float lo = groundLo(p);
 float mid = groundMid(p);
+groundReach = fogFar;
+${standing ? `float groundShore = ${glslFloat(WATER_SHORE_METERS)} * texture2D(uGroundShore, (p - uGroundShoreRect.xy) / uGroundShoreRect.zw).r;` : ''}
 GroundSurface ground = GroundSurface(vec3(0.0), vec2(0.0), 0.0);
 ${terms}
 ground.color *= 1.0 - 0.42 * groundLedge;
 ground.slope *= ${glslFloat(GROUND_RELIEF)};
 float groundContact = groundContactShade(groundNear);
-${edges.includes('water') ? `groundContact *= 1.0 - 0.8 * groundShare[${edges.indexOf('water')}];` : ''}
+${edges.flatMap((edge, channel) => (edge === 'water' ? [`groundContact *= 1.0 - 0.8 * groundShare[${channel}];`] : [])).join('\n')}
+${sea ? SEA_LAYER : ''}
 vec4 diffuseColor = vec4(ground.color, opacity);`,
     normal: `normal = normalize((viewMatrix * vec4(normalize(vec3(-ground.slope.x, 1.0, -ground.slope.y)), 0.0)).xyz);`,
     roughness: 'float roughnessFactor = ground.roughness;',
   };
 }
+
+/** How far up the sand the sea wets it, in meters, and how much. */
+const SEA_WETS = { meters: 1.5, share: 0.36 };
+
+/** The sea over the floors blended so far, foaming round what stands in it. */
+const SEA_LAYER = /* glsl */ `float seaD = seaPast(p, seaLine(p.x));
+ground.color = mix(ground.color, uSeaPalette[4], ${glslFloat(SEA_WETS.share)} * smoothstep(${glslFloat(-SEA_WETS.meters)}, 0.0, seaD + 0.7 * (groundNoise(p * vec2(0.9, 0.5) + 77.0) - 0.5)));
+if (seaD > 0.0) {
+  GroundSurface water = seaWater(p, seaD, uSeaPalette[0], uSeaPalette[1], uSeaPalette[2], uSeaPalette[3]);
+  float ring = groundNear.y + 0.05 * sin(uGroundFlow[6] + p.x * 1.4) + 0.12 * (groundNoise(p * 3.1 + 5.0) - 0.5);
+  water.color = mix(water.color, uSeaPalette[2], 0.45 * smoothstep(0.05, 0.4, ring));
+  water.color = mix(water.color, uSeaPalette[3], 0.85 * (1.0 - smoothstep(0.03, 0.09, abs(ring - 0.42))));
+  water.color = seaByNight(water.color, seaD, uSeaPalette[2], uSeaPalette[3], fogFar);
+  float cover = seaCover(seaD);
+  ground.color = mix(ground.color, water.color, cover);
+  ground.slope = mix(ground.slope, water.slope, cover);
+  ground.roughness = mix(ground.roughness, water.roughness, cover);
+  groundContact *= 1.0 - 0.8 * cover;
+}`;
 
 /**
  * The reading by height of a texel near a border: each floor stands as high as its weight and its edge
@@ -595,14 +949,18 @@ function comparison(painted: readonly string[], edges: readonly GroundEdge[]): s
   const highest = (list: readonly string[]): string => (list.length === 0 ? '0.0' : list.reduce((all, each) => `max(${all}, ${each})`));
   const covers = weights('cover');
   const softs = weights('soft');
-  const flats = heights('path', 'paving');
+  const flats = heights('sand', 'path', 'paving');
+  const sands = weights('sand');
+  // Every sand stands as high as all of it together, and takes its part of what that shows.
+  const weightOf = (channel: number): string => (edges[channel] === 'sand' && sands.length > 1 ? `(${sands.join(' + ')})` : painted[channel]!);
+  const partOf = (channel: number): string => (weightOf(channel) === painted[channel] ? '' : ` * ${painted[channel]} / max(${weightOf(channel)}, 0.0001)`);
   const lines = [
     'float groundRag = 0.6 * groundNoise(p * 9.0) + 0.4 * groundNoise(p * 21.0);',
     `float held[${edges.length}];`,
     `float height[${edges.length}];`,
     ...edges.flatMap((edge, channel) => [
-      `held[${channel}] = min(1.0, ${painted[channel]} * 4.0);`,
-      `height[${channel}] = ${painted[channel]} + (${EDGE_HEIGHTS[edge]}) * held[${channel}] * (1.0 - 0.5 * ${painted[channel]});`,
+      `held[${channel}] = min(1.0, ${weightOf(channel)} * 4.0);`,
+      `height[${channel}] = ${weightOf(channel)} + (${EDGE_HEIGHTS[edge]}) * held[${channel}] * (1.0 - 0.5 * ${weightOf(channel)});`,
     ]),
     `float top = ${highest(edges.map((_, channel) => `height[${channel}]`))};`,
     // How far below the highest a floor still shows.
@@ -614,7 +972,7 @@ function comparison(painted: readonly string[], edges: readonly GroundEdge[]): s
       : []),
     'float sum = 0.0;',
     ...edges.flatMap((_, channel) => [
-      `groundShare[${channel}] = max(0.0, height[${channel}] - top + soft) * held[${channel}];`,
+      `groundShare[${channel}] = max(0.0, height[${channel}] - top + soft) * held[${channel}]${partOf(channel)};`,
       `sum += groundShare[${channel}];`,
     ]),
     ...edges.map((_, channel) => `groundShare[${channel}] = mix(${painted[channel]}, groundShare[${channel}] / sum, groundBorder);`),

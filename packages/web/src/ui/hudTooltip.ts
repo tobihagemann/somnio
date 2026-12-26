@@ -2,7 +2,7 @@ import type { ConColor, ItemDesign } from '@somnio/core';
 import type { Rarity } from '@somnio/protocol';
 import { FINGER_HOLD_MS, TAP_SLOP_PX } from '@/client';
 import { element, setHidden } from './dom';
-import { itemIcon } from './itemIcons';
+import { itemSlot } from './itemIcons';
 
 /**
  * The HUD's one tooltip, in place of the browser's slow `title`. A mouse or a pen resting on a part
@@ -68,20 +68,32 @@ interface TipSourceLine {
   slots: readonly { name: string; held: boolean }[];
 }
 
-export type TipLine = string | TipSetLine | TipConLine | TipRankLine | TipWarningLine | TipCaptionLine | TipDiffLine | TipNoteLine | TipSourceLine;
+/** Where an arm of a signpost points. */
+interface TipWayLine {
+  /** The way it points on the screen, in degrees clockwise from pointing right. */
+  way: number;
+  /** The land it names. */
+  text: string;
+  /** The levels at home there. */
+  level?: string;
+  /** The color of the highest of those levels against the reader's. */
+  con?: ConColor;
+}
+
+export type TipLine = string | TipSetLine | TipConLine | TipRankLine | TipWarningLine | TipCaptionLine | TipDiffLine | TipNoteLine | TipSourceLine | TipWayLine;
 
 export interface Tip {
   title: string;
   /** An item's rarity, whose color the title takes. */
   rarity?: Rarity;
-  /** An item's base, tier, and line, whose icon leads the tip, edged in the rarity's color. */
-  icon?: ItemDesign;
+  /** The item whose icon leads the tip, in a slot framed in its rarity's color. */
+  icon?: ItemDesign & { rarity: Rarity };
   /** Beside the title: the key that works the part, or the seconds an effect has left. */
   aside?: string;
   facts?: readonly TipFact[];
   /**
    * Each a plain line, a set piece's set line, which can be dimmed, a line in a level's color, a
-   * talent's rank, a line in red, a caption, a difference, a small dim note, or who drops a set's pieces.
+   * talent's rank, a line in red, a caption, a difference, a small dim note, who drops a set's pieces, or where a signpost's arm points.
    */
   lines?: readonly TipLine[];
   /** Why the part cannot act now. */
@@ -113,6 +125,9 @@ export function setTip<T extends HTMLElement>(node: T, source: TipSource = () =>
 /** The room between the tip and its part, and between the tip and the window's edges. */
 const TIP_GAP_PX = 8;
 
+/** The room a tip about something of the world needs over it. */
+const WORLD_TIP_ROOM_PX = 150;
+
 let tipSequence = 0;
 
 export class HUDTooltip {
@@ -122,6 +137,10 @@ export class HUDTooltip {
   private readonly container: HTMLElement;
   private readonly now: () => number;
   private anchor: HTMLElement | undefined;
+  /** Stands where something of the world is drawn, for a tip about it (`showAt`), and lets every press through. */
+  private readonly worldAnchor: HTMLElement;
+  /** Whether something of the world has a tip to show, behind a HUD part's that came up after it or not. */
+  private worldTip = false;
   private shown: string | undefined;
   /** Whether Shift is held, which a tip may read to show more. */
   private shift = false;
@@ -146,6 +165,8 @@ export class HUDTooltip {
         attributes: { 'aria-hidden': 'true' },
       }),
     );
+    this.worldAnchor = element('div', { className: 'hud-tip-anchor', attributes: { 'aria-hidden': 'true' } });
+    container.append(this.worldAnchor);
     const holdShift = (held: boolean): void => {
       if (held === this.shift) return;
       this.shift = held;
@@ -242,7 +263,9 @@ export class HUDTooltip {
     }
     const source = TIPS.get(anchor)!;
     const tip = source(nowMs, this.shift);
-    const shown = JSON.stringify(tip);
+    // A tip about the world moves with what it is about. Its anchor's own style says where that is, so no
+    // layout is read.
+    const shown = JSON.stringify(tip) + (anchor === this.worldAnchor ? anchor.style.cssText : '');
     if (shown === this.shown) return;
     this.shown = shown;
     setHidden(this.root, false);
@@ -259,6 +282,27 @@ export class HUDTooltip {
       if (index === 0) placeAside(root, this.root, anchor, this.container);
       else placeBeyond(root, this.besideRoots[index - 1]!, this.root, this.container);
     });
+  }
+
+  /**
+   * Shows what something of the world says over where it is drawn, in CSS px from the container's top
+   * left, or puts that tip away. It takes the place of a HUD part's tip as it comes up, and gives way
+   * to one that comes up after it.
+   */
+  showAt(tip: Tip | undefined, box?: { left: number; top: number; width: number; height: number }): void {
+    if (tip === undefined || box === undefined) {
+      this.worldTip = false;
+      if (this.anchor === this.worldAnchor) this.hide();
+      return;
+    }
+    if (this.worldTip && this.anchor !== undefined && this.anchor !== this.worldAnchor) return;
+    this.worldTip = true;
+    for (const [side, px] of Object.entries(box)) this.worldAnchor.style.setProperty(side, `${Math.round(px)}px`);
+    // Under it, the tip would cover whoever stands before it, so with no room over it, it stands beside it.
+    this.worldAnchor.toggleAttribute('data-tip-beside', box.top < WORLD_TIP_ROOM_PX);
+    setTip(this.worldAnchor, () => tip);
+    if (this.anchor === this.worldAnchor) this.refresh(this.now());
+    else this.show(this.worldAnchor, this.now());
   }
 
   hide(): void {
@@ -404,14 +448,23 @@ export function tipNodes(tip: Tip): HTMLElement[] {
       ? titles
       : [
           element('div', {
-            className: tip.rarity === undefined ? 'hud-tip__top' : `hud-tip__top hud-rarity--${tip.rarity}`,
-            children: [itemIcon(tip.icon), element('div', { className: 'hud-tip__titles', children: titles })],
+            className: 'hud-tip__top',
+            children: [itemSlot(tip.icon), element('div', { className: 'hud-tip__titles', children: titles })],
           }),
         ];
   return [
     ...top,
     ...(tip.lines ?? []).map((line) => {
       if (typeof line === 'string') return element('p', { className: 'hud-tip__line', text: line });
+      if ('way' in line) {
+        const arrow = element('span', { className: 'hud-tip__arrow', attributes: { 'aria-hidden': 'true' } });
+        const level =
+          line.level === undefined
+            ? []
+            : [element('span', { className: 'hud-tip__way-level', attributes: { 'data-con': line.con ?? 'yellow' }, text: line.level })];
+        arrow.style.rotate = `${Math.round(line.way)}deg`;
+        return element('p', { className: 'hud-tip__way', children: [arrow, element('span', { text: line.text }), ...level] });
+      }
       if ('con' in line) return element('p', { className: 'hud-tip__line', attributes: { 'data-con': line.con }, text: line.text });
       if ('rank' in line) {
         return element('p', {

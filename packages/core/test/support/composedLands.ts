@@ -1,7 +1,7 @@
 import { CORRIDOR, SPLASH_KEEP_OUTS } from '../../scripts/compose/rules.ts';
 import type { KeepOut } from '../../scripts/compose/rules.ts';
-import { closestOnSegment, distance } from '../../src/geometry.ts';
-import type { Point } from '../../src/geometry.ts';
+import { closestOnSegment, distance, distanceToRect } from '../../src/geometry.ts';
+import type { Point, Rect } from '../../src/geometry.ts';
 import { sectorPointInSpace } from '../../src/sector.ts';
 import type { Sector } from '../../src/sector.ts';
 
@@ -28,7 +28,25 @@ export function corridors(sectors: readonly Sector[]): KeepOut[] {
   return [...routes(sectors).map((route) => ({ points: route.points, radius: route.radius + CORRIDOR })), ...SPLASH_KEEP_OUTS];
 }
 
-/** How far past the nearest corridor's edge a point stands; negative inside one. */
+const boundsOfLines = new WeakMap<readonly Point[], Rect>();
+
+/** The rect a line lies in, worked out once. */
+function lineBounds(points: readonly Point[]): Rect {
+  let bounds = boundsOfLines.get(points);
+  if (bounds === undefined) {
+    const [xs, zs] = [points.map(({ x }) => x), points.map(({ z }) => z)];
+    const [x, z] = [Math.min(...xs), Math.min(...zs)];
+    bounds = { x, z, width: Math.max(...xs) - x, depth: Math.max(...zs) - z };
+    boundsOfLines.set(points, bounds);
+  }
+  return bounds;
+}
+
+/** How far past the nearest corridor's edge a point stands; negative inside one. A corridor whose bounds alone lie further off than one already measured is passed over. */
 export function margin(keepOuts: readonly KeepOut[], point: Point): number {
-  return Math.min(...keepOuts.map((keepOut) => nearestOnLine(keepOut.points, point) - keepOut.radius));
+  let nearest = Infinity;
+  for (const { points, radius } of keepOuts) {
+    if (distanceToRect(point, lineBounds(points)) - radius < nearest) nearest = Math.min(nearest, nearestOnLine(points, point) - radius);
+  }
+  return nearest;
 }

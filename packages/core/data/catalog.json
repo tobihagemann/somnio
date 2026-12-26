@@ -43,6 +43,10 @@
     "en": "%@ of the Bulwark",
     "de": "%@ des Bollwerks"
   },
+  "A Bind that runs its time gives you back the Spirit it cost.": {
+    "en": "A Bind that runs its time gives you back the Spirit it cost.",
+    "de": "Läuft dein Fesseln bis zum Ende, erhältst du die Willenskraft zurück, die es gekostet hat."
+  },
   "A Newcomer's Errand": {
     "en": "A Newcomer's Errand",
     "de": "Ein Botengang für Neulinge"
@@ -55,13 +59,21 @@
     "en": "A Word to the Orchards",
     "de": "Nachricht für die Obstgärten"
   },
+  "Anchor Flukes": {
+    "en": "Anchor Flukes",
+    "de": "Ankerflunken"
+  },
   "Antler Tine": {
     "en": "Antler Tine",
     "de": "Geweihsprosse"
   },
+  "As a Flurry begins, you get 40 Balance back.": {
+    "en": "As a Flurry begins, you get 40 Balance back.",
+    "de": "Beginnt ein Schlaghagel, erhältst du 40 Gleichgewicht zurück."
+  },
   "Balance Recovery": {
     "en": "Balance Recovery",
-    "de": "Gleichge\u00adwichtserholung"
+    "de": "Gleichge\u00ADwichtserholung"
   },
   "Bark-Grip Gloves": {
     "en": "Bark-Grip Gloves",
@@ -111,6 +123,10 @@
     "en": "Boar's Tusk",
     "de": "Keilerhauer"
   },
+  "Boarding Gloves": {
+    "en": "Boarding Gloves",
+    "de": "Enterhandschuhe"
+  },
   "Bogey": {
     "en": "Bogey",
     "de": "Waldschrat"
@@ -134,6 +150,22 @@
   "Brace lasts 2 s longer.": {
     "en": "Brace lasts 2 s longer.",
     "de": "Wappnen hält 2 s länger an."
+  },
+  "Briar Brush": {
+    "en": "Briar Brush",
+    "de": "Dornenlunte"
+  },
+  "Briar Fox": {
+    "en": "Briar Fox",
+    "de": "Dornfuchs"
+  },
+  "Broken Crescent": {
+    "en": "Broken Crescent",
+    "de": "Zerbrochene Mondsichel"
+  },
+  "Broken Tideglass": {
+    "en": "Broken Tideglass",
+    "de": "Zerbrochenes Gezeitenglas"
   },
   "Brush Pants": {
     "en": "Brush Pants",
@@ -163,6 +195,174 @@
     "en": "Calm",
     "de": "Besänftigen"
   },
+  "Challenge is ready 5 s sooner.": {
+    "en": "Challenge is ready 5 s sooner.",
+    "de": "Herausfordern ist 5 s früher bereit."
+  },
+  "Cleave is ready half a second sooner.": {
+    "en": "Cleave is ready half a second sooner.",
+    "de": "Rundhieb ist eine halbe Sekunde früher bereit."
+  },
+  "Corsair Boots": {
+    "en": "Corsair Boots",
+    "de": "Korsarenstiefel"
+  },
+  "Corsair Spaulders": {
+    "en": "Corsair Spaulders",
+    "de": "Korsarenschulterplatten"
+  },
+  "Cowrie": {
+    "en": "Cowrie",
+    "de": "Kaurimuschel"
+  },
+  "Crescent Shard": {
+    "en": "Crescent Shard",
+    "de": "Mondsichelsplitter"
+  },
+  "Deck Leathers": {
+    "en": "Deck Leathers",
+    "de": "Lederne Deckhose"
+  },
+  "Deep Mend is ready 2 s sooner.": {
+    "en": "Deep Mend is ready 2 s sooner.",
+    "de": "Tiefenheilung ist 2 s früher bereit."
+  },
+  "Dream-Bolt harms a sixth more.": {
+    "en": "Dream-Bolt harms a sixth more.",
+    "de": "Traumgeschoss richtet ein Sechstel mehr Schaden an."
+  },
+  "Dream-Bolt is ready 1 s sooner.": {
+    "en": "Dream-Bolt is ready 1 s sooner.",
+    "de": "Traumgeschoss ist 1 s früher bereit."
+  },
+  "Each Dream-Bolt makes your Creeping Dark last 2 s longer.": {
+    "en": "Each Dream-Bolt makes your Creeping Dark last 2 s longer.",
+    "de": "Jedes Traumgeschoss lässt dein Kriechendes Dunkel 2 s länger anhalten."
+  },
+  "Each nightmare your Challenge turns on you gives you 20 Balance.": {
+    "en": "Each nightmare your Challenge turns on you gives you 20 Balance.",
+    "de": "Jeder Albtraum, den dein Herausfordern gegen dich wendet, gibt dir 20 Gleichgewicht."
+  },
+  "Every sixth swing that lands hits twice as hard.": {
+    "en": "Every sixth swing that lands hits twice as hard.",
+    "de": "Jeder sechste Schlag, der trifft, trifft doppelt so hart."
+  },
+  "Every third Moonstrike costs no Spirit.": {
+    "en": "Every third Moonstrike costs no Spirit.",
+    "de": "Jeder dritte Mondhieb kostet keine Willenskraft."
+  },
+  "Fouled Anchor": {
+    "en": "Fouled Anchor",
+    "de": "Umschlungener Anker"
+  },
+  "Lunar Gloves": {
+    "en": "Lunar Gloves",
+    "de": "Mondscheinhandschuhe"
+  },
+  "Lunge is ready 3 s sooner.": {
+    "en": "Lunge is ready 3 s sooner.",
+    "de": "Ansturm ist 3 s früher bereit."
+  },
+  "Moon Boots": {
+    "en": "Moon Boots",
+    "de": "Mondstiefel"
+  },
+  "Moon Coat": {
+    "en": "Moon Coat",
+    "de": "Mondmantel"
+  },
+  "Moon Cowl": {
+    "en": "Moon Cowl",
+    "de": "Mondhaube"
+  },
+  "Moon Pants": {
+    "en": "Moon Pants",
+    "de": "Mondhose"
+  },
+  "Moonstrike is ready 1 s sooner.": {
+    "en": "Moonstrike is ready 1 s sooner.",
+    "de": "Mondhieb ist 1 s früher bereit."
+  },
+  "Radiance also starts a Renewal for 5 s on everyone it mends.": {
+    "en": "Radiance also starts a Renewal for 5 s on everyone it mends.",
+    "de": "Strahlkraft legt jedem, den sie heilt, zusätzlich 5 s Erneuerung auf."
+  },
+  "Radiance is ready 4 s sooner.": {
+    "en": "Radiance is ready 4 s sooner.",
+    "de": "Strahlkraft ist 4 s früher bereit."
+  },
+  "Radiance is ready 5 s sooner.": {
+    "en": "Radiance is ready 5 s sooner.",
+    "de": "Strahlkraft ist 5 s früher bereit."
+  },
+  "Recall Shade is ready 4 s sooner.": {
+    "en": "Recall Shade is ready 4 s sooner.",
+    "de": "Schatten zurückrufen ist 4 s früher bereit."
+  },
+  "Salt Corsair's Tricorn": {
+    "en": "Salt Corsair's Tricorn",
+    "de": "Dreispitz des Salzkorsaren"
+  },
+  "Salt-Scale Coat": {
+    "en": "Salt-Scale Coat",
+    "de": "Salzschuppenmantel"
+  },
+  "Scallop": {
+    "en": "Scallop",
+    "de": "Jakobsmuschel"
+  },
+  "Sea-Glass Guards": {
+    "en": "Sea-Glass Guards",
+    "de": "Meerglasschutz"
+  },
+  "Shared Light finds one more dreamer.": {
+    "en": "Shared Light finds one more dreamer.",
+    "de": "Geteiltes Licht erreicht einen Träumer mehr."
+  },
+  "Shared Light is ready 2 s sooner.": {
+    "en": "Shared Light is ready 2 s sooner.",
+    "de": "Geteiltes Licht ist 2 s früher bereit."
+  },
+  "Shield Wall lasts 4 s longer.": {
+    "en": "Shield Wall lasts 4 s longer.",
+    "de": "Schildwall hält 4 s länger an."
+  },
+  "Shore Breeches": {
+    "en": "Shore Breeches",
+    "de": "Strandkniehose"
+  },
+  "The Broken Moon": {
+    "en": "The Broken Moon",
+    "de": "Der Zerbrochene Mond"
+  },
+  "The Salt Corsair": {
+    "en": "The Salt Corsair",
+    "de": "Der Salzkorsar"
+  },
+  "The Turning Tide": {
+    "en": "The Turning Tide",
+    "de": "Die Gezeitenwende"
+  },
+  "Tide Boots": {
+    "en": "Tide Boots",
+    "de": "Gezeitenstiefel"
+  },
+  "Tide Diadem": {
+    "en": "Tide Diadem",
+    "de": "Gezeitendiadem"
+  },
+  "Tide Gloves": {
+    "en": "Tide Gloves",
+    "de": "Gezeitenhandschuhe"
+  },
+  "Tide Stole": {
+    "en": "Tide Stole",
+    "de": "Gezeitenstola"
+  },
+  "Weaken lasts 3 s longer.": {
+    "en": "Weaken lasts 3 s longer.",
+    "de": "Schwächen hält 3 s länger an."
+  },
   "Welling Light": {
     "en": "Welling Light",
     "de": "Quellendes Licht"
@@ -171,9 +371,13 @@
     "en": "Candle Gloves",
     "de": "Kerzenhandschuhe"
   },
+  "Caravan Rag": {
+    "en": "Caravan Rag",
+    "de": "Karawanenfetzen"
+  },
   "Challenge": {
     "en": "Challenge",
-    "de": "Heraus\u00adfordern"
+    "de": "Heraus\u00ADfordern"
   },
   "Chamomile": {
     "en": "Chamomile",
@@ -231,6 +435,10 @@
     "en": "Courier Tunic",
     "de": "Botenwams"
   },
+  "Crab Pincer": {
+    "en": "Crab Pincer",
+    "de": "Krabbenschere"
+  },
   "Cracked Skull": {
     "en": "Cracked Skull",
     "de": "Gesprungener Schädel"
@@ -285,7 +493,7 @@
   },
   "Deep Mend": {
     "en": "Deep Mend",
-    "de": "Tiefen\u00adheilung"
+    "de": "Tiefen\u00ADheilung"
   },
   "Deep Mend's channel is a third shorter.": {
     "en": "Deep Mend's channel is a third shorter.",
@@ -309,11 +517,11 @@
   },
   "Drawn Breath": {
     "en": "Drawn Breath",
-    "de": "Atem\u00adschöpfen"
+    "de": "Atem\u00ADschöpfen"
   },
   "Dream-Bolt": {
     "en": "Dream-Bolt",
-    "de": "Traum\u00adgeschoss"
+    "de": "Traum\u00ADgeschoss"
   },
   "Dream-Bolt harms a fifth more.": {
     "en": "Dream-Bolt harms a fifth more.",
@@ -339,13 +547,49 @@
     "en": "Drive off %@ Bogeys.",
     "de": "Vertreibe %@ Waldschrate."
   },
+  "Drive off %@ Briar Foxes.": {
+    "en": "Drive off %@ Briar Foxes.",
+    "de": "Vertreibe %@ Dornfüchse."
+  },
+  "Drive off %@ Bronze Sentinels.": {
+    "en": "Drive off %@ Bronze Sentinels.",
+    "de": "Vertreibe %@ Bronzewächter."
+  },
   "Drive off %@ Bud Shamans.": {
     "en": "Drive off %@ Bud Shamans.",
     "de": "Vertreibe %@ Knospenschamanen."
   },
+  "Drive off %@ Chaff Rats.": {
+    "en": "Drive off %@ Chaff Rats.",
+    "de": "Vertreibe %@ Spreuratten."
+  },
   "Drive off %@ Comb Drones.": {
     "en": "Drive off %@ Comb Drones.",
     "de": "Vertreibe %@ Wabendrohnen."
+  },
+  "Drive off %@ Den Lionesses.": {
+    "en": "Drive off %@ Den Lionesses.",
+    "de": "Vertreibe %@ Höhlenlöwinnen."
+  },
+  "Drive off %@ Drowned Cantors.": {
+    "en": "Drive off %@ Drowned Cantors.",
+    "de": "Vertreibe %@ Ertrunkene Kantoren."
+  },
+  "Drive off %@ Drowned Deckhands.": {
+    "en": "Drive off %@ Drowned Deckhands.",
+    "de": "Vertreibe %@ Ertrunkene Matrosen."
+  },
+  "Drive off %@ Dusk Chafers.": {
+    "en": "Drive off %@ Dusk Chafers.",
+    "de": "Vertreibe %@ Dämmerkäfer."
+  },
+  "Drive off %@ Dust Devils.": {
+    "en": "Drive off %@ Dust Devils.",
+    "de": "Vertreibe %@ Staubteufel."
+  },
+  "Drive off %@ Dust Rhinos.": {
+    "en": "Drive off %@ Dust Rhinos.",
+    "de": "Vertreibe %@ Staubnashörner."
   },
   "Drive off %@ Field Bees.": {
     "en": "Drive off %@ Field Bees.",
@@ -355,9 +599,17 @@
     "en": "Drive off %@ Ghosts.",
     "de": "Vertreibe %@ Gespenster."
   },
+  "Drive off %@ Grass Hyenas.": {
+    "en": "Drive off %@ Grass Hyenas.",
+    "de": "Vertreibe %@ Grashyänen."
+  },
   "Drive off %@ Hive Guards.": {
     "en": "Drive off %@ Hive Guards.",
     "de": "Vertreibe %@ Wächterbienen."
+  },
+  "Drive off %@ Horned Vipers.": {
+    "en": "Drive off %@ Horned Vipers.",
+    "de": "Vertreibe %@ Hornvipern."
   },
   "Drive off %@ Lantern Moths.": {
     "en": "Drive off %@ Lantern Moths.",
@@ -371,6 +623,14 @@
     "en": "Drive off %@ Melt Newts.",
     "de": "Vertreibe %@ Schmelzmolche."
   },
+  "Drive off %@ Mirages.": {
+    "en": "Drive off %@ Mirages.",
+    "de": "Vertreibe %@ Trugbilder."
+  },
+  "Drive off %@ Moon Scorpions.": {
+    "en": "Drive off %@ Moon Scorpions.",
+    "de": "Vertreibe %@ Mondskorpione."
+  },
   "Drive off %@ Moss Trolls.": {
     "en": "Drive off %@ Moss Trolls.",
     "de": "Vertreibe %@ Moostrolle."
@@ -382,6 +642,10 @@
   "Drive off %@ Nettle Sprites.": {
     "en": "Drive off %@ Nettle Sprites.",
     "de": "Vertreibe %@ Nesselwichte."
+  },
+  "Drive off %@ Noon Witches.": {
+    "en": "Drive off %@ Noon Witches.",
+    "de": "Vertreibe %@ Mittagsfrauen."
   },
   "Drive off %@ Orchard Crows.": {
     "en": "Drive off %@ Orchard Crows.",
@@ -395,6 +659,30 @@
     "en": "Drive off %@ Plume Wardens.",
     "de": "Vertreibe %@ Federwächter."
   },
+  "Drive off %@ Poppy Sleepers.": {
+    "en": "Drive off %@ Poppy Sleepers.",
+    "de": "Vertreibe %@ Mohnschläfer."
+  },
+  "Drive off %@ Pride Guards.": {
+    "en": "Drive off %@ Pride Guards.",
+    "de": "Vertreibe %@ Rudelwächter."
+  },
+  "Drive off %@ Reed Crocodiles.": {
+    "en": "Drive off %@ Reed Crocodiles.",
+    "de": "Vertreibe %@ Schilfkrokodile."
+  },
+  "Drive off %@ Reef Crabs.": {
+    "en": "Drive off %@ Reef Crabs.",
+    "de": "Vertreibe %@ Riffkrabben."
+  },
+  "Drive off %@ Salt Husks.": {
+    "en": "Drive off %@ Salt Husks.",
+    "de": "Vertreibe %@ Salzhüllen."
+  },
+  "Drive off %@ Scythe Crickets.": {
+    "en": "Drive off %@ Scythe Crickets.",
+    "de": "Vertreibe %@ Sensengrillen."
+  },
   "Drive off %@ Skeleton Warriors.": {
     "en": "Drive off %@ Skeleton Warriors.",
     "de": "Vertreibe %@ Skelettkrieger."
@@ -407,6 +695,18 @@
     "en": "Drive off %@ Strangler Vines.",
     "de": "Vertreibe %@ Würgranken."
   },
+  "Drive off %@ Sun Scarabs.": {
+    "en": "Drive off %@ Sun Scarabs.",
+    "de": "Vertreibe %@ Sonnenskarabäen."
+  },
+  "Drive off %@ Surf Stallions.": {
+    "en": "Drive off %@ Surf Stallions.",
+    "de": "Vertreibe %@ Brandungshengste."
+  },
+  "Drive off %@ Swarm Scouts.": {
+    "en": "Drive off %@ Swarm Scouts.",
+    "de": "Vertreibe %@ Schwarmspäherinnen."
+  },
   "Drive off %@ Thorn Wardens.": {
     "en": "Drive off %@ Thorn Wardens.",
     "de": "Vertreibe %@ Dornenwächter."
@@ -414,6 +714,10 @@
   "Drive off %@ Troll Raiders.": {
     "en": "Drive off %@ Troll Raiders.",
     "de": "Vertreibe %@ Trollplünderer."
+  },
+  "Drive off %@ Waste Vultures.": {
+    "en": "Drive off %@ Waste Vultures.",
+    "de": "Vertreibe %@ Ödlandgeier."
   },
   "Drive off %@ Wax Golems.": {
     "en": "Drive off %@ Wax Golems.",
@@ -426,6 +730,10 @@
   "Drive off %@ Wolves.": {
     "en": "Drive off %@ Wolves.",
     "de": "Vertreibe %@ Wölfe."
+  },
+  "Drive off %@ Wreckers.": {
+    "en": "Drive off %@ Wreckers.",
+    "de": "Vertreibe %@ Strandräuber."
   },
   "Drive off 2 Bud Shamans in the Overgrown Ruin.": {
     "en": "Drive off 2 Bud Shamans in the Overgrown Ruin.",
@@ -507,13 +815,49 @@
     "en": "Drive off a Bogey.",
     "de": "Vertreibe einen Waldschrat."
   },
+  "Drive off a Briar Fox.": {
+    "en": "Drive off a Briar Fox.",
+    "de": "Vertreibe einen Dornfuchs."
+  },
+  "Drive off a Bronze Sentinel.": {
+    "en": "Drive off a Bronze Sentinel.",
+    "de": "Vertreibe einen Bronzewächter."
+  },
   "Drive off a Bud Shaman.": {
     "en": "Drive off a Bud Shaman.",
     "de": "Vertreibe einen Knospenschamanen."
   },
+  "Drive off a Chaff Rat.": {
+    "en": "Drive off a Chaff Rat.",
+    "de": "Vertreibe eine Spreuratte."
+  },
   "Drive off a Comb Drone.": {
     "en": "Drive off a Comb Drone.",
     "de": "Vertreibe eine Wabendrohne."
+  },
+  "Drive off a Den Lioness.": {
+    "en": "Drive off a Den Lioness.",
+    "de": "Vertreibe eine Höhlenlöwin."
+  },
+  "Drive off a Drowned Cantor.": {
+    "en": "Drive off a Drowned Cantor.",
+    "de": "Vertreibe einen Ertrunkenen Kantor."
+  },
+  "Drive off a Drowned Deckhand.": {
+    "en": "Drive off a Drowned Deckhand.",
+    "de": "Vertreibe einen Ertrunkenen Matrosen."
+  },
+  "Drive off a Dusk Chafer.": {
+    "en": "Drive off a Dusk Chafer.",
+    "de": "Vertreibe einen Dämmerkäfer."
+  },
+  "Drive off a Dust Devil.": {
+    "en": "Drive off a Dust Devil.",
+    "de": "Vertreibe einen Staubteufel."
+  },
+  "Drive off a Dust Rhino.": {
+    "en": "Drive off a Dust Rhino.",
+    "de": "Vertreibe ein Staubnashorn."
   },
   "Drive off a Field Bee.": {
     "en": "Drive off a Field Bee.",
@@ -523,9 +867,17 @@
     "en": "Drive off a Ghost.",
     "de": "Vertreibe ein Gespenst."
   },
+  "Drive off a Grass Hyena.": {
+    "en": "Drive off a Grass Hyena.",
+    "de": "Vertreibe eine Grashyäne."
+  },
   "Drive off a Hive Guard.": {
     "en": "Drive off a Hive Guard.",
     "de": "Vertreibe eine Wächterbiene."
+  },
+  "Drive off a Horned Viper.": {
+    "en": "Drive off a Horned Viper.",
+    "de": "Vertreibe eine Hornviper."
   },
   "Drive off a Lantern Moth.": {
     "en": "Drive off a Lantern Moth.",
@@ -538,6 +890,14 @@
   "Drive off a Melt Newt.": {
     "en": "Drive off a Melt Newt.",
     "de": "Vertreibe einen Schmelzmolch."
+  },
+  "Drive off a Mirage.": {
+    "en": "Drive off a Mirage.",
+    "de": "Vertreibe ein Trugbild."
+  },
+  "Drive off a Moon Scorpion.": {
+    "en": "Drive off a Moon Scorpion.",
+    "de": "Vertreibe einen Mondskorpion."
   },
   "Drive off a Moss Troll.": {
     "en": "Drive off a Moss Troll.",
@@ -559,6 +919,30 @@
     "en": "Drive off a Plume Warden.",
     "de": "Vertreibe einen Federwächter."
   },
+  "Drive off a Poppy Sleeper.": {
+    "en": "Drive off a Poppy Sleeper.",
+    "de": "Vertreibe einen Mohnschläfer."
+  },
+  "Drive off a Pride Guard.": {
+    "en": "Drive off a Pride Guard.",
+    "de": "Vertreibe einen Rudelwächter."
+  },
+  "Drive off a Reed Crocodile.": {
+    "en": "Drive off a Reed Crocodile.",
+    "de": "Vertreibe ein Schilfkrokodil."
+  },
+  "Drive off a Reef Crab.": {
+    "en": "Drive off a Reef Crab.",
+    "de": "Vertreibe eine Riffkrabbe."
+  },
+  "Drive off a Salt Husk.": {
+    "en": "Drive off a Salt Husk.",
+    "de": "Vertreibe eine Salzhülle."
+  },
+  "Drive off a Scythe Cricket.": {
+    "en": "Drive off a Scythe Cricket.",
+    "de": "Vertreibe eine Sensengrille."
+  },
   "Drive off a Skeleton Warrior.": {
     "en": "Drive off a Skeleton Warrior.",
     "de": "Vertreibe einen Skelettkrieger."
@@ -571,6 +955,18 @@
     "en": "Drive off a Strangler Vine.",
     "de": "Vertreibe eine Würgranke."
   },
+  "Drive off a Sun Scarab.": {
+    "en": "Drive off a Sun Scarab.",
+    "de": "Vertreibe einen Sonnenskarabäus."
+  },
+  "Drive off a Surf Stallion.": {
+    "en": "Drive off a Surf Stallion.",
+    "de": "Vertreibe einen Brandungshengst."
+  },
+  "Drive off a Swarm Scout.": {
+    "en": "Drive off a Swarm Scout.",
+    "de": "Vertreibe eine Schwarmspäherin."
+  },
   "Drive off a Thorn Warden.": {
     "en": "Drive off a Thorn Warden.",
     "de": "Vertreibe einen Dornenwächter."
@@ -578,6 +974,10 @@
   "Drive off a Troll Raider.": {
     "en": "Drive off a Troll Raider.",
     "de": "Vertreibe einen Trollplünderer."
+  },
+  "Drive off a Waste Vulture.": {
+    "en": "Drive off a Waste Vulture.",
+    "de": "Vertreibe einen Ödlandgeier."
   },
   "Drive off a Wax Golem.": {
     "en": "Drive off a Wax Golem.",
@@ -591,9 +991,17 @@
     "en": "Drive off a Wolf.",
     "de": "Vertreibe einen Wolf."
   },
+  "Drive off a Wrecker.": {
+    "en": "Drive off a Wrecker.",
+    "de": "Vertreibe einen Strandräuber."
+  },
   "Drive off a nightmare.": {
     "en": "Drive off a nightmare.",
     "de": "Vertreibe einen Albtraum."
+  },
+  "Drive off a Noon Witch.": {
+    "en": "Drive off a Noon Witch.",
+    "de": "Vertreibe eine Mittagsfrau."
   },
   "Drive off an Orchard Crow.": {
     "en": "Drive off an Orchard Crow.",
@@ -703,13 +1111,53 @@
     "en": "Gather %@ Bogey's Knots from Bogeys.",
     "de": "Sammle %@ Schratknoten von Waldschraten."
   },
+  "Gather %@ Briar Brushes from Briar Foxes.": {
+    "en": "Gather %@ Briar Brushes from Briar Foxes.",
+    "de": "Sammle %@ Dornenlunten von Dornfüchsen."
+  },
+  "Gather %@ Broken Sickles from Noon Witches.": {
+    "en": "Gather %@ Broken Sickles from Noon Witches.",
+    "de": "Sammle %@ zerbrochene Sicheln von Mittagsfrauen."
+  },
+  "Gather %@ Bronze Rays from Bronze Sentinels.": {
+    "en": "Gather %@ Bronze Rays from Bronze Sentinels.",
+    "de": "Sammle %@ Bronzestrahlen von Bronzewächtern."
+  },
+  "Gather %@ Caravan Rags from Dust Devils.": {
+    "en": "Gather %@ Caravan Rags from Dust Devils.",
+    "de": "Sammle %@ Karawanenfetzen von Staubteufeln."
+  },
+  "Gather %@ Chafer Cases from Dusk Chafers.": {
+    "en": "Gather %@ Chafer Cases from Dusk Chafers.",
+    "de": "Sammle %@ Flügeldecken von Dämmerkäfern."
+  },
+  "Gather %@ Chaff Tails from Chaff Rats.": {
+    "en": "Gather %@ Chaff Tails from Chaff Rats.",
+    "de": "Sammle %@ Spreuschwänze von Spreuratten."
+  },
+  "Gather %@ Crab Pincers from Reef Crabs.": {
+    "en": "Gather %@ Crab Pincers from Reef Crabs.",
+    "de": "Sammle %@ Krabbenscheren von Riffkrabben."
+  },
   "Gather %@ Cracked Skulls from Skeleton Warriors.": {
     "en": "Gather %@ Cracked Skulls from Skeleton Warriors.",
     "de": "Sammle %@ gesprungene Schädel von Skelettkriegern."
   },
+  "Gather %@ Cricket Shanks from Scythe Crickets.": {
+    "en": "Gather %@ Cricket Shanks from Scythe Crickets.",
+    "de": "Sammle %@ Grillenbeine von Sensengrillen."
+  },
+  "Gather %@ Crocodile Scutes from Reed Crocodiles.": {
+    "en": "Gather %@ Crocodile Scutes from Reed Crocodiles.",
+    "de": "Sammle %@ Krokodilschuppen von Schilfkrokodilen."
+  },
   "Gather %@ Crow Feathers from Orchard Crows.": {
     "en": "Gather %@ Crow Feathers from Orchard Crows.",
     "de": "Sammle %@ Krähenfedern von Obstgartenkrähen."
+  },
+  "Gather %@ Dust Plates from Dust Rhinos.": {
+    "en": "Gather %@ Dust Plates from Dust Rhinos.",
+    "de": "Sammle %@ Staubplatten von Staubnashörnern."
   },
   "Gather %@ Eyespot Scales from Lantern Moths.": {
     "en": "Gather %@ Eyespot Scales from Lantern Moths.",
@@ -723,13 +1171,33 @@
     "en": "Gather %@ Guard Mandibles from Hive Guards.",
     "de": "Sammle %@ Wächterkiefer von Wächterbienen."
   },
+  "Gather %@ Guard's Tufts from Pride Guards.": {
+    "en": "Gather %@ Guard's Tufts from Pride Guards.",
+    "de": "Sammle %@ Mähnenbüschel von Rudelwächtern."
+  },
   "Gather %@ Hare's Feet from Meadow Hares.": {
     "en": "Gather %@ Hare's Feet from Meadow Hares.",
     "de": "Sammle %@ Hasenpfoten von Wiesenhasen."
   },
+  "Gather %@ Hyena Teeth from Grass Hyenas.": {
+    "en": "Gather %@ Hyena Teeth from Grass Hyenas.",
+    "de": "Sammle %@ Hyänenzähne von Grashyänen."
+  },
+  "Gather %@ Lioness Claws from Den Lionesses.": {
+    "en": "Gather %@ Lioness Claws from Den Lionesses.",
+    "de": "Sammle %@ Löwinnenkrallen von Höhlenlöwinnen."
+  },
   "Gather %@ Mantis Hooks from Bloom Mantises.": {
     "en": "Gather %@ Mantis Hooks from Bloom Mantises.",
     "de": "Sammle %@ Mantishaken von Blütenmantiden."
+  },
+  "Gather %@ Mirror Shards from Mirages.": {
+    "en": "Gather %@ Mirror Shards from Mirages.",
+    "de": "Sammle %@ Spiegelscherben von Trugbildern."
+  },
+  "Gather %@ Moon Stings from Moon Scorpions.": {
+    "en": "Gather %@ Moon Stings from Moon Scorpions.",
+    "de": "Sammle %@ Mondstacheln von Mondskorpionen."
   },
   "Gather %@ Moss Caps from Moss Trolls.": {
     "en": "Gather %@ Moss Caps from Moss Trolls.",
@@ -751,9 +1219,33 @@
     "en": "Gather %@ Plumes from Plume Wardens.",
     "de": "Sammle %@ Federbüsche von Federwächtern."
   },
+  "Gather %@ Salt Crystals from Salt Husks.": {
+    "en": "Gather %@ Salt Crystals from Salt Husks.",
+    "de": "Sammle %@ Salzkristalle von Salzhüllen."
+  },
+  "Gather %@ Scout's Wings from Swarm Scouts.": {
+    "en": "Gather %@ Scout's Wings from Swarm Scouts.",
+    "de": "Sammle %@ Späherflügel von Schwarmspäherinnen."
+  },
   "Gather %@ Shaman's Buds from Bud Shamans.": {
     "en": "Gather %@ Shaman's Buds from Bud Shamans.",
     "de": "Sammle %@ Schamanenknospen von Knospenschamanen."
+  },
+  "Gather %@ Sleeper's Petals from Poppy Sleepers.": {
+    "en": "Gather %@ Sleeper's Petals from Poppy Sleepers.",
+    "de": "Sammle %@ Schläferblätter von Mohnschläfern."
+  },
+  "Gather %@ Sodden Knots from Drowned Deckhands.": {
+    "en": "Gather %@ Sodden Knots from Drowned Deckhands.",
+    "de": "Sammle %@ nasse Knoten von Ertrunkenen Matrosen."
+  },
+  "Gather %@ Sun Disks from Sun Scarabs.": {
+    "en": "Gather %@ Sun Disks from Sun Scarabs.",
+    "de": "Sammle %@ Sonnenscheiben von Sonnenskarabäen."
+  },
+  "Gather %@ Surf Crests from Surf Stallions.": {
+    "en": "Gather %@ Surf Crests from Surf Stallions.",
+    "de": "Sammle %@ Brandungskämme von Brandungshengsten."
   },
   "Gather %@ Thrall's Briars from Bloom Thralls.": {
     "en": "Gather %@ Thrall's Briars from Bloom Thralls.",
@@ -766,6 +1258,14 @@
   "Gather %@ Vine Nectaries from Strangler Vines.": {
     "en": "Gather %@ Vine Nectaries from Strangler Vines.",
     "de": "Sammle %@ Nektarkelche von Würgranken."
+  },
+  "Gather %@ Viper Horns from Horned Vipers.": {
+    "en": "Gather %@ Viper Horns from Horned Vipers.",
+    "de": "Sammle %@ Vipernhörner von Hornvipern."
+  },
+  "Gather %@ Vulture Quills from Waste Vultures.": {
+    "en": "Gather %@ Vulture Quills from Waste Vultures.",
+    "de": "Sammle %@ Geierfedern von Ödlandgeiern."
   },
   "Gather %@ Warden's Thorns from Thorn Wardens.": {
     "en": "Gather %@ Warden's Thorns from Thorn Wardens.",
@@ -787,6 +1287,10 @@
     "en": "Gather %@ Werewolf Tufts from Werewolves.",
     "de": "Sammle %@ Werwolfbüschel von Werwölfen."
   },
+  "Gather %@ Wet Psalms from Drowned Cantors.": {
+    "en": "Gather %@ Wet Psalms from Drowned Cantors.",
+    "de": "Sammle %@ nasse Psalmen von Ertrunkenen Kantoren."
+  },
   "Gather %@ Wisp Petals from Petal Wisps.": {
     "en": "Gather %@ Wisp Petals from Petal Wisps.",
     "de": "Sammle %@ Irrlichtblätter von Blütenirrlichtern."
@@ -794,6 +1298,10 @@
   "Gather %@ Wolf's Fangs from Wolves.": {
     "en": "Gather %@ Wolf's Fangs from Wolves.",
     "de": "Sammle %@ Wolfszähne von Wölfen."
+  },
+  "Gather %@ Wrecker's Hooks from Wreckers.": {
+    "en": "Gather %@ Wrecker's Hooks from Wreckers.",
+    "de": "Sammle %@ Strandräuberhaken von Strandräubern."
   },
   "Gather 2 Wax Cores from Wax Golems.": {
     "en": "Gather 2 Wax Cores from Wax Golems.",
@@ -831,13 +1339,53 @@
     "en": "Gather a Bogey's Knot from Bogeys.",
     "de": "Sammle einen Schratknoten von Waldschraten."
   },
+  "Gather a Briar Brush from Briar Foxes.": {
+    "en": "Gather a Briar Brush from Briar Foxes.",
+    "de": "Sammle eine Dornenlunte von Dornfüchsen."
+  },
+  "Gather a Broken Sickle from Noon Witches.": {
+    "en": "Gather a Broken Sickle from Noon Witches.",
+    "de": "Sammle eine zerbrochene Sichel von Mittagsfrauen."
+  },
+  "Gather a Bronze Ray from Bronze Sentinels.": {
+    "en": "Gather a Bronze Ray from Bronze Sentinels.",
+    "de": "Sammle einen Bronzestrahl von Bronzewächtern."
+  },
+  "Gather a Caravan Rag from Dust Devils.": {
+    "en": "Gather a Caravan Rag from Dust Devils.",
+    "de": "Sammle einen Karawanenfetzen von Staubteufeln."
+  },
+  "Gather a Chafer Case from Dusk Chafers.": {
+    "en": "Gather a Chafer Case from Dusk Chafers.",
+    "de": "Sammle eine Flügeldecke von Dämmerkäfern."
+  },
+  "Gather a Chaff Tail from Chaff Rats.": {
+    "en": "Gather a Chaff Tail from Chaff Rats.",
+    "de": "Sammle einen Spreuschwanz von Spreuratten."
+  },
+  "Gather a Crab Pincer from Reef Crabs.": {
+    "en": "Gather a Crab Pincer from Reef Crabs.",
+    "de": "Sammle eine Krabbenschere von Riffkrabben."
+  },
   "Gather a Cracked Skull from Skeleton Warriors.": {
     "en": "Gather a Cracked Skull from Skeleton Warriors.",
     "de": "Sammle einen gesprungenen Schädel von Skelettkriegern."
   },
+  "Gather a Cricket Shank from Scythe Crickets.": {
+    "en": "Gather a Cricket Shank from Scythe Crickets.",
+    "de": "Sammle ein Grillenbein von Sensengrillen."
+  },
+  "Gather a Crocodile Scute from Reed Crocodiles.": {
+    "en": "Gather a Crocodile Scute from Reed Crocodiles.",
+    "de": "Sammle eine Krokodilschuppe von Schilfkrokodilen."
+  },
   "Gather a Crow Feather from Orchard Crows.": {
     "en": "Gather a Crow Feather from Orchard Crows.",
     "de": "Sammle eine Krähenfeder von Obstgartenkrähen."
+  },
+  "Gather a Dust Plate from Dust Rhinos.": {
+    "en": "Gather a Dust Plate from Dust Rhinos.",
+    "de": "Sammle eine Staubplatte von Staubnashörnern."
   },
   "Gather a Ghostly Wisp from Ghosts.": {
     "en": "Gather a Ghostly Wisp from Ghosts.",
@@ -847,13 +1395,33 @@
     "en": "Gather a Guard Mandible from Hive Guards.",
     "de": "Sammle einen Wächterkiefer von Wächterbienen."
   },
+  "Gather a Guard's Tuft from Pride Guards.": {
+    "en": "Gather a Guard's Tuft from Pride Guards.",
+    "de": "Sammle ein Mähnenbüschel von Rudelwächtern."
+  },
   "Gather a Hare's Foot from Meadow Hares.": {
     "en": "Gather a Hare's Foot from Meadow Hares.",
     "de": "Sammle eine Hasenpfote von Wiesenhasen."
   },
+  "Gather a Hyena Tooth from Grass Hyenas.": {
+    "en": "Gather a Hyena Tooth from Grass Hyenas.",
+    "de": "Sammle einen Hyänenzahn von Grashyänen."
+  },
+  "Gather a Lioness Claw from Den Lionesses.": {
+    "en": "Gather a Lioness Claw from Den Lionesses.",
+    "de": "Sammle eine Löwinnenkralle von Höhlenlöwinnen."
+  },
   "Gather a Mantis Hook from Bloom Mantises.": {
     "en": "Gather a Mantis Hook from Bloom Mantises.",
     "de": "Sammle einen Mantishaken von Blütenmantiden."
+  },
+  "Gather a Mirror Shard from Mirages.": {
+    "en": "Gather a Mirror Shard from Mirages.",
+    "de": "Sammle eine Spiegelscherbe von Trugbildern."
+  },
+  "Gather a Moon Sting from Moon Scorpions.": {
+    "en": "Gather a Moon Sting from Moon Scorpions.",
+    "de": "Sammle einen Mondstachel von Mondskorpionen."
   },
   "Gather a Moss Cap from Moss Trolls.": {
     "en": "Gather a Moss Cap from Moss Trolls.",
@@ -871,9 +1439,33 @@
     "en": "Gather a Plume from Plume Wardens.",
     "de": "Sammle einen Federbusch von Federwächtern."
   },
+  "Gather a Salt Crystal from Salt Husks.": {
+    "en": "Gather a Salt Crystal from Salt Husks.",
+    "de": "Sammle einen Salzkristall von Salzhüllen."
+  },
+  "Gather a Scout's Wing from Swarm Scouts.": {
+    "en": "Gather a Scout's Wing from Swarm Scouts.",
+    "de": "Sammle einen Späherflügel von Schwarmspäherinnen."
+  },
   "Gather a Shaman's Bud from Bud Shamans.": {
     "en": "Gather a Shaman's Bud from Bud Shamans.",
     "de": "Sammle eine Schamanenknospe von Knospenschamanen."
+  },
+  "Gather a Sleeper's Petal from Poppy Sleepers.": {
+    "en": "Gather a Sleeper's Petal from Poppy Sleepers.",
+    "de": "Sammle ein Schläferblatt von Mohnschläfern."
+  },
+  "Gather a Sodden Knot from Drowned Deckhands.": {
+    "en": "Gather a Sodden Knot from Drowned Deckhands.",
+    "de": "Sammle einen nassen Knoten von Ertrunkenen Matrosen."
+  },
+  "Gather a Sun Disk from Sun Scarabs.": {
+    "en": "Gather a Sun Disk from Sun Scarabs.",
+    "de": "Sammle eine Sonnenscheibe von Sonnenskarabäen."
+  },
+  "Gather a Surf Crest from Surf Stallions.": {
+    "en": "Gather a Surf Crest from Surf Stallions.",
+    "de": "Sammle einen Brandungskamm von Brandungshengsten."
   },
   "Gather a Thrall's Briar from Bloom Thralls.": {
     "en": "Gather a Thrall's Briar from Bloom Thralls.",
@@ -886,6 +1478,14 @@
   "Gather a Vine Nectary from Strangler Vines.": {
     "en": "Gather a Vine Nectary from Strangler Vines.",
     "de": "Sammle einen Nektarkelch von Würgranken."
+  },
+  "Gather a Viper Horn from Horned Vipers.": {
+    "en": "Gather a Viper Horn from Horned Vipers.",
+    "de": "Sammle ein Vipernhorn von Hornvipern."
+  },
+  "Gather a Vulture Quill from Waste Vultures.": {
+    "en": "Gather a Vulture Quill from Waste Vultures.",
+    "de": "Sammle eine Geierfeder von Ödlandgeiern."
   },
   "Gather a Warden's Thorn from Thorn Wardens.": {
     "en": "Gather a Warden's Thorn from Thorn Wardens.",
@@ -907,6 +1507,10 @@
     "en": "Gather a Werewolf Tuft from Werewolves.",
     "de": "Sammle ein Werwolfbüschel von Werwölfen."
   },
+  "Gather a Wet Psalm from Drowned Cantors.": {
+    "en": "Gather a Wet Psalm from Drowned Cantors.",
+    "de": "Sammle einen nassen Psalm von Ertrunkenen Kantoren."
+  },
   "Gather a Wisp Petal from Petal Wisps.": {
     "en": "Gather a Wisp Petal from Petal Wisps.",
     "de": "Sammle ein Irrlichtblatt von Blütenirrlichtern."
@@ -914,6 +1518,10 @@
   "Gather a Wolf's Fang from Wolves.": {
     "en": "Gather a Wolf's Fang from Wolves.",
     "de": "Sammle einen Wolfszahn von Wölfen."
+  },
+  "Gather a Wrecker's Hook from Wreckers.": {
+    "en": "Gather a Wrecker's Hook from Wreckers.",
+    "de": "Sammle einen Strandräuberhaken von Strandräubern."
   },
   "Gather an Eyespot Scale from Lantern Moths.": {
     "en": "Gather an Eyespot Scale from Lantern Moths.",
@@ -955,6 +1563,10 @@
     "en": "Guard Mandible",
     "de": "Wächterkiefer"
   },
+  "Guard's Tuft": {
+    "en": "Guard's Tuft",
+    "de": "Mähnenbüschel"
+  },
   "Half-Remembered": {
     "en": "Half-Remembered",
     "de": "Halb erinnert"
@@ -987,6 +1599,14 @@
     "en": "Hive Queen",
     "de": "Bienenkönigin"
   },
+  "Horned Viper": {
+    "en": "Horned Viper",
+    "de": "Hornviper"
+  },
+  "Hyena Tooth": {
+    "en": "Hyena Tooth",
+    "de": "Hyänenzahn"
+  },
   "Into the Bloom": {
     "en": "Into the Bloom",
     "de": "Hinein in die Blüte"
@@ -1018,6 +1638,14 @@
   "Linen Wimple": {
     "en": "Linen Wimple",
     "de": "Leinenhaube"
+  },
+  "Ember Lock": {
+    "en": "Ember Lock",
+    "de": "Glutlocke"
+  },
+  "Lioness Claw": {
+    "en": "Lioness Claw",
+    "de": "Löwinnenkralle"
   },
   "Listening": {
     "en": "Listening",
@@ -1094,6 +1722,14 @@
   "Momentum": {
     "en": "Momentum",
     "de": "Schwung"
+  },
+  "Moon Scorpion": {
+    "en": "Moon Scorpion",
+    "de": "Mondskorpion"
+  },
+  "Moon Sting": {
+    "en": "Moon Sting",
+    "de": "Mondstachel"
   },
   "Moonstone": {
     "en": "Moonstone",
@@ -1191,6 +1827,10 @@
     "en": "Portcullis",
     "de": "Fallgitter"
   },
+  "Pride Guard": {
+    "en": "Pride Guard",
+    "de": "Rudelwächter"
+  },
   "Queen's Crown": {
     "en": "Queen's Crown",
     "de": "Krone der Königin"
@@ -1235,6 +1875,10 @@
     "en": "Reedwork Gloves",
     "de": "Schilfgeflechthandschuhe"
   },
+  "Reef Crab": {
+    "en": "Reef Crab",
+    "de": "Riffkrabbe"
+  },
   "Renewal": {
     "en": "Renewal",
     "de": "Erneuerung"
@@ -1259,6 +1903,18 @@
     "en": "Sailmaker's Gloves",
     "de": "Segelmacherhandschuhe"
   },
+  "Salt Crystal": {
+    "en": "Salt Crystal",
+    "de": "Salzkristall"
+  },
+  "Salt Husk": {
+    "en": "Salt Husk",
+    "de": "Salzhülle"
+  },
+  "Scout's Wing": {
+    "en": "Scout's Wing",
+    "de": "Späherflügel"
+  },
   "Heartbloom": {
     "en": "Heartbloom",
     "de": "Herzblüte"
@@ -1266,6 +1922,10 @@
   "Scribe Gloves": {
     "en": "Scribe Gloves",
     "de": "Schreiberhandschuhe"
+  },
+  "Scythe Cricket": {
+    "en": "Scythe Cricket",
+    "de": "Sensengrille"
   },
   "Seer's Half Mantle": {
     "en": "Seer's Half Mantle",
@@ -1299,13 +1959,49 @@
     "en": "Shielded Bogey",
     "de": "Schildbewehrter Waldschrat"
   },
+  "Shielded Briar Fox": {
+    "en": "Shielded Briar Fox",
+    "de": "Schildbewehrter Dornfuchs"
+  },
+  "Shielded Bronze Sentinel": {
+    "en": "Shielded Bronze Sentinel",
+    "de": "Schildbewehrter Bronzewächter"
+  },
   "Shielded Bud Shaman": {
     "en": "Shielded Bud Shaman",
     "de": "Schildbewehrter Knospenschamane"
   },
+  "Shielded Chaff Rat": {
+    "en": "Shielded Chaff Rat",
+    "de": "Schildbewehrte Spreuratte"
+  },
   "Shielded Comb Drone": {
     "en": "Shielded Comb Drone",
     "de": "Schildbewehrte Wabendrohne"
+  },
+  "Shielded Den Lioness": {
+    "en": "Shielded Den Lioness",
+    "de": "Schildbewehrte Höhlenlöwin"
+  },
+  "Shielded Drowned Cantor": {
+    "en": "Shielded Drowned Cantor",
+    "de": "Schildbewehrter Ertrunkener Kantor"
+  },
+  "Shielded Drowned Deckhand": {
+    "en": "Shielded Drowned Deckhand",
+    "de": "Schildbewehrter Ertrunkener Matrose"
+  },
+  "Shielded Dusk Chafer": {
+    "en": "Shielded Dusk Chafer",
+    "de": "Schildbewehrter Dämmerkäfer"
+  },
+  "Shielded Dust Devil": {
+    "en": "Shielded Dust Devil",
+    "de": "Schildbewehrter Staubteufel"
+  },
+  "Shielded Dust Rhino": {
+    "en": "Shielded Dust Rhino",
+    "de": "Schildbewehrtes Staubnashorn"
   },
   "Shielded Field Bee": {
     "en": "Shielded Field Bee",
@@ -1315,9 +2011,17 @@
     "en": "Shielded Ghost",
     "de": "Schildbewehrtes Gespenst"
   },
+  "Shielded Grass Hyena": {
+    "en": "Shielded Grass Hyena",
+    "de": "Schildbewehrte Grashyäne"
+  },
   "Shielded Hive Guard": {
     "en": "Shielded Hive Guard",
     "de": "Schildbewehrte Wächterbiene"
+  },
+  "Shielded Horned Viper": {
+    "en": "Shielded Horned Viper",
+    "de": "Schildbewehrte Hornviper"
   },
   "Shielded Lantern Moth": {
     "en": "Shielded Lantern Moth",
@@ -1331,6 +2035,14 @@
     "en": "Shielded Melt Newt",
     "de": "Schildbewehrter Schmelzmolch"
   },
+  "Shielded Mirage": {
+    "en": "Shielded Mirage",
+    "de": "Schildbewehrtes Trugbild"
+  },
+  "Shielded Moon Scorpion": {
+    "en": "Shielded Moon Scorpion",
+    "de": "Schildbewehrter Mondskorpion"
+  },
   "Shielded Moss Troll": {
     "en": "Shielded Moss Troll",
     "de": "Schildbewehrter Moostroll"
@@ -1342,6 +2054,10 @@
   "Shielded Nettle Sprite": {
     "en": "Shielded Nettle Sprite",
     "de": "Schildbewehrter Nesselwicht"
+  },
+  "Shielded Noon Witch": {
+    "en": "Shielded Noon Witch",
+    "de": "Schildbewehrte Mittagsfrau"
   },
   "Shielded Orchard Crow": {
     "en": "Shielded Orchard Crow",
@@ -1355,6 +2071,30 @@
     "en": "Shielded Plume Warden",
     "de": "Schildbewehrter Federwächter"
   },
+  "Shielded Poppy Sleeper": {
+    "en": "Shielded Poppy Sleeper",
+    "de": "Schildbewehrter Mohnschläfer"
+  },
+  "Shielded Pride Guard": {
+    "en": "Shielded Pride Guard",
+    "de": "Schildbewehrter Rudelwächter"
+  },
+  "Shielded Reed Crocodile": {
+    "en": "Shielded Reed Crocodile",
+    "de": "Schildbewehrtes Schilfkrokodil"
+  },
+  "Shielded Reef Crab": {
+    "en": "Shielded Reef Crab",
+    "de": "Schildbewehrte Riffkrabbe"
+  },
+  "Shielded Salt Husk": {
+    "en": "Shielded Salt Husk",
+    "de": "Schildbewehrte Salzhülle"
+  },
+  "Shielded Scythe Cricket": {
+    "en": "Shielded Scythe Cricket",
+    "de": "Schildbewehrte Sensengrille"
+  },
   "Shielded Skeleton": {
     "en": "Shielded Skeleton",
     "de": "Schildbewehrtes Skelett"
@@ -1367,6 +2107,18 @@
     "en": "Shielded Strangler Vine",
     "de": "Schildbewehrte Würgranke"
   },
+  "Shielded Sun Scarab": {
+    "en": "Shielded Sun Scarab",
+    "de": "Schildbewehrter Sonnenskarabäus"
+  },
+  "Shielded Surf Stallion": {
+    "en": "Shielded Surf Stallion",
+    "de": "Schildbewehrter Brandungshengst"
+  },
+  "Shielded Swarm Scout": {
+    "en": "Shielded Swarm Scout",
+    "de": "Schildbewehrte Schwarmspäherin"
+  },
   "Shielded Thorn Warden": {
     "en": "Shielded Thorn Warden",
     "de": "Schildbewehrter Dornenwächter"
@@ -1374,6 +2126,10 @@
   "Shielded Troll Raider": {
     "en": "Shielded Troll Raider",
     "de": "Schildbewehrter Trollplünderer"
+  },
+  "Shielded Waste Vulture": {
+    "en": "Shielded Waste Vulture",
+    "de": "Schildbewehrter Ödlandgeier"
   },
   "Shielded Wax Golem": {
     "en": "Shielded Wax Golem",
@@ -1386,6 +2142,10 @@
   "Shielded Wolf": {
     "en": "Shielded Wolf",
     "de": "Schildbewehrter Wolf"
+  },
+  "Shielded Wrecker": {
+    "en": "Shielded Wrecker",
+    "de": "Schildbewehrter Strandräuber"
   },
   "Shore Coat": {
     "en": "Shore Coat",
@@ -1411,6 +2171,14 @@
     "en": "Skull Staff",
     "de": "Schädelstab"
   },
+  "Sleeper's Petal": {
+    "en": "Sleeper's Petal",
+    "de": "Schläferblatt"
+  },
+  "Sodden Knot": {
+    "en": "Sodden Knot",
+    "de": "Nasser Knoten"
+  },
   "Soothe Ver in her Heart.": {
     "en": "Soothe Ver in her Heart.",
     "de": "Besänftige Ver in ihrem Herzen."
@@ -1429,7 +2197,7 @@
   },
   "Spirit Deepening": {
     "en": "Spirit Deepening",
-    "de": "Willens\u00adstärke"
+    "de": "Willens\u00ADstärke"
   },
   "Stand at the dry well in the Blossom Meadow.": {
     "en": "Stand at the dry well in the Blossom Meadow.",
@@ -1463,13 +2231,49 @@
     "en": "Stony Bogey",
     "de": "Steinerner Waldschrat"
   },
+  "Stony Briar Fox": {
+    "en": "Stony Briar Fox",
+    "de": "Steinerner Dornfuchs"
+  },
+  "Stony Bronze Sentinel": {
+    "en": "Stony Bronze Sentinel",
+    "de": "Steinerner Bronzewächter"
+  },
   "Stony Bud Shaman": {
     "en": "Stony Bud Shaman",
     "de": "Steinerner Knospenschamane"
   },
+  "Stony Chaff Rat": {
+    "en": "Stony Chaff Rat",
+    "de": "Steinerne Spreuratte"
+  },
   "Stony Comb Drone": {
     "en": "Stony Comb Drone",
     "de": "Steinerne Wabendrohne"
+  },
+  "Stony Den Lioness": {
+    "en": "Stony Den Lioness",
+    "de": "Steinerne Höhlenlöwin"
+  },
+  "Stony Drowned Cantor": {
+    "en": "Stony Drowned Cantor",
+    "de": "Steinerner Ertrunkener Kantor"
+  },
+  "Stony Drowned Deckhand": {
+    "en": "Stony Drowned Deckhand",
+    "de": "Steinerner Ertrunkener Matrose"
+  },
+  "Stony Dusk Chafer": {
+    "en": "Stony Dusk Chafer",
+    "de": "Steinerner Dämmerkäfer"
+  },
+  "Stony Dust Devil": {
+    "en": "Stony Dust Devil",
+    "de": "Steinerner Staubteufel"
+  },
+  "Stony Dust Rhino": {
+    "en": "Stony Dust Rhino",
+    "de": "Steinernes Staubnashorn"
   },
   "Stony Field Bee": {
     "en": "Stony Field Bee",
@@ -1479,9 +2283,17 @@
     "en": "Stony Ghost",
     "de": "Steinernes Gespenst"
   },
+  "Stony Grass Hyena": {
+    "en": "Stony Grass Hyena",
+    "de": "Steinerne Grashyäne"
+  },
   "Stony Hive Guard": {
     "en": "Stony Hive Guard",
     "de": "Steinerne Wächterbiene"
+  },
+  "Stony Horned Viper": {
+    "en": "Stony Horned Viper",
+    "de": "Steinerne Hornviper"
   },
   "Stony Lantern Moth": {
     "en": "Stony Lantern Moth",
@@ -1495,6 +2307,14 @@
     "en": "Stony Melt Newt",
     "de": "Steinerner Schmelzmolch"
   },
+  "Stony Mirage": {
+    "en": "Stony Mirage",
+    "de": "Steinernes Trugbild"
+  },
+  "Stony Moon Scorpion": {
+    "en": "Stony Moon Scorpion",
+    "de": "Steinerner Mondskorpion"
+  },
   "Stony Moss Troll": {
     "en": "Stony Moss Troll",
     "de": "Steinerner Moostroll"
@@ -1506,6 +2326,10 @@
   "Stony Nettle Sprite": {
     "en": "Stony Nettle Sprite",
     "de": "Steinerner Nesselwicht"
+  },
+  "Stony Noon Witch": {
+    "en": "Stony Noon Witch",
+    "de": "Steinerne Mittagsfrau"
   },
   "Stony Orchard Crow": {
     "en": "Stony Orchard Crow",
@@ -1519,6 +2343,30 @@
     "en": "Stony Plume Warden",
     "de": "Steinerner Federwächter"
   },
+  "Stony Poppy Sleeper": {
+    "en": "Stony Poppy Sleeper",
+    "de": "Steinerner Mohnschläfer"
+  },
+  "Stony Pride Guard": {
+    "en": "Stony Pride Guard",
+    "de": "Steinerner Rudelwächter"
+  },
+  "Stony Reed Crocodile": {
+    "en": "Stony Reed Crocodile",
+    "de": "Steinernes Schilfkrokodil"
+  },
+  "Stony Reef Crab": {
+    "en": "Stony Reef Crab",
+    "de": "Steinerne Riffkrabbe"
+  },
+  "Stony Salt Husk": {
+    "en": "Stony Salt Husk",
+    "de": "Steinerne Salzhülle"
+  },
+  "Stony Scythe Cricket": {
+    "en": "Stony Scythe Cricket",
+    "de": "Steinerne Sensengrille"
+  },
   "Stony Skeleton": {
     "en": "Stony Skeleton",
     "de": "Steinernes Skelett"
@@ -1531,6 +2379,18 @@
     "en": "Stony Strangler Vine",
     "de": "Steinerne Würgranke"
   },
+  "Stony Sun Scarab": {
+    "en": "Stony Sun Scarab",
+    "de": "Steinerner Sonnenskarabäus"
+  },
+  "Stony Surf Stallion": {
+    "en": "Stony Surf Stallion",
+    "de": "Steinerner Brandungshengst"
+  },
+  "Stony Swarm Scout": {
+    "en": "Stony Swarm Scout",
+    "de": "Steinerne Schwarmspäherin"
+  },
   "Stony Thorn Warden": {
     "en": "Stony Thorn Warden",
     "de": "Steinerner Dornenwächter"
@@ -1538,6 +2398,10 @@
   "Stony Troll Raider": {
     "en": "Stony Troll Raider",
     "de": "Steinerner Trollplünderer"
+  },
+  "Stony Waste Vulture": {
+    "en": "Stony Waste Vulture",
+    "de": "Steinerner Ödlandgeier"
   },
   "Stony Wax Golem": {
     "en": "Stony Wax Golem",
@@ -1550,6 +2414,10 @@
   "Stony Wolf": {
     "en": "Stony Wolf",
     "de": "Steinerner Wolf"
+  },
+  "Stony Wrecker": {
+    "en": "Stony Wrecker",
+    "de": "Steinerner Strandräuber"
   },
   "Storm Pants": {
     "en": "Storm Pants",
@@ -1578,6 +2446,62 @@
   "The Dawn Watch": {
     "en": "The Dawn Watch",
     "de": "Die Morgenwache"
+  },
+  "the Sunmane": {
+    "en": "the Sunmane",
+    "de": "der Sonnenmähne"
+  },
+  "the Den Lioness": {
+    "en": "the Den Lioness",
+    "de": "der Höhlenlöwin"
+  },
+  "the Drowned Cantor": {
+    "en": "the Drowned Cantor",
+    "de": "dem Ertrunkenen Kantor"
+  },
+  "the Drowned Deckhand": {
+    "en": "the Drowned Deckhand",
+    "de": "dem Ertrunkenen Matrosen"
+  },
+  "the Dusk Chafer": {
+    "en": "the Dusk Chafer",
+    "de": "dem Dämmerkäfer"
+  },
+  "the Dust Devil": {
+    "en": "the Dust Devil",
+    "de": "dem Staubteufel"
+  },
+  "the Dust Rhino": {
+    "en": "the Dust Rhino",
+    "de": "dem Staubnashorn"
+  },
+  "The Dust Rhino": {
+    "en": "The Dust Rhino",
+    "de": "Das Staubnashorn"
+  },
+  "The Dust Devil": {
+    "en": "The Dust Devil",
+    "de": "Der Staubteufel"
+  },
+  "The Dusk Chafer": {
+    "en": "The Dusk Chafer",
+    "de": "Der Dämmerkäfer"
+  },
+  "The Drowned Deckhand": {
+    "en": "The Drowned Deckhand",
+    "de": "Der Ertrunkene Matrose"
+  },
+  "The Drowned Cantor": {
+    "en": "The Drowned Cantor",
+    "de": "Der Ertrunkene Kantor"
+  },
+  "The Sunmane": {
+    "en": "The Sunmane",
+    "de": "Die Sonnenmähne"
+  },
+  "The Den Lioness": {
+    "en": "The Den Lioness",
+    "de": "Die Höhlenlöwin"
   },
   "The Fighters' Trial": {
     "en": "The Fighters' Trial",
@@ -1615,6 +2539,38 @@
     "en": "The Queen in the Comb",
     "de": "Die Königin in der Wabe"
   },
+  "the Reed Crocodile": {
+    "en": "the Reed Crocodile",
+    "de": "dem Schilfkrokodil"
+  },
+  "the Reef Crab": {
+    "en": "the Reef Crab",
+    "de": "der Riffkrabbe"
+  },
+  "the Salt Husk": {
+    "en": "the Salt Husk",
+    "de": "der Salzhülle"
+  },
+  "the Scythe Cricket": {
+    "en": "the Scythe Cricket",
+    "de": "der Sensengrille"
+  },
+  "The Scythe Cricket": {
+    "en": "The Scythe Cricket",
+    "de": "Die Sensengrille"
+  },
+  "The Salt Husk": {
+    "en": "The Salt Husk",
+    "de": "Die Salzhülle"
+  },
+  "The Reef Crab": {
+    "en": "The Reef Crab",
+    "de": "Die Riffkrabbe"
+  },
+  "The Reed Crocodile": {
+    "en": "The Reed Crocodile",
+    "de": "Das Schilfkrokodil"
+  },
   "The Stag in Bloom": {
     "en": "The Stag in Bloom",
     "de": "Der Hirsch in Blüte"
@@ -1630,6 +2586,14 @@
   "The Votive Flame": {
     "en": "The Votive Flame",
     "de": "Die Votivflamme"
+  },
+  "the Waste Vulture": {
+    "en": "the Waste Vulture",
+    "de": "dem Ödlandgeier"
+  },
+  "The Waste Vulture": {
+    "en": "The Waste Vulture",
+    "de": "Der Ödlandgeier"
   },
   "Thorn Warden": {
     "en": "Thorn Warden",
@@ -1711,6 +2675,10 @@
     "en": "No Escape",
     "de": "Kein Entkommen"
   },
+  "Noon Witch": {
+    "en": "Noon Witch",
+    "de": "Mittagsfrau"
+  },
   "Ver": {
     "en": "Ver",
     "de": "Ver"
@@ -1739,6 +2707,10 @@
     "en": "Vine Nectary",
     "de": "Nektarkelch"
   },
+  "Viper Horn": {
+    "en": "Viper Horn",
+    "de": "Vipernhorn"
+  },
   "Visit Mercus in his shop.": {
     "en": "Visit Mercus in his shop.",
     "de": "Besuche Mercus in seinem Laden."
@@ -1750,6 +2722,10 @@
   "Votive Gloves": {
     "en": "Votive Gloves",
     "de": "Votivhandschuhe"
+  },
+  "Vulture Quill": {
+    "en": "Vulture Quill",
+    "de": "Geierfeder"
   },
   "Wader Pants": {
     "en": "Wader Pants",
@@ -1769,7 +2745,7 @@
   },
   "Ward": {
     "en": "Ward",
-    "de": "Schutz\u00adzauber"
+    "de": "Schutz\u00ADzauber"
   },
   "Ward holds a quarter more.": {
     "en": "Ward holds a quarter more.",
@@ -1782,6 +2758,10 @@
   "Wart Stone": {
     "en": "Wart Stone",
     "de": "Warzenstein"
+  },
+  "Waste Vulture": {
+    "en": "Waste Vulture",
+    "de": "Ödlandgeier"
   },
   "Watch Battlements": {
     "en": "Watch Battlements",
@@ -1827,6 +2807,10 @@
     "en": "Werewolf Tuft",
     "de": "Werwolfbüschel"
   },
+  "Wet Psalm": {
+    "en": "Wet Psalm",
+    "de": "Nasser Psalm"
+  },
   "What the Thaw Carries": {
     "en": "What the Thaw Carries",
     "de": "Was die Schmelze bringt"
@@ -1838,6 +2822,10 @@
   "Wheat-Ear Pendant": {
     "en": "Wheat-Ear Pendant",
     "de": "Ährenanhänger"
+  },
+  "While your Shade stands, your Ward holds a third more.": {
+    "en": "While your Shade stands, your Ward holds a third more.",
+    "de": "Solange dein Schatten steht, fängt dein Schutzzauber ein Drittel mehr ab."
   },
   "Willow Garland": {
     "en": "Willow Garland",
@@ -1858,6 +2846,14 @@
   "Wolf's Fang": {
     "en": "Wolf's Fang",
     "de": "Wolfszahn"
+  },
+  "Wrecker": {
+    "en": "Wrecker",
+    "de": "Strandräuber"
+  },
+  "Wrecker's Hook": {
+    "en": "Wrecker's Hook",
+    "de": "Strandräuberhaken"
   },
   "at Ver": {
     "en": "at Ver",
@@ -1883,13 +2879,53 @@
     "en": "at the Bogey",
     "de": "auf den Waldschrat"
   },
+  "at the Briar Fox": {
+    "en": "at the Briar Fox",
+    "de": "auf den Dornfuchs"
+  },
+  "at the Bronze Sentinel": {
+    "en": "at the Bronze Sentinel",
+    "de": "auf den Bronzewächter"
+  },
   "at the Bud Shaman": {
     "en": "at the Bud Shaman",
     "de": "auf den Knospenschamanen"
   },
+  "at the Chaff Rat": {
+    "en": "at the Chaff Rat",
+    "de": "auf die Spreuratte"
+  },
   "at the Comb Drone": {
     "en": "at the Comb Drone",
     "de": "auf die Wabendrohne"
+  },
+  "at the Sunmane": {
+    "en": "at the Sunmane",
+    "de": "auf die Sonnenmähne"
+  },
+  "at the Den Lioness": {
+    "en": "at the Den Lioness",
+    "de": "auf die Höhlenlöwin"
+  },
+  "at the Drowned Cantor": {
+    "en": "at the Drowned Cantor",
+    "de": "auf den Ertrunkenen Kantor"
+  },
+  "at the Drowned Deckhand": {
+    "en": "at the Drowned Deckhand",
+    "de": "auf den Ertrunkenen Matrosen"
+  },
+  "at the Dusk Chafer": {
+    "en": "at the Dusk Chafer",
+    "de": "auf den Dämmerkäfer"
+  },
+  "at the Dust Devil": {
+    "en": "at the Dust Devil",
+    "de": "auf den Staubteufel"
+  },
+  "at the Dust Rhino": {
+    "en": "at the Dust Rhino",
+    "de": "auf das Staubnashorn"
   },
   "at the Field Bee": {
     "en": "at the Field Bee",
@@ -1899,6 +2935,10 @@
     "en": "at the Ghost",
     "de": "auf das Gespenst"
   },
+  "at the Grass Hyena": {
+    "en": "at the Grass Hyena",
+    "de": "auf die Grashyäne"
+  },
   "at the Hive Guard": {
     "en": "at the Hive Guard",
     "de": "auf die Wächterbiene"
@@ -1906,6 +2946,10 @@
   "at the Hive Queen": {
     "en": "at the Hive Queen",
     "de": "auf die Bienenkönigin"
+  },
+  "at the Horned Viper": {
+    "en": "at the Horned Viper",
+    "de": "auf die Hornviper"
   },
   "at the Lantern Moth": {
     "en": "at the Lantern Moth",
@@ -1918,6 +2962,14 @@
   "at the Melt Newt": {
     "en": "at the Melt Newt",
     "de": "auf den Schmelzmolch"
+  },
+  "at the Mirage": {
+    "en": "at the Mirage",
+    "de": "auf das Trugbild"
+  },
+  "at the Moon Scorpion": {
+    "en": "at the Moon Scorpion",
+    "de": "auf den Mondskorpion"
   },
   "at the Moss Troll": {
     "en": "at the Moss Troll",
@@ -1935,6 +2987,10 @@
     "en": "at the Nettle Sprite",
     "de": "auf den Nesselwicht"
   },
+  "at the Noon Witch": {
+    "en": "at the Noon Witch",
+    "de": "auf die Mittagsfrau"
+  },
   "at the Nurse Bee": {
     "en": "at the Nurse Bee",
     "de": "auf die Ammenbiene"
@@ -1950,6 +3006,30 @@
   "at the Plume Warden": {
     "en": "at the Plume Warden",
     "de": "auf den Federwächter"
+  },
+  "at the Poppy Sleeper": {
+    "en": "at the Poppy Sleeper",
+    "de": "auf den Mohnschläfer"
+  },
+  "at the Pride Guard": {
+    "en": "at the Pride Guard",
+    "de": "auf den Rudelwächter"
+  },
+  "at the Reed Crocodile": {
+    "en": "at the Reed Crocodile",
+    "de": "auf das Schilfkrokodil"
+  },
+  "at the Reef Crab": {
+    "en": "at the Reef Crab",
+    "de": "auf die Riffkrabbe"
+  },
+  "at the Salt Husk": {
+    "en": "at the Salt Husk",
+    "de": "auf die Salzhülle"
+  },
+  "at the Scythe Cricket": {
+    "en": "at the Scythe Cricket",
+    "de": "auf die Sensengrille"
   },
   "at the Shielded Bloom Mantis": {
     "en": "at the Shielded Bloom Mantis",
@@ -1971,13 +3051,49 @@
     "en": "at the Shielded Bogey",
     "de": "auf den Schildbewehrten Waldschrat"
   },
+  "at the Shielded Briar Fox": {
+    "en": "at the Shielded Briar Fox",
+    "de": "auf den Schildbewehrten Dornfuchs"
+  },
+  "at the Shielded Bronze Sentinel": {
+    "en": "at the Shielded Bronze Sentinel",
+    "de": "auf den Schildbewehrten Bronzewächter"
+  },
   "at the Shielded Bud Shaman": {
     "en": "at the Shielded Bud Shaman",
     "de": "auf den Schildbewehrten Knospenschamanen"
   },
+  "at the Shielded Chaff Rat": {
+    "en": "at the Shielded Chaff Rat",
+    "de": "auf die Schildbewehrte Spreuratte"
+  },
   "at the Shielded Comb Drone": {
     "en": "at the Shielded Comb Drone",
     "de": "auf die Schildbewehrte Wabendrohne"
+  },
+  "at the Shielded Den Lioness": {
+    "en": "at the Shielded Den Lioness",
+    "de": "auf die Schildbewehrte Höhlenlöwin"
+  },
+  "at the Shielded Drowned Cantor": {
+    "en": "at the Shielded Drowned Cantor",
+    "de": "auf den Schildbewehrten Ertrunkenen Kantor"
+  },
+  "at the Shielded Drowned Deckhand": {
+    "en": "at the Shielded Drowned Deckhand",
+    "de": "auf den Schildbewehrten Ertrunkenen Matrosen"
+  },
+  "at the Shielded Dusk Chafer": {
+    "en": "at the Shielded Dusk Chafer",
+    "de": "auf den Schildbewehrten Dämmerkäfer"
+  },
+  "at the Shielded Dust Devil": {
+    "en": "at the Shielded Dust Devil",
+    "de": "auf den Schildbewehrten Staubteufel"
+  },
+  "at the Shielded Dust Rhino": {
+    "en": "at the Shielded Dust Rhino",
+    "de": "auf das Schildbewehrte Staubnashorn"
   },
   "at the Shielded Field Bee": {
     "en": "at the Shielded Field Bee",
@@ -1987,9 +3103,17 @@
     "en": "at the Shielded Ghost",
     "de": "auf das Schildbewehrte Gespenst"
   },
+  "at the Shielded Grass Hyena": {
+    "en": "at the Shielded Grass Hyena",
+    "de": "auf die Schildbewehrte Grashyäne"
+  },
   "at the Shielded Hive Guard": {
     "en": "at the Shielded Hive Guard",
     "de": "auf die Schildbewehrte Wächterbiene"
+  },
+  "at the Shielded Horned Viper": {
+    "en": "at the Shielded Horned Viper",
+    "de": "auf die Schildbewehrte Hornviper"
   },
   "at the Shielded Lantern Moth": {
     "en": "at the Shielded Lantern Moth",
@@ -2003,6 +3127,14 @@
     "en": "at the Shielded Melt Newt",
     "de": "auf den Schildbewehrten Schmelzmolch"
   },
+  "at the Shielded Mirage": {
+    "en": "at the Shielded Mirage",
+    "de": "auf das Schildbewehrte Trugbild"
+  },
+  "at the Shielded Moon Scorpion": {
+    "en": "at the Shielded Moon Scorpion",
+    "de": "auf den Schildbewehrten Mondskorpion"
+  },
   "at the Shielded Moss Troll": {
     "en": "at the Shielded Moss Troll",
     "de": "auf den Schildbewehrten Moostroll"
@@ -2014,6 +3146,10 @@
   "at the Shielded Nettle Sprite": {
     "en": "at the Shielded Nettle Sprite",
     "de": "auf den Schildbewehrten Nesselwicht"
+  },
+  "at the Shielded Noon Witch": {
+    "en": "at the Shielded Noon Witch",
+    "de": "auf die Schildbewehrte Mittagsfrau"
   },
   "at the Shielded Orchard Crow": {
     "en": "at the Shielded Orchard Crow",
@@ -2027,6 +3163,30 @@
     "en": "at the Shielded Plume Warden",
     "de": "auf den Schildbewehrten Federwächter"
   },
+  "at the Shielded Poppy Sleeper": {
+    "en": "at the Shielded Poppy Sleeper",
+    "de": "auf den Schildbewehrten Mohnschläfer"
+  },
+  "at the Shielded Pride Guard": {
+    "en": "at the Shielded Pride Guard",
+    "de": "auf den Schildbewehrten Rudelwächter"
+  },
+  "at the Shielded Reed Crocodile": {
+    "en": "at the Shielded Reed Crocodile",
+    "de": "auf das Schildbewehrte Schilfkrokodil"
+  },
+  "at the Shielded Reef Crab": {
+    "en": "at the Shielded Reef Crab",
+    "de": "auf die Schildbewehrte Riffkrabbe"
+  },
+  "at the Shielded Salt Husk": {
+    "en": "at the Shielded Salt Husk",
+    "de": "auf die Schildbewehrte Salzhülle"
+  },
+  "at the Shielded Scythe Cricket": {
+    "en": "at the Shielded Scythe Cricket",
+    "de": "auf die Schildbewehrte Sensengrille"
+  },
   "at the Shielded Skeleton": {
     "en": "at the Shielded Skeleton",
     "de": "auf das Schildbewehrte Skelett"
@@ -2039,6 +3199,18 @@
     "en": "at the Shielded Strangler Vine",
     "de": "auf die Schildbewehrte Würgranke"
   },
+  "at the Shielded Sun Scarab": {
+    "en": "at the Shielded Sun Scarab",
+    "de": "auf den Schildbewehrten Sonnenskarabäus"
+  },
+  "at the Shielded Surf Stallion": {
+    "en": "at the Shielded Surf Stallion",
+    "de": "auf den Schildbewehrten Brandungshengst"
+  },
+  "at the Shielded Swarm Scout": {
+    "en": "at the Shielded Swarm Scout",
+    "de": "auf die Schildbewehrte Schwarmspäherin"
+  },
   "at the Shielded Thorn Warden": {
     "en": "at the Shielded Thorn Warden",
     "de": "auf den Schildbewehrten Dornenwächter"
@@ -2046,6 +3218,10 @@
   "at the Shielded Troll Raider": {
     "en": "at the Shielded Troll Raider",
     "de": "auf den Schildbewehrten Trollplünderer"
+  },
+  "at the Shielded Waste Vulture": {
+    "en": "at the Shielded Waste Vulture",
+    "de": "auf den Schildbewehrten Ödlandgeier"
   },
   "at the Shielded Wax Golem": {
     "en": "at the Shielded Wax Golem",
@@ -2058,6 +3234,10 @@
   "at the Shielded Wolf": {
     "en": "at the Shielded Wolf",
     "de": "auf den Schildbewehrten Wolf"
+  },
+  "at the Shielded Wrecker": {
+    "en": "at the Shielded Wrecker",
+    "de": "auf den Schildbewehrten Strandräuber"
   },
   "at the Skeleton": {
     "en": "at the Skeleton",
@@ -2087,13 +3267,49 @@
     "en": "at the Stony Bogey",
     "de": "auf den Steinernen Waldschrat"
   },
+  "at the Stony Briar Fox": {
+    "en": "at the Stony Briar Fox",
+    "de": "auf den Steinernen Dornfuchs"
+  },
+  "at the Stony Bronze Sentinel": {
+    "en": "at the Stony Bronze Sentinel",
+    "de": "auf den Steinernen Bronzewächter"
+  },
   "at the Stony Bud Shaman": {
     "en": "at the Stony Bud Shaman",
     "de": "auf den Steinernen Knospenschamanen"
   },
+  "at the Stony Chaff Rat": {
+    "en": "at the Stony Chaff Rat",
+    "de": "auf die Steinerne Spreuratte"
+  },
   "at the Stony Comb Drone": {
     "en": "at the Stony Comb Drone",
     "de": "auf die Steinerne Wabendrohne"
+  },
+  "at the Stony Den Lioness": {
+    "en": "at the Stony Den Lioness",
+    "de": "auf die Steinerne Höhlenlöwin"
+  },
+  "at the Stony Drowned Cantor": {
+    "en": "at the Stony Drowned Cantor",
+    "de": "auf den Steinernen Ertrunkenen Kantor"
+  },
+  "at the Stony Drowned Deckhand": {
+    "en": "at the Stony Drowned Deckhand",
+    "de": "auf den Steinernen Ertrunkenen Matrosen"
+  },
+  "at the Stony Dusk Chafer": {
+    "en": "at the Stony Dusk Chafer",
+    "de": "auf den Steinernen Dämmerkäfer"
+  },
+  "at the Stony Dust Devil": {
+    "en": "at the Stony Dust Devil",
+    "de": "auf den Steinernen Staubteufel"
+  },
+  "at the Stony Dust Rhino": {
+    "en": "at the Stony Dust Rhino",
+    "de": "auf das Steinerne Staubnashorn"
   },
   "at the Stony Field Bee": {
     "en": "at the Stony Field Bee",
@@ -2103,9 +3319,17 @@
     "en": "at the Stony Ghost",
     "de": "auf das Steinerne Gespenst"
   },
+  "at the Stony Grass Hyena": {
+    "en": "at the Stony Grass Hyena",
+    "de": "auf die Steinerne Grashyäne"
+  },
   "at the Stony Hive Guard": {
     "en": "at the Stony Hive Guard",
     "de": "auf die Steinerne Wächterbiene"
+  },
+  "at the Stony Horned Viper": {
+    "en": "at the Stony Horned Viper",
+    "de": "auf die Steinerne Hornviper"
   },
   "at the Stony Lantern Moth": {
     "en": "at the Stony Lantern Moth",
@@ -2119,6 +3343,14 @@
     "en": "at the Stony Melt Newt",
     "de": "auf den Steinernen Schmelzmolch"
   },
+  "at the Stony Mirage": {
+    "en": "at the Stony Mirage",
+    "de": "auf das Steinerne Trugbild"
+  },
+  "at the Stony Moon Scorpion": {
+    "en": "at the Stony Moon Scorpion",
+    "de": "auf den Steinernen Mondskorpion"
+  },
   "at the Stony Moss Troll": {
     "en": "at the Stony Moss Troll",
     "de": "auf den Steinernen Moostroll"
@@ -2130,6 +3362,10 @@
   "at the Stony Nettle Sprite": {
     "en": "at the Stony Nettle Sprite",
     "de": "auf den Steinernen Nesselwicht"
+  },
+  "at the Stony Noon Witch": {
+    "en": "at the Stony Noon Witch",
+    "de": "auf die Steinerne Mittagsfrau"
   },
   "at the Stony Orchard Crow": {
     "en": "at the Stony Orchard Crow",
@@ -2143,6 +3379,30 @@
     "en": "at the Stony Plume Warden",
     "de": "auf den Steinernen Federwächter"
   },
+  "at the Stony Poppy Sleeper": {
+    "en": "at the Stony Poppy Sleeper",
+    "de": "auf den Steinernen Mohnschläfer"
+  },
+  "at the Stony Pride Guard": {
+    "en": "at the Stony Pride Guard",
+    "de": "auf den Steinernen Rudelwächter"
+  },
+  "at the Stony Reed Crocodile": {
+    "en": "at the Stony Reed Crocodile",
+    "de": "auf das Steinerne Schilfkrokodil"
+  },
+  "at the Stony Reef Crab": {
+    "en": "at the Stony Reef Crab",
+    "de": "auf die Steinerne Riffkrabbe"
+  },
+  "at the Stony Salt Husk": {
+    "en": "at the Stony Salt Husk",
+    "de": "auf die Steinerne Salzhülle"
+  },
+  "at the Stony Scythe Cricket": {
+    "en": "at the Stony Scythe Cricket",
+    "de": "auf die Steinerne Sensengrille"
+  },
   "at the Stony Skeleton": {
     "en": "at the Stony Skeleton",
     "de": "auf das Steinerne Skelett"
@@ -2155,6 +3415,18 @@
     "en": "at the Stony Strangler Vine",
     "de": "auf die Steinerne Würgranke"
   },
+  "at the Stony Sun Scarab": {
+    "en": "at the Stony Sun Scarab",
+    "de": "auf den Steinernen Sonnenskarabäus"
+  },
+  "at the Stony Surf Stallion": {
+    "en": "at the Stony Surf Stallion",
+    "de": "auf den Steinernen Brandungshengst"
+  },
+  "at the Stony Swarm Scout": {
+    "en": "at the Stony Swarm Scout",
+    "de": "auf die Steinerne Schwarmspäherin"
+  },
   "at the Stony Thorn Warden": {
     "en": "at the Stony Thorn Warden",
     "de": "auf den Steinernen Dornenwächter"
@@ -2162,6 +3434,10 @@
   "at the Stony Troll Raider": {
     "en": "at the Stony Troll Raider",
     "de": "auf den Steinernen Trollplünderer"
+  },
+  "at the Stony Waste Vulture": {
+    "en": "at the Stony Waste Vulture",
+    "de": "auf den Steinernen Ödlandgeier"
   },
   "at the Stony Wax Golem": {
     "en": "at the Stony Wax Golem",
@@ -2175,9 +3451,29 @@
     "en": "at the Stony Wolf",
     "de": "auf den Steinernen Wolf"
   },
+  "at the Stony Wrecker": {
+    "en": "at the Stony Wrecker",
+    "de": "auf den Steinernen Strandräuber"
+  },
   "at the Strangler Vine": {
     "en": "at the Strangler Vine",
     "de": "auf die Würgranke"
+  },
+  "at the Sun Scarab": {
+    "en": "at the Sun Scarab",
+    "de": "auf den Sonnenskarabäus"
+  },
+  "at the Surf Stallion": {
+    "en": "at the Surf Stallion",
+    "de": "auf den Brandungshengst"
+  },
+  "at Aestas": {
+    "en": "at Aestas",
+    "de": "auf Aestas"
+  },
+  "at the Swarm Scout": {
+    "en": "at the Swarm Scout",
+    "de": "auf die Schwarmspäherin"
   },
   "at the Thorn Warden": {
     "en": "at the Thorn Warden",
@@ -2191,6 +3487,10 @@
     "en": "at the Troll Raider",
     "de": "auf den Trollplünderer"
   },
+  "at the Waste Vulture": {
+    "en": "at the Waste Vulture",
+    "de": "auf den Ödlandgeier"
+  },
   "at the Wax Golem": {
     "en": "at the Wax Golem",
     "de": "auf den Wachsgolem"
@@ -2202,6 +3502,10 @@
   "at the Wolf": {
     "en": "at the Wolf",
     "de": "auf den Wolf"
+  },
+  "at the Wrecker": {
+    "en": "at the Wrecker",
+    "de": "auf den Strandräuber"
   },
   "The Bloom Mantis": {
     "en": "The Bloom Mantis",
@@ -2223,9 +3527,33 @@
     "en": "The Bogey",
     "de": "Der Waldschrat"
   },
+  "the Briar Fox": {
+    "en": "the Briar Fox",
+    "de": "dem Dornfuchs"
+  },
+  "the Bronze Sentinel": {
+    "en": "the Bronze Sentinel",
+    "de": "dem Bronzewächter"
+  },
+  "The Bronze Sentinel": {
+    "en": "The Bronze Sentinel",
+    "de": "Der Bronzewächter"
+  },
+  "The Briar Fox": {
+    "en": "The Briar Fox",
+    "de": "Der Dornfuchs"
+  },
   "The Bud Shaman": {
     "en": "The Bud Shaman",
     "de": "Der Knospenschamane"
+  },
+  "the Chaff Rat": {
+    "en": "the Chaff Rat",
+    "de": "der Spreuratte"
+  },
+  "The Chaff Rat": {
+    "en": "The Chaff Rat",
+    "de": "Die Spreuratte"
   },
   "The Comb Drone": {
     "en": "The Comb Drone",
@@ -2239,6 +3567,14 @@
     "en": "The Ghost",
     "de": "Das Gespenst"
   },
+  "the Grass Hyena": {
+    "en": "the Grass Hyena",
+    "de": "der Grashyäne"
+  },
+  "The Grass Hyena": {
+    "en": "The Grass Hyena",
+    "de": "Die Grashyäne"
+  },
   "The Hive Guard": {
     "en": "The Hive Guard",
     "de": "Die Wächterbiene"
@@ -2246,6 +3582,14 @@
   "The Hive Queen": {
     "en": "The Hive Queen",
     "de": "Die Bienenkönigin"
+  },
+  "the Horned Viper": {
+    "en": "the Horned Viper",
+    "de": "der Hornviper"
+  },
+  "The Horned Viper": {
+    "en": "The Horned Viper",
+    "de": "Die Hornviper"
   },
   "The Lantern Moth": {
     "en": "The Lantern Moth",
@@ -2258,6 +3602,22 @@
   "The Melt Newt": {
     "en": "The Melt Newt",
     "de": "Der Schmelzmolch"
+  },
+  "the Mirage": {
+    "en": "the Mirage",
+    "de": "dem Trugbild"
+  },
+  "the Moon Scorpion": {
+    "en": "the Moon Scorpion",
+    "de": "dem Mondskorpion"
+  },
+  "The Moon Scorpion": {
+    "en": "The Moon Scorpion",
+    "de": "Der Mondskorpion"
+  },
+  "The Mirage": {
+    "en": "The Mirage",
+    "de": "Das Trugbild"
   },
   "The Moss Troll": {
     "en": "The Moss Troll",
@@ -2275,6 +3635,14 @@
     "en": "The Nettle Sprite",
     "de": "Der Nesselwicht"
   },
+  "the Noon Witch": {
+    "en": "the Noon Witch",
+    "de": "der Mittagsfrau"
+  },
+  "The Noon Witch": {
+    "en": "The Noon Witch",
+    "de": "Die Mittagsfrau"
+  },
   "The Nurse Bee": {
     "en": "The Nurse Bee",
     "de": "Die Ammenbiene"
@@ -2291,6 +3659,22 @@
     "en": "The Plume Warden",
     "de": "Der Federwächter"
   },
+  "the Poppy Sleeper": {
+    "en": "the Poppy Sleeper",
+    "de": "dem Mohnschläfer"
+  },
+  "the Pride Guard": {
+    "en": "the Pride Guard",
+    "de": "dem Rudelwächter"
+  },
+  "The Pride Guard": {
+    "en": "The Pride Guard",
+    "de": "Der Rudelwächter"
+  },
+  "The Poppy Sleeper": {
+    "en": "The Poppy Sleeper",
+    "de": "Der Mohnschläfer"
+  },
   "The Skeleton": {
     "en": "The Skeleton",
     "de": "Das Skelett"
@@ -2302,6 +3686,30 @@
   "The Strangler Vine": {
     "en": "The Strangler Vine",
     "de": "Die Würgranke"
+  },
+  "the Sun Scarab": {
+    "en": "the Sun Scarab",
+    "de": "dem Sonnenskarabäus"
+  },
+  "the Surf Stallion": {
+    "en": "the Surf Stallion",
+    "de": "dem Brandungshengst"
+  },
+  "the Swarm Scout": {
+    "en": "the Swarm Scout",
+    "de": "der Schwarmspäherin"
+  },
+  "The Swarm Scout": {
+    "en": "The Swarm Scout",
+    "de": "Die Schwarmspäherin"
+  },
+  "The Surf Stallion": {
+    "en": "The Surf Stallion",
+    "de": "Der Brandungshengst"
+  },
+  "The Sun Scarab": {
+    "en": "The Sun Scarab",
+    "de": "Der Sonnenskarabäus"
   },
   "The Thorn Warden": {
     "en": "The Thorn Warden",
@@ -2326,6 +3734,14 @@
   "The Wolf": {
     "en": "The Wolf",
     "de": "Der Wolf"
+  },
+  "the Wrecker": {
+    "en": "the Wrecker",
+    "de": "dem Strandräuber"
+  },
+  "The Wrecker": {
+    "en": "The Wrecker",
+    "de": "Der Strandräuber"
   },
   "the Bloom Mantis": {
     "en": "the Bloom Mantis",
@@ -2435,13 +3851,49 @@
     "en": "the Shielded Bogey",
     "de": "dem Schildbewehrten Waldschrat"
   },
+  "the Shielded Briar Fox": {
+    "en": "the Shielded Briar Fox",
+    "de": "dem Schildbewehrten Dornfuchs"
+  },
+  "the Shielded Bronze Sentinel": {
+    "en": "the Shielded Bronze Sentinel",
+    "de": "dem Schildbewehrten Bronzewächter"
+  },
   "the Shielded Bud Shaman": {
     "en": "the Shielded Bud Shaman",
     "de": "dem Schildbewehrten Knospenschamanen"
   },
+  "the Shielded Chaff Rat": {
+    "en": "the Shielded Chaff Rat",
+    "de": "der Schildbewehrten Spreuratte"
+  },
   "the Shielded Comb Drone": {
     "en": "the Shielded Comb Drone",
     "de": "der Schildbewehrten Wabendrohne"
+  },
+  "the Shielded Den Lioness": {
+    "en": "the Shielded Den Lioness",
+    "de": "der Schildbewehrten Höhlenlöwin"
+  },
+  "the Shielded Drowned Cantor": {
+    "en": "the Shielded Drowned Cantor",
+    "de": "dem Schildbewehrten Ertrunkenen Kantor"
+  },
+  "the Shielded Drowned Deckhand": {
+    "en": "the Shielded Drowned Deckhand",
+    "de": "dem Schildbewehrten Ertrunkenen Matrosen"
+  },
+  "the Shielded Dusk Chafer": {
+    "en": "the Shielded Dusk Chafer",
+    "de": "dem Schildbewehrten Dämmerkäfer"
+  },
+  "the Shielded Dust Devil": {
+    "en": "the Shielded Dust Devil",
+    "de": "dem Schildbewehrten Staubteufel"
+  },
+  "the Shielded Dust Rhino": {
+    "en": "the Shielded Dust Rhino",
+    "de": "dem Schildbewehrten Staubnashorn"
   },
   "the Shielded Field Bee": {
     "en": "the Shielded Field Bee",
@@ -2451,9 +3903,17 @@
     "en": "the Shielded Ghost",
     "de": "dem Schildbewehrten Gespenst"
   },
+  "the Shielded Grass Hyena": {
+    "en": "the Shielded Grass Hyena",
+    "de": "der Schildbewehrten Grashyäne"
+  },
   "the Shielded Hive Guard": {
     "en": "the Shielded Hive Guard",
     "de": "der Schildbewehrten Wächterbiene"
+  },
+  "the Shielded Horned Viper": {
+    "en": "the Shielded Horned Viper",
+    "de": "der Schildbewehrten Hornviper"
   },
   "the Shielded Lantern Moth": {
     "en": "the Shielded Lantern Moth",
@@ -2467,6 +3927,14 @@
     "en": "the Shielded Melt Newt",
     "de": "dem Schildbewehrten Schmelzmolch"
   },
+  "the Shielded Mirage": {
+    "en": "the Shielded Mirage",
+    "de": "dem Schildbewehrten Trugbild"
+  },
+  "the Shielded Moon Scorpion": {
+    "en": "the Shielded Moon Scorpion",
+    "de": "dem Schildbewehrten Mondskorpion"
+  },
   "the Shielded Moss Troll": {
     "en": "the Shielded Moss Troll",
     "de": "dem Schildbewehrten Moostroll"
@@ -2478,6 +3946,10 @@
   "the Shielded Nettle Sprite": {
     "en": "the Shielded Nettle Sprite",
     "de": "dem Schildbewehrten Nesselwicht"
+  },
+  "the Shielded Noon Witch": {
+    "en": "the Shielded Noon Witch",
+    "de": "der Schildbewehrten Mittagsfrau"
   },
   "the Shielded Orchard Crow": {
     "en": "the Shielded Orchard Crow",
@@ -2491,6 +3963,30 @@
     "en": "the Shielded Plume Warden",
     "de": "dem Schildbewehrten Federwächter"
   },
+  "the Shielded Poppy Sleeper": {
+    "en": "the Shielded Poppy Sleeper",
+    "de": "dem Schildbewehrten Mohnschläfer"
+  },
+  "the Shielded Pride Guard": {
+    "en": "the Shielded Pride Guard",
+    "de": "dem Schildbewehrten Rudelwächter"
+  },
+  "the Shielded Reed Crocodile": {
+    "en": "the Shielded Reed Crocodile",
+    "de": "dem Schildbewehrten Schilfkrokodil"
+  },
+  "the Shielded Reef Crab": {
+    "en": "the Shielded Reef Crab",
+    "de": "der Schildbewehrten Riffkrabbe"
+  },
+  "the Shielded Salt Husk": {
+    "en": "the Shielded Salt Husk",
+    "de": "der Schildbewehrten Salzhülle"
+  },
+  "the Shielded Scythe Cricket": {
+    "en": "the Shielded Scythe Cricket",
+    "de": "der Schildbewehrten Sensengrille"
+  },
   "the Shielded Skeleton": {
     "en": "the Shielded Skeleton",
     "de": "dem Schildbewehrten Skelett"
@@ -2503,6 +3999,18 @@
     "en": "the Shielded Strangler Vine",
     "de": "der Schildbewehrten Würgranke"
   },
+  "the Shielded Sun Scarab": {
+    "en": "the Shielded Sun Scarab",
+    "de": "dem Schildbewehrten Sonnenskarabäus"
+  },
+  "the Shielded Surf Stallion": {
+    "en": "the Shielded Surf Stallion",
+    "de": "dem Schildbewehrten Brandungshengst"
+  },
+  "the Shielded Swarm Scout": {
+    "en": "the Shielded Swarm Scout",
+    "de": "der Schildbewehrten Schwarmspäherin"
+  },
   "the Shielded Thorn Warden": {
     "en": "the Shielded Thorn Warden",
     "de": "dem Schildbewehrten Dornenwächter"
@@ -2510,6 +4018,10 @@
   "the Shielded Troll Raider": {
     "en": "the Shielded Troll Raider",
     "de": "dem Schildbewehrten Trollplünderer"
+  },
+  "the Shielded Waste Vulture": {
+    "en": "the Shielded Waste Vulture",
+    "de": "dem Schildbewehrten Ödlandgeier"
   },
   "the Shielded Wax Golem": {
     "en": "the Shielded Wax Golem",
@@ -2522,6 +4034,10 @@
   "the Shielded Wolf": {
     "en": "the Shielded Wolf",
     "de": "dem Schildbewehrten Wolf"
+  },
+  "the Shielded Wrecker": {
+    "en": "the Shielded Wrecker",
+    "de": "dem Schildbewehrten Strandräuber"
   },
   "the Skeleton": {
     "en": "the Skeleton",
@@ -2551,13 +4067,49 @@
     "en": "the Stony Bogey",
     "de": "dem Steinernen Waldschrat"
   },
+  "the Stony Briar Fox": {
+    "en": "the Stony Briar Fox",
+    "de": "dem Steinernen Dornfuchs"
+  },
+  "the Stony Bronze Sentinel": {
+    "en": "the Stony Bronze Sentinel",
+    "de": "dem Steinernen Bronzewächter"
+  },
   "the Stony Bud Shaman": {
     "en": "the Stony Bud Shaman",
     "de": "dem Steinernen Knospenschamanen"
   },
+  "the Stony Chaff Rat": {
+    "en": "the Stony Chaff Rat",
+    "de": "der Steinernen Spreuratte"
+  },
   "the Stony Comb Drone": {
     "en": "the Stony Comb Drone",
     "de": "der Steinernen Wabendrohne"
+  },
+  "the Stony Den Lioness": {
+    "en": "the Stony Den Lioness",
+    "de": "der Steinernen Höhlenlöwin"
+  },
+  "the Stony Drowned Cantor": {
+    "en": "the Stony Drowned Cantor",
+    "de": "dem Steinernen Ertrunkenen Kantor"
+  },
+  "the Stony Drowned Deckhand": {
+    "en": "the Stony Drowned Deckhand",
+    "de": "dem Steinernen Ertrunkenen Matrosen"
+  },
+  "the Stony Dusk Chafer": {
+    "en": "the Stony Dusk Chafer",
+    "de": "dem Steinernen Dämmerkäfer"
+  },
+  "the Stony Dust Devil": {
+    "en": "the Stony Dust Devil",
+    "de": "dem Steinernen Staubteufel"
+  },
+  "the Stony Dust Rhino": {
+    "en": "the Stony Dust Rhino",
+    "de": "dem Steinernen Staubnashorn"
   },
   "the Stony Field Bee": {
     "en": "the Stony Field Bee",
@@ -2567,9 +4119,17 @@
     "en": "the Stony Ghost",
     "de": "dem Steinernen Gespenst"
   },
+  "the Stony Grass Hyena": {
+    "en": "the Stony Grass Hyena",
+    "de": "der Steinernen Grashyäne"
+  },
   "the Stony Hive Guard": {
     "en": "the Stony Hive Guard",
     "de": "der Steinernen Wächterbiene"
+  },
+  "the Stony Horned Viper": {
+    "en": "the Stony Horned Viper",
+    "de": "der Steinernen Hornviper"
   },
   "the Stony Lantern Moth": {
     "en": "the Stony Lantern Moth",
@@ -2583,6 +4143,14 @@
     "en": "the Stony Melt Newt",
     "de": "dem Steinernen Schmelzmolch"
   },
+  "the Stony Mirage": {
+    "en": "the Stony Mirage",
+    "de": "dem Steinernen Trugbild"
+  },
+  "the Stony Moon Scorpion": {
+    "en": "the Stony Moon Scorpion",
+    "de": "dem Steinernen Mondskorpion"
+  },
   "the Stony Moss Troll": {
     "en": "the Stony Moss Troll",
     "de": "dem Steinernen Moostroll"
@@ -2594,6 +4162,10 @@
   "the Stony Nettle Sprite": {
     "en": "the Stony Nettle Sprite",
     "de": "dem Steinernen Nesselwicht"
+  },
+  "the Stony Noon Witch": {
+    "en": "the Stony Noon Witch",
+    "de": "der Steinernen Mittagsfrau"
   },
   "the Stony Orchard Crow": {
     "en": "the Stony Orchard Crow",
@@ -2607,6 +4179,30 @@
     "en": "the Stony Plume Warden",
     "de": "dem Steinernen Federwächter"
   },
+  "the Stony Poppy Sleeper": {
+    "en": "the Stony Poppy Sleeper",
+    "de": "dem Steinernen Mohnschläfer"
+  },
+  "the Stony Pride Guard": {
+    "en": "the Stony Pride Guard",
+    "de": "dem Steinernen Rudelwächter"
+  },
+  "the Stony Reed Crocodile": {
+    "en": "the Stony Reed Crocodile",
+    "de": "dem Steinernen Schilfkrokodil"
+  },
+  "the Stony Reef Crab": {
+    "en": "the Stony Reef Crab",
+    "de": "der Steinernen Riffkrabbe"
+  },
+  "the Stony Salt Husk": {
+    "en": "the Stony Salt Husk",
+    "de": "der Steinernen Salzhülle"
+  },
+  "the Stony Scythe Cricket": {
+    "en": "the Stony Scythe Cricket",
+    "de": "der Steinernen Sensengrille"
+  },
   "the Stony Skeleton": {
     "en": "the Stony Skeleton",
     "de": "dem Steinernen Skelett"
@@ -2619,6 +4215,18 @@
     "en": "the Stony Strangler Vine",
     "de": "der Steinernen Würgranke"
   },
+  "the Stony Sun Scarab": {
+    "en": "the Stony Sun Scarab",
+    "de": "dem Steinernen Sonnenskarabäus"
+  },
+  "the Stony Surf Stallion": {
+    "en": "the Stony Surf Stallion",
+    "de": "dem Steinernen Brandungshengst"
+  },
+  "the Stony Swarm Scout": {
+    "en": "the Stony Swarm Scout",
+    "de": "der Steinernen Schwarmspäherin"
+  },
   "the Stony Thorn Warden": {
     "en": "the Stony Thorn Warden",
     "de": "dem Steinernen Dornenwächter"
@@ -2626,6 +4234,10 @@
   "the Stony Troll Raider": {
     "en": "the Stony Troll Raider",
     "de": "dem Steinernen Trollplünderer"
+  },
+  "the Stony Waste Vulture": {
+    "en": "the Stony Waste Vulture",
+    "de": "dem Steinernen Ödlandgeier"
   },
   "the Stony Wax Golem": {
     "en": "the Stony Wax Golem",
@@ -2638,6 +4250,10 @@
   "the Stony Wolf": {
     "en": "the Stony Wolf",
     "de": "dem Steinernen Wolf"
+  },
+  "the Stony Wrecker": {
+    "en": "the Stony Wrecker",
+    "de": "dem Steinernen Strandräuber"
   },
   "the Strangler Vine": {
     "en": "the Strangler Vine",
@@ -2673,7 +4289,7 @@
   },
   "Twinblade": {
     "en": "Twinblade",
-    "de": "Zwillings\u00adklinge"
+    "de": "Zwillings\u00ADklinge"
   },
   "Moonmender": {
     "en": "Moonmender",
@@ -2703,13 +4319,21 @@
     "en": "Mercy",
     "de": "Gnade"
   },
+  "Mirage": {
+    "en": "Mirage",
+    "de": "Trugbild"
+  },
+  "Mirror Shard": {
+    "en": "Mirror Shard",
+    "de": "Spiegelscherbe"
+  },
   "Moonlit Edge": {
     "en": "Moonlit Edge",
-    "de": "Mond\u00adschneide"
+    "de": "Mond\u00ADschneide"
   },
   "Nightfall": {
     "en": "Nightfall",
-    "de": "Nacht\u00adeinbruch"
+    "de": "Nacht\u00ADeinbruch"
   },
   "Shield Wall": {
     "en": "Shield Wall",
@@ -2735,17 +4359,61 @@
     "en": "Broad Wall",
     "de": "Breiter Wall"
   },
+  "Broken Sickle": {
+    "en": "Broken Sickle",
+    "de": "Zerbrochene Sichel"
+  },
+  "Bronze Ray": {
+    "en": "Bronze Ray",
+    "de": "Bronzestrahl"
+  },
+  "Bronze Sentinel": {
+    "en": "Bronze Sentinel",
+    "de": "Bronzewächter"
+  },
   "Carrying Voice": {
     "en": "Carrying Voice",
     "de": "Tragende Stimme"
+  },
+  "Chafer Case": {
+    "en": "Chafer Case",
+    "de": "Flügeldecke"
+  },
+  "Chaff Rat": {
+    "en": "Chaff Rat",
+    "de": "Spreuratte"
+  },
+  "Chaff Tail": {
+    "en": "Chaff Tail",
+    "de": "Spreuschwanz"
   },
   "Sure Step": {
     "en": "Sure Step",
     "de": "Sicherer Tritt"
   },
+  "Surf Crest": {
+    "en": "Surf Crest",
+    "de": "Brandungskamm"
+  },
+  "Sundrop": {
+    "en": "Sundrop",
+    "de": "Sonnentropfen"
+  },
+  "Surf Stallion": {
+    "en": "Surf Stallion",
+    "de": "Brandungshengst"
+  },
+  "Aestas": {
+    "en": "Aestas",
+    "de": "Aestas"
+  },
+  "Swarm Scout": {
+    "en": "Swarm Scout",
+    "de": "Schwarmspäherin"
+  },
   "Dig In": {
     "en": "Dig In",
-    "de": "Dagegen\u00adhalten"
+    "de": "Dagegen\u00ADhalten"
   },
   "Riposte": {
     "en": "Riposte",
@@ -2753,11 +4421,11 @@
   },
   "Stand Between": {
     "en": "Stand Between",
-    "de": "Dazwischen\u00adgehen"
+    "de": "Dazwischen\u00ADgehen"
   },
   "Last Stand": {
     "en": "Last Stand",
-    "de": "Letztes Auf\u00adbäumen"
+    "de": "Letztes Auf\u00ADbäumen"
   },
   "Rousing Wall": {
     "en": "Rousing Wall",
@@ -2831,6 +4499,10 @@
     "en": "Pool of Light",
     "de": "Lichtkreis"
   },
+  "Poppy Sleeper": {
+    "en": "Poppy Sleeper",
+    "de": "Mohnschläfer"
+  },
   "Wide Moonlight": {
     "en": "Wide Moonlight",
     "de": "Weites Mondlicht"
@@ -2899,6 +4571,14 @@
     "en": "Sudden Night",
     "de": "Jähe Nacht"
   },
+  "Sun Disk": {
+    "en": "Sun Disk",
+    "de": "Sonnenscheibe"
+  },
+  "Sun Scarab": {
+    "en": "Sun Scarab",
+    "de": "Sonnenskarabäus"
+  },
   "Call Shade": {
     "en": "Call Shade",
     "de": "Schatten rufen"
@@ -2906,6 +4586,10 @@
   "Recall Shade": {
     "en": "Recall Shade",
     "de": "Schatten zurückrufen"
+  },
+  "Reed Crocodile": {
+    "en": "Reed Crocodile",
+    "de": "Schilfkrokodil"
   },
   "Shared Ward": {
     "en": "Shared Ward",
@@ -2919,9 +4603,21 @@
     "en": "Giving Shade",
     "de": "Gebender Schatten"
   },
+  "Grass Hyena": {
+    "en": "Grass Hyena",
+    "de": "Grashyäne"
+  },
   "Defiant Shade": {
     "en": "Defiant Shade",
     "de": "Trotziger Schatten"
+  },
+  "Sunmane": {
+    "en": "Sunmane",
+    "de": "Sonnenmähne"
+  },
+  "Den Lioness": {
+    "en": "Den Lioness",
+    "de": "Höhlenlöwin"
   },
   "Leaping Shade": {
     "en": "Leaping Shade",
@@ -2939,6 +4635,10 @@
     "en": "One Mind",
     "de": "Ein Gedanke"
   },
+  "Your first swing after a Lunge hits twice as hard.": {
+    "en": "Your first swing after a Lunge hits twice as hard.",
+    "de": "Dein erster Schlag nach einem Ansturm trifft doppelt so hart."
+  },
   "Your first swing at each nightmare always lands.": {
     "en": "Your first swing at each nightmare always lands.",
     "de": "Dein erster Schlag gegen jeden Albtraum trifft immer."
@@ -2946,6 +4646,30 @@
   "Driving off a nightmare gives back 15 Spirit.": {
     "en": "Driving off a nightmare gives back 15 Spirit.",
     "de": "Einen Albtraum zu vertreiben gibt dir 15 Willenskraft zurück."
+  },
+  "Drowned Cantor": {
+    "en": "Drowned Cantor",
+    "de": "Ertrunkener Kantor"
+  },
+  "Drowned Deckhand": {
+    "en": "Drowned Deckhand",
+    "de": "Ertrunkener Matrose"
+  },
+  "Dusk Chafer": {
+    "en": "Dusk Chafer",
+    "de": "Dämmerkäfer"
+  },
+  "Dust Devil": {
+    "en": "Dust Devil",
+    "de": "Staubteufel"
+  },
+  "Dust Plate": {
+    "en": "Dust Plate",
+    "de": "Staubplatte"
+  },
+  "Dust Rhino": {
+    "en": "Dust Rhino",
+    "de": "Staubnashorn"
   },
   "Every fifth swing that lands hits twice as hard.": {
     "en": "Every fifth swing that lands hits twice as hard.",
@@ -3015,6 +4739,14 @@
     "en": "Creeping Dark lasts 3 s longer.",
     "de": "Kriechendes Dunkel hält 3 s länger an."
   },
+  "Cricket Shank": {
+    "en": "Cricket Shank",
+    "de": "Grillenbein"
+  },
+  "Crocodile Scute": {
+    "en": "Crocodile Scute",
+    "de": "Krokodilschuppe"
+  },
   "A second Creeping Dark costs no Spirit while the first still holds.": {
     "en": "A second Creeping Dark costs no Spirit while the first still holds.",
     "de": "Ein zweites Kriechendes Dunkel kostet keine Willenskraft, solange das erste noch wirkt."
@@ -3026,6 +4758,10 @@
   "Your Shade meets each fight behind a Ward that holds 10 harm.": {
     "en": "Your Shade meets each fight behind a Ward that holds 10 harm.",
     "de": "Dein Schatten geht in jeden Kampf hinter einem Schutzzauber, der 10 Schaden abfängt."
+  },
+  "Your Shade strikes a tenth harder.": {
+    "en": "Your Shade strikes a tenth harder.",
+    "de": "Dein Schatten schlägt um ein Zehntel härter zu."
   },
   "Your Shade's first strike at each nightmare hits twice as hard.": {
     "en": "Your Shade's first strike at each nightmare hits twice as hard.",
@@ -3074,5 +4810,921 @@
   "Your Shade takes no harm from the ground a boss marks.": {
     "en": "Your Shade takes no harm from the ground a boss marks.",
     "de": "Dein Schatten nimmt keinen Schaden von dem Boden, den ein Boss markiert."
+  },
+  "Old Rasp": {
+    "en": "Old Rasp",
+    "de": "Altmeister Raspel"
+  },
+  "at Old Rasp": {
+    "en": "at Old Rasp",
+    "de": "auf Altmeister Raspel"
+  },
+  "The Matriarch": {
+    "en": "The Matriarch",
+    "de": "Die Matriarchin"
+  },
+  "the Matriarch": {
+    "en": "the Matriarch",
+    "de": "der Matriarchin"
+  },
+  "at the Matriarch": {
+    "en": "at the Matriarch",
+    "de": "auf die Matriarchin"
+  },
+  "The Fattest Rat": {
+    "en": "The Fattest Rat",
+    "de": "Die fetteste Ratte"
+  },
+  "the Fattest Rat": {
+    "en": "the Fattest Rat",
+    "de": "der fettesten Ratte"
+  },
+  "at the Fattest Rat": {
+    "en": "at the Fattest Rat",
+    "de": "auf die fetteste Ratte"
+  },
+  "The Den Mother": {
+    "en": "The Den Mother",
+    "de": "Die Höhlenmutter"
+  },
+  "the Den Mother": {
+    "en": "the Den Mother",
+    "de": "der Höhlenmutter"
+  },
+  "at the Den Mother": {
+    "en": "at the Den Mother",
+    "de": "auf die Höhlenmutter"
+  },
+  "The Snake Under the Caravan": {
+    "en": "The Snake Under the Caravan",
+    "de": "Die Schlange unter der Karawane"
+  },
+  "the Snake Under the Caravan": {
+    "en": "the Snake Under the Caravan",
+    "de": "der Schlange unter der Karawane"
+  },
+  "at the Snake Under the Caravan": {
+    "en": "at the Snake Under the Caravan",
+    "de": "auf die Schlange unter der Karawane"
+  },
+  "The Oldest Crocodile": {
+    "en": "The Oldest Crocodile",
+    "de": "Das älteste Krokodil"
+  },
+  "the Oldest Crocodile": {
+    "en": "the Oldest Crocodile",
+    "de": "dem ältesten Krokodil"
+  },
+  "at the Oldest Crocodile": {
+    "en": "at the Oldest Crocodile",
+    "de": "auf das älteste Krokodil"
+  },
+  "The First to Lie Down": {
+    "en": "The First to Lie Down",
+    "de": "Der Erste, der sich hinlegte"
+  },
+  "the First to Lie Down": {
+    "en": "the First to Lie Down",
+    "de": "dem Ersten, der sich hinlegte"
+  },
+  "at the First to Lie Down": {
+    "en": "at the First to Lie Down",
+    "de": "auf den Ersten, der sich hinlegte"
+  },
+  "The First Sentinel": {
+    "en": "The First Sentinel",
+    "de": "Der erste Wächter"
+  },
+  "the First Sentinel": {
+    "en": "the First Sentinel",
+    "de": "dem ersten Wächter"
+  },
+  "at the First Sentinel": {
+    "en": "at the First Sentinel",
+    "de": "auf den ersten Wächter"
+  },
+  "The Lantern Captain": {
+    "en": "The Lantern Captain",
+    "de": "Der Laternenkapitän"
+  },
+  "the Lantern Captain": {
+    "en": "the Lantern Captain",
+    "de": "dem Laternenkapitän"
+  },
+  "at the Lantern Captain": {
+    "en": "at the Lantern Captain",
+    "de": "auf den Laternenkapitän"
+  },
+  "Brood Egg": {
+    "en": "Brood Egg",
+    "de": "Brutei"
+  },
+  "the Brood Egg": {
+    "en": "the Brood Egg",
+    "de": "dem Brutei"
+  },
+  "at the Brood Egg": {
+    "en": "at the Brood Egg",
+    "de": "auf das Brutei"
+  },
+  "The Brood Egg": {
+    "en": "The Brood Egg",
+    "de": "Das Brutei"
+  },
+  "Brood Grub": {
+    "en": "Brood Grub",
+    "de": "Brutlarve"
+  },
+  "the Brood Grub": {
+    "en": "the Brood Grub",
+    "de": "der Brutlarve"
+  },
+  "at the Brood Grub": {
+    "en": "at the Brood Grub",
+    "de": "auf die Brutlarve"
+  },
+  "The Brood Grub": {
+    "en": "The Brood Grub",
+    "de": "Die Brutlarve"
+  },
+  "Smoke for the Swarm": {
+    "en": "Smoke for the Swarm",
+    "de": "Rauch für den Schwarm"
+  },
+  "Light the 3 smudge pots round the hollow oak.": {
+    "en": "Light the 3 smudge pots round the hollow oak.",
+    "de": "Entzünde die 3 Räuchertöpfe um die hohle Eiche."
+  },
+  "Before They Hatch": {
+    "en": "Before They Hatch",
+    "de": "Bevor sie schlüpfen"
+  },
+  "Break 4 Brood Eggs on the fallen comb.": {
+    "en": "Break 4 Brood Eggs on the fallen comb.",
+    "de": "Zerbrich 4 Bruteier auf den herabgefallenen Waben."
+  },
+  "Wake Them Gently": {
+    "en": "Wake Them Gently",
+    "de": "Weck sie sanft"
+  },
+  "Ring the 4 bells beside the sleeping travelers.": {
+    "en": "Ring the 4 bells beside the sleeping travelers.",
+    "de": "Läute die 4 Glocken bei den Schlafenden."
+  },
+  "The Loudest Cricket": {
+    "en": "The Loudest Cricket",
+    "de": "Die lauteste Grille"
+  },
+  "Drive off Old Rasp in the Poppy Meadow.": {
+    "en": "Drive off Old Rasp in the Poppy Meadow.",
+    "de": "Vertreibe Altmeister Raspel auf der Mohnwiese."
+  },
+  "Show It Your Back": {
+    "en": "Show It Your Back",
+    "de": "Zeig ihm den Rücken"
+  },
+  "Lead a Dust Rhino into the thorn pen and run out again.": {
+    "en": "Lead a Dust Rhino into the thorn pen and run out again.",
+    "de": "Locke ein Staubnashorn in den Dornenpferch und lauf wieder hinaus."
+  },
+  "Still as the Tree": {
+    "en": "Still as the Tree",
+    "de": "Still wie der Baum"
+  },
+  "Stand under the great baobab for 20 seconds.": {
+    "en": "Stand under the great baobab for 20 seconds.",
+    "de": "Steh 20 Sekunden lang unter dem großen Baobab."
+  },
+  "Rest at Noon": {
+    "en": "Rest at Noon",
+    "de": "Rast am Mittag"
+  },
+  "The Last Lamp": {
+    "en": "The Last Lamp",
+    "de": "Die letzte Lampe"
+  },
+  "Light the 4 lamps in the Drowned Nave.": {
+    "en": "Light the 4 lamps in the Drowned Nave.",
+    "de": "Entzünde die 4 Lampen in der Ertrunkenen Chorhalle."
+  },
+  "Find Unda at Edaria's south gate.": {
+    "en": "Find Unda at Edaria's south gate.",
+    "de": "Finde Unda am Südtor von Edaria."
+  },
+  "The Warmth Goes South": {
+    "en": "The Warmth Goes South",
+    "de": "Die Wärme zieht nach Süden"
+  },
+  "Find Flammea in the Poppy Meadow.": {
+    "en": "Find Flammea in the Poppy Meadow.",
+    "de": "Finde Flammea auf der Mohnwiese."
+  },
+  "South of the Gate": {
+    "en": "South of the Gate",
+    "de": "Vor dem Südtor"
+  },
+  "Stand at the hollow oak in Early Summer.": {
+    "en": "Stand at the hollow oak in Early Summer.",
+    "de": "Stell dich an die hohle Eiche im Frühsommer."
+  },
+  "The Hay That Hums": {
+    "en": "The Hay That Hums",
+    "de": "Das Heu, das summt"
+  },
+  "Drive off 5 Swarm Scouts in Early Summer.": {
+    "en": "Drive off 5 Swarm Scouts in Early Summer.",
+    "de": "Vertreibe 5 Schwarmspäherinnen im Frühsommer."
+  },
+  "Thin the Swarm": {
+    "en": "Thin the Swarm",
+    "de": "Den Schwarm lichten"
+  },
+  "Gather 4 Briar Brushes from Briar Foxes.": {
+    "en": "Gather 4 Briar Brushes from Briar Foxes.",
+    "de": "Sammle 4 Dornenlunten von Dornfüchsen."
+  },
+  "Foxes in the Dog Roses": {
+    "en": "Foxes in the Dog Roses",
+    "de": "Füchse in den Heckenrosen"
+  },
+  "Drive off 4 Dusk Chafers in Early Summer.": {
+    "en": "Drive off 4 Dusk Chafers in Early Summer.",
+    "de": "Vertreibe 4 Dämmerkäfer im Frühsommer."
+  },
+  "Beetles at Midsummer": {
+    "en": "Beetles at Midsummer",
+    "de": "Käfer zu Mittsommer"
+  },
+  "Find Mellita in the Bee Fields.": {
+    "en": "Find Mellita in the Bee Fields.",
+    "de": "Finde Mellita auf den Bienenfeldern."
+  },
+  "A Home for the Queenless": {
+    "en": "A Home for the Queenless",
+    "de": "Ein Zuhause für den Schwarm"
+  },
+  "Drive off 4 Poppy Sleepers in the Poppy Meadow.": {
+    "en": "Drive off 4 Poppy Sleepers in the Poppy Meadow.",
+    "de": "Vertreibe 4 Mohnschläfer auf der Mohnwiese."
+  },
+  "The Red Sleep": {
+    "en": "The Red Sleep",
+    "de": "Der rote Schlaf"
+  },
+  "Cross the deep poppies to the far cairn.": {
+    "en": "Cross the deep poppies to the far cairn.",
+    "de": "Geh durch den tiefen Mohn zum fernen Steinmal."
+  },
+  "Do Not Lie Down": {
+    "en": "Do Not Lie Down",
+    "de": "Leg dich nicht hin"
+  },
+  "Gather 4 Cricket Shanks from Scythe Crickets.": {
+    "en": "Gather 4 Cricket Shanks from Scythe Crickets.",
+    "de": "Sammle 4 Grillenbeine von Sensengrillen."
+  },
+  "Crickets in the Cut": {
+    "en": "Crickets in the Cut",
+    "de": "Grillen in der Mahd"
+  },
+  "Cut 5 tall poppies in the Poppy Meadow.": {
+    "en": "Cut 5 tall poppies in the Poppy Meadow.",
+    "de": "Schneide 5 hohe Mohnblumen auf der Mohnwiese."
+  },
+  "Red for Sana": {
+    "en": "Red for Sana",
+    "de": "Rot für Sana"
+  },
+  "Stand at the 3 cold hearths in the Poppy Meadow.": {
+    "en": "Stand at the 3 cold hearths in the Poppy Meadow.",
+    "de": "Stell dich an die 3 kalten Feuer auf der Mohnwiese."
+  },
+  "Three Cold Hearths": {
+    "en": "Three Cold Hearths",
+    "de": "Drei kalte Feuer"
+  },
+  "Gather 5 Hyena Teeth from Grass Hyenas.": {
+    "en": "Gather 5 Hyena Teeth from Grass Hyenas.",
+    "de": "Sammle 5 Hyänenzähne von Grashyänen."
+  },
+  "Teeth in the Grass": {
+    "en": "Teeth in the Grass",
+    "de": "Zähne im Gras"
+  },
+  "Stand at the 3 dry waterholes in the Savanna.": {
+    "en": "Stand at the 3 dry waterholes in the Savanna.",
+    "de": "Stell dich an die 3 trockenen Wasserlöcher."
+  },
+  "Where the Water Was": {
+    "en": "Where the Water Was",
+    "de": "Wo das Wasser war"
+  },
+  "Drive off 3 Dust Rhinos in the Savanna.": {
+    "en": "Drive off 3 Dust Rhinos in the Savanna.",
+    "de": "Vertreibe 3 Staubnashörner in der Savanne."
+  },
+  "Dust on the Road": {
+    "en": "Dust on the Road",
+    "de": "Staub auf der Straße"
+  },
+  "Cut 4 thorn branches in the Savanna.": {
+    "en": "Cut 4 thorn branches in the Savanna.",
+    "de": "Schneide 4 Dornenzweige in der Savanne."
+  },
+  "Thorn for the Fence": {
+    "en": "Thorn for the Fence",
+    "de": "Dornen für den Zaun"
+  },
+  "Drive off the Matriarch in the Savanna.": {
+    "en": "Drive off the Matriarch in the Savanna.",
+    "de": "Vertreibe die Matriarchin in der Savanne."
+  },
+  "Drive off 7 Chaff Rats in the Wheat Fields.": {
+    "en": "Drive off 7 Chaff Rats in the Wheat Fields.",
+    "de": "Vertreibe 7 Spreuratten auf den Weizenfeldern."
+  },
+  "Rats in the Sheaves": {
+    "en": "Rats in the Sheaves",
+    "de": "Ratten in den Garben"
+  },
+  "Set up 5 fallen sheaves in the Wheat Fields.": {
+    "en": "Set up 5 fallen sheaves in the Wheat Fields.",
+    "de": "Stelle 5 umgefallene Garben wieder auf."
+  },
+  "Stand Them to Dry": {
+    "en": "Stand Them to Dry",
+    "de": "Zum Trocknen aufgestellt"
+  },
+  "Drive off 3 Noon Witches in the Wheat Fields.": {
+    "en": "Drive off 3 Noon Witches in the Wheat Fields.",
+    "de": "Vertreibe 3 Mittagsfrauen auf den Weizenfeldern."
+  },
+  "She Who Walks at Noon": {
+    "en": "She Who Walks at Noon",
+    "de": "Die am Mittag umgeht"
+  },
+  "Rest under the lime tree while the sun is high.": {
+    "en": "Rest under the lime tree while the sun is high.",
+    "de": "Raste unter der Linde, solange die Sonne hoch steht."
+  },
+  "Gather 3 Broken Sickles from Noon Witches.": {
+    "en": "Gather 3 Broken Sickles from Noon Witches.",
+    "de": "Sammle 3 zerbrochene Sicheln von Mittagsfrauen."
+  },
+  "Broken Sickles": {
+    "en": "Broken Sickles",
+    "de": "Zerbrochene Sicheln"
+  },
+  "Take a loaf from Messor.": {
+    "en": "Take a loaf from Messor.",
+    "de": "Hol dir ein Brot von Messor."
+  },
+  "Bring it to Venator in the Savanna.": {
+    "en": "Bring it to Venator in the Savanna.",
+    "de": "Bring es Venator in der Savanne."
+  },
+  "Bread Before Dark": {
+    "en": "Bread Before Dark",
+    "de": "Brot, bevor es dunkel wird"
+  },
+  "Drive off the Fattest Rat in the Wheat Fields.": {
+    "en": "Drive off the Fattest Rat in the Wheat Fields.",
+    "de": "Vertreibe die fetteste Ratte auf den Weizenfeldern."
+  },
+  "Search the 3 bone heaps at the Lion Den.": {
+    "en": "Search the 3 bone heaps at the Lion Den.",
+    "de": "Durchsuche die 3 Knochenhaufen bei der Löwenhöhle."
+  },
+  "What the Lions Left": {
+    "en": "What the Lions Left",
+    "de": "Was die Löwen übrig ließen"
+  },
+  "Gather 4 Lioness Claws from Den Lionesses.": {
+    "en": "Gather 4 Lioness Claws from Den Lionesses.",
+    "de": "Sammle 4 Löwinnenkrallen von Höhlenlöwinnen."
+  },
+  "Claws in the Stone": {
+    "en": "Claws in the Stone",
+    "de": "Krallen im Stein"
+  },
+  "Reach the ledge at the back of the Gnawed Hall.": {
+    "en": "Reach the ledge at the back of the Gnawed Hall.",
+    "de": "Erreiche den Sims ganz hinten in der Zernagten Halle."
+  },
+  "Barefoot Past the Pride": {
+    "en": "Barefoot Past the Pride",
+    "de": "Barfuß am Rudel vorbei"
+  },
+  "Drive off 6 Pride Guards in the Gnawed Hall.": {
+    "en": "Drive off 6 Pride Guards in the Gnawed Hall.",
+    "de": "Vertreibe 6 Rudelwächter in der Zernagten Halle."
+  },
+  "The Young Males": {
+    "en": "The Young Males",
+    "de": "Die jungen Männchen"
+  },
+  "Drive off the Sunmane behind the Gnawed Hall.": {
+    "en": "Drive off the Sunmane behind the Gnawed Hall.",
+    "de": "Vertreibe die Sonnenmähne hinter der Zernagten Halle."
+  },
+  "The Lion Who Ate the Sun": {
+    "en": "The Lion Who Ate the Sun",
+    "de": "Der Löwe, der die Sonne fraß"
+  },
+  "Find Fontana in the Oasis.": {
+    "en": "Find Fontana in the Oasis.",
+    "de": "Finde Fontana in der Oase."
+  },
+  "An Old Collar": {
+    "en": "An Old Collar",
+    "de": "Ein altes Halsband"
+  },
+  "Drive off the Den Mother at the Lion Den.": {
+    "en": "Drive off the Den Mother at the Lion Den.",
+    "de": "Vertreibe die Höhlenmutter bei der Löwenhöhle."
+  },
+  "Take a full skin from Harena.": {
+    "en": "Take a full skin from Harena.",
+    "de": "Hol dir einen vollen Schlauch von Harena."
+  },
+  "Bring it to Fontana in the Oasis.": {
+    "en": "Bring it to Fontana in the Oasis.",
+    "de": "Bring ihn Fontana in der Oase."
+  },
+  "Water for the Road": {
+    "en": "Water for the Road",
+    "de": "Wasser für unterwegs"
+  },
+  "Gather 4 Viper Horns from Horned Vipers.": {
+    "en": "Gather 4 Viper Horns from Horned Vipers.",
+    "de": "Sammle 4 Vipernhörner von Hornvipern."
+  },
+  "Horns in the Sand": {
+    "en": "Horns in the Sand",
+    "de": "Hörner im Sand"
+  },
+  "Dig out the 3 buried wells in the Desert.": {
+    "en": "Dig out the 3 buried wells in the Desert.",
+    "de": "Grab die 3 verschütteten Brunnen in der Wüste frei."
+  },
+  "Dig Out the Well": {
+    "en": "Dig Out the Well",
+    "de": "Grab den Brunnen frei"
+  },
+  "Drive off 5 Dust Devils in the Desert.": {
+    "en": "Drive off 5 Dust Devils in the Desert.",
+    "de": "Vertreibe 5 Staubteufel in der Wüste."
+  },
+  "The Wind with Teeth": {
+    "en": "The Wind with Teeth",
+    "de": "Der Wind mit Zähnen"
+  },
+  "Stand at the 3 cairns of the old road.": {
+    "en": "Stand at the 3 cairns of the old road.",
+    "de": "Stell dich an die 3 Steinmale der alten Straße."
+  },
+  "From Well to Well": {
+    "en": "From Well to Well",
+    "de": "Von Brunnen zu Brunnen"
+  },
+  "Drive off 4 Moon Scorpions in the Desert.": {
+    "en": "Drive off 4 Moon Scorpions in the Desert.",
+    "de": "Vertreibe 4 Mondskorpione in der Wüste."
+  },
+  "Lights Under the Sand": {
+    "en": "Lights Under the Sand",
+    "de": "Lichter unter dem Sand"
+  },
+  "Pick up 3 pieces of sand glass in the Desert.": {
+    "en": "Pick up 3 pieces of sand glass in the Desert.",
+    "de": "Heb 3 Stücke Sandglas in der Wüste auf."
+  },
+  "Glass Where Lightning Fell": {
+    "en": "Glass Where Lightning Fell",
+    "de": "Glas, wo der Blitz einschlug"
+  },
+  "Drive off the Snake Under the Caravan.": {
+    "en": "Drive off the Snake Under the Caravan.",
+    "de": "Vertreibe die Schlange unter der Karawane."
+  },
+  "Open the 3 sluices in the Oasis.": {
+    "en": "Open the 3 sluices in the Oasis.",
+    "de": "Öffne die 3 Schleusen in der Oase."
+  },
+  "Open the Sluices": {
+    "en": "Open the Sluices",
+    "de": "Öffne die Schleusen"
+  },
+  "Find Salinus in the Wastes.": {
+    "en": "Find Salinus in the Wastes.",
+    "de": "Finde Salinus im Ödland."
+  },
+  "Salt and Silence": {
+    "en": "Salt and Silence",
+    "de": "Salz und Stille"
+  },
+  "Drive off 3 Reed Crocodiles in the Oasis.": {
+    "en": "Drive off 3 Reed Crocodiles in the Oasis.",
+    "de": "Vertreibe 3 Schilfkrokodile in der Oase."
+  },
+  "Teeth in the Reeds": {
+    "en": "Teeth in the Reeds",
+    "de": "Zähne im Schilf"
+  },
+  "Stand under the 3 awnings in the Oasis.": {
+    "en": "Stand under the 3 awnings in the Oasis.",
+    "de": "Stell dich unter die 3 Sonnensegel in der Oase."
+  },
+  "Shade by Shade": {
+    "en": "Shade by Shade",
+    "de": "Schatten um Schatten"
+  },
+  "Gather 3 Crocodile Scutes from Reed Crocodiles.": {
+    "en": "Gather 3 Crocodile Scutes from Reed Crocodiles.",
+    "de": "Sammle 3 Krokodilschuppen von Schilfkrokodilen."
+  },
+  "Scutes for the Boats": {
+    "en": "Scutes for the Boats",
+    "de": "Schuppen für die Boote"
+  },
+  "Pick dates from 4 palms in the Oasis.": {
+    "en": "Pick dates from 4 palms in the Oasis.",
+    "de": "Pflück Datteln von 4 Palmen in der Oase."
+  },
+  "Dates Before the Birds": {
+    "en": "Dates Before the Birds",
+    "de": "Schneller als die Vögel"
+  },
+  "Drive off the Oldest Crocodile in the Oasis.": {
+    "en": "Drive off the Oldest Crocodile in the Oasis.",
+    "de": "Vertreibe das älteste Krokodil in der Oase."
+  },
+  "Find Viator's 4 bales in the Desert.": {
+    "en": "Find Viator's 4 bales in the Desert.",
+    "de": "Finde Viators 4 Ballen in der Wüste."
+  },
+  "Viator's Lost Load": {
+    "en": "Viator's Lost Load",
+    "de": "Viators verlorene Fracht"
+  },
+  "Light the 3 old lamps of the Lumina.": {
+    "en": "Light the 3 old lamps of the Lumina.",
+    "de": "Entzünde die 3 alten Lampen der Lumina."
+  },
+  "The Lamp That Was Shared": {
+    "en": "The Lamp That Was Shared",
+    "de": "Die geteilte Lampe"
+  },
+  "Drive off 4 Salt Husks in the Wastes.": {
+    "en": "Drive off 4 Salt Husks in the Wastes.",
+    "de": "Vertreibe 4 Salzhüllen im Ödland."
+  },
+  "What the Salt Keeps": {
+    "en": "What the Salt Keeps",
+    "de": "Was das Salz bewahrt"
+  },
+  "Brush the salt off 4 graves in the Wastes.": {
+    "en": "Brush the salt off 4 graves in the Wastes.",
+    "de": "Wisch das Salz von 4 Gräbern im Ödland."
+  },
+  "Names Under the Salt": {
+    "en": "Names Under the Salt",
+    "de": "Namen unter dem Salz"
+  },
+  "Gather 4 Vulture Quills from Waste Vultures.": {
+    "en": "Gather 4 Vulture Quills from Waste Vultures.",
+    "de": "Sammle 4 Geierfedern von Ödlandgeiern."
+  },
+  "Quills for the Reckoning": {
+    "en": "Quills for the Reckoning",
+    "de": "Federn für das Totenbuch"
+  },
+  "Stand in the false lake for 20 seconds.": {
+    "en": "Stand in the false lake for 20 seconds.",
+    "de": "Steh 20 Sekunden lang im falschen See."
+  },
+  "Until It Fades": {
+    "en": "Until It Fades",
+    "de": "Bis er verschwindet"
+  },
+  "Drive off 4 Mirages in the Wastes.": {
+    "en": "Drive off 4 Mirages in the Wastes.",
+    "de": "Vertreibe 4 Trugbilder im Ödland."
+  },
+  "The Traveler Who Is Not There": {
+    "en": "The Traveler Who Is Not There",
+    "de": "Der Reisende, den es nicht gibt"
+  },
+  "Cross the Wastes to the salt pillar.": {
+    "en": "Cross the Wastes to the salt pillar.",
+    "de": "Geh durch das Ödland zur Salzsäule."
+  },
+  "Follow No Water": {
+    "en": "Follow No Water",
+    "de": "Folge keinem Wasser"
+  },
+  "Drive off the First to Lie Down in the Wastes.": {
+    "en": "Drive off the First to Lie Down in the Wastes.",
+    "de": "Vertreibe den Ersten, der sich hinlegte."
+  },
+  "Drive off 4 Drowned Cantors in the nave.": {
+    "en": "Drive off 4 Drowned Cantors in the nave.",
+    "de": "Vertreibe 4 Ertrunkene Kantoren in der Chorhalle."
+  },
+  "The Song Below": {
+    "en": "The Song Below",
+    "de": "Das Lied in der Tiefe"
+  },
+  "Turn the 3 mirrors at the Sunken Temple.": {
+    "en": "Turn the 3 mirrors at the Sunken Temple.",
+    "de": "Dreh die 3 Spiegel am Versunkenen Tempel."
+  },
+  "Turn the Mirrors": {
+    "en": "Turn the Mirrors",
+    "de": "Dreh die Spiegel"
+  },
+  "Gather 4 Sun Disks from Sun Scarabs.": {
+    "en": "Gather 4 Sun Disks from Sun Scarabs.",
+    "de": "Sammle 4 Sonnenscheiben von Sonnenskarabäen."
+  },
+  "Disks for the Door": {
+    "en": "Disks for the Door",
+    "de": "Scheiben für die Tür"
+  },
+  "Drive off 3 Bronze Sentinels at the temple.": {
+    "en": "Drive off 3 Bronze Sentinels at the temple.",
+    "de": "Vertreibe 3 Bronzewächter am Tempel."
+  },
+  "Bronze That Still Walks": {
+    "en": "Bronze That Still Walks",
+    "de": "Bronze, die noch wacht"
+  },
+  "Gather 3 Wet Psalms from Drowned Cantors.": {
+    "en": "Gather 3 Wet Psalms from Drowned Cantors.",
+    "de": "Sammle 3 nasse Psalmen von Ertrunkenen Kantoren."
+  },
+  "Wet Psalms": {
+    "en": "Wet Psalms",
+    "de": "Nasse Psalmen"
+  },
+  "Drive off the First Sentinel at the temple.": {
+    "en": "Drive off the First Sentinel at the temple.",
+    "de": "Vertreibe den ersten Wächter am Tempel."
+  },
+  "Take a flame from Candela.": {
+    "en": "Take a flame from Candela.",
+    "de": "Hol dir eine Flamme von Candela."
+  },
+  "Bring it to Nauta on the Pirate Shore.": {
+    "en": "Bring it to Nauta on the Pirate Shore.",
+    "de": "Bring sie Nauta an der Piratenküste."
+  },
+  "Light for the Shore": {
+    "en": "Light for the Shore",
+    "de": "Licht für die Küste"
+  },
+  "Drive off 5 Wreckers on the Pirate Shore.": {
+    "en": "Drive off 5 Wreckers on the Pirate Shore.",
+    "de": "Vertreibe 5 Strandräuber an der Piratenküste."
+  },
+  "Where the Tide Stopped": {
+    "en": "Where the Tide Stopped",
+    "de": "Wo die Flut stehen blieb"
+  },
+  "Put out 4 false lanterns on the Pirate Shore.": {
+    "en": "Put out 4 false lanterns on the Pirate Shore.",
+    "de": "Lösch 4 falsche Laternen an der Piratenküste."
+  },
+  "False Lights": {
+    "en": "False Lights",
+    "de": "Falsche Lichter"
+  },
+  "Gather 4 Crab Pincers from Reef Crabs.": {
+    "en": "Gather 4 Crab Pincers from Reef Crabs.",
+    "de": "Sammle 4 Krabbenscheren von Riffkrabben."
+  },
+  "Claws in the Keel": {
+    "en": "Claws in the Keel",
+    "de": "Scheren im Kiel"
+  },
+  "Search the 3 chests in the Wreck's Hold.": {
+    "en": "Search the 3 chests in the Wreck's Hold.",
+    "de": "Durchsuche die 3 Kisten im Laderaum des Wracks."
+  },
+  "What the Hold Held": {
+    "en": "What the Hold Held",
+    "de": "Was im Laderaum lag"
+  },
+  "Drive off 4 Drowned Deckhands at night.": {
+    "en": "Drive off 4 Drowned Deckhands at night.",
+    "de": "Vertreibe nachts 4 Ertrunkene Matrosen."
+  },
+  "The Crew Comes Home": {
+    "en": "The Crew Comes Home",
+    "de": "Die Mannschaft kommt heim"
+  },
+  "Drive off the Lantern Captain on the shore.": {
+    "en": "Drive off the Lantern Captain on the shore.",
+    "de": "Vertreibe den Laternenkapitän an der Küste."
+  },
+  "Find Litora at Aestas' Heart.": {
+    "en": "Find Litora at Aestas' Heart.",
+    "de": "Finde Litora bei Aestas' Herz."
+  },
+  "The Last Dry Path": {
+    "en": "The Last Dry Path",
+    "de": "Der letzte trockene Pfad"
+  },
+  "Drive off 4 Surf Stallions on the beach.": {
+    "en": "Drive off 4 Surf Stallions on the beach.",
+    "de": "Vertreibe 4 Brandungshengste am Strand."
+  },
+  "White Horses": {
+    "en": "White Horses",
+    "de": "Weiße Pferde"
+  },
+  "Set up the 3 fallen tide stakes on the beach.": {
+    "en": "Set up the 3 fallen tide stakes on the beach.",
+    "de": "Stell die 3 umgefallenen Flutpfähle am Strand auf."
+  },
+  "Stakes Against the Sea": {
+    "en": "Stakes Against the Sea",
+    "de": "Pfähle gegen das Meer"
+  },
+  "Soothe Aestas in her Heart.": {
+    "en": "Soothe Aestas in her Heart.",
+    "de": "Besänftige Aestas in ihrem Herzen."
+  },
+  "Soothing Aestas": {
+    "en": "Soothing Aestas",
+    "de": "Aestas besänftigen"
+  },
+  "Find Nuntius on the square in Edaria.": {
+    "en": "Find Nuntius on the square in Edaria.",
+    "de": "Finde Nuntius auf dem Platz in Edaria."
+  },
+  "The Evening Goes West": {
+    "en": "The Evening Goes West",
+    "de": "Der Abend zieht nach Westen"
+  },
+  "Bring back the Necromancer's Sigil.": {
+    "en": "Bring back the Necromancer's Sigil.",
+    "de": "Bring das Siegel des Nekromanten mit."
+  },
+  "Bring back the Queen's Crown.": {
+    "en": "Bring back the Queen's Crown.",
+    "de": "Bring die Krone der Königin mit."
+  },
+  "Bring back a Heartbloom from Ver.": {
+    "en": "Bring back a Heartbloom from Ver.",
+    "de": "Bring eine Herzblüte von Ver mit."
+  },
+  "Bring back an Ember Lock from the Sunmane.": {
+    "en": "Bring back an Ember Lock from the Sunmane.",
+    "de": "Bring eine Glutlocke von der Sonnenmähne mit."
+  },
+  "Bring back a Sundrop from Aestas.": {
+    "en": "Bring back a Sundrop from Aestas.",
+    "de": "Bring einen Sonnentropfen von Aestas mit."
+  },
+  "Signpost": {
+    "en": "Signpost",
+    "de": "Wegweiser"
+  },
+  "Marina": {
+    "en": "Marina",
+    "de": "Marina"
+  },
+  "She carried a net the whole way. The sea never came.": {
+    "en": "She carried a net the whole way. The sea never came.",
+    "de": "Sie trug den ganzen Weg ein Netz. Das Meer kam nie."
+  },
+  "Remus": {
+    "en": "Remus",
+    "de": "Remus"
+  },
+  "He said it was one more day. He said so every day.": {
+    "en": "He said it was one more day. He said so every day.",
+    "de": "Er sagte, es sei nur noch ein Tag. Das sagte er jeden Tag."
+  },
+  "Velia and Stella": {
+    "en": "Velia and Stella",
+    "de": "Velia und Stella"
+  },
+  "They shared the last of the water, and argued about who had less.": {
+    "en": "They shared the last of the water, and argued about who had less.",
+    "de": "Sie teilten sich das letzte Wasser und stritten, wer weniger hatte."
+  },
+  "Nerus": {
+    "en": "Nerus",
+    "de": "Nerus"
+  },
+  "At the end he took his shoes off. He thought he felt wet sand.": {
+    "en": "At the end he took his shoes off. He thought he felt wet sand.",
+    "de": "Am Ende zog er die Schuhe aus. Er meinte, er spüre nassen Sand."
+  },
+  "Aurea": {
+    "en": "Aurea",
+    "de": "Aurea"
+  },
+  "She sang so the others would keep walking. They walked a long way.": {
+    "en": "She sang so the others would keep walking. They walked a long way.",
+    "de": "Sie sang, damit die anderen weitergingen. Sie gingen weit."
+  },
+  "No name": {
+    "en": "No name",
+    "de": "Ohne Namen"
+  },
+  "Nobody knew him. Salinus wrote down: walked far.": {
+    "en": "Nobody knew him. Salinus wrote down: walked far.",
+    "de": "Niemand kannte ihn. Salinus schrieb auf: weit gegangen."
+  },
+  "The wreck": {
+    "en": "The wreck",
+    "de": "Das Wrack"
+  },
+  "Nineteen were aboard. One swam.": {
+    "en": "Nineteen were aboard. One swam.",
+    "de": "Neunzehn waren an Bord. Einer schwamm."
+  },
+  "The crabs take her apart plank by plank. They are in no hurry.": {
+    "en": "The crabs take her apart plank by plank. They are in no hurry.",
+    "de": "Die Krabben holen sich Planke um Planke. Sie haben es nicht eilig."
+  },
+  "She steered by a harbor light. There is no harbor.": {
+    "en": "She steered by a harbor light. There is no harbor.",
+    "de": "Es steuerte auf ein Hafenlicht zu. Einen Hafen gibt es hier nicht."
+  },
+  "Serena": {
+    "en": "Serena",
+    "de": "Serena"
+  },
+  "She only wanted to lie down for a moment.": {
+    "en": "She only wanted to lie down for a moment.",
+    "de": "Sie wollte sich nur kurz hinlegen."
+  },
+  "Constans": {
+    "en": "Constans",
+    "de": "Constans"
+  },
+  "He promised to lie still. So far, so good.": {
+    "en": "He promised to lie still. So far, so good.",
+    "de": "Er versprach, still zu liegen. Bisher hält er sich daran."
+  },
+  "Portius": {
+    "en": "Portius",
+    "de": "Portius"
+  },
+  "He kept the gate, and never once locked it.": {
+    "en": "He kept the gate, and never once locked it.",
+    "de": "Er hütete das Tor und schloss es kein einziges Mal ab."
+  },
+  "A worn stone": {
+    "en": "A worn stone",
+    "de": "Ein verwitterter Stein"
+  },
+  "The name is gone from the stone. Memor still has it.": {
+    "en": "The name is gone from the stone. Memor still has it.",
+    "de": "Der Name ist vom Stein verschwunden. Memor hat ihn noch."
+  },
+  "The ferry bell": {
+    "en": "The ferry bell",
+    "de": "Die Fährglocke"
+  },
+  "It called the ferry, before the newts came. Whoever cast it had another river in mind.": {
+    "en": "It called the ferry, before the newts came. Whoever cast it had another river in mind.",
+    "de": "Sie rief die Fähre, bevor die Molche kamen. Gegossen wurde sie für einen anderen Fluss."
+  },
+  "The dry well": {
+    "en": "The dry well",
+    "de": "Der trockene Brunnen"
+  },
+  "There was never any water in it. It smells of rain all the same.": {
+    "en": "There was never any water in it. It smells of rain all the same.",
+    "de": "Wasser war hier nie drin. Nach Regen riecht es trotzdem."
+  },
+  "A lone doorframe": {
+    "en": "A lone doorframe",
+    "de": "Ein einsamer Türrahmen"
+  },
+  "The buried caravan": {
+    "en": "The buried caravan",
+    "de": "Die verschüttete Karawane"
+  },
+  "They stopped for a night. The sand didn't. Something under the wagons thinks they are hers.": {
+    "en": "They stopped for a night. The sand didn't. Something under the wagons thinks they are hers.",
+    "de": "Sie rasteten eine Nacht, der Sand nicht. Unter den Wagen liegt eine, die sie für ihre hält."
+  },
+  "The old stake": {
+    "en": "The old stake",
+    "de": "Der alte Pflock"
+  },
+  "The chain hasn't been pulled tight in years. He always came home by himself.": {
+    "en": "The chain hasn't been pulled tight in years. He always came home by himself.",
+    "de": "Die Kette war seit Jahren nicht mehr straff. Er kam immer von selbst nach Hause."
+  },
+  "It belongs to a house that isn't here. Still, nobody walks past it. They all go through.": {
+    "en": "It belongs to a house that isn't here. Still, nobody walks past it. They all go through.",
+    "de": "Er gehört zu einem Haus, das nicht hier steht. Trotzdem geht keiner daran vorbei. Alle gehen hindurch."
   }
 }

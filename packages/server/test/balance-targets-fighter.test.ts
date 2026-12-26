@@ -1,8 +1,5 @@
-import { registerRole } from './support/balanceChecks.ts';
+import { registerOwner } from './support/balanceChecks.ts';
 
-/**
- * The Fighter's share of spring's floor and bands. A file of its own beside the other roles', since
- * its fights take a while and the files then run side by side.
- */
+/** The Fighter's share of the floor and of spring's bands (`registerOwner`). */
 
-registerRole(import.meta.url);
+registerOwner(import.meta.url);

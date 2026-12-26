@@ -1,0 +1,242 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-lamploft",
+        "sector": "Oasis"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "clay-room-wall-1",
+      "modelId": "clay-room-wall",
+      "x": 0.64,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-1",
+      "modelId": "clay-room-wall-low",
+      "x": 0.64,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-2",
+      "modelId": "clay-room-wall",
+      "x": 1.92,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-2",
+      "modelId": "clay-room-wall-low",
+      "x": 1.92,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-3",
+      "modelId": "clay-room-wall",
+      "x": 5.76,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-3",
+      "modelId": "clay-room-wall-low",
+      "x": 5.76,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-4",
+      "modelId": "clay-room-wall",
+      "x": 7.04,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-4",
+      "modelId": "clay-room-wall-low",
+      "x": 7.04,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-5",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-low-5",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-6",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-wall-low-6",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-window-wall-1",
+      "modelId": "clay-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-low-7",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-7",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-low-8",
+      "modelId": "clay-room-wall-low",
+      "x": 7.8,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-post-1",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-2",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-3",
+      "modelId": "clay-room-post",
+      "x": 7.82,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-low-1",
+      "modelId": "clay-room-post-low",
+      "x": 7.82,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-low-2",
+      "modelId": "clay-room-post-low",
+      "x": 2.56,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-low-3",
+      "modelId": "clay-room-post-low",
+      "x": 5.12,
+      "z": 5.26
+    },
+    {
+      "id": "exit",
+      "modelId": "clay-room-threshold",
+      "x": 3.84,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-lamp-bay-1",
+      "modelId": "clay-room-lamp-bay",
+      "x": 3.84,
+      "z": -0.0636
+    },
+    {
+      "id": "lamp-shelf-a-1",
+      "modelId": "lamp-shelf-a",
+      "x": 1.02,
+      "z": 0.18
+    },
+    {
+      "id": "lamp-shelf-b-1",
+      "modelId": "lamp-shelf-b",
+      "x": 6.66,
+      "z": 0.18
+    },
+    {
+      "id": "glass-kiln-1",
+      "modelId": "glass-kiln",
+      "x": 6.95,
+      "z": 2.3
+    },
+    {
+      "id": "glass-bench-1",
+      "modelId": "glass-bench",
+      "x": 6.05,
+      "z": 3.75
+    },
+    {
+      "id": "stool-1",
+      "modelId": "stool",
+      "x": 6.35,
+      "yaw": 180,
+      "z": 4.42
+    },
+    {
+      "id": "syrup-jars-1",
+      "modelId": "syrup-jars",
+      "x": 0.3,
+      "yaw": 90,
+      "z": 1.8
+    },
+    {
+      "id": "palm-ladder-1",
+      "modelId": "palm-ladder",
+      "x": 0.24,
+      "yaw": 90,
+      "z": 4.4
+    },
+    {
+      "id": "cloth-bolts-1",
+      "modelId": "cloth-bolts",
+      "x": 1.35,
+      "z": 4.62
+    },
+    {
+      "id": "palm-mat-1",
+      "modelId": "palm-mat",
+      "x": 3.84,
+      "z": 4.35
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 7.68
+  },
+  "things": [
+    {
+      "doneModelId": "clay-room-lamp-bay-lit",
+      "group": "old-lamps",
+      "id": "old-lamp",
+      "placement": "clay-room-lamp-bay-1",
+      "verb": "light"
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 import {
+  NAMED_ELITE_IDS,
+  NPC_POSES,
   PEOPLES,
   QUEST_IDS,
   QUEST_STANDINGS,
@@ -7,17 +9,30 @@ import {
   clamp,
   heading,
   listenerRolesFor,
+  namedElite,
   objectModel,
   peopleLabelKey,
 } from '@somnio/core';
 import type { DialogCondition, DialogStep, ListenerRole, ModelRegistry, People, Point, Sector } from '@somnio/core';
-import { SERVICES } from '@somnio/protocol';
-import type { Service } from '@somnio/protocol';
+import { SERVICES, THING_VERBS } from '@somnio/protocol';
+import type { Service, Sight, SightArm, Thing, ThingAlso } from '@somnio/protocol';
 import { GROUND_MATERIAL_IDS } from '@/scene/groundMaterials';
 import { checkbox, element, endsLine, field, replaceChildren, select, setOptions, smallButton } from '@/ui/dom';
 import { maxStrokeRadius } from '../groundMarks';
 import { millimeters } from '../preferences';
-import { byId, isValidId, isValidSelection, selectionKey, setFixtureService } from '../selection';
+import {
+  byId,
+  isValidId,
+  isValidSelection,
+  selectionKey,
+  setFixtureService,
+  setSightArms,
+  setSightTitle,
+  setThingAlso,
+  setThingGroup,
+  sightOf,
+  thingOf,
+} from '../selection';
 import type { EditorSelection, RecordRename } from '../selection';
 import { issueMessages } from '../surroundings';
 import type { DocumentIssues } from '../surroundings';
@@ -33,8 +48,8 @@ import { reseeded } from './inspectorDraft';
  *
  * Text fields follow the draft lifecycle (`inspectorDraft.ts`): commit on Return or blur,
  * never per keystroke, so each committed edit is exactly one undo step and one scene
- * reconcile; an unparseable draft reverts, as does one the document refuses, and an equal value
- * skips the commit. Rows are rebuilt only when the selection identity changes. A rename of the
+ * reconcile; an unparseable draft reverts, as does one the document refuses or has no record for, and
+ * an equal value skips the commit. Rows are rebuilt only when the selection identity changes. A rename of the
  * shown record keeps them, since each field finds its record through the rows' holder, which the
  * rename moves (`followRename`). On a document change with the same selection, each field
  * refreshes through the reseed rule so a focused edit is never lost. An NPC's dialog is the one
@@ -224,7 +239,7 @@ export class InspectorPanel {
         break;
       case 'blocker':
         this.title.textContent = 'Blocker';
-        this.setRows([this.idField(holder), ...this.numberFields(RECT_FIELDS, (s) => byId(s.blockers, holder.record.id), 'Edit blocker')]);
+        this.renderBlocker(holder);
         break;
       case 'door':
         this.title.textContent = 'Door';
@@ -271,6 +286,27 @@ export class InspectorPanel {
     ]);
   }
 
+  private renderBlocker(holder: RecordHolder): void {
+    const actionName = 'Edit blocker';
+    const blocker: Find<Sector['blockers'][number]> = (s) => byId(s.blockers, holder.record.id);
+    this.setRows([
+      this.idField(holder),
+      ...this.numberFields(RECT_FIELDS, blocker, actionName),
+      this.numberField('Yaw', blocker, 'yaw', actionName, heading),
+      this.toggle(
+        'Deep water',
+        (s) => blocker(s)?.deepWater === true,
+        actionName,
+        (draft, on) => {
+          const record = blocker(draft);
+          if (record === undefined) return;
+          if (on) record.deepWater = true;
+          else delete record.deepWater;
+        },
+      ),
+    ]);
+  }
+
   private renderPlacement(holder: RecordHolder): void {
     const actionName = 'Edit model';
     const placement: Find<Sector['placements'][number]> = (s) => byId(s.placements, holder.record.id);
@@ -286,8 +322,68 @@ export class InspectorPanel {
         actionName,
         (draft, service) => setFixtureService(draft, holder.record.id, service),
       ),
+      ...this.thingFields(holder, actionName),
+      ...this.sightFields(holder, actionName),
       this.issueLines(holder),
     ]);
+  }
+
+  /** What a placement says to whoever rests a mouse on it or taps it: its title, its line, and a signpost's arms. */
+  private sightFields(holder: RecordHolder, actionName: string): DraftField[] {
+    const sight: Find<Sight> = (s) => sightOf(s, holder.record.id);
+    return [
+      this.draftField(
+        'Says, as',
+        (sector) => sight(sector)?.title ?? '',
+        (text) => text.trim(),
+        (rendered) => this.callbacks.mutate(actionName, (draft) => setSightTitle(draft, holder.record.id, rendered === '' ? undefined : rendered)).accepted,
+      ),
+      this.draftField(
+        'Says',
+        (sector) => sight(sector)?.line ?? '',
+        (text) => text.trim(),
+        (rendered) => this.mutateRecord(actionName, sight, (record) => setOptional(record, 'line', rendered === '' ? undefined : rendered)).accepted,
+      ),
+      this.draftField(
+        'Arms',
+        (sector) => armsText(sight(sector)?.arms ?? []),
+        (text) => {
+          const arms = sightArms(text);
+          return arms === undefined ? undefined : armsText(arms);
+        },
+        (rendered) => this.mutateRecord(actionName, sight, (record) => setSightArms(record, sightArms(rendered) ?? [])).accepted,
+      ),
+    ];
+  }
+
+  /** What makes a placement a thing a quest can ask for: its group, which a quest's objective names, what a dreamer does to it, the model it is drawn as once done, and what else changes with it. */
+  private thingFields(holder: RecordHolder, actionName: string): DraftField[] {
+    const thing: Find<Thing> = (s) => thingOf(s, holder.record.id);
+    return [
+      this.draftField(
+        'Thing group',
+        (sector) => thing(sector)?.group ?? '',
+        (text) => (text.trim() === '' || isValidId(text.trim()) ? text.trim() : undefined),
+        (rendered) => this.callbacks.mutate(actionName, (draft) => setThingGroup(draft, holder.record.id, rendered === '' ? undefined : rendered)).accepted,
+      ),
+      this.optionalPicker(
+        'Thing verb',
+        () => THING_VERBS,
+        thing,
+        (record) => record.verb,
+        actionName,
+        (record, verb) => setOptional(record, 'verb', verb),
+      ),
+      this.optionalPicker(
+        'Model once done',
+        () => this.registry.objectModels.map((rule) => rule.id),
+        thing,
+        (record) => record.doneModelId,
+        actionName,
+        (record, modelId) => setOptional(record, 'doneModelId', modelId),
+      ),
+      this.alsoField(thing, actionName),
+    ];
   }
 
   private renderDoor(holder: RecordHolder): void {
@@ -347,6 +443,25 @@ export class InspectorPanel {
           else record.service = service;
         },
       ),
+      this.optionalPicker(
+        'Pose',
+        () => NPC_POSES,
+        npc,
+        (record) => record.pose,
+        actionName,
+        (record, pose) => {
+          setOptional(record, 'pose', pose);
+          if (pose !== 'lying') setOptional(record, 'wokenBy', undefined);
+        },
+      ),
+      this.optionalPicker(
+        'Woken by',
+        (sector) => sector.things.filter((thing) => thing.verb !== undefined).map((thing) => thing.id),
+        npc,
+        (record) => record.wokenBy,
+        actionName,
+        (record, id) => setOptional(record, 'wokenBy', id),
+      ),
       this.greetingField(npc, actionName),
       ...PEOPLES.map((people) => this.peopleGreetingField(npc, people, actionName)),
       this.dialogField(holder, npc, actionName),
@@ -375,6 +490,41 @@ export class InspectorPanel {
           if (on) record.hours = 'night';
           else delete record.hours;
         },
+      ),
+      this.optionalPicker(
+        'Named elite',
+        () => NAMED_ELITE_IDS,
+        spawn,
+        (record) => record.named,
+        actionName,
+        (record, named) => {
+          setOptional(record, 'named', named);
+          if (named === undefined) return;
+          const { min, max } = SOMNIO_CONSTANTS.namedRespawnSeconds;
+          Object.assign(record, { kind: namedElite(named).kind, maxAlive: 1, eliteChance: 0, respawnSeconds: clamp(record.respawnSeconds ?? min, min, max) });
+          delete record.hatches;
+        },
+      ),
+      this.optionalPicker(
+        'Hatches',
+        () => SPAWNED_KIND_IDS,
+        spawn,
+        (record) => record.hatches?.kind,
+        actionName,
+        (record, kind) => {
+          setOptional(record, 'hatches', kind === undefined ? undefined : { ...record.hatches, kind });
+          if (kind === undefined) return;
+          Object.assign(record, { kind: 'brood-egg', eliteChance: 0 });
+          delete record.named;
+        },
+      ),
+      this.optionalPicker(
+        'Calmed by',
+        (sector) => [...new Set(sector.things.map((thing) => thing.group))],
+        (sector) => spawn(sector)?.hatches,
+        (hatches) => hatches.calmedBy,
+        actionName,
+        (hatches, group) => setOptional(hatches, 'calmedBy', group),
       ),
       this.issueLines(holder),
     ]);
@@ -412,6 +562,12 @@ export class InspectorPanel {
       this.body,
       rows.map((entry) => entry.row),
     );
+  }
+
+  /** Changes the record `find` names, refused while the document has none, as before a sight is given its title. */
+  private mutateRecord<R>(actionName: string, find: Find<R>, change: (record: R) => void): { accepted: boolean } {
+    if (find(this.shown) === undefined) return { accepted: false };
+    return this.callbacks.mutate(actionName, (draft) => change(find(draft)!));
   }
 
   /**
@@ -504,6 +660,42 @@ export class InspectorPanel {
   }
 
   /**
+   * A picker of an optional value of the record `find` names, whose options may follow the document,
+   * None the first of them. None is `undefined` to `apply`, which removes the key.
+   */
+  private optionalPicker<R, V extends string>(
+    label: string,
+    options: (sector: Sector) => readonly V[],
+    find: Find<R>,
+    current: (record: R) => V | undefined,
+    actionName: string,
+    apply: (record: R, value: V | undefined) => void,
+  ): DraftField {
+    const picker = select(label, []);
+    let offered: readonly V[] = [];
+    let listed: string | undefined;
+    let shown = '';
+    picker.input.addEventListener('change', () => {
+      const value = offered.find((option) => option === picker.input.value);
+      if ((value ?? '') === shown) return;
+      const { accepted } = this.mutateRecord(actionName, find, (record) => apply(record, value));
+      if (!accepted) setSelectValue(picker.input, shown);
+    });
+    return {
+      row: picker.row,
+      refresh: (sector) => {
+        offered = options(sector);
+        const list = JSON.stringify(offered);
+        if (list !== listed) setOptions(picker.input, [{ value: '', label: 'None' }, ...idOptions(offered)]);
+        listed = list;
+        const record = find(sector);
+        shown = (record === undefined ? undefined : current(record)) ?? '';
+        setSelectValue(picker.input, shown);
+      },
+    };
+  }
+
+  /**
    * A checkbox committed directly, like `picker`, through `apply`. Off, `apply` should delete the
    * property, so a record is saved without the key at its default.
    */
@@ -543,6 +735,24 @@ export class InspectorPanel {
           if (route.length === 0) delete record.route;
           else record.route = route;
         }).accepted,
+    );
+  }
+
+  /**
+   * What else a thing changes, as `placement, model once done, seconds from the beginning`, separated by
+   * semicolons. Emptied, it changes nothing else. The document refuses a placement the sector does not have
+   * or a thing changes already, and any change beside a thing without a verb or a done model. Such a draft
+   * reverts, as does one where the placement is no thing.
+   */
+  private alsoField(find: Find<Thing>, actionName: string): DraftField {
+    return this.draftField(
+      'Also changes',
+      (sector) => alsoText(find(sector)?.also ?? []),
+      (text) => {
+        const also = alsoChanges(text, this.registry);
+        return also === undefined ? undefined : alsoText(also);
+      },
+      (rendered) => this.mutateRecord(actionName, find, (thing) => setThingAlso(thing, alsoChanges(rendered, this.registry) ?? [])).accepted,
     );
   }
 
@@ -896,6 +1106,12 @@ function lineRow(label: string, textarea: HTMLTextAreaElement): HTMLElement {
   });
 }
 
+/** Sets a record's optional key, or removes it for `undefined`, so a record is saved without it. */
+function setOptional<R extends object, K extends keyof R>(record: R, key: K, value: R[K] | undefined): void {
+  if (value === undefined) delete record[key];
+  else record[key] = value;
+}
+
 /** Points a step at whom it is for; Everyone removes the key. */
 function setListener(step: DialogStep, when: DialogCondition | undefined): void {
   if (when === undefined) delete step.when;
@@ -943,6 +1159,34 @@ function routePoints(text: string): Point[] | undefined {
   const pairs = text.split(';').map((pair) => pair.split(',').map((part) => part.trim()));
   if (pairs.some((pair) => pair.length !== 2 || pair.some((part) => part === '' || !Number.isFinite(Number(part))))) return undefined;
   return pairs.map(([x, z]) => ({ x: millimeters(Number(x)), z: millimeters(Number(z)) }));
+}
+
+/** A signpost's arms as their field shows them. */
+function armsText(arms: readonly SightArm[]): string {
+  return arms.map(({ placement, land }) => `${placement}, ${land}`).join('; ');
+}
+
+/** The arms a text gives a signpost, a placement and a land each: nothing for blank text, `undefined` for text that names no list of them. */
+function sightArms(text: string): SightArm[] | undefined {
+  if (text.trim() === '') return [];
+  const arms = text.split(';').map((arm) => arm.split(',').map((part) => part.trim()));
+  return arms.every((parts) => parts.length === 2 && parts.every((part) => part !== ''))
+    ? arms.map(([placement, land]) => ({ placement: placement!, land: land! }))
+    : undefined;
+}
+
+/** What else a thing changes as its field shows it. */
+function alsoText(also: readonly ThingAlso[]): string {
+  return also.map(({ placement, doneModelId, after }) => `${placement}, ${doneModelId}, ${after}`).join('; ');
+}
+
+/** What a text says a thing changes besides: nothing for blank text, `undefined` for text that names no list of changes to models of the registry. */
+function alsoChanges(text: string, registry: ModelRegistry): ThingAlso[] | undefined {
+  if (text.trim() === '') return [];
+  const changes = text.split(';').map((change) => change.split(',').map((part) => part.trim()));
+  const also = changes.map(([placement = '', doneModelId = '', after = '']) => ({ placement, doneModelId, after: after === '' ? NaN : Number(after) }));
+  const reads = changes.every((parts) => parts.length === 3) && also.every((each) => Number.isFinite(each.after));
+  return reads && also.every(({ doneModelId }) => objectModel(registry, doneModelId) !== undefined) ? also : undefined;
 }
 
 function issueLine(message: string): HTMLElement {

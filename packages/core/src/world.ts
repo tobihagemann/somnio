@@ -22,6 +22,11 @@ import { hourOfDay, sunIsUp } from './worldClock.ts';
 
 export const OUTDOOR_SPACE_ID = 'outdoors';
 
+/** The id of the space the sector stands in: the one outdoors, or the sector's own as a room. */
+export function spaceIdOf({ kind, name }: Pick<SectorView, 'kind' | 'name'>): string {
+  return kind === 'outdoor' ? OUTDOOR_SPACE_ID : name;
+}
+
 /** How far out from its anchor, along its facing, a door puts an arriving body: beyond the trigger. */
 const DOOR_ARRIVAL_OFFSET = 0.8;
 

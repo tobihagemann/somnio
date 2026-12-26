@@ -1,4 +1,4 @@
-import type { EliteTraitId, MonsterKindId, QuestId, QuestOrBountyId, TalentId } from '@somnio/core';
+import type { EliteTraitId, MonsterKindId, QuestId, QuestOrBountyId, TalentId, NamedEliteId } from '@somnio/core';
 import type { Emote, ForcedMove, LootContentsMessage, QuestShareOutcome, Role, Spec, SpeechKind } from '@somnio/protocol';
 import type { CompassPoint } from './compass';
 
@@ -19,8 +19,8 @@ interface Spoken {
   direction?: CompassPoint;
 }
 
-/** Whom an emote was aimed at: a dreamer or an NPC by name, or a nightmare by its kind's name and an elite's trait. */
-export type EmoteTarget = { name: string } | { nightmare: string; trait?: EliteTraitId };
+/** Whom an emote was aimed at: a dreamer or an NPC by name, or a nightmare by its kind's name, an elite's trait, and its own name where it has one. */
+export type EmoteTarget = { name: string } | { nightmare: string; trait?: EliteTraitId; named?: NamedEliteId };
 
 export type ChatLine =
   | ({ kind: 'spokenByOwn' } & Spoken)

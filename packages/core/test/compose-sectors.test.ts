@@ -25,8 +25,10 @@ let cachedWorld: readonly Sector[] | undefined;
 const composedWorld = (): readonly Sector[] => (cachedWorld ??= compose(loadSectorFixtures()));
 
 const woods = new Set(LANDS.filter((land) => land.wood !== undefined).map((land) => land.sector));
-/** The lands dressed with clusters by chance. A wood is dressed by a rule of its own, which `compose-woods.test.ts` holds it to. */
-const withoutWoods = (sectors: readonly Sector[]): Sector[] => sectors.filter((sector) => !woods.has(sector.name));
+/** The lands strewn with low growth. */
+const sown = new Set(LANDS.filter((land) => land.sown !== undefined).map((land) => land.sector));
+/** The lands dressed with clusters by chance. A wood and a sown land are dressed by rules of their own, which `compose-woods.test.ts` and `compose-sown.test.ts` hold them to. */
+const clustered = (sectors: readonly Sector[]): Sector[] => sectors.filter((sector) => !woods.has(sector.name) && !sown.has(sector.name));
 
 /** Every generated placement of the outdoor lands but the street lamps, which stand beside the streets, in the space's coordinates, with the radius of the circle round its footprint. */
 function crowns(sectors: readonly Sector[]): { id: string; point: Point; radius: number }[] {
@@ -122,7 +124,7 @@ describe('composing the lands', () => {
     const composed = composedWorld();
     const keepOuts = corridors(composed);
     const clearings = LANDS.flatMap((land) => land.clearings);
-    for (const crown of crowns(withoutWoods(composed))) {
+    for (const crown of crowns(clustered(composed))) {
       // Placements are written to the millimeter, a little off where they were judged.
       const radius = crown.radius - 0.001;
       expect(margin(keepOuts, crown.point) - radius, crown.id).toBeGreaterThan(0);
@@ -137,7 +139,7 @@ describe('composing the lands', () => {
     const spawnAreas = composed
       .filter((sector) => sector.kind === 'outdoor')
       .flatMap((sector) => sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn)));
-    const dressed = withoutWoods(composed).filter((sector) => LANDS.some((land) => land.sector === sector.name));
+    const dressed = clustered(composed).filter((sector) => LANDS.some((land) => land.sector === sector.name));
     // What was placed by hand, as the circle round each footprint: ground it covers is dressed already.
     const scenery = dressed.flatMap((sector) =>
       sector.placements
@@ -190,7 +192,7 @@ describe('composing the lands', () => {
   it('thins the dressing beside every corridor', () => {
     const composed = composedWorld();
     const keepOuts = corridors(composed);
-    const dressed = withoutWoods(composed);
+    const dressed = clustered(composed);
     const near = { placements: 0, cells: 0 };
     const far = { placements: 0, cells: 0 };
     const band = (value: number): typeof near | undefined => (value >= 0 && value < 1.5 ? near : value >= 3 && value < 6 ? far : undefined);
@@ -231,14 +233,14 @@ describe('composing the lands', () => {
   });
 
   it('routes every door path round what blocks, from its doorway to the edge of the nearest road', () => {
-    expectPathsWalkable(composedWorld(), 'gen-path-', 1, 17, ROADS);
+    expectPathsWalkable(composedWorld(), 'gen-path-', 1, 26, ROADS);
   });
 
   it('routes a door path round an NPC standing on its way', () => {
     const sectors = loadSectorFixtures();
     const square = sectors.find((sector) => sector.name === 'EdariaSquare')!;
     square.npcs.push({ id: 'loiterer', name: 'Loiterer', characterModelId: 'fighter-master', x: 15.2, z: 8.8, facing: 0, dialog: [] });
-    expectPathsWalkable(compose(sectors), 'gen-path-', 1, 17, ROADS);
+    expectPathsWalkable(compose(sectors), 'gen-path-', 1, 26, ROADS);
   });
 
   it('routes each unused compound opening from the street into its yard', () => {
@@ -326,6 +328,19 @@ describe('composing the lands', () => {
         }
       }
     }
+  });
+
+  it("paints a land's worn ground and door paths with its own earth, and a road with the floor it names", () => {
+    const floors = (sectors: readonly Sector[]): [string, string][] =>
+      sectors
+        .find(({ name }) => name === 'Graveyard')!
+        .ground.marks.filter(({ id }) => id.startsWith('gen-'))
+        .map(({ id, materialId }) => [id, materialId]);
+    const red = LANDS.map((land) => (land.sector === 'Graveyard' ? { ...land, earth: 'red-earth' } : land));
+    const painted = floors(compose(loadSectorFixtures(), red));
+    const isEarth = (id: string): boolean => /^gen-(worn|path)-/.test(id);
+    expect(new Set(painted.flatMap(([id, floor]) => (isEarth(id) ? [floor] : [])))).toEqual(new Set(['red-earth']));
+    expect(painted.filter(([id]) => !isEarth(id))).toEqual(floors(composedWorld()).filter(([id]) => !isEarth(id)));
   });
 
   it('keeps a hand-authored placement and mark through two runs, the mark painted after every generated one', () => {

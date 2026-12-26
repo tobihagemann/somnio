@@ -1,0 +1,258 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "exit",
+      "target": {
+        "door": "to-datestore",
+        "sector": "Oasis"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "trodden-clay"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "clay-room-wall-1",
+      "modelId": "clay-room-wall",
+      "x": 0.64,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-1",
+      "modelId": "clay-room-wall-low",
+      "x": 0.64,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-2",
+      "modelId": "clay-room-wall",
+      "x": 1.92,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-3",
+      "modelId": "clay-room-wall",
+      "x": 3.2,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-4",
+      "modelId": "clay-room-wall",
+      "x": 4.48,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-2",
+      "modelId": "clay-room-wall-low",
+      "x": 4.48,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-niche-wall-1",
+      "modelId": "clay-room-niche-wall",
+      "x": 5.76,
+      "z": -0.12
+    },
+    {
+      "id": "clay-room-wall-low-3",
+      "modelId": "clay-room-wall-low",
+      "x": 5.76,
+      "z": 5.24
+    },
+    {
+      "id": "clay-room-wall-5",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-low-4",
+      "modelId": "clay-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 0.64
+    },
+    {
+      "id": "clay-room-wall-6",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-wall-low-5",
+      "modelId": "clay-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 1.92
+    },
+    {
+      "id": "clay-room-window-wall-1",
+      "modelId": "clay-room-window-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-low-6",
+      "modelId": "clay-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 3.2
+    },
+    {
+      "id": "clay-room-wall-7",
+      "modelId": "clay-room-wall",
+      "x": -0.12,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-wall-low-7",
+      "modelId": "clay-room-wall-low",
+      "x": 6.52,
+      "yaw": 90,
+      "z": 4.48
+    },
+    {
+      "id": "clay-room-post-1",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-2",
+      "modelId": "clay-room-post",
+      "x": -0.14,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-3",
+      "modelId": "clay-room-post",
+      "x": 6.54,
+      "z": -0.14
+    },
+    {
+      "id": "clay-room-post-low-1",
+      "modelId": "clay-room-post-low",
+      "x": 6.54,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-low-2",
+      "modelId": "clay-room-post-low",
+      "x": 1.28,
+      "z": 5.26
+    },
+    {
+      "id": "clay-room-post-low-3",
+      "modelId": "clay-room-post-low",
+      "x": 3.84,
+      "z": 5.26
+    },
+    {
+      "id": "exit",
+      "modelId": "clay-room-threshold",
+      "x": 2.56,
+      "z": 5.24
+    },
+    {
+      "id": "date-rack-1",
+      "modelId": "date-rack",
+      "x": 0.95,
+      "z": 0.46
+    },
+    {
+      "id": "date-rack-2",
+      "modelId": "date-rack",
+      "x": 2.72,
+      "z": 0.46
+    },
+    {
+      "id": "palm-ladder-1",
+      "modelId": "palm-ladder",
+      "x": 4.02,
+      "z": 0.26
+    },
+    {
+      "id": "syrup-jars-1",
+      "modelId": "syrup-jars",
+      "x": 5.45,
+      "z": 0.34
+    },
+    {
+      "id": "date-press-1",
+      "modelId": "date-press",
+      "x": 4.35,
+      "z": 2.55
+    },
+    {
+      "id": "palm-mat-1",
+      "modelId": "palm-mat",
+      "x": 1.35,
+      "z": 2.75
+    },
+    {
+      "id": "date-baskets-1",
+      "modelId": "date-baskets",
+      "x": 1.75,
+      "z": 2.8
+    },
+    {
+      "id": "pouf-ochre-1",
+      "modelId": "pouf-ochre",
+      "x": 0.85,
+      "yaw": 90,
+      "z": 2.85
+    },
+    {
+      "id": "date-baskets-2",
+      "modelId": "date-baskets",
+      "x": 0.62,
+      "yaw": 40,
+      "z": 4.55
+    },
+    {
+      "id": "date-baskets-3",
+      "modelId": "date-baskets",
+      "x": 5.72,
+      "yaw": 200,
+      "z": 4.3
+    },
+    {
+      "id": "lumina-lamp-1",
+      "modelId": "lumina-lamp",
+      "x": 1.05,
+      "z": 2.42
+    },
+    {
+      "id": "lamp-stand-1",
+      "modelId": "lamp-stand",
+      "x": 6.05,
+      "z": 1.35
+    },
+    {
+      "id": "lamp-stand-2",
+      "modelId": "lamp-stand",
+      "x": 0.35,
+      "z": 3.6
+    },
+    {
+      "elevation": 0.3,
+      "id": "lumina-lamp-2",
+      "modelId": "lumina-lamp",
+      "x": 5,
+      "z": 0.34
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 6.4
+  }
+}

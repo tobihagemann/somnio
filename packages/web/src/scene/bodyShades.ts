@@ -5,7 +5,9 @@
  * sees them. Its one material is compiled in the scene's prewarm.
  */
 import * as THREE from 'three';
+import type { Point } from '@somnio/core';
 import { whiteTexture } from './lightMaterials';
+import { slopeTurn } from './placement';
 
 /** The name the shades' mesh carries. */
 export const BODY_SHADES_NAME = 'somnio-body-shades';
@@ -33,6 +35,8 @@ export interface BodyShade {
   across: number;
   height: number;
   shown: number;
+  /** The way the ground it lies on slopes, level by default. */
+  slope?: Point;
 }
 
 export class BodyShades {
@@ -43,6 +47,7 @@ export class BodyShades {
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
   private readonly turn = new THREE.Quaternion();
+  private readonly tilt = new THREE.Quaternion();
   private readonly reach = new THREE.Vector3();
 
   constructor() {
@@ -76,9 +81,10 @@ export class BodyShades {
     this.mesh.count = Math.min(shades.length, BODY_SHADE_POOL_SIZE);
     this.mesh.visible = this.mesh.count > 0;
     for (let index = 0; index < this.mesh.count; index += 1) {
-      const { x, y, z, heading, along, across, height, shown } = shades[index]!;
+      const { x, y, z, heading, along, across, height, shown, slope } = shades[index]!;
       this.at.set(x, y + SHADE_LIFT, z);
       this.turn.setFromAxisAngle(UP, heading);
+      if (slope !== undefined) this.turn.premultiply(slopeTurn(slope, this.tilt));
       this.mesh.setMatrixAt(index, this.matrix.compose(this.at, this.turn, this.reach.set(across, 1, along)));
       this.strengths.setW(index, (shown * HALF_SHADE_METERS) / (HALF_SHADE_METERS + Math.max(0, height)));
     }
