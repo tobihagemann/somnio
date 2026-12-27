@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 import { SOMNIO_CONSTANTS } from '@somnio/core';
-import { SECTOR_API_PREFIX, isValidSectorName } from './src/editor/sectorName.ts';
+import { MAP_PICTURE_API_PREFIX, SECTOR_API_PREFIX, isValidSectorName } from './src/editor/sectorName.ts';
 
 /**
  * The editor's localhost file API: list, read, and write `.somnio-sector` files under the
@@ -22,24 +22,29 @@ import { SECTOR_API_PREFIX, isValidSectorName } from './src/editor/sectorName.ts
  * There is deliberately no DELETE route: the editor has no in-app delete, and rename uses
  * Save As semantics (write the new name, leave the original), so a destructive filesystem verb
  * would carry risk with no requirement behind it.
+ *
+ * A second route writes the maps' pictures (`takeMapPictures`) into the directory
+ * `SOMNIO_MAP_PICTURES_DIR` names. It stands behind the same guards and is mounted only while that
+ * variable is set. It has no way to read, since the client loads the pictures from its asset pack.
  */
 
-const ROUTE_PREFIX = SECTOR_API_PREFIX;
-const EXTENSION = '.somnio-sector';
-/** The codec enforces the same cap client-side; both read it from `SOMNIO_CONSTANTS`. */
+const SECTOR_EXTENSION = '.somnio-sector';
+const PICTURE_EXTENSION = '.webp';
+/** The codec enforces the same cap client-side; both read it from `SOMNIO_CONSTANTS`. A picture is held to it too. */
 const MAX_BODY_BYTES = SOMNIO_CONSTANTS.maxSectorFileBytes;
 
 const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 type NextFunction = (error?: unknown) => void;
+type Handler = (req: IncomingMessage, res: ServerResponse, next: NextFunction) => void;
 
 export function editorSectorFs(): Plugin {
   return {
     name: 'somnio-editor-sector-fs',
     configureServer(server) {
-      const root = process.env.SOMNIO_EDITOR_SECTORS_DIR;
-      if (root === undefined || root === '') return;
-      server.middlewares.use(createEditorSectorFsHandler(root));
+      const { SOMNIO_EDITOR_SECTORS_DIR: sectors, SOMNIO_MAP_PICTURES_DIR: pictures } = process.env;
+      if (sectors !== undefined && sectors !== '') server.middlewares.use(createEditorSectorFsHandler(sectors));
+      if (pictures !== undefined && pictures !== '') server.middlewares.use(createMapPictureFsHandler(pictures));
     },
   };
 }
@@ -48,15 +53,74 @@ export function editorSectorFs(): Plugin {
  * Exported separately from the plugin so the test suite can drive the handler directly
  * against a temp directory, fake sockets included.
  */
-export function createEditorSectorFsHandler(root: string): (req: IncomingMessage, res: ServerResponse, next: NextFunction) => void {
-  mkdirSync(root, { recursive: true });
-  // Realpath the ROOT once, not each candidate: a New Map / Save As target does not exist yet,
-  // so `realpath` on the candidate would ENOENT and make the two file-creating flows impossible.
-  const realRoot = realpathSync(root);
+export function createEditorSectorFsHandler(root: string): Handler {
+  const realRoot = preparedRoot(root);
 
+  return guarded(SECTOR_API_PREFIX, (req, res, encoded) => {
+    if (encoded === '') {
+      if (req.method !== 'GET') {
+        respond(res, 405, 'method not allowed');
+        return;
+      }
+      const stems = readdirSync(realRoot)
+        .filter((entry) => entry.endsWith(SECTOR_EXTENSION))
+        .map((entry) => entry.slice(0, -SECTOR_EXTENSION.length))
+        .sort();
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.end(JSON.stringify(stems));
+      return;
+    }
+
+    const filePath = namedPath(realRoot, encoded, SECTOR_EXTENSION, res);
+    if (filePath === undefined) return;
+    if (req.method === 'GET') {
+      if (!existsSync(filePath)) {
+        respond(res, 404, 'sector not found');
+        return;
+      }
+      res.statusCode = 200;
+      res.setHeader('content-type', 'application/json; charset=utf-8');
+      res.end(readFileSync(filePath));
+      return;
+    }
+    if (req.method === 'PUT') {
+      writeBody(req, res, filePath);
+      return;
+    }
+    respond(res, 405, 'method not allowed');
+  });
+}
+
+/** The route the maps' pictures are written through: PUT per percent-encoded sector name alone. */
+export function createMapPictureFsHandler(root: string): Handler {
+  const realRoot = preparedRoot(root);
+
+  return guarded(MAP_PICTURE_API_PREFIX, (req, res, encoded) => {
+    if (req.method !== 'PUT') {
+      respond(res, 405, 'method not allowed');
+      return;
+    }
+    const filePath = namedPath(realRoot, encoded, PICTURE_EXTENSION, res);
+    if (filePath !== undefined) writeBody(req, res, filePath);
+  });
+}
+
+function preparedRoot(root: string): string {
+  mkdirSync(root, { recursive: true });
+  // Realpath the ROOT once, not each candidate: a file about to be created does not exist yet, so
+  // `realpath` on the candidate would ENOENT and make New Map, Save As, and a first picture impossible.
+  return realpathSync(root);
+}
+
+/**
+ * A handler of the requests under `prefix` that come from this machine and from the editor's own page.
+ * `handle` gets what follows the prefix, still percent-encoded and empty for the prefix itself.
+ */
+function guarded(prefix: string, handle: (req: IncomingMessage, res: ServerResponse, encoded: string) => void): Handler {
   return (req, res, next) => {
     const url = req.url ?? '';
-    if (url !== ROUTE_PREFIX && !url.startsWith(`${ROUTE_PREFIX}/`)) {
+    if (url !== prefix && !url.startsWith(`${prefix}/`)) {
       next();
       return;
     }
@@ -74,86 +138,61 @@ export function createEditorSectorFsHandler(root: string): (req: IncomingMessage
       respond(res, 403, 'forbidden: cross-origin request');
       return;
     }
-
-    if (url === ROUTE_PREFIX || url === `${ROUTE_PREFIX}/`) {
-      if (req.method !== 'GET') {
-        respond(res, 405, 'method not allowed');
-        return;
-      }
-      const stems = readdirSync(realRoot)
-        .filter((entry) => entry.endsWith(EXTENSION))
-        .map((entry) => entry.slice(0, -EXTENSION.length))
-        .sort();
-      res.statusCode = 200;
-      res.setHeader('content-type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify(stems));
-      return;
-    }
-
-    const encoded = url.slice(ROUTE_PREFIX.length + 1);
-    let name: string;
-    try {
-      name = decodeURIComponent(encoded);
-    } catch {
-      respond(res, 400, 'malformed sector name encoding');
-      return;
-    }
-    if (!isValidSectorName(name)) {
-      respond(res, 400, 'invalid sector name');
-      return;
-    }
-    const filePath = containedSectorPath(realRoot, name);
-    if (filePath === undefined) {
-      respond(res, 400, 'sector name escapes the sectors directory');
-      return;
-    }
-
-    if (req.method === 'GET') {
-      if (!existsSync(filePath)) {
-        respond(res, 404, 'sector not found');
-        return;
-      }
-      res.statusCode = 200;
-      res.setHeader('content-type', 'application/json; charset=utf-8');
-      res.end(readFileSync(filePath));
-      return;
-    }
-    if (req.method === 'PUT') {
-      readBody(req, res, (body) => {
-        // Atomic: a crashed write must never truncate an authored sector a running server
-        // may be about to load. The temp name is unpredictable and opened `wx` (O_CREAT|O_EXCL),
-        // so a pre-planted symlink at the temp path cannot redirect the write outside the root.
-        const temporary = `${filePath}.tmp-${randomBytes(8).toString('hex')}`;
-        try {
-          writeFileSync(temporary, body, { flag: 'wx' });
-          renameSync(temporary, filePath);
-        } catch {
-          // The write runs in a stream callback, outside connect's error wrapper: an uncaught
-          // throw here (ENOSPC, EROFS, EISDIR, a name the fs rejects) would exit the dev server.
-          try {
-            unlinkSync(temporary);
-          } catch {
-            // No temp file to clean up.
-          }
-          respond(res, 500, 'failed to write sector');
-          return;
-        }
-        res.statusCode = 204;
-        res.end();
-      });
-      return;
-    }
-    respond(res, 405, 'method not allowed');
+    handle(req, res, url.slice(prefix.length + 1));
   };
 }
 
+/** The file of the sector an encoded name names, or `undefined` with the refusal sent where it names none in the root. */
+function namedPath(realRoot: string, encoded: string, extension: string, res: ServerResponse): string | undefined {
+  let name: string;
+  try {
+    name = decodeURIComponent(encoded);
+  } catch {
+    respond(res, 400, 'malformed sector name encoding');
+    return undefined;
+  }
+  if (!isValidSectorName(name)) {
+    respond(res, 400, 'invalid sector name');
+    return undefined;
+  }
+  const filePath = containedPath(realRoot, `${name}${extension}`);
+  if (filePath === undefined) respond(res, 400, 'sector name escapes the directory');
+  return filePath;
+}
+
+/** Writes the request's body as the file, whole or not at all. */
+function writeBody(req: IncomingMessage, res: ServerResponse, filePath: string): void {
+  readBody(req, res, (body) => {
+    // Atomic: a crashed write must never truncate an authored sector a running server
+    // may be about to load. The temp name is unpredictable and opened `wx` (O_CREAT|O_EXCL),
+    // so a pre-planted symlink at the temp path cannot redirect the write outside the root.
+    const temporary = `${filePath}.tmp-${randomBytes(8).toString('hex')}`;
+    try {
+      writeFileSync(temporary, body, { flag: 'wx' });
+      renameSync(temporary, filePath);
+    } catch {
+      // The write runs in a stream callback, outside connect's error wrapper: an uncaught
+      // throw here (ENOSPC, EROFS, EISDIR, a name the fs rejects) would exit the dev server.
+      try {
+        unlinkSync(temporary);
+      } catch {
+        // No temp file to clean up.
+      }
+      respond(res, 500, 'failed to write the file');
+      return;
+    }
+    res.statusCode = 204;
+    res.end();
+  });
+}
+
 /**
- * Resolves `<name>.somnio-sector` against the realpath'd root and verifies containment — and,
+ * Resolves a file name against the realpath'd root and verifies containment — and,
  * only when the candidate already exists, realpaths the candidate too and re-checks, so an
  * existing symlink inside the directory cannot escape it.
  */
-function containedSectorPath(realRoot: string, name: string): string | undefined {
-  const candidate = resolve(realRoot, `${name}${EXTENSION}`);
+function containedPath(realRoot: string, fileName: string): string | undefined {
+  const candidate = resolve(realRoot, fileName);
   if (dirname(candidate) !== realRoot) return undefined;
   if (!existsSync(candidate)) return candidate;
   let real: string;
@@ -193,7 +232,7 @@ function readBody(req: IncomingMessage, res: ServerResponse, onComplete: (body: 
     byteCount += chunk.length;
     if (byteCount > MAX_BODY_BYTES) {
       rejected = true;
-      respond(res, 413, 'sector file too large');
+      respond(res, 413, 'file too large');
       req.destroy();
       return;
     }

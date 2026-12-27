@@ -1,4 +1,4 @@
-import { HANDS, SOMNIO_PROTOCOL_CONSTANTS, encodeSomnioMessage, sameOutfit } from '@somnio/protocol';
+import { HANDS, SOMNIO_PROTOCOL_CONSTANTS, encodeBase64, encodeSomnioMessage, sameOutfit } from '@somnio/protocol';
 import type {
   LandLevels,
   AbilityPhase,
@@ -151,6 +151,7 @@ import {
   chargeRun,
   clamp,
   fallenRock,
+  fitsSeenGrid,
   laidArea,
   laneAt,
   rockStands,
@@ -230,6 +231,7 @@ import {
   rectCenter,
   rectContains,
   resetBuild,
+  reveal,
   resolveDoor,
   rollDrops,
   rollQuestGear,
@@ -517,6 +519,12 @@ interface PlayerSlot {
   attackingSentAt: number;
   /** The health share of their target last sent to the dreamer, and when. */
   vitals: { entityId: string; health: number; at: number } | undefined;
+  /** The sectors the dreamer explored more of since they were last told (`sendSeenGround`). */
+  revealed: Set<string>;
+  /** The health share of each dreamer near this one as last sent to them, by entity id, and when. */
+  nearbyVitals: { shares: ReadonlyMap<string, number>; at: number };
+  /** The nightmares after the dreamer, as last sent to them. */
+  hunters: readonly string[];
   /** Where they stood in the mind of their target, a nightmare, as last sent to the dreamer, and when. */
   threat: (ThreatMessage & { at: number }) | undefined;
   effects: HeldEffect[];
@@ -1126,8 +1134,10 @@ const STUCK_RETURN_SECONDS = 10;
 const STOP_SLACK = 0.01;
 /** The turns off the bearing to its goal, in degrees, that a nightmare tries on each side when the straight step is blocked. */
 const STEER_DEGREES = [30, 60, 90];
-/** The least time between two `vitals` frames about one entity to one dreamer. */
+/** The least time between two `vitals` frames about one entity to one dreamer, and between two `nearbyVitals` to one. */
 const VITALS_INTERVAL_MS = 250;
+/** How near another dreamer is told of in `nearbyVitals`: past the 23 m at which the client lets one it lists go. */
+const NEARBY_VITALS_METERS = 25;
 /** The least time between two `threat` frames about one nightmare to one dreamer that change only its share. */
 const THREAT_INTERVAL_MS = 250;
 /** The least time between two changes of a dreamer's stance the step sends, four a second. */
@@ -1583,6 +1593,8 @@ export class SpaceActor {
   private readonly outdoorDoorIds = new Map<string, string[]>();
   /** The levels at home in the lands each sector's signposts name, where it has any. */
   private readonly landLevels = new Map<string, LandLevels[]>();
+  /** The world's outdoor sectors by name, whichever space this is. */
+  private readonly outdoorLands: ReadonlyMap<string, Sector>;
   private readonly players = new Map<string, PlayerSlot>();
   private readonly npcs = new Map<string, NPCRuntime>();
   /** The fixtures of the space's sectors, by carrier id. */
@@ -1646,9 +1658,10 @@ export class SpaceActor {
     this.wallNow = options.wallNow ?? (() => Date.now());
     this.worldSeconds = options.worldSeconds ?? (() => worldSecondsAtWallTime(this.wallNow()));
     this.newOfferId = options.newOfferId ?? offerIds();
+    const outdoors = world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? [];
+    this.outdoorLands = new Map(outdoors.map((sector) => [sector.name, sector]));
     for (const sector of this.space.sectors) {
       this.interest.set(sector.name, new Set([sector.name, ...neighborSectors(this.space, sector.name).map((neighbor) => neighbor.name)]));
-      const outdoors = world.spaces.get(OUTDOOR_SPACE_ID)?.sectors ?? [];
       this.outdoorDoorIds.set(sector.name, outdoorDoorIds(sector, outdoors));
       this.landLevels.set(sector.name, landLevels(sector, outdoors));
       for (const definition of sector.monsterSpawns) {
@@ -1692,9 +1705,9 @@ export class SpaceActor {
    * a transfer or a reconnect carries run on from `transient`, and its allowance refills by the time away. Its
    * wounds come too, held to the health the player misses, and the level of the nightmare that felled them. The
    * player is sent their cooldowns, and their effects when they hold any. A bounty of another board day goes
-   * from their log, and any of the day's they still lack are chosen for them (`withBoardDay`). Right after
-   * their quests they are told how many they held ran out, counted with the `retired` ones the join gave up
-   * already.
+   * from their log, and any of the day's they still lack are chosen for them (`withBoardDay`). Outdoors, the
+   * ground round them is explored. Right after their quests they are told all the ground they explored, and then
+   * how many bounties they held ran out, counted with the `retired` ones the join gave up already.
    */
   attach(
     character: Character,
@@ -1715,7 +1728,7 @@ export class SpaceActor {
     );
     const { log: quests, ranOut } = this.onBoardDay(character);
     const slot: PlayerSlot = {
-      character: { ...character, energy, quests },
+      character: { ...character, energy, quests, seen: reveal(character.seen, this.space.sectors, character.position).seen },
       inventory,
       readings: undefined,
       soldToShop: [],
@@ -1767,6 +1780,9 @@ export class SpaceActor {
       attacking: false,
       attackingSentAt: -Infinity,
       vitals: undefined,
+      revealed: new Set(),
+      nearbyVitals: { shares: new Map(), at: -Infinity },
+      hunters: [],
       threat: undefined,
       effects: transient.effects.map(({ effectId, seconds, sourceId, rank, ...carried }) =>
         heldEffect(effectId, now + seconds * 1000, sourceId, rank, now, carried),
@@ -1790,6 +1806,7 @@ export class SpaceActor {
       { tag: 'energy', payload: energy },
       { tag: 'progression', payload: progressionMessage(character.progression) },
       { tag: 'quests', payload: questsMessage(quests) },
+      this.seenGroundMessage([...slot.character.seen]),
       ...(ranOut + retired > 0 ? [{ tag: 'bountiesRanOut' as const, payload: { count: ranOut + retired } }] : []),
       { tag: 'cooldowns', payload: this.cooldownsLeft(slot) },
     ];
@@ -2041,12 +2058,13 @@ export class SpaceActor {
 
   /**
    * Stands the player at the point, facing the way given, for everyone's next `moves`, and tells them
-   * and everyone else what they now see of each other where it lies in another sector. Answers
-   * the sector it lies in.
+   * and everyone else what they now see of each other where it lies in another sector. Where it is
+   * another point than they stood on, the ground round it is explored. Answers the sector it lies in.
    */
   private placePlayer(slot: PlayerSlot, to: Point, facing: Heading): Sector {
-    const id = slot.character.id;
+    const { id, position: from } = slot.character;
     slot.character = { ...slot.character, position: to, facing };
+    if (to.x !== from.x || to.z !== from.z) this.revealGround(slot);
     const previous = slot.sector;
     const sector = sectorAt(this.space, to)!;
     slot.sector = sector.name;
@@ -2054,6 +2072,14 @@ export class SpaceActor {
     this.moved.set(id, { sector: slot.sector, move: { id, x: to.x, z: to.z, facing, gait: slot.gait } });
     if (slot.sector !== previous) this.playerChangedSector(slot, previous);
     return sector;
+  }
+
+  /** Adds the ground round where the player stands to what they explored, which the step's end tells them. */
+  private revealGround(slot: PlayerSlot): void {
+    const { seen, gained } = reveal(slot.character.seen, this.space.sectors, slot.character.position);
+    if (gained.length === 0) return;
+    slot.character = { ...slot.character, seen };
+    for (const name of gained) slot.revealed.add(name);
   }
 
   private rejectMove(slot: PlayerSlot, to: Point, now: number): void {
@@ -3541,9 +3567,12 @@ export class SpaceActor {
     this.expireOffers();
     this.dropUnseenTargets();
     for (const slot of this.players.values()) {
+      this.sendSeenGround(slot);
       this.sendVitals(slot);
+      this.sendNearbyVitals(slot);
       this.sendThreat(slot);
     }
+    this.sendHunters();
   }
 
   /**
@@ -6771,7 +6800,7 @@ export class SpaceActor {
     this.setCondition(slot);
   }
 
-  /** Announces an entity's condition when its health crossed into another band. This is all another player learns of anyone's health but their target's. */
+  /** Announces an entity's condition when its health crossed into another band. This is all another player learns of anyone's health but their target's and that of the dreamers near them (`sendNearbyVitals`). */
   private setCondition(entity: Holder): void {
     const condition = conditionOf(...healthOf(entity));
     if (condition === entity.condition) return;
@@ -6783,6 +6812,24 @@ export class SpaceActor {
     for (const slot of this.players.values()) {
       if (slot.target !== undefined && !this.seesEntity(slot, slot.target)) slot.target = undefined;
     }
+  }
+
+  /** Sends the dreamer each sector they explored more of since the last step, its cells whole. */
+  private sendSeenGround(slot: PlayerSlot): void {
+    if (slot.revealed.size === 0) return;
+    const lands = [...slot.revealed].map((name): [string, Uint8Array] => [name, slot.character.seen.get(name)!]);
+    slot.revealed.clear();
+    slot.outbox.sendEncoded(this.seenGroundMessage(lands), this.logger);
+  }
+
+  /** The explored ground as a frame carries it. Stored ground of a land this build does not have, or that no longer fits the land's grid, is left out, since a client could draw none of it. */
+  private seenGroundMessage(lands: readonly [name: string, cells: Uint8Array][]): SomnioMessage {
+    const told = lands.filter(([name, cells]) => {
+      const land = this.outdoorLands.get(name);
+      return land !== undefined && fitsSeenGrid(cells, land);
+    });
+    told.splice(SOMNIO_PROTOCOL_CONSTANTS.maxSeenLands);
+    return { tag: 'seenGround', payload: { lands: told.map(([sector, cells]) => ({ sector, cells: encodeBase64(cells) })) } };
   }
 
   /**
@@ -6800,6 +6847,32 @@ export class SpaceActor {
     if (last !== undefined && (last.health === health || now - last.at < VITALS_INTERVAL_MS)) return;
     slot.vitals = { entityId: watched, health, at: now };
     slot.outbox.sendEncoded({ tag: 'vitals', payload: { entityId: watched, health } }, this.logger);
+  }
+
+  /**
+   * Sends the dreamer the health share of every other dreamer near them, the whole list by entity id,
+   * on a change of a share or of who is near, no sooner than the vitals interval after the last.
+   */
+  private sendNearbyVitals(slot: PlayerSlot): void {
+    const now = this.now();
+    const { shares, at } = slot.nearbyVitals;
+    if (now - at < VITALS_INTERVAL_MS) return;
+    const near = this.nearestDreamers(slot);
+    if (near.length === shares.size && near.every(({ character: { id } }) => shares.get(id) === this.healthShare(id))) return;
+    const dreamers = near.map(({ character: { id } }) => ({ entityId: id, health: this.healthShare(id) })).sort((a, b) => (a.entityId < b.entityId ? -1 : 1));
+    slot.nearbyVitals = { shares: new Map(dreamers.map(({ entityId, health }) => [entityId, health])), at: now };
+    slot.outbox.sendEncoded({ tag: 'nearbyVitals', payload: { dreamers } }, this.logger);
+  }
+
+  /** The other dreamers the viewer sees within `NEARBY_VITALS_METERS`, the nearest where they are more than one frame carries. */
+  private nearestDreamers(viewer: PlayerSlot): PlayerSlot[] {
+    const away = ({ character }: PlayerSlot): number => distance(viewer.character.position, character.position);
+    const near: PlayerSlot[] = [];
+    for (const other of this.players.values()) {
+      if (other !== viewer && this.sees(viewer, other.sector) && away(other) <= NEARBY_VITALS_METERS) near.push(other);
+    }
+    const { maxNearbyVitals } = SOMNIO_PROTOCOL_CONSTANTS;
+    return near.length <= maxNearbyVitals ? near : near.sort((a, b) => away(a) - away(b)).slice(0, maxNearbyVitals);
   }
 
   /**
@@ -6824,6 +6897,26 @@ export class SpaceActor {
     if (last !== undefined && last.status === status && last.targetId === told.targetId && (last.share === share || now - last.at < THREAT_INTERVAL_MS)) return;
     slot.threat = { ...told, at: now };
     slot.outbox.sendEncoded({ tag: 'threat', payload: told }, this.logger);
+  }
+
+  /**
+   * Sends each dreamer the nightmares after them, the whole list, once it is another than last sent. Past
+   * the frame's cap it keeps those that came into the space first, so no one's step changes it.
+   */
+  private sendHunters(): void {
+    const hunters = new Map<string, string[]>();
+    for (const { id, aimedAt, lyingUntil } of this.monsters.values()) {
+      if (aimedAt === undefined || lyingUntil !== undefined) continue;
+      const after = hunters.get(aimedAt);
+      if (after === undefined) hunters.set(aimedAt, [id]);
+      else if (after.length < SOMNIO_PROTOCOL_CONSTANTS.maxHunters) after.push(id);
+    }
+    for (const [id, slot] of this.players) {
+      const monsterIds = hunters.get(id) ?? [];
+      if (monsterIds.length === slot.hunters.length && monsterIds.every((monsterId, index) => monsterId === slot.hunters[index])) continue;
+      slot.hunters = monsterIds;
+      slot.outbox.sendEncoded({ tag: 'hunters', payload: { monsterIds } }, this.logger);
+    }
   }
 
   /** The dreamer, nightmare, or summon in the space by its id, one that can hold effects and has health. */

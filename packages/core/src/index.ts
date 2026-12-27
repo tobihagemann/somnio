@@ -6,6 +6,7 @@ export * from './constants.ts';
 export * from './sector.ts';
 export * from './sectorFile.ts';
 export * from './ground.ts';
+export * from './seenGround.ts';
 export * from './hash.ts';
 export * from './modelRegistry.ts';
 export * from './soundRegistry.ts';

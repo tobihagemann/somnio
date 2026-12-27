@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * The client holds the one the server sends to strict equality: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 45,
+  helloVersion: 46,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -102,6 +102,17 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxAbilityCooldowns: 32,
   /** The most fallen dreamers a `sensed` frame points to; the server sends the nearest. */
   maxSensedBearings: 32,
+  /** The most lands a `seenGround` frame carries, generous over the lands there are. */
+  maxSeenLands: 128,
+  /**
+   * The most bytes one land's explored cells take, over the 5,000 of a land `maxSectorExtentMeters` wide and
+   * deep. As many lands as a frame carries, each with this many, stay under `maxFrameLength`.
+   */
+  maxSeenCellsBytes: 5120,
+  /** The most dreamers a `nearbyVitals` frame carries; the server sends the nearest. */
+  maxNearbyVitals: 128,
+  /** The most nightmares a `hunters` frame names. */
+  maxHunters: 64,
   /** The most characters one account holds, which bounds the list a `characters` frame carries. */
   maxCharactersPerAccount: 4,
   /** The most entities one `moves` frame carries; the server splits a larger batch across frames. */

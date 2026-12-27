@@ -5945,6 +5945,27 @@ describe('name plaques hang off the entity node', () => {
     ]);
   });
 
+  it("fills the bar of each dreamer near the player to the share it is told until that leaves them out, the target's own share first", () => {
+    const { scene, reads } = plaqued();
+    for (const id of ['first', 'second']) scene.placeEntity(player({ id, kind: 'peer', name: id, condition: 'hurt' }));
+    const bars = () => reads('first', 'second').map(({ bar }) => bar);
+    const failing = { color: HEALTH_COLORS.failing, share: expect.closeTo(0.2, 1) as number };
+    const wounded = { color: HEALTH_COLORS.wounded, share: expect.closeTo(0.6, 1) as number };
+    scene.showNearbyHealth(
+      new Map([
+        ['first', 0.2],
+        ['second', 0.6],
+      ]),
+    );
+    expect(bars()).toEqual([failing, wounded]);
+    scene.showNearbyHealth(new Map([['first', 0.2]]));
+    expect(bars()).toEqual([failing, HURT_BAR]);
+    scene.showSelection('first', PLAIN_MARK);
+    expect(bars()).toEqual([failing, HURT_BAR]);
+    scene.showTargetHealth(0.6);
+    expect(bars()).toEqual([wounded, HURT_BAR]);
+  });
+
   it("draws the target's bar anew only as its fill moves by a pixel or its color changes", () => {
     const { scene } = plaqued();
     scene.placeEntity(player({ id: 'peer', kind: 'peer', name: 'Mira', condition: 'wounded' }));

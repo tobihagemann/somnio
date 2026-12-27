@@ -27,4 +27,4 @@ More frames, each `{ tag, payload }`, change what stands there:
 - `serverSay`, `{ entityId, name, x, z, text, kind: 'say', clarity: 1 }`: a bubble over the speaker.
 - `leave`, `{ entityId, leftGame: false }`: takes the body away. A door or a reload clears them all.
 
-Move a mouse to `screenPoint(id)` to point at one. The server knows none of them, so slot 1 and abilities do nothing to them, and no walk of theirs or strike comes: play those from "Render a staged scene without a server". Stage in a sector with no nightmares, such as Edaria Square, where no real one walks into the picture.
+Move a mouse to `screenPoint(id)` to point at one. The server knows none of them, so slot 1 and abilities do nothing to them, and no walk of theirs or strike comes: play those from "Render a staged scene without a server". Stage in a sector with no nightmares, such as Edaria, where no real one walks into the picture.

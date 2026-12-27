@@ -6,10 +6,10 @@ import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { writeSectorFile } from '@somnio/core';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { createEditorSectorFsHandler, editorSectorFs } from '../vite.editorFs';
+import { createEditorSectorFsHandler, createMapPictureFsHandler, editorSectorFs } from '../vite.editorFs';
 
 /**
  * The editor's file middleware against a real temp directory. A per-file node environment
@@ -26,10 +26,13 @@ let root: string;
 let handler: Handler;
 let server: Server;
 let baseURL: string;
+let picturesURL: string;
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'somnio-editor-fs-'));
-  handler = createEditorSectorFsHandler(join(root, 'sectors'));
+  const sectors = createEditorSectorFsHandler(join(root, 'sectors'));
+  const pictures = createMapPictureFsHandler(join(root, 'pictures'));
+  handler = (req, res, next) => sectors(req, res, () => pictures(req, res, next));
   server = createServer((req, res) => {
     handler(req, res, () => {
       res.statusCode = 404;
@@ -39,6 +42,7 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
   baseURL = `http://127.0.0.1:${port}/__editor/sectors`;
+  picturesURL = `http://127.0.0.1:${port}/__editor/map-pictures`;
 });
 
 afterAll(async () => {
@@ -46,13 +50,16 @@ afterAll(async () => {
 });
 
 /** Drives the handler directly with a fake socket, for the cases a real local socket cannot produce. */
-function invoke(options: {
-  url: string;
-  method?: string;
-  remoteAddress?: string | undefined;
-  headers?: Record<string, string>;
-  body?: string;
-}): Promise<{ status: number; body: string }> {
+function invoke(
+  options: {
+    url: string;
+    method?: string;
+    remoteAddress?: string | undefined;
+    headers?: Record<string, string>;
+    body?: string;
+  },
+  driven: Handler = handler,
+): Promise<{ status: number; body: string }> {
   return new Promise((settle) => {
     const request = Object.assign(new EventEmitter(), {
       url: options.url,
@@ -70,7 +77,7 @@ function invoke(options: {
         settle({ status: response.statusCode, body: Buffer.concat(chunks).toString('utf8') });
       },
     };
-    handler(request, response as unknown as ServerResponse, () => settle({ status: -1, body: '' }));
+    driven(request, response as unknown as ServerResponse, () => settle({ status: -1, body: '' }));
     if ((options.method ?? 'GET') === 'PUT') {
       if (options.body !== undefined) request.emit('data', Buffer.from(options.body));
       request.emit('end');
@@ -133,6 +140,46 @@ describe('list, read, write', () => {
       status: -1,
       body: '',
     });
+  });
+});
+
+describe("the maps' pictures", () => {
+  /** Bytes no text decoding would leave as they are. */
+  const PICTURE = Buffer.from([0x52, 0x49, 0x46, 0x46, 0x00, 0xff, 0xfe, 0x80]);
+
+  const picture = (name: string): string => join(root, 'pictures', `${name}.webp`);
+  const put = (name: string, body: BodyInit): Promise<Response> => fetch(`${picturesURL}/${encodeURIComponent(name)}`, { method: 'PUT', body });
+
+  it('writes one byte for byte, over the older one, with no temp file left', async () => {
+    expect((await put('EdariaSquare', 'older')).status).toBe(204);
+    expect((await put('EdariaSquare', PICTURE)).status).toBe(204);
+    expect(readFileSync(picture('EdariaSquare'))).toEqual(PICTURE);
+    expect(readdirSync(join(root, 'pictures'))).toEqual(['EdariaSquare.webp']);
+  });
+
+  it('answers with an error and leaves no temp file where it cannot write', async () => {
+    mkdirSync(picture('Blocked'));
+    expect((await put('Blocked', PICTURE)).status).toBe(500);
+    expect(readdirSync(join(root, 'pictures')).filter((entry) => entry.includes('.tmp-'))).toEqual([]);
+  });
+
+  it('refuses any method but PUT', async () => {
+    for (const method of ['GET', 'DELETE', 'POST']) expect((await fetch(`${picturesURL}/EdariaSquare`, { method })).status).toBe(405);
+  });
+
+  it('refuses another machine and another origin', async () => {
+    const refused = [{ remoteAddress: '10.0.0.5' }, { remoteAddress: '127.0.0.1', headers: { 'sec-fetch-site': 'cross-site' } }];
+    for (const from of refused) {
+      expect((await invoke({ url: '/__editor/map-pictures/Refused', method: 'PUT', body: 'x', ...from })).status).toBe(403);
+    }
+    expect(readdirSync(join(root, 'pictures'))).not.toContain('Refused.webp');
+  });
+
+  it('refuses a name that leads out of its directory, and none at all', async () => {
+    writeFileSync(join(root, 'elsewhere.webp'), 'outside content');
+    symlinkSync(join(root, 'elsewhere.webp'), picture('Evil'));
+    for (const name of ['../elsewhere', 'Evil', '']) expect((await put(name, PICTURE)).status).toBe(400);
+    expect(readFileSync(join(root, 'elsewhere.webp'), 'utf8')).toBe('outside content');
   });
 });
 
@@ -224,28 +271,35 @@ describe('traversal rejection', () => {
 });
 
 describe('environment gating', () => {
-  function mountedHandlerCount(environmentValue: string | undefined): number {
-    const previous = process.env.SOMNIO_EDITOR_SECTORS_DIR;
-    if (environmentValue === undefined) delete process.env.SOMNIO_EDITOR_SECTORS_DIR;
-    else process.env.SOMNIO_EDITOR_SECTORS_DIR = environmentValue;
-    try {
-      const mounted: unknown[] = [];
-      const fakeServer = { middlewares: { use: (mountedHandler: unknown) => mounted.push(mountedHandler) } };
-      const configureServer = editorSectorFs().configureServer as (server: unknown) => void;
-      configureServer(fakeServer);
-      return mounted.length;
-    } finally {
-      if (previous === undefined) delete process.env.SOMNIO_EDITOR_SECTORS_DIR;
-      else process.env.SOMNIO_EDITOR_SECTORS_DIR = previous;
-    }
+  type Directories = Partial<Record<'SOMNIO_EDITOR_SECTORS_DIR' | 'SOMNIO_MAP_PICTURES_DIR', string>>;
+
+  /** The routes the plugin mounts under these variables, by which of its paths a handler answers. */
+  async function mountedRoutes(directories: Directories): Promise<string[]> {
+    vi.stubEnv('SOMNIO_EDITOR_SECTORS_DIR', directories.SOMNIO_EDITOR_SECTORS_DIR);
+    vi.stubEnv('SOMNIO_MAP_PICTURES_DIR', directories.SOMNIO_MAP_PICTURES_DIR);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const mounted: Handler[] = [];
+    const fakeServer = { middlewares: { use: (mountedHandler: Handler) => mounted.push(mountedHandler) } };
+    const configureServer = editorSectorFs().configureServer as (server: unknown) => void;
+    configureServer(fakeServer);
+    const answered = await Promise.all(
+      ['sectors', 'map-pictures'].map(async (route) => {
+        const answers = await Promise.all(mounted.map((each) => invoke({ url: `/__editor/${route}`, remoteAddress: '127.0.0.1' }, each)));
+        return answers.some(({ status }) => status !== -1) ? [route] : [];
+      }),
+    );
+    return answered.flat();
   }
 
-  it('mounts nothing when SOMNIO_EDITOR_SECTORS_DIR is unset or empty', () => {
-    expect(mountedHandlerCount(undefined)).toBe(0);
-    expect(mountedHandlerCount('')).toBe(0);
+  it('mounts nothing while its variables are unset or empty', async () => {
+    expect(await mountedRoutes({})).toEqual([]);
+    expect(await mountedRoutes({ SOMNIO_EDITOR_SECTORS_DIR: '', SOMNIO_MAP_PICTURES_DIR: '' })).toEqual([]);
   });
 
-  it('mounts the handler when SOMNIO_EDITOR_SECTORS_DIR is set', () => {
-    expect(mountedHandlerCount(join(root, 'gated-sectors'))).toBe(1);
+  it('mounts each route by its own variable', async () => {
+    expect(await mountedRoutes({ SOMNIO_EDITOR_SECTORS_DIR: join(root, 'gated-sectors') })).toEqual(['sectors']);
+    expect(await mountedRoutes({ SOMNIO_MAP_PICTURES_DIR: join(root, 'gated-pictures') })).toEqual(['map-pictures']);
   });
 });

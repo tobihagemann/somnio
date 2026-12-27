@@ -7,6 +7,7 @@ import {
   isAbsent,
   mapArray,
   requireArray,
+  requireBase64,
   requireBool,
   requireBoundedString,
   requireBoundedStringValue,
@@ -75,7 +76,7 @@ export type Role = (typeof ROLES)[number];
 export const SPECS = ['fighter-tank', 'fighter-blades', 'healer-mender', 'healer-warden', 'mystic-shadow', 'mystic-summoner'] as const;
 export type Spec = (typeof SPECS)[number];
 
-/** How an entity's health stands: hale at its maximum, by quarters of it below, and fallen at none. It is all another player learns of it, unless it is their target. */
+/** How an entity's health stands: hale at its maximum, by quarters of it below, and fallen at none. It is all another player learns of it, unless it is their target or a dreamer near them. */
 export const CONDITIONS = ['hale', 'grazed', 'wounded', 'hurt', 'failing', 'fallen'] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -825,6 +826,23 @@ export interface BountiesRanOutMessage {
   count: number;
 }
 
+/**
+ * The cells of outdoor sector `sector` a dreamer has explored, as the base64 text (`encodeBase64`) of
+ * one bit a cell. What each bit means is `SeenGround`'s in core.
+ */
+export interface SeenLandMessage {
+  sector: string;
+  cells: string;
+}
+
+/**
+ * The ground a dreamer has explored, sent to them alone: all of it as they join, and later each land
+ * that gained some, its cells whole. A land no frame named holds none.
+ */
+export interface SeenGroundMessage {
+  lands: SeenLandMessage[];
+}
+
 export interface ConditionMessage {
   entityId: string;
   condition: Condition;
@@ -918,13 +936,21 @@ export interface VitalsMessage {
   health: number;
 }
 
+/**
+ * The health of each other dreamer near the one it is sent to, as `vitals` carries a target's. Whole
+ * in every frame, and empty when no one is near.
+ */
+export interface NearbyVitalsMessage {
+  dreamers: VitalsMessage[];
+}
+
 /** An effect its holder holds, with the seconds it has left; without them it lasts as long as its holder. */
 export interface HeldEffectMessage {
   effectId: string;
   seconds?: number;
 }
 
-/** Every effect an entity holds, whole in every frame. Sent to the entity and to each dreamer whose target it is. */
+/** Every effect an entity holds, whole in every frame. Sent to the entity and to everyone who sees its sector. */
 export interface EffectsMessage {
   entityId: string;
   effects: HeldEffectMessage[];
@@ -1021,8 +1047,8 @@ export interface HandlingMessage {
  * A Healer mended a dreamer: by a touch, Shared Light, a Pool of Light, Moonstrike, or Moonlit Edge.
  * Only the Healer's and the mended dreamer's own frames carry the health it gave (`amount`), `crit`
  * on a critical heal, and what it would have given past full Health (`overheal`, at least 1),
- * because another player learns a dreamer's health only as its condition, or as `vitals` while
- * targeting them.
+ * because another player learns a dreamer's health only as its condition, or as a share, in
+ * `vitals` while targeting them and in `nearbyVitals` while near them.
  */
 export interface MendMessage {
   targetId: string;
@@ -1063,6 +1089,11 @@ export interface ThreatMessage {
   status: number;
   share?: number;
   targetId?: string;
+}
+
+/** The nightmares after the dreamer it is sent to, whole in every frame and empty when none is. */
+export interface HuntersMessage {
+  monsterIds: string[];
 }
 
 /**
@@ -2031,6 +2062,23 @@ export function decodeBountiesRanOutMessage(container: Record<string, unknown>, 
   return { count: requireAtLeastOne(requireInt32(container, 'count', path), `${path}.count`, 'a count') };
 }
 
+function decodeSeenLandMessage(container: Record<string, unknown>, path: string): SeenLandMessage {
+  return {
+    sector: requireBoundedString(container, 'sector', path, PROTOCOL_BYTE_CAPS.sectorName),
+    cells: requireBase64(container, 'cells', path, SOMNIO_PROTOCOL_CONSTANTS.maxSeenCellsBytes),
+  };
+}
+
+export function decodeSeenGroundMessage(container: Record<string, unknown>, path: string): SeenGroundMessage {
+  const lands = mapArray(container, 'lands', path, SOMNIO_PROTOCOL_CONSTANTS.maxSeenLands, decodeSeenLandMessage);
+  refuseRepeats(
+    lands,
+    ({ sector }) => sector,
+    (sector, index) => new WireDecodingError(`${path}.lands[${index}].sector`, `land "${sector}" named twice`),
+  );
+  return { lands };
+}
+
 export function decodeConditionMessage(container: Record<string, unknown>, path: string): ConditionMessage {
   return {
     entityId: requireEntityId(container, 'entityId', path),
@@ -2159,6 +2207,16 @@ export function decodeVitalsMessage(container: Record<string, unknown>, path: st
     entityId: requireEntityId(container, 'entityId', path),
     health: requireUnitInterval(container, 'health', path),
   };
+}
+
+export function decodeNearbyVitalsMessage(container: Record<string, unknown>, path: string): NearbyVitalsMessage {
+  const dreamers = mapArray(container, 'dreamers', path, SOMNIO_PROTOCOL_CONSTANTS.maxNearbyVitals, decodeVitalsMessage);
+  refuseRepeats(
+    dreamers,
+    ({ entityId }) => entityId,
+    (entityId, index) => new WireDecodingError(`${path}.dreamers[${index}].entityId`, `dreamer "${entityId}" named twice`),
+  );
+  return { dreamers };
 }
 
 function decodeHeldEffectMessage(container: Record<string, unknown>, path: string): HeldEffectMessage {
@@ -2330,6 +2388,10 @@ export function decodeThreatMessage(container: Record<string, unknown>, path: st
     ...(isAbsent(container, 'share') ? {} : { share: requireNonNegative(requireInt32(container, 'share', path), `${path}.share`) }),
     ...(isAbsent(container, 'targetId') ? {} : { targetId: requireEntityId(container, 'targetId', path) }),
   };
+}
+
+export function decodeHuntersMessage(container: Record<string, unknown>, path: string): HuntersMessage {
+  return { monsterIds: requireEntityIds(container, 'monsterIds', path, SOMNIO_PROTOCOL_CONSTANTS.maxHunters) };
 }
 
 export function decodePoolOfLightMessage(container: Record<string, unknown>, path: string): PoolOfLightMessage {

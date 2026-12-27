@@ -8,7 +8,8 @@ import { clamp } from '@somnio/core';
  * the spot it already has while that stays free, and failing that takes the nearest free spot round
  * the anchor, leaning toward above. A bubble with nothing on screen to hang from takes the fixed spot
  * it was given, when it has one and that is free. Otherwise it is pinned on the line from the player
- * toward its voice, as near the screen's edge as is free. A bubble's size is all it draws but its
+ * toward its voice, as near the screen's edge as is free, or beside that line where panels cover all of
+ * it. A bubble's size is all it draws but its
  * tail: a yell's teeth belong to it.
  */
 
@@ -171,10 +172,36 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
   };
 
   /**
+   * The spot nearest `to` that `accepts`, where one exists, tried at every pairing of the lines that bound
+   * where the middle of a bubble of this size may lie: the row and column of `to`, the screen's inset, and
+   * each side of everything on the screen. Among rects, the nearest free spot lies at such a pairing.
+   */
+  const nearestTo = (to: ScreenPoint, size: ScreenSize, accepts: (center: ScreenPoint, size: ScreenSize) => boolean): ScreenPoint | undefined => {
+    const limit = limitFor(size);
+    const inTheWay = [
+      ...input.covered.map((rect) => widened(rect, COVERED_MARGIN)),
+      ...placed.map((rect) => widened(rect, BUBBLE_MARGIN)),
+      ...input.heads.map(({ center, radius }) => widened(boxAt(center, { width: 2 * radius, height: 2 * radius }), HEAD_MARGIN)),
+    ];
+    const columns = [to.x, -limit.x, limit.x, ...inTheWay.flatMap(({ left, right }) => [left - size.width / 2, right + size.width / 2])];
+    const rows = [to.y, -limit.y, limit.y, ...inTheWay.flatMap(({ bottom, top }) => [bottom - size.height / 2, top + size.height / 2])];
+    let best: { center: ScreenPoint; away: number } | undefined;
+    for (const x of columns) {
+      for (const y of rows) {
+        const center = fitted({ x, y }, size);
+        const away = Math.hypot(center.x - to.x, center.y - to.y);
+        if ((best === undefined || away < best.away) && accepts(center, size)) best = { center, away };
+      }
+    }
+    return best?.center;
+  };
+
+  /**
    * From where the line from the player toward the voice leaves the screen's inset, stepped back
    * toward the player to the first free spot, the player's own among them. With none free, it
-   * overlaps at the first spot no panel covers, or at the edge when panels cover them all. Where the
-   * bubble is larger than the screen on an axis, it is centered there.
+   * overlaps at the first spot no panel covers. When panels cover them all, it goes to the nearest spot
+   * off the line that is free, or else that no panel covers, and to the edge when they cover the screen.
+   * Where the bubble is larger than the screen on an axis, it is centered there.
    */
   const pinnedCenter = (voice: ScreenPoint, size: ScreenSize): ScreenPoint => {
     const from = input.player;
@@ -199,7 +226,9 @@ export function layoutBubbles(input: BubbleLayoutInput): BubblePlacement[] {
       if (free(center, size)) return center;
       if (uncovered === undefined && inScreen(center, size) && clearOfCovered(boxAt(center, size))) uncovered = center;
     }
-    return uncovered ?? start;
+    return (
+      uncovered ?? nearestTo(start, size, free) ?? nearestTo(start, size, (center) => inScreen(center, size) && clearOfCovered(boxAt(center, size))) ?? start
+    );
   };
 
   const place = (bubble: BubbleRequest): BubblePlacement => {
@@ -292,6 +321,12 @@ function rimPoint(anchor: ScreenDisc, toward: ScreenPoint): ScreenPoint {
 
 export function boxAt(center: ScreenPoint, size: ScreenSize): ScreenRect {
   return { left: center.x - size.width / 2, bottom: center.y - size.height / 2, right: center.x + size.width / 2, top: center.y + size.height / 2 };
+}
+
+/** A rect with `margin` more on every side, and a hair over it, so what stands right beside it is clear for all that rounding does. */
+function widened(rect: ScreenRect, margin: number): ScreenRect {
+  const by = margin + 1e-6;
+  return { left: rect.left - by, bottom: rect.bottom - by, right: rect.right + by, top: rect.top + by };
 }
 
 export function overlaps(a: ScreenRect, b: ScreenRect, margin: number): boolean {

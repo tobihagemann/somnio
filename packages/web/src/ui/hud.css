@@ -1,5 +1,5 @@
 /*
- * The in-game HUD (`hud.ts`): unit frames at the top, the world clock top right, the belt at the
+ * The in-game HUD (`hud.ts`): unit frames at the top, the small map and the world clock top right, the belt at the
  * bottom center, the menu bottom right, and the chat bottom left. A finger's layout is the
  * `.hud--coarse` half below. The chrome itself (the panels, the buttons, the tabs) is `chrome.css`.
  */
@@ -23,6 +23,8 @@
   --hud-threat-held-plate: var(--somnio-warning-plate);
   /* What a round badge and an item's place are filled with. */
   --hud-well: var(--somnio-plate-opaque);
+  /* A row of the chat, at whatever size its text has. */
+  --chat-line-height: 1.34em;
 }
 
 /* Its own stacking context, so a window's order among the others never lifts it over an overlay. */
@@ -31,7 +33,9 @@
   --hud-scale: 1;
   /* Where a mouse's windows, a carrier's panel, and the quest tracker start once scaled, shrinking toward the edge: under the row of frames, or under the clock alone. */
   --hud-under-frames: calc(var(--somnio-edge-padding) + 96px * var(--hud-scale));
-  --hud-under-clock: calc(var(--somnio-edge-padding) + 64px * var(--hud-scale));
+  --hud-under-clock: calc(var(--somnio-edge-padding) + var(--hud-map-room) + 64px * var(--hud-scale));
+  /* How far the small map pushes a mouse's clock and the quest tracker down while it shows, with the gap under it (`COLUMN_HEIGHTS` in `hud.ts`). */
+  --hud-map-room: 0px;
   --hud-panel-top: var(--hud-under-frames);
   --hud-windows-top: var(--hud-under-frames);
   /* The same for a window or a panel that reaches under the target frame, whose effects hang lower. */
@@ -42,8 +46,8 @@
   /* How wide the clock, the quest tracker, and the menu stand down a mouse's right edge, as `COLUMN_WIDTH` in `hud.ts` counts it. */
   --hud-column-width: 265px;
   --hud-tracker-width: var(--hud-column-width);
-  /* What the fallen notice keeps clear at the right for the clock, before the HUD's scale (`FALLEN_NOTICE` in `hud.ts` for a mouse's). */
-  --hud-clock-room: 180px;
+  /* The widest row of tiles in the list at a mouse's left edge, a little wider than the player's own frame over it. */
+  --hud-left-column-width: 282px;
 
   position: absolute;
   inset: 0;
@@ -62,6 +66,7 @@
  * declared again.
  */
 .hud--fine {
+  /* What the fallen notice keeps clear at the right for the clock, before the HUD's scale (`FALLEN_NOTICE` in `hud.ts`). */
   --hud-clock-room: calc(var(--hud-column-width) + 8px);
   --somnio-edge-padding: 16px;
   --somnio-edge-left: max(var(--somnio-edge-padding), env(safe-area-inset-left, 0px));
@@ -903,11 +908,129 @@
   }
 }
 
+/* ---------- The small map ---------- */
+
+/* The ground under a ring of the kit, whose inner edge covers the ground's (`smallMap.ts`). */
+.hud-map {
+  position: absolute;
+  top: var(--somnio-edge-padding);
+  right: var(--somnio-edge-right);
+  width: var(--hud-map-ring);
+  height: var(--hud-map-ring);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  outline-offset: 2px;
+}
+
+.hud-map__ground {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-radius: 50%;
+}
+
+.hud-map__ring {
+  position: absolute;
+  inset: 0;
+  background: url('/assets/UI/Kit/map-ring.png') center / 100% 100%;
+}
+
+/* North on the ring, whose place on it `smallMap.ts` sets. */
+.hud-map__north {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px;
+  border-radius: 50%;
+  background: var(--somnio-plate-opaque);
+  box-shadow: 0 0 0 1.5px #c99a45;
+  color: var(--somnio-ink);
+  font: 700 12px / 20px var(--somnio-text-font);
+}
+
+/* ---------- The big map ---------- */
+
+.hud-world-map {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.hud-world-map__ground {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  box-shadow: 0 0 0 1px var(--somnio-edge);
+  touch-action: none;
+}
+
+/* North, a compass in the corner whose needle turns round its rim. */
+.hud-world-map__north {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--somnio-plate-opaque);
+  box-shadow: 0 0 0 1.5px #c99a45;
+  color: var(--somnio-ink);
+  font: 700 var(--somnio-text-small) / 30px var(--somnio-text-font);
+  text-align: center;
+  pointer-events: none;
+}
+
+.hud-world-map__north::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  width: 10px;
+  height: 8px;
+  margin-left: -5px;
+  background: var(--somnio-accent);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  transform: rotate(var(--hud-north));
+  transform-origin: 50% 23px;
+}
+
+.hud-world-map__foot {
+  display: flex;
+  flex: none;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hud-world-map__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  color: var(--somnio-ink-dim);
+  font-size: var(--somnio-text-small);
+  list-style: none;
+}
+
+.hud-world-map__legend > li {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.hud-world-map__foot > .fantasy-button {
+  flex: none;
+}
+
 /* ---------- The world clock ---------- */
 
 .hud-clock {
   position: absolute;
-  top: var(--somnio-edge-padding);
+  top: calc(var(--somnio-edge-padding) + var(--hud-map-room));
   right: var(--somnio-edge-right);
   padding: 5px 16px 6px;
   text-align: center;
@@ -953,7 +1076,7 @@
  * banner say what would otherwise go unseen. The pointer passes through all but the prompt.
  */
 .hud-under-target {
-  /* The column narrows on both sides by the wider of what stands at the left and at the right. At the left that is an open carrier's panel (`--hud-panel-beside`). At the right it is the windows (`--hud-windows-beside`) and, while it shows, the quest tracker, by its width, or while a finger's list is hidden, by its heading's (`--hud-tracker-across`). `GameHUD.placeTracker` sets all three. */
+  /* The column narrows on both sides by the wider of what stands at the left and at the right. At the left that is an open carrier's panel (`--hud-panel-beside`). At the right it is the windows (`--hud-windows-beside`) and, while they show, a mouse's small map and the quest tracker. A finger's is as wide as its rule below says. */
   --hud-under-target-beside: max(var(--hud-panel-beside, 0px), var(--hud-windows-beside, 0px));
 
   position: absolute;
@@ -968,17 +1091,13 @@
   transform-origin: 50% 0;
 }
 
-.hud--tracker-shown:not(.hud--said-at-foot) .hud-under-target {
-  --hud-under-target-beside: max(
-    var(--hud-panel-beside, 0px),
-    var(--hud-windows-beside, 0px),
-    calc(var(--hud-tracker-across, var(--hud-tracker-width)) * var(--hud-scale))
-  );
+:is(.hud--tracker-shown, .hud--fine.hud--map-shown):not(.hud--said-at-foot) .hud-under-target {
+  --hud-under-target-beside: max(var(--hud-panel-beside, 0px), var(--hud-windows-beside, 0px), calc(var(--hud-tracker-width) * var(--hud-scale)));
 }
 
 /*
  * Where that leaves the column no room under the target frame, a mouse's stands in the middle of what
- * the panel, the windows, and the tracker leave free (`hud--said-between`). Where that is too narrow as
+ * the panel, the windows, the small map, and the tracker leave free (`hud--said-between`). Where that is too narrow as
  * well (`hud--said-at-foot`), it spans the window again, and the line and the banners stand at its foot, over the windows' feet, clear of
  * every window's heading and a tree's head.
  */
@@ -1164,6 +1283,11 @@
 .hud-tracker__head:hover,
 .hud-tracker__head:focus-visible {
   color: var(--somnio-ink-bright);
+}
+
+/* As tall as it is, so a window too low for it takes it away rather than cutting it off (`GameHUD.fitTracker`). */
+.hud-tracker--collapsed {
+  max-height: none;
 }
 
 .hud-tracker--collapsed .hud-tracker__head {
@@ -1750,7 +1874,7 @@
 
 .chat-line {
   margin: 0;
-  line-height: 1.34;
+  line-height: var(--chat-line-height);
   /* Dark enough round each letter to read over white salt at noon. */
   text-shadow:
     0 0 2px #000,
@@ -1804,6 +1928,33 @@
 /* Talents, and a window beside the Character window, reach under the target frame. */
 .hud--fine :is(.hud-window--talents, .hud-window--beside) {
   max-height: calc(100% - max(var(--hud-windows-top), var(--hud-under-target-top)) - var(--hud-windows-foot));
+}
+
+/* The big map stands in the middle, clear of the columns at both sides, or over them in a window with too little room between (`MAP_OVER_COLUMN` in `hud.ts`). */
+.hud--fine .hud-window--map {
+  top: max(var(--hud-windows-top), var(--hud-under-target-top));
+  right: 0;
+  /* Clear of the menu at the right, so it ends as low as a carrier's panel does. */
+  bottom: var(--hud-panel-foot);
+  left: 0;
+  /* In the middle, so what it keeps clear of at the left, the wider side, it does at both. */
+  width: min(var(--hud-window-width), calc(100% - 2 * (var(--somnio-edge-right) + (var(--hud-left-column-width) + 12px) * var(--hud-scale))));
+  max-height: none;
+  margin: 0 auto;
+  padding-bottom: 16px;
+}
+
+.hud--fine.hud--map-over-columns > .hud-window--map {
+  bottom: var(--hud-windows-foot);
+  width: calc(100% - 2 * var(--somnio-edge-padding));
+}
+
+.hud--fine.hud--map-over-columns > .hud-clock {
+  visibility: hidden;
+}
+
+.hud-window--map > .hud-window__body {
+  gap: 9px;
 }
 
 /* What a window holds under its title. The part of it that scrolls is the window's own to say, so its tabs and its foot stay in view. */
@@ -3064,6 +3215,15 @@
   margin-top: -1.5px;
 }
 
+.hud--fine.hud--map-shown {
+  --hud-map-room: calc(190px * var(--hud-scale));
+}
+
+.hud--fine .hud-map {
+  transform: scale(var(--hud-scale));
+  transform-origin: 100% 0;
+}
+
 .hud--fine .hud-clock {
   width: var(--hud-column-width);
   transform: scale(var(--hud-scale));
@@ -3097,7 +3257,7 @@
   width: calc((100% - 2 * (var(--somnio-edge-right) + 8px) - var(--hud-panel-beside, 0px) - var(--hud-said-right)) / var(--hud-scale));
 }
 
-.hud--fine.hud--said-between.hud--tracker-shown .hud-under-target {
+.hud--fine.hud--said-between:is(.hud--tracker-shown, .hud--map-shown) .hud-under-target {
   --hud-said-right: max(var(--hud-windows-beside, 0px), calc(var(--hud-tracker-width) * var(--hud-scale)));
 }
 
@@ -3121,9 +3281,9 @@
   --hud-windows-top: var(--hud-under-shade);
 }
 
-/* Too narrow for the frame of whom the target is after beside a clock as wide as its column. While that frame shows, the clock is only as wide as what it says. In a window narrower still, the frame gives way instead. */
+/* Too narrow for the frame of whom the target is after beside a clock as wide as its column. While that frame shows, and no small map keeps the clock lower, the clock is only as wide as what it says. In a window narrower still, the frame gives way instead. */
 @media (1047px < width <= 1221px) {
-  .hud--fine:has(.hud-unit--target:not(.hidden) .hud-tot:not(.hidden)) .hud-clock {
+  .hud--fine:not(.hud--map-shown):has(.hud-unit--target:not(.hidden) .hud-tot:not(.hidden)) .hud-clock {
     width: auto;
   }
 }
@@ -3881,6 +4041,361 @@
   }
 }
 
+/* ---------- The dreamers near the player ---------- */
+
+/* Under the player's own frame, or the Shade's while that shows. A mouse's stands clear of the closed chat, since the size of its frames goes by the height left (`SIZES` in `nearbyPlaces.ts`, `NEARBY` in `hud.ts`). A press between the frames reaches the world. */
+.hud > .hud-nearby {
+  position: absolute;
+  z-index: 1;
+  left: var(--somnio-edge-left);
+  pointer-events: none;
+}
+
+.hud-nearby > .hud-nearby__head,
+.hud-nearby__one {
+  pointer-events: auto;
+}
+
+.hud-nearby__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 6px;
+  padding: 2px 9px 2px 8px;
+  border: 0;
+  background: var(--somnio-plate);
+  color: color-mix(in srgb, var(--somnio-ink) 45%, var(--somnio-ink-dim));
+  font: 500 var(--somnio-text-small) / 1.25 var(--somnio-text-font);
+  white-space: nowrap;
+}
+
+.hud-nearby__head:hover,
+.hud-nearby__head:focus-visible {
+  color: var(--somnio-ink-bright);
+}
+
+.hud-nearby__count {
+  font-variant-numeric: var(--somnio-figures);
+}
+
+/* Up while the list shows, down while it is folded. */
+.hud-nearby__chevron {
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 2px 0 0 2px;
+  transform: translateY(2px) rotate(45deg);
+}
+
+.hud-nearby--folded .hud-nearby__chevron {
+  transform: translateY(-2px) rotate(225deg);
+}
+
+.hud-nearby--folded > :is(.hud-nearby__list, .hud-nearby__more) {
+  display: none;
+}
+
+.hud-nearby__list {
+  display: grid;
+  gap: 5px;
+  justify-content: start;
+}
+
+.hud-nearby__one {
+  --hud-ring: 50px;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  isolation: isolate;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+}
+
+.hud-nearby__one:focus-visible {
+  outline: 2px solid var(--somnio-accent);
+}
+
+/* It keeps its room, so nobody's frame moves. */
+.hud-nearby__one--gone {
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+
+.hud-nearby .hud-portrait {
+  background: var(--hud-well);
+}
+
+.hud-nearby__still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.hud-nearby .hud-level-chip {
+  width: 23px;
+  height: 23px;
+  font-size: var(--somnio-text-tiny);
+}
+
+.hud-nearby__plate {
+  position: relative;
+  z-index: -1;
+  width: 142px;
+  margin-left: -12px;
+  padding: 4px 11px 6px 19px;
+  background: var(--somnio-plate);
+}
+
+.hud-nearby__name {
+  display: block;
+  overflow: hidden;
+  color: var(--somnio-ink);
+  font: 600 15px/1.15 var(--somnio-title-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The frame's one tip says its share. */
+.hud-nearby .hud-bar {
+  height: 14px;
+  margin: 2px 0 0;
+  pointer-events: none;
+}
+
+.hud-nearby__one[aria-pressed='true'] > .hud-nearby__plate {
+  background: var(--hud-plate-targeted);
+  box-shadow: 0 0 0 1.5px var(--somnio-accent);
+}
+
+.hud-nearby__one:has(.hud-bar[data-band='failing']) > .hud-nearby__plate {
+  box-shadow: 0 0 0 1.5px var(--hud-threat-held);
+}
+
+/* It pulses by its opacity, since a shadow that changes is painted again each frame. */
+.hud-nearby__one:has(.hud-bar[data-band='failing']) > .hud-nearby__plate::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  box-shadow: 0 0 9px 1px var(--hud-threat-held);
+  opacity: 0;
+  animation: hud-nearby-failing 1.1s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+@keyframes hud-nearby-failing {
+  to {
+    opacity: 1;
+  }
+}
+
+.hud-nearby__one:has(.hud-bar[data-band='fallen']) {
+  filter: grayscale(1);
+}
+
+.hud-nearby__one:has(.hud-bar[data-band='fallen']) .hud-nearby__name {
+  color: var(--somnio-ink-dim);
+}
+
+/* Right of the frame, so none changes its size. */
+.hud-nearby .hud-effects {
+  top: 50%;
+  left: calc(100% + 5px);
+  flex-wrap: nowrap;
+  gap: 3px;
+  translate: 0 -50%;
+}
+
+.hud-nearby .hud-effect {
+  width: 26px;
+  height: 26px;
+}
+
+.hud-nearby .hud-effect > :is(.hud-picture, .hud-glyph) {
+  width: 17px;
+  height: 17px;
+}
+
+.hud-nearby .hud-effect__seconds {
+  bottom: -5px;
+}
+
+.hud-nearby__more {
+  margin: 0;
+  padding-top: 5px;
+  color: var(--somnio-ink);
+  font-size: var(--somnio-text-small);
+  text-shadow:
+    0 0 3px #000,
+    0 0 3px #000;
+}
+
+.hud-nearby:is([data-size='bar'], [data-size='tile']) .hud-portrait {
+  display: none;
+}
+
+.hud-nearby[data-size='bar'] .hud-nearby__list {
+  gap: 3px;
+}
+
+.hud-nearby[data-size='bar'] .hud-nearby__plate {
+  width: 150px;
+  height: 32px;
+  margin: 0;
+  padding: 1px 9px 3px;
+}
+
+.hud-nearby[data-size='bar'] .hud-nearby__name {
+  font-size: var(--somnio-text-small);
+}
+
+.hud-nearby[data-size='bar'] .hud-bar {
+  height: 12px;
+  margin-top: 1px;
+}
+
+/* The bar fills the tile, under the name. */
+.hud-nearby[data-size='tile'] {
+  --hud-tile-width: 54px;
+  --hud-tile-height: 30px;
+}
+
+.hud-nearby[data-size='tile'] .hud-nearby__list {
+  grid-template-columns: repeat(5, var(--hud-tile-width));
+  gap: 3px;
+}
+
+.hud-nearby[data-size='tile'] .hud-nearby__plate {
+  width: var(--hud-tile-width);
+  height: var(--hud-tile-height);
+  margin: 0;
+  padding: 0;
+  background: var(--somnio-plate-opaque);
+}
+
+.hud-nearby[data-size='tile'] .hud-nearby__name {
+  padding: 0 3px;
+  font: 600 12.5px / var(--hud-tile-height) var(--somnio-text-font);
+  text-align: center;
+  text-overflow: clip;
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000,
+    0 1px 2px #000;
+}
+
+.hud-nearby[data-size='tile'] .hud-bar {
+  position: absolute;
+  inset: 2px;
+  z-index: -1;
+  height: auto;
+  margin: 0;
+  border: 0;
+  opacity: 0.8;
+}
+
+/* The bar's frame, cut to the tile. */
+.hud-nearby[data-size='tile'] .hud-bar::after {
+  clip-path: inset(2px);
+}
+
+.hud-nearby[data-size='tile'] .hud-effects {
+  display: none;
+}
+
+.hud--fine > .hud-nearby {
+  top: calc(var(--somnio-edge-padding) + 100px * var(--hud-scale));
+  transform: scale(var(--hud-scale));
+  transform-origin: 0 0;
+}
+
+.hud--fine.hud--shade-shown > .hud-nearby {
+  top: var(--hud-under-shade);
+}
+
+/* A carrier's panel stands in their place. */
+.hud--fine:has(> .service-panel:not(.hidden)) > .hud-nearby {
+  display: none;
+}
+
+.hud--coarse > .hud-nearby {
+  --hud-tile-width: 48px;
+  --hud-tile-height: 28px;
+
+  top: 66px;
+}
+
+@media (max-height: 350px) {
+  .hud--coarse > .hud-nearby {
+    top: 62px;
+  }
+
+  /* On the effect's picture, clear of the heading. */
+  .hud--coarse .hud-unit--self .hud-effect__seconds {
+    bottom: 0;
+  }
+}
+
+.hud--coarse .hud-nearby__head {
+  margin-bottom: 4px;
+  padding: 3px 11px 4px 9px;
+}
+
+.hud--coarse .hud-nearby--folded .hud-nearby__head {
+  margin-bottom: 0;
+}
+
+/* What a finger hits of the heading, taller than the heading. The frames under it stand over it. */
+.hud--coarse .hud-nearby__head::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  left: -8px;
+  width: 130px;
+  height: 40px;
+}
+
+.hud--coarse .hud-nearby__name {
+  font-size: var(--somnio-text-tiny);
+}
+
+.hud--coarse .hud-nearby__more {
+  position: absolute;
+  bottom: 2px;
+  left: 100%;
+  padding: 0 0 0 7px;
+  white-space: nowrap;
+}
+
+/* The Shade's frame, 140 x 44 px, takes the heading's place. The heading then stands right of the frame, and the tiles begin 2 px under it. */
+.hud--coarse.hud--shade-shown > .hud-nearby {
+  top: 74px;
+  padding-top: 46px;
+}
+
+.hud--coarse.hud--shade-shown .hud-nearby__head {
+  position: absolute;
+  top: 9px;
+  left: 148px;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-nearby__one--gone {
+    transition: none;
+  }
+
+  .hud-nearby__one:has(.hud-bar[data-band='failing']) > .hud-nearby__plate::after {
+    animation: none;
+  }
+}
+
 /* ---------- The tooltip ---------- */
 
 /* One panel in the slim frame, placed over or under its part by `HUDTooltip`. The pointer passes through it. */
@@ -4114,16 +4629,43 @@
   }
 }
 
-/* One strip along the top: the player's frame, the target's, then the clock and ≡ at the right. */
+/*
+ * What stands between the stick under the left thumb and the actions under the right one. While the small
+ * map shows, also what it takes of the strip along the top, the ≡'s sheet, and the fallen notice.
+ */
+.hud--coarse {
+  --hud-between-left: calc(var(--somnio-edge-left) + var(--hud-stick-zone) + 6px);
+  --hud-between-right: calc(var(--somnio-edge-right) + var(--hud-thumb-width) + 6px);
+  --hud-map-across: 0px;
+  /* The chat's icon and the ≡, each with its gap. */
+  --hud-clock-room: calc(var(--hud-map-across) + 104px);
+}
+
+.hud--coarse.hud--map-shown {
+  --hud-map-across: var(--hud-map-column);
+}
+
+/* One strip along the top: the player's frame, the target's, then the chat's icon and ≡ at the right. */
 .hud-strip {
   position: absolute;
   top: 8px;
-  right: var(--somnio-edge-right);
+  right: calc(var(--somnio-edge-right) + var(--hud-map-across));
   left: var(--somnio-edge-left);
   display: flex;
   align-items: flex-start;
   gap: 8px;
   pointer-events: none;
+}
+
+.hud--coarse .hud-map {
+  top: 8px;
+}
+
+.hud--coarse .hud-map__north {
+  width: 15px;
+  height: 15px;
+  margin: -7.5px;
+  font: 700 10px / 15px var(--somnio-text-font);
 }
 
 .hud-strip > * {
@@ -4245,20 +4787,32 @@
 
   top: 7px;
   left: calc(100% + 6px);
-  width: 128px;
+  /* As far as the strip's icons. */
+  width: min(128px, 100vw - var(--somnio-edge-left) - var(--somnio-edge-right) - var(--hud-map-across) - 508px);
 }
 
+/* As wide as the small map and under it, or under the ≡ while the map does not show. */
 .hud--coarse .hud-clock {
-  position: static;
-  padding: 3px 10px 4px;
+  top: 60px;
+  width: var(--hud-map-ring);
+  padding: 1px;
 }
 
+.hud--coarse.hud--map-shown .hud-clock {
+  top: calc(8px + var(--hud-map-ring) + 2px);
+}
+
+/* Small enough for nearly every place to stand on one line. The longest take a second, which ends just over the slots on a low screen. */
 .hud--coarse .hud-clock__place {
-  font-size: var(--somnio-text-body);
+  font-size: 13px;
+  line-height: 1;
+  text-wrap: balance;
+  white-space: normal;
 }
 
 .hud--coarse .hud-clock__time {
   font-size: var(--somnio-text-small);
+  line-height: 1.1;
 }
 
 .hud--coarse .hud-clock__glyph {
@@ -4272,9 +4826,10 @@
   padding: 0;
 }
 
-/* A window or a panel down the right edge covers most of them. Nothing there needs the ≡, since each closes by its own ✕. Talents' book stands clear of them. */
-.hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--book)):not(.hidden)) > .hud-strip > :is(.hud-clock, .hud-sheet-toggle) {
-  visibility: hidden;
+/* A window or a panel down the right edge covers most of them. Nothing there needs the ≡, since each closes by its own ✕. Talents' book stands clear of them, and what it fills are the actions' slots. */
+.hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--book)):not(.hidden)) > :is(.hud-clock, .hud-thumb),
+.hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--book)):not(.hidden)) > .hud-strip > :is(.hud-chat-toggle, .hud-sheet-toggle) {
+  display: none;
 }
 
 /* Talents covers most of the target frame, and leaves the player's own Health in view. */
@@ -4292,12 +4847,12 @@
 .hud-sheet {
   position: absolute;
   top: 60px;
-  right: var(--somnio-edge-right);
+  right: calc(var(--somnio-edge-right) + var(--hud-map-across));
   z-index: 25;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 6px;
-  width: 220px;
+  width: 372px;
   padding: 16px 18px;
 }
 
@@ -4312,10 +4867,16 @@
   text-align: left;
 }
 
-/* Lower and smaller than a mouse's, clear of the strip along the top, and ending above the chat's icon, the level bar, and Balance at the foot. */
+/* In the middle under the strip along the top, down to the screen's foot. */
 .hud--coarse .hud-under-target {
-  top: 92px;
-  height: calc(100% - 92px - var(--somnio-edge-bottom) - 56px);
+  top: 62px;
+  width: min(344px, 100% - var(--somnio-edge-left) - var(--somnio-edge-right) - 16px);
+  height: calc(100% - 62px - var(--somnio-edge-bottom));
+}
+
+/* It says what the tracker would, and has no room beside it. Nor has the fallen notice. */
+.hud--coarse:has(> .hud-under-target > :not(.hidden), > .fallen-notice:not(.hidden)) > .hud-tracker {
+  visibility: hidden;
 }
 
 /*
@@ -4356,23 +4917,75 @@
   --fallen-right: calc(var(--somnio-edge-right) + 360px + 8px);
 }
 
-/* Tight, so what the quest asks and pays shows over the answer on a phone's low screen. */
+/* A quest a dreamer shares: between the stick and slots 2 to 6, and tight, so all it asks and pays shows over the answer on a phone's low screen. */
+.hud--coarse .hud-under-target:has(> .quest-offer-prompt:not(.hidden)) {
+  width: min(344px, 100% - 2 * (max(var(--somnio-edge-left), var(--somnio-edge-right)) + max(var(--hud-stick-zone), var(--hud-arc-across))));
+}
+
 .hud--coarse .quest-offer-prompt {
+  width: 100%;
+  min-width: 0;
   margin-bottom: 0;
-  padding: 0 16px 12px;
+  padding: 0 10px 12px;
   font-size: var(--somnio-text-small);
+  line-height: 1.2;
 }
 
 .hud--coarse .quest-offer-prompt > .overlay-title {
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
-.hud--coarse .quest-offer-prompt p {
+.hud--coarse .quest-offer-prompt :is(p, .quest-reward) {
   margin-top: 1px;
 }
 
 .hud--coarse .quest-offer-prompt .form-actions {
-  margin-top: 6px;
+  margin-top: 2px;
+}
+
+.hud--coarse .quest-offer-prompt .fantasy-button {
+  min-height: 40px;
+  padding: 0 14px;
+  font-size: var(--somnio-text-body);
+}
+
+/* The lowest screens run what it asks together, under a lower banner, and lay its frame's foot in the room kept clear under its buttons. */
+@media (max-height: 380px) {
+  .hud--coarse .quest-offer-prompt {
+    --somnio-banner-height: 34px;
+    --somnio-banner-rise: 10px;
+
+    margin-bottom: -6px;
+    padding-bottom: 6px;
+    line-height: 1.15;
+  }
+
+  .hud--coarse .quest-offer-prompt > .overlay-title {
+    padding-block: 3px 8px;
+    font-size: var(--somnio-text-lead);
+  }
+
+  .hud--coarse .quest-offer-prompt__quest {
+    font-size: var(--somnio-text-lead);
+    line-height: 1.1;
+  }
+
+  .hud--coarse .quest-offer-prompt__body > .form-note {
+    display: inline;
+  }
+
+  .hud--coarse .quest-offer-prompt__body > .form-note + .form-note::before {
+    content: ' ';
+  }
+
+  .hud--coarse .quest-offer-prompt .quest-reward {
+    row-gap: 0;
+  }
+
+  .hud--coarse .quest-offer-prompt .quest-reward__coins > .hud-picture {
+    width: 16px;
+    height: 16px;
+  }
 }
 
 .hud--coarse :is(.hud-quest-line__said, .hud-quest-banner__said) {
@@ -4400,13 +5013,14 @@
 }
 
 .hud.hud--coarse {
-  --hud-tracker-width: 210px;
+  --hud-tracker-width: 200px;
 }
 
-/* Flush right under the strip, under the ≡, ending 8 px above the thumb's arc: a list longer than that scrolls. */
+/* Under the strip beside the small map and the clock, ending 8 px above the slots under it: a list longer than that scrolls. */
 .hud--coarse .hud-tracker {
-  top: 64px;
-  max-height: calc(100% - 64px - var(--somnio-edge-bottom) - var(--hud-thumb-height) + var(--hud-thumb-arc-top) - 8px);
+  top: 60px;
+  right: calc(var(--somnio-edge-right) + var(--hud-map-column));
+  max-height: calc(100% - 60px - var(--somnio-edge-bottom) - var(--hud-thumb-height) + var(--hud-arc-top) - 8px);
   padding: 5px 12px;
   font-size: var(--somnio-text-small);
 }
@@ -4445,7 +5059,7 @@
   margin-top: 1px;
 }
 
-/* Slot 1 under the right thumb, slots 2 to 6 on an arc round it, and Walk at the arc's end. */
+/* Slot 1 under the right thumb, slots 2 to 6 on an arc round it, and the next target, the pickup, and the facing lock left of them. */
 .hud-thumb {
   position: absolute;
   right: var(--somnio-edge-right);
@@ -4479,10 +5093,9 @@
   height: 76px;
 }
 
-.hud-orb--ability,
-.hud-orb--empty {
-  width: 48px;
-  height: 48px;
+.hud-orb:not(.hud-orb--act) {
+  width: var(--hud-orb);
+  height: var(--hud-orb);
 }
 
 .hud-orb--empty {
@@ -4495,25 +5108,100 @@
   font-size: var(--somnio-text-body);
 }
 
-.hud-orb--walk,
-.hud-orb--lock,
-.hud-orb--next-target,
-.hud-orb--pickup {
-  width: 52px;
-  height: 52px;
-}
-
 .hud-orb .fantasy-icon {
   width: 26px;
   height: 26px;
 }
 
-/* Balance near the bottom, over the level bar, between the chat icon and Walk. */
+/* On a phone too narrow for them beside Talents' book, it would lie half over the three left of the slots. */
+@media (max-width: 799px) {
+  .hud--coarse:has(> .hud-window--book:not(.hidden)) :is(.hud-orb--next-target, .hud-orb--pickup, .hud-orb--lock) {
+    visibility: hidden;
+  }
+}
+
+/*
+ * The stick under the left thumb. Its square is where a thumb may land, and its rim, `--hud-stick-rim`
+ * in radius, comes there. The dashed ring shows once a thumb that lifts leaves the player walking on
+ * (`ThumbStick`).
+ */
+.hud-stick {
+  position: absolute;
+  bottom: calc(var(--somnio-edge-bottom) - 4px);
+  left: calc(var(--somnio-edge-left) - 6px);
+  width: var(--hud-stick-zone);
+  height: var(--hud-stick-zone);
+  touch-action: none;
+}
+
+.hud-stick__base {
+  position: absolute;
+  width: calc(2 * var(--hud-stick-rim));
+  height: calc(2 * var(--hud-stick-rim));
+  border-radius: 50%;
+  background: radial-gradient(circle, rgb(21 18 28 / 0.32) 58%, rgb(21 18 28 / 0.55) 60%, rgb(21 18 28 / 0.4));
+  box-shadow:
+    0 0 0 2px rgb(214 172 92 / 0.75),
+    0 0 0 4px rgb(21 18 28 / 0.7);
+  opacity: 0.8;
+  transform: translate(-50%, -50%);
+}
+
+.hud-stick__base::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--hud-stick-rim) - var(--hud-stick-ring));
+  border: 2px dashed var(--somnio-accent);
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+
+.hud-stick__knob {
+  position: absolute;
+  top: calc(50% - 27px);
+  left: calc(50% - 27px);
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, #8a8698, #4a4657 62%, #2b2835);
+  box-shadow:
+    0 0 0 2px var(--somnio-edge),
+    0 0 0 3.5px #c99a45,
+    0 3px 7px rgb(0 0 0 / 0.5);
+}
+
+.hud-stick--held .hud-stick__base {
+  opacity: 1;
+}
+
+.hud-stick--jog .hud-stick__knob {
+  filter: brightness(0.8);
+}
+
+.hud-stick--ready .hud-stick__base::before {
+  opacity: 1;
+}
+
+.hud-stick--locked .hud-stick__base {
+  box-shadow:
+    0 0 0 3px var(--somnio-accent),
+    0 0 14px 2px color-mix(in srgb, var(--somnio-accent) 80%, transparent);
+  opacity: 1;
+}
+
+.hud-stick--locked .hud-stick__knob {
+  box-shadow:
+    0 0 0 2px var(--somnio-edge),
+    0 0 0 4px #ffe08a;
+}
+
+/* Balance near the bottom, over the level bar, between the stick and the actions. */
 .hud--coarse .hud-balance {
   position: absolute;
-  right: calc(var(--somnio-edge-right) + 280px + 16px);
+  right: var(--hud-between-right);
   bottom: calc(var(--somnio-edge-bottom) + 19px);
-  left: calc(var(--somnio-edge-left) + 44px + 16px);
+  left: var(--hud-between-left);
   display: flex;
   justify-content: center;
 }
@@ -4525,11 +5213,11 @@
 
 /* The player's own channel over Balance, as wide as it. */
 .hud--coarse .hud-cast--channel {
-  right: calc(var(--somnio-edge-right) + 280px + 16px);
+  right: var(--hud-between-right);
   bottom: calc(var(--somnio-edge-bottom) + 36px);
-  left: calc(var(--somnio-edge-left) + 44px + 16px);
-  width: 200px;
-  max-width: calc(100% - var(--somnio-edge-left) - 44px - 16px - var(--somnio-edge-right) - 280px - 16px);
+  left: var(--hud-between-left);
+  width: min(200px, 100% - var(--hud-between-left) - var(--hud-between-right));
+  max-width: none;
   height: 16px;
   margin: 0 auto;
 }
@@ -4540,8 +5228,8 @@
   line-height: 8px;
 }
 
-/* A phone too narrow for whom the target is after in the strip, clear of the clock: it gives way. */
-@media (max-width: 779px) {
+/* A phone too narrow for whom the target is after in the strip: it gives way. */
+@media (max-width: 799px) {
   .hud--coarse .hud-tot {
     display: none;
   }
@@ -4550,11 +5238,10 @@
 /* The level bar at the bottom, under Balance and as wide as it. */
 .hud--coarse .hud-level {
   position: absolute;
-  right: calc(var(--somnio-edge-right) + 280px + 16px);
+  right: var(--hud-between-right);
   bottom: calc(var(--somnio-edge-bottom) + 2px);
-  left: calc(var(--somnio-edge-left) + 44px + 16px);
-  width: 200px;
-  max-width: calc(100% - var(--somnio-edge-left) - 44px - 16px - var(--somnio-edge-right) - 280px - 16px);
+  left: var(--hud-between-left);
+  width: min(200px, 100% - var(--hud-between-left) - var(--hud-between-right));
   height: 15px;
   margin: 0 auto;
 }
@@ -4563,23 +5250,19 @@
   font-size: var(--somnio-text-tiny);
 }
 
-/* A gain rises beside the bar. */
+/* A gain rises over the chat's newest lines. */
 .hud--coarse .hud-level__gain {
-  right: auto;
-  bottom: 0;
-  left: 100%;
-  margin-left: 6px;
+  bottom: calc(100% + 88px);
+  left: 0;
+  text-align: center;
 }
 
-/* The chat's icon bottom left, the newest lines peeking above it, and the chat itself once opened. */
+/* The chat's icon in the strip, its newest lines peeking over Balance, and the chat itself once opened. */
 .hud-chat-corner {
   display: contents;
 }
 
 .hud-chat-toggle {
-  position: absolute;
-  bottom: var(--somnio-edge-bottom);
-  left: var(--somnio-edge-left);
   width: 44px;
   height: 44px;
   padding: 0;
@@ -4587,23 +5270,33 @@
 
 .hud-chat-peek {
   position: absolute;
-  bottom: calc(var(--somnio-edge-bottom) + 52px);
-  left: var(--somnio-edge-left);
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  width: min(300px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right) - var(--hud-thumb-width)));
-  max-height: 70px;
+  right: var(--hud-between-right);
+  bottom: calc(var(--somnio-edge-bottom) + 40px);
+  left: var(--hud-between-left);
   padding: 5px 10px 6px;
-  overflow: hidden;
   background: linear-gradient(90deg, var(--somnio-plate) 70%, transparent);
+  font-size: var(--somnio-text-small);
   overflow-wrap: anywhere;
   pointer-events: none;
   transition: opacity 1.6s ease-in;
 }
 
+/* The two newest rows of a line's own height, cut at them and not at the plate's edge, which would leave the foot of a third in its padding. */
+.hud-chat-peek__rows {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: calc(2 * var(--chat-line-height));
+  overflow: hidden;
+}
+
 .hud-chat-peek.hud-chat--idle {
   opacity: 0;
+}
+
+/* Over the player's own channel. */
+.hud--coarse:has(> .hud-cast--channel:not(.hidden)) .hud-chat-peek {
+  bottom: calc(var(--somnio-edge-bottom) + 56px);
 }
 
 .hud--coarse .hud-chat {
@@ -4613,6 +5306,30 @@
 
 .hud--coarse .hud-chat--open .chat-scrollback {
   max-height: 150px;
+}
+
+/* While the keyboard is up the chat stands on it across the screen, over all but the tips, with its two newest rows and the field (`GameHUD.setKeyboard`). */
+.hud--typing > .hud-chat-corner > .hud-chat {
+  --somnio-frame-top: 0px;
+
+  right: var(--somnio-edge-right);
+  bottom: var(--hud-hidden-foot);
+  z-index: 42;
+  width: auto;
+  max-height: calc(var(--hud-seen-height) - 6px);
+  padding: 12px 14px 10px;
+}
+
+.hud--typing > .hud-chat-corner > .hud-chat > .overlay-title {
+  display: none;
+}
+
+.hud--typing > .hud-chat-corner > .hud-chat > .chat-scrollback {
+  max-height: calc(2 * var(--chat-line-height));
+}
+
+.hud--typing > :is(.hud-stick, .hud-thumb, .hud-tracker, .hud-nearby) {
+  visibility: hidden;
 }
 
 /* One window at a time, as a panel down the right edge, low enough that the ✕ on its corner stays on the screen. */
@@ -4628,6 +5345,21 @@
 .hud--coarse .hud-window--talents {
   left: var(--somnio-edge-left);
   width: auto;
+}
+
+/* The big map takes the whole screen. */
+.hud--coarse .hud-window--map {
+  left: var(--somnio-edge-left);
+  width: auto;
+  padding: 0 14px 10px;
+}
+
+.hud--coarse .hud-window--map > .hud-window__body {
+  gap: 6px;
+}
+
+.hud--coarse .hud-world-map__legend {
+  gap: 2px 12px;
 }
 
 /* Its book stands left of the thumb's arc, so the slots it fills show beside it, one row to a line. */

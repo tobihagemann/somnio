@@ -1,5 +1,6 @@
 export * from './constants.ts';
 export * from './errors.ts';
+export * from './base64.ts';
 export * from './tags.ts';
 export * from './sectorView.ts';
 export * from './payloads.ts';

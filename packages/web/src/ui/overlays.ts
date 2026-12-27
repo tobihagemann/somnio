@@ -6,6 +6,7 @@ import type { People } from '@somnio/core';
 import { t } from '@/i18n';
 import { SOUND_LEVELS } from '@/audio/soundSettings';
 import type { SoundLevel, SoundSettings } from '@/audio/soundSettings';
+import type { DisplaySettings } from './displaySettings';
 import { button, card, checkbox, element, field, keyCaps, scrim, setHidden, setSliderValue, slider } from './dom';
 import { DreamersScreen, NewDreamerScreen } from './dreamerScreens';
 
@@ -39,9 +40,14 @@ export interface OverlayCallbacks {
   onRetryConnection: () => void;
   onRetryLoading: () => void;
   onToggleFullscreen: () => void;
+  /** Whether the page can go fullscreen, which no page can on an iPhone. */
+  offersFullscreen: boolean;
   /** The volume settings as they stand, which the Options overlay shows each time it opens. */
   soundSettings: () => SoundSettings;
   onSoundSettings: (settings: SoundSettings) => void;
+  /** What of the HUD the player keeps on the screen, which the Options overlay alone changes. */
+  displaySettings: () => DisplaySettings;
+  onDisplaySettings: (settings: DisplaySettings) => void;
   /** Whether the primary pointer is a finger, whose device has none of the keys Options names. */
   coarse: boolean;
 }
@@ -276,25 +282,37 @@ export class Overlays {
     const mute = checkbox(t('Mute'), sound.muted);
     this.mute = mute.input;
     this.mute.addEventListener('change', () => this.changeSound({ muted: this.mute.checked }));
+    const smallMap = checkbox(t('Small map'), this.callbacks.displaySettings().smallMap);
+    smallMap.input.addEventListener('change', () =>
+      this.callbacks.onDisplaySettings({ ...this.callbacks.displaySettings(), smallMap: smallMap.input.checked }),
+    );
     const fullscreen = button(t('Fullscreen'), () => this.callbacks.onToggleFullscreen());
     if (!this.callbacks.coarse) {
-      nameKeys(mute.input, mute.row, 'M');
+      nameKeys(mute.input, mute.row, t('Shift'), 'M');
       nameKeys(fullscreen, fullscreen, 'Alt', 'Enter');
     }
     const options = element('div', {
       className: 'options',
       children: [
-        element('section', {
+        element('div', {
           children: [
-            element('h2', { className: 'service-heading options-heading', text: t('Sound') }),
-            ...SOUND_LEVELS.map((key) => this.soundLevels[key].row),
-            mute.row,
+            element('section', {
+              children: [
+                element('h2', { className: 'service-heading options-heading', text: t('Sound') }),
+                ...SOUND_LEVELS.map((key) => this.soundLevels[key].row),
+                mute.row,
+              ],
+            }),
+            element('section', { children: [element('h2', { className: 'service-heading', text: t('Display') }), smallMap.row] }),
           ],
         }),
         element('hr', { className: 'fantasy-divider' }),
         element('div', {
           className: 'menu-actions',
-          children: [fullscreen, button(t('Close'), () => this.callbacks.onDismissOverlay(), { className: 'fantasy-button fantasy-button--main' })],
+          children: [
+            ...(this.callbacks.offersFullscreen ? [fullscreen] : []),
+            button(t('Close'), () => this.callbacks.onDismissOverlay(), { className: 'fantasy-button fantasy-button--main' }),
+          ],
         }),
       ],
     });
@@ -524,7 +542,9 @@ export class BlockingNotices {
     this.uprightView = element('div', {
       className: 'blocking-notice hidden',
       children: [
-        card(t('Turn your phone sideways.'), [noticeText(t('Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.'))]),
+        card(t('Turn your phone sideways.'), [
+          noticeText(t('Somnio is played in landscape. Walk with the stick on the left, and tap a nightmare to target it.')),
+        ]),
       ],
     });
     this.loadingView = element('div', {

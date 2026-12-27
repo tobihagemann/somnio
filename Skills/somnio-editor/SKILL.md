@@ -56,7 +56,7 @@ writes the new name and leaves the original file in place.
 
 ## Step 2: Drive it with agent-browser
 
-`window.somnioEditor` is the read-only debug surface (always installed — the page is dev-only).
+`window.somnioEditor` is the debug surface (always installed — the page is dev-only), read-only but for `takeMapPictures`.
 Gate every wait on a predicate over it, not a sleep:
 
 ```bash
@@ -80,6 +80,7 @@ agent-browser eval 'window.somnioEditor.placeholderObjectCount()'   # 0 = real m
 | `undoDepth()` | committed undo steps |
 | `placeholderObjectCount()` | placements still rendering placeholders |
 | `cameraScale()` | orthographic vertical half-height |
+| `takeMapPictures(names?)` | the one call that does something: takes the maps' pictures of the committed sectors named, or of all, and resolves once they are written, or rejects naming the sector it stopped at. See [Take the maps' pictures](references/take-the-maps-pictures.md) |
 
 **Canvas input.** The WebGL canvas has no AX elements; drive it with synthetic events on
 `#somnio-editor-canvas` — `PointerEvent` down/move/up for select/place/drag/marquee (Shift for
@@ -100,6 +101,7 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
 
 - Before furnishing a room, placing an outdoor prop with a front, or building town walls, read
   [Furnish a room](references/furnish-a-room.md).
+- After a change to what a committed sector shows, [take its picture for the maps again](references/take-the-maps-pictures.md).
 - To change sectors from a script, go through the codec (`readSectorFile`, edit, `writeSectorFile`
   in `packages/core/src/sectorFile.ts`), and assert that an unedited file comes back identical
   before changing any. Where a change renames a vocabulary the reader checks (an NPC's `service`, a

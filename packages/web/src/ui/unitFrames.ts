@@ -102,7 +102,7 @@ const EFFECT_LINES: Record<EffectId, () => string> = {
  * sent them. One that comes from an ability shows that ability's picture, any other its glyph. An
  * effect keeps its element while it holds, refreshed or not.
  */
-class EffectRow {
+export class EffectRow {
   readonly root: HTMLElement;
   private readonly items = new Map<EffectId, { root: HTMLElement; seconds: HTMLElement; endsAtMs: number | undefined; shown: string | undefined }>();
   private shown: string | undefined;
@@ -358,13 +358,13 @@ export function portraitSlot(): HTMLElement {
 }
 
 /** The level in a chip on a portrait's ring, at its foot on the left, hidden for an entity with none. */
-function levelChip(portrait: HTMLElement): HTMLElement {
+export function levelChip(portrait: HTMLElement): HTMLElement {
   const chip = element('span', { className: 'hud-level-chip hidden' });
   portrait.append(chip);
   return chip;
 }
 
-function showLevel(chip: HTMLElement, level: number | undefined): void {
+export function showLevel(chip: HTMLElement, level: number | undefined): void {
   setHidden(chip, level === undefined);
   chip.textContent = level === undefined ? '' : String(level);
 }
@@ -734,6 +734,6 @@ export class TargetFrame {
 }
 
 /** A frame's Health as it is read out: the word and the share in whole percent. */
-function healthReading(share: number): string {
+export function healthReading(share: number): string {
   return `${t('Health')} ${t('%@%%', String(Math.round(clamp(share, 0, 1) * 100)))}`;
 }

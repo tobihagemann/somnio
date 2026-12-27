@@ -312,12 +312,12 @@ What a dreamer sees of all this, on a desktop and on a phone in landscape. Every
 
 ### Keys
 
-N opens Talents, C or I the Character window, O Players, and L the Quest log. 1 turns attacking on and off, 2 to 6 use slots 2 to 6, F locks facing, and R switches between running and walking. Escape closes an item's card first, then drops an ability picked up in the book, then closes the windows.
+N opens Talents, C or I the Character window, O Players, L the Quest log, and M the map. 1 turns attacking on and off, 2 to 6 use slots 2 to 6, F locks facing, and R switches between running and walking. Escape closes an item's card first, then drops an ability picked up in the book, then closes the windows.
 
 ### The level bar and the level-up moment
 
-- **The bar** sits at the bottom of the belt's panel, under the slots, on the phone near the bottom, left of center. It reads "Level 9" on a track filled in the experience color, a violet. On a gain, a light fill moves at once and the experience color follows it. Its tip: "1,474 of 3,600 experience to level 10."
-- **A gain** shows "+90 experience" rising by the belt's panel (on the phone, by the bar). Driving off a gray nightmare says "The Wolf is too weak to teach you anything." in the chat.
+- **The bar** sits at the bottom of the belt's panel, under the slots, on the phone at the bottom between the stick and the slots. It reads "Level 9" on a track filled in the experience color, a violet. On a gain, a light fill moves at once and the experience color follows it. Its tip: "1,474 of 3,600 experience to level 10."
+- **A gain** shows "+90 experience" rising by the belt's panel (on the phone, over the bar). Driving off a gray nightmare says "The Wolf is too weak to teach you anything." in the chat.
 - **A level** raises a column of light and two rings at the dreamer, flashes the bar's track, and shows the banner in the quest line's band: "Level 10", then what the point is for, then, on a desktop, "+2 Health · +1 Balance · +1 Spirit". The point line is "1 point for your Fighter talents", "1 point for your Shieldbearer talents", at level 10 without a path "Pugnax can show you two new ways to fight", and at a later path level without a path "1 point waits for the path you choose". The chat says "You reached level 10." The Talents button (and on the phone the menu button and its Talents entry) carries a gold badge with the points waiting, which pulses as one arrives. Reduced motion drops the light and the pulse.
 
 ### The target frame
@@ -368,7 +368,7 @@ A Shadecaller's Shade has a small frame of its own under the dreamer's: Call Sha
 
 - **Health and Spirit** are the two lanterns either side of the belt, Health on the left and Spirit on the right, for every role, each with its number under a resting pointer. On the phone they are bars by the dreamer's own portrait.
 - **Balance** is a bar over the slots, on the phone near the bottom. Each swing draws it down, and each hit's give-back flashes it. A short swing's stumble shows among the effects on the dreamer's frame, "Stumbling" and "Nightmares hit more often." in its tip.
-- **Walking.** A Walk button with a boot, key R, stands on the belt after the facing lock; on the phone a "Walk" button stands in the thumb's cluster. Its tip reads "Walk" and "You run. Press to walk instead." or "You walk. Press again to run.", and the chat says "You walk." or "You run."
+- **Walking.** A Walk button with a boot, key R, stands on the belt after the facing lock. Its tip reads "Walk" and "You run. Press to walk instead." or "You walk. Press again to run.", and the chat says "You walk." or "You run." On the phone there is no such button, since a small push of the stick walks.
 - **The Stats tab** lists each pool with where it comes from ("+12 level · +3 Vigils") and the people's trait by name with what it does. Its Offense group ends with "Critical strikes" and a Healer's Mending group with "Critical mends", each the chance with where it comes from ("5% base · +2% talents · +3% gear", and "at most +25% from both" once talents and gear pass the cap).
 
 ### Item tips

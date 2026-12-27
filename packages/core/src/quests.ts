@@ -402,8 +402,14 @@ export function turnedInAt(held: ActiveQuest, carrier: QuestCarrier): boolean {
   return held.definition === undefined ? questCarriedBy(quest(held.questId).turnIn, carrier) : bountyTurnedInAt(held.definition, carrier);
 }
 
+/** A marker with the quests a carrier shows it for: those held, as the log holds them, or those it offers. */
+export type CarrierMark =
+  | { marker: 'turnIn' | 'bountyTurnIn' | 'inProgress'; held: ActiveQuest[] }
+  | { marker: 'offer'; offers: QuestId[] }
+  | { marker: 'bountyOffer'; bounties: Bounty[] };
+
 /**
- * The marker a carrier shows a dreamer, what is finished before what is offered: `turnIn` while a
+ * What a carrier shows a dreamer, what is finished before what is offered: `turnIn` while a
  * quest they hold is ready to turn in there, else `bountyTurnIn` while a bounty of theirs is, else
  * `offer` while it gives a quest they may take on, else `bountyOffer` while it offers a bounty of
  * theirs of the day, else `inProgress` while a quest or bounty they hold that is not
@@ -411,15 +417,24 @@ export function turnedInAt(held: ActiveQuest, carrier: QuestCarrier): boolean {
  * asking there has counted as a visit, so a quest whose only step left is to speak to its turn-in is
  * ready there.
  */
-export function markerFor(carrier: QuestCarrier, log: QuestLog, reader: QuestReader): QuestMarker | undefined {
+export function carrierMark(carrier: QuestCarrier, log: QuestLog, reader: QuestReader): CarrierMark | undefined {
   const returnedTo = log.active.filter((held) => turnedInAt(held, carrier));
   const asked = returnedTo.length === 0 ? log : advancedQuests(log, visiting(carrier.id));
   const ready = returnedTo.filter((held) => turnInFor(held.questId, asked, reader) !== undefined);
-  if (ready.some((held) => held.definition === undefined)) return 'turnIn';
-  if (ready.length > 0) return 'bountyTurnIn';
-  if (QUEST_IDS.some((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, reader))) return 'offer';
-  if (bountiesOfferedAt(carrier, log.bounties).some((bounty) => mayTakeBounty(bounty, log))) return 'bountyOffer';
-  return returnedTo.some((held) => !questComplete(held)) ? 'inProgress' : undefined;
+  const readyQuests = ready.filter((held) => held.definition === undefined);
+  if (readyQuests.length > 0) return { marker: 'turnIn', held: readyQuests };
+  if (ready.length > 0) return { marker: 'bountyTurnIn', held: ready };
+  const offers = QUEST_IDS.filter((questId) => questCarriedBy(quest(questId).giver, carrier) && mayAccept(questId, log, reader));
+  if (offers.length > 0) return { marker: 'offer', offers };
+  const bounties = bountiesOfferedAt(carrier, log.bounties).filter((bounty) => mayTakeBounty(bounty, log));
+  if (bounties.length > 0) return { marker: 'bountyOffer', bounties };
+  const unfinished = returnedTo.filter((held) => !questComplete(held));
+  return unfinished.length > 0 ? { marker: 'inProgress', held: unfinished } : undefined;
+}
+
+/** The marker a carrier shows a dreamer (`carrierMark`). */
+export function markerFor(carrier: QuestCarrier, log: QuestLog, reader: QuestReader): QuestMarker | undefined {
+  return carrierMark(carrier, log, reader)?.marker;
 }
 
 /** The log with the quest taken on, nothing done toward it. */

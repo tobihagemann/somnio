@@ -37,9 +37,12 @@ import {
   SOMNIO_PROTOCOL_CONSTANTS,
   UnrecognizedTagError,
   WireDecodingError,
+  base64ByteLength,
   bountyId,
   bountyIdParts,
+  decodeBase64,
   decodeSomnioMessage,
+  encodeBase64,
   encodeSomnioMessage,
   LEVEL_CAP,
   MAX_WIRE_FRAME_SIZE,
@@ -90,6 +93,17 @@ describe('frame limits', () => {
       gait: 'walk' as const,
     }));
     expect(() => encodeSomnioMessage({ tag: 'moves', payload: { moves } })).not.toThrow();
+  });
+
+  /** A join sends all of a dreamer's explored ground in one frame. */
+  it('carries the ground of as many lands as the cap, each at the caps of its name and its cells', () => {
+    const cells = encodeBase64(new Uint8Array(SOMNIO_PROTOCOL_CONSTANTS.maxSeenCellsBytes).fill(255));
+    const lands = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxSeenLands }, (_, index) => ({
+      sector: String(index).padStart(SOMNIO_PROTOCOL_CONSTANTS.maxSectorNameUTF8Bytes, 'a'),
+      cells,
+    }));
+    const message: SomnioMessage = { tag: 'seenGround', payload: { lands } };
+    expect(roundTrip(message)).toEqual(message);
   });
 
   /**
@@ -933,6 +947,69 @@ describe('runtime validation the erased types cannot do', () => {
     ['vitals below 0', 'vitals', { entityId: 'monster:7', health: -0.01 }, /health: expected a number from 0 to 1, got -0.01/],
     ['vitals above 1', 'vitals', { entityId: 'monster:7', health: 1.01 }, /health: expected a number from 0 to 1, got 1.01/],
     ['vitals without their entity', 'vitals', { health: 0.5 }, /entityId: expected a string, got nothing/],
+    [
+      'more explored lands than the cap',
+      'seenGround',
+      // The first land is no object, so only a count checked before the lands reports the cap.
+      { lands: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxSeenLands }, (_, index) => ({ sector: `s${index}`, cells: 'AQ==' }))] },
+      /lands: exceeds 128 records \(got 129\)/,
+    ],
+    [
+      'a land explored twice',
+      'seenGround',
+      {
+        lands: [
+          { sector: 'Graveyard', cells: 'AQ==' },
+          { sector: 'Graveyard', cells: 'Ag==' },
+        ],
+      },
+      /lands\[1\]\.sector: land "Graveyard" named twice/,
+    ],
+    ['an over-cap explored land', 'seenGround', { lands: [{ sector: overCapSectorName, cells: 'AQ==' }] }, /sector: exceeds 247 UTF-8 bytes/],
+    ['an explored land without its cells', 'seenGround', { lands: [{ sector: 'Graveyard' }] }, /cells: expected a string, got nothing/],
+    ['an explored land with no cells', 'seenGround', { lands: [{ sector: 'Graveyard', cells: '' }] }, /cells: expected a non-empty string/],
+    ['cells outside the base64 alphabet', 'seenGround', { lands: [{ sector: 'Graveyard', cells: 'A-_=' }] }, /cells: expected padded base64/],
+    ['cells without their padding', 'seenGround', { lands: [{ sector: 'Graveyard', cells: 'AQ' }] }, /cells: expected padded base64/],
+    ['cells padded in the middle', 'seenGround', { lands: [{ sector: 'Graveyard', cells: 'AQ==AQ==' }] }, /cells: expected padded base64/],
+    [
+      'cells one byte past the cap, their text no longer than the cap takes',
+      'seenGround',
+      { lands: [{ sector: 'Graveyard', cells: encodeBase64(new Uint8Array(SOMNIO_PROTOCOL_CONSTANTS.maxSeenCellsBytes + 1)) }] },
+      /cells: exceeds 5120 bytes \(got 5121\)/,
+    ],
+    [
+      'a text longer than any cells, before it is read as base64',
+      'seenGround',
+      { lands: [{ sector: 'Graveyard', cells: '!'.repeat(6829) }] },
+      /cells: exceeds 6828 UTF-8 bytes \(got 6829\)/,
+    ],
+    [
+      'more nearby dreamers than the cap',
+      'nearbyVitals',
+      // The first dreamer is no object, so only a count checked before the dreamers reports the cap.
+      { dreamers: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxNearbyVitals }, (_, index) => ({ entityId: `d${index}`, health: 1 }))] },
+      /dreamers: exceeds 128 records \(got 129\)/,
+    ],
+    [
+      'a nearby dreamer named twice',
+      'nearbyVitals',
+      {
+        dreamers: [
+          { entityId: 'a', health: 1 },
+          { entityId: 'a', health: 0.5 },
+        ],
+      },
+      /dreamers\[1\]\.entityId: dreamer "a" named twice/,
+    ],
+    ['a nearby dreamer above full health', 'nearbyVitals', { dreamers: [{ entityId: 'a', health: 1.01 }] }, /health: expected a number from 0 to 1, got 1.01/],
+    [
+      'more hunters than the cap',
+      'hunters',
+      // The first id is no string, so only a count checked before the ids reports the cap.
+      { monsterIds: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxHunters }, (_, index) => `monster:${index}`)] },
+      /monsterIds: exceeds 64 ids \(got 65\)/,
+    ],
+    ['a hunter named twice', 'hunters', { monsterIds: ['monster:7', 'monster:7'] }, /monsterIds\[1\]: duplicate id "monster:7"/],
     ['an ability id outside the id alphabet', 'useAbility', { abilityId: 'Brace' }, /abilityId: expected an id/],
     ['a use of no ability', 'useAbility', {}, /abilityId: expected a string, got nothing/],
     ['an ability used by no one', 'ability', { abilityId: 'brace' }, /entityId: expected a string, got nothing/],
@@ -1072,10 +1149,22 @@ describe('runtime validation the erased types cannot do', () => {
     expect(() => decodeSomnioMessage(frame('abandonQuest', { questId: longest }))).not.toThrow();
     const atCapBearings = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxSensedBearings }, (_, index) => ({ name: `d${index}`, x: 0, z: 0 }));
     expect(() => decodeSomnioMessage(frame('sensed', { bearings: atCapBearings }))).not.toThrow();
+    const atCapNearby = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxNearbyVitals }, (_, index) => ({ entityId: `d${index}`, health: 1 }));
+    expect(() => decodeSomnioMessage(frame('nearbyVitals', { dreamers: atCapNearby }))).not.toThrow();
+    const atCapHunters = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxHunters }, (_, index) => `monster:${index}`);
+    expect(() => decodeSomnioMessage(frame('hunters', { monsterIds: atCapHunters }))).not.toThrow();
   });
 });
 
 describe('round trips', () => {
+  /** The database repository writes and reads the same bytes through `Buffer`. */
+  it.each([0, 1, 2, 3, 4, 5, 6, 256])('writes and reads %i bytes as Node does, and tells how many a text holds', (length) => {
+    const bytes = Uint8Array.from({ length }, (_, index) => 255 - index);
+    expect(encodeBase64(bytes)).toBe(Buffer.from(bytes).toString('base64'));
+    expect(decodeBase64(encodeBase64(bytes))).toEqual(bytes);
+    expect(base64ByteLength(encodeBase64(bytes))).toBe(length);
+  });
+
   it('reads a bounty id back to what it names, a land holding a colon included', () => {
     const parts = { day: 168000, land: 'Old:Graves', monsterKind: 'skeleton-warrior', objective: 'driveOff' } as const;
     expect(bountyId(parts)).toBe('bounty:168000:Old:Graves:skeleton-warrior:driveOff');
@@ -1455,7 +1544,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(45);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(46);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1502,6 +1591,10 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxEntityEffects).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxAbilityCooldowns).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSensedBearings).toBe(32);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeenLands).toBe(128);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeenCellsBytes).toBe(5120);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxNearbyVitals).toBe(128);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxHunters).toBe(64);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxCharactersPerAccount).toBe(4);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxMovesPerFrame).toBe(256);
     expect(LEVEL_CAP).toBe(30);

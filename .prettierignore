@@ -10,7 +10,7 @@
 !/oxlint.config.ts
 !/.prettierrc.json
 packages/*/dist/
-packages/web/public/
+packages/web/public/assets/
 **/node_modules/
 **/.vite/
 

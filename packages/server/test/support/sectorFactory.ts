@@ -1,5 +1,5 @@
 import type { Door, Locale, Service } from '@somnio/protocol';
-import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
+import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_SEEN_GROUND, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
 import type { Character, DialogStep, Inventory, ModelRegistry, MonsterSpawn, ObjectModelRule, Point, Sector, SectorNPC } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../../core/test/support/worldFixture.ts';
@@ -156,6 +156,7 @@ export function makeCharacter(position: Point, name = 'tester', space: string = 
     progression: NO_PROGRESSION,
     quests: NO_QUESTS,
     luck: NO_LUCK,
+    seen: NO_SEEN_GROUND,
     lastSeen: new Date(),
   };
 }
@@ -187,8 +188,8 @@ export interface AttachPlayerOptions {
   spaceId?: string;
   outbox?: ConnectionOutbox;
   worldSeconds?: number;
-  /** What the character differs in from a fresh one: its people, its pools, what it has grown into, and its quests. */
-  character?: Partial<Pick<Character, 'people' | 'energy' | 'progression' | 'quests'>>;
+  /** What the character differs in from a fresh one: its people, its pools, what it has grown into, its quests, and the ground it explored. */
+  character?: Partial<Pick<Character, 'people' | 'energy' | 'progression' | 'quests' | 'seen'>>;
   inventory?: Inventory;
   /** The language NPCs speak to the player in; English unless given. */
   locale?: Locale;

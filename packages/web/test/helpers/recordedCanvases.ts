@@ -22,14 +22,10 @@ export function recordCanvases(): (canvas: HTMLCanvasElement) => Painted {
     const known = recorded.get(canvas);
     if (known !== undefined) return known;
     const painted: Painted = { texts: [], fills: [], shapes: [] };
-    const context = {
+    const recording = {
+      canvas,
       fillStyle: '',
-      scale() {},
-      save() {},
-      restore() {},
-      translate() {},
-      strokeRect() {},
-      strokeText() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
       measureText: (text: string) => ({ width: 8 * text.length }),
       fillText(text: string) {
         painted.texts.push({ text, color: this.fillStyle });
@@ -41,6 +37,8 @@ export function recordCanvases(): (canvas: HTMLCanvasElement) => Painted {
         painted.shapes.push(this.fillStyle);
       },
     };
+    // Whatever else is drawn, as the maps are on canvases of their own, does nothing here.
+    const context = new Proxy(recording, { get: (own, name) => (name in own ? own[name as keyof typeof own] : () => undefined) });
     const made = { painted, context };
     recorded.set(canvas, made);
     return made;

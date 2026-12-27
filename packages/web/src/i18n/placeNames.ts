@@ -26,7 +26,7 @@ const PLACE_NAMES: Record<string, (lookup: Lookup) => string> = {
   EdariaLibrary: (lookup) => lookup('Library'),
   EdariaMysticTower: (lookup) => lookup('Mystic Tower'),
   EdariaShop: (lookup) => lookup('Shop'),
-  EdariaSquare: (lookup) => lookup('Edaria Square'),
+  EdariaSquare: (lookup) => lookup('Edaria'),
   GnawedHall: (lookup) => lookup('Gnawed Hall'),
   Graveyard: (lookup) => lookup('Graveyard'),
   GraveyardBurialChamber: (lookup) => lookup('Burial Chamber'),

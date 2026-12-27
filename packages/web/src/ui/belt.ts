@@ -202,18 +202,18 @@ export class GazeLockButton {
 }
 
 /** The Walk toggle, lit while the player walks rather than runs. Its tip says which they do. */
-export function walkButton(onPress: () => void, orb: boolean): HTMLButtonElement {
+export function walkButton(onPress: () => void): HTMLButtonElement {
   const node = element('button', {
-    className: orb ? 'hud-orb hud-orb--walk' : 'fantasy-button hud-slot hud-slot--walk',
+    className: 'fantasy-button hud-slot hud-slot--walk',
     attributes: { type: 'button', 'aria-pressed': 'false', 'aria-label': t('Walk') },
     children: [
-      ...(orb ? [] : [element('span', { className: 'hud-slot__key', text: WALK_KEY.toUpperCase(), attributes: { 'aria-hidden': 'true' } })]),
+      element('span', { className: 'hud-slot__key', text: WALK_KEY.toUpperCase(), attributes: { 'aria-hidden': 'true' } }),
       picture('/assets/UI/Kit/walk.png'),
     ],
   });
   setTip(node, () => ({
     title: t('Walk'),
-    ...(orb ? {} : { aside: WALK_KEY.toUpperCase() }),
+    aside: WALK_KEY.toUpperCase(),
     lines: [node.getAttribute('aria-pressed') === 'true' ? t('You walk. Press again to run.') : t('You run. Press to walk instead.')],
   }));
   node.addEventListener('click', onPress);

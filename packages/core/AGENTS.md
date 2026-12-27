@@ -9,6 +9,7 @@ Each subject below lives in the file named before it, under its bold lead or hea
 The rules are shared by the server and the client, and each is given with the frames that carry it. The framing of those frames, and the frames of login, characters, joining, and interest, are in `packages/protocol/AGENTS.md`.
 
 - `packages/core/docs/movement.md`: "Movement", "Doors".
+- `packages/core/docs/explored-ground.md`: "Explored ground", what lifts the cloud from the maps.
 - `packages/core/docs/abilities.md`: "Acting", "Acting from any side", "Abilities and effects", "Sense the Fallen".
 - `packages/core/docs/nightmares.md`: "Threat", "The threat display", "Elites", "Named elites", "Eggs that hatch", "Bosses", "Telegraphed moves", "A boss's party", "The `due` schedule", "The `rotation` schedule", "The Hive Queen", "Ver", "The Sunmane", "Aestas", "Lines", "Summons".
 - `packages/core/docs/gear.md`: "Gear", "Set steps", "Trading".

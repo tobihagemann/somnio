@@ -99,7 +99,7 @@ describe('gameplay end to end', () => {
   it('a fresh player joins the starter sector at its spawn, with the world clock in enterSpace', async () => {
     const joined = await joinFreshPlayer(server.url, 'fresh');
     const tags = joined.join.map((message) => message.tag);
-    expect(tags.slice(tags.indexOf('enterSpace'), tags.indexOf('enterSpace') + 7)).toEqual([
+    expect(tags.slice(tags.indexOf('enterSpace'), tags.indexOf('enterSpace') + 8)).toEqual([
       'enterSpace',
       'sector',
       'entity',
@@ -107,6 +107,7 @@ describe('gameplay end to end', () => {
       'energy',
       'progression',
       'quests',
+      'seenGround',
     ]);
     expect(joined.spaceId).toBe(STARTER_SECTOR);
     expect(selfPosition(joined)).toEqual({ x: librarySector.spawn!.x, z: librarySector.spawn!.z });
@@ -215,8 +216,10 @@ describe('gameplay end to end', () => {
     expect(distance(listening, libus)).toBeGreaterThan(SPEECH.say.clearMeters);
     expect(distance(listening, libus)).toBeLessThan(SPEECH.say.reachMeters);
     afar.client.send(frame({ tag: 'interact', payload: { carrierId: LIBUS } }));
+    // Each is told the other's health at a space step of its own time (`nearbyVitals`), so that frame is passed over.
+    const answered = async () => (await drainFrames(afar.client)).filter((message) => message.tag !== 'nearbyVitals');
     // The drain is answered behind the `interact`, so the one from afar is handled before the one from beside.
-    expect(await drainFrames(afar.client)).toEqual([]);
+    expect(await answered()).toEqual([]);
     talker.client.send(frame({ tag: 'interact', payload: { carrierId: LIBUS } }));
     // A fresh dreamer hears the first step for one who may take Libus's errand.
     const firstStep = libus.dialog.find((step) =>
@@ -224,7 +227,7 @@ describe('gameplay end to end', () => {
     )!;
     expect((await talker.client.until('serverSay')).target).toEqual(line(firstStep.text));
     // The one from afar stands past the clear radius of Libus's lines, so they hear the line crumbled, and nothing else since the `interact`.
-    const overheard = await drainFrames(afar.client);
+    const overheard = await answered();
     expect(overheard).toMatchObject([{ tag: 'serverSay', payload: { entityId: LIBUS, kind: 'say' } }]);
     const [said] = overheard;
     const payload = said?.tag === 'serverSay' ? said.payload : undefined;

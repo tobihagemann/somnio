@@ -10,7 +10,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
-const markers = ['__editor/sectors', 'somnioEditor', 'somnio-editor-root'];
+const markers = ['__editor/', 'somnioEditor', 'somnio-editor-root'];
 
 function fail(message) {
   console.error(`error: ${message}`);

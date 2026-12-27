@@ -32,7 +32,7 @@ describe('sightTip', () => {
       ['BeeFields', { land: 'BeeFields', lowest: 2, highest: 2 }],
     ]);
     expect(sightTip(post, (facing) => -facing, levels, 6).lines).toEqual([
-      { way: -180, text: 'Edaria Square' },
+      { way: -180, text: 'Edaria' },
       { way: -0, text: 'Savanna', level: 'Level 7 to 8', con: 'orange' },
       { way: -90, text: 'Bee Fields', level: 'Level 2', con: 'green' },
     ]);

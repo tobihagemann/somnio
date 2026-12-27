@@ -5,6 +5,7 @@ import { element, isHidden, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import { countdown, lineMet, objectiveCount, questLogCount, questTitle, returnLine, runsOutAt, tickCountdowns } from './questText';
 import type { Countdown } from './questText';
+import { readFlag, writeFlag } from './storedFlag';
 import { keepRowsWhole } from './wholeRows';
 
 /** Where the viewer's choice to hide the tracker's list is kept. */
@@ -50,7 +51,7 @@ export class QuestTracker {
   readonly fit: () => void;
   /** Names the carrier, by its id, that a done quest is turned in at. */
   private readonly carrierName: (carrierId: string) => string;
-  private listHidden = readHidden();
+  private listHidden = readFlag(HIDDEN_KEY);
   /** Whether a window leaves the tracker room for its heading alone, whatever the player chose. */
   private headingAlone = false;
   private unfolded = false;
@@ -62,8 +63,6 @@ export class QuestTracker {
   private tracked: readonly TrackedQuest[] = [];
   private held = 0;
   private countdowns: Countdown[] = [];
-  /** The tracker's collapsed width as last laid out, with the count its heading said then. */
-  private measured: { count: string; width: number } | undefined;
 
   /** `onOpenLog` opens the Quest log, from "+N more" and from a heading left alone, and `onToggleList` hears the heading hide or show the list. */
   constructor(coarse: boolean, carrierName: (carrierId: string) => string, onOpenLog: () => void, onToggleList: () => void) {
@@ -86,7 +85,7 @@ export class QuestTracker {
         return;
       }
       this.listHidden = !this.listHidden;
-      writeHidden(this.listHidden);
+      writeFlag(HIDDEN_KEY, this.listHidden);
       this.showState();
       onToggleList();
     });
@@ -123,44 +122,20 @@ export class QuestTracker {
   }
 
   /**
-   * How wide a finger's tracker stands, in px, while its list is hidden and it is its heading alone,
-   * shown or not. A mouse's is as wide as its column either way. The heading's width changes only with
-   * its count, so it is laid out once per count rather than on every render. `undefined` while the list
-   * shows, or while the tracker lays out at no width.
-   */
-  measureCollapsedWidth(): number | undefined {
-    if (!this.listHidden) return undefined;
-    const count = questLogCount(this.held);
-    if (this.measured?.count === count) return this.measured.width;
-    const width = this.laidOut(() => this.root.offsetWidth);
-    if (width === 0) return undefined;
-    this.measured = { count, width };
-    return width;
-  }
-
-  /**
    * How far down a mouse's tracker ends, in px, drawn at `scale`: its heading alone, or its list with it.
    * It is laid out for that and put back, whichever of the two shows now and whether any does.
    */
   footOf(part: 'heading' | 'list', scale: number): number {
-    const foot = this.laidOut(() => {
-      this.showState(part === 'list');
-      return this.root.offsetTop + this.root.offsetHeight * scale;
-    });
+    const hidden = isHidden(this.root);
+    setHidden(this.root, false);
+    this.showState(part === 'list');
+    const foot = this.root.offsetTop + this.root.offsetHeight * scale;
+    setHidden(this.root, hidden);
     this.showState();
     return foot;
   }
 
-  /** What `measure` reads of the tracker laid out, whether it shows or not. */
-  private laidOut(measure: () => number): number {
-    const hidden = isHidden(this.root);
-    setHidden(this.root, false);
-    const measured = measure();
-    setHidden(this.root, hidden);
-    return measured;
-  }
-
-  /** Leaves the heading alone while a window or a carrier's panel needs the list's room. A press on it then opens the Quest log, since the list has no room to show. */
+  /** Leaves the heading alone while a window or a carrier's panel needs the list's room, or a low window has none. A press on it then opens the Quest log, since the list has no room to show. */
   setHeadingAlone(alone: boolean): void {
     if (alone === this.headingAlone) return;
     this.headingAlone = alone;
@@ -274,23 +249,4 @@ function trackedQuest(held: ActiveQuest, carrierName: (carrierId: string) => str
     returnTo: undefined,
     turnsAtMs,
   };
-}
-
-/** The viewer's choice to hide the list, kept in `localStorage`, which throws in a sandboxed frame and when site data is blocked: then the list shows. */
-function readHidden(): boolean {
-  try {
-    return globalThis.localStorage.getItem(HIDDEN_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/** A choice that cannot be kept holds for this page alone. */
-function writeHidden(hidden: boolean): void {
-  try {
-    if (hidden) globalThis.localStorage.setItem(HIDDEN_KEY, '1');
-    else globalThis.localStorage.removeItem(HIDDEN_KEY);
-  } catch {
-    // Kept in memory only.
-  }
 }

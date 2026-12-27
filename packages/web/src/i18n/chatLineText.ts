@@ -364,7 +364,7 @@ export function itemName(baseId: string, tier: number, line: Role | undefined, l
 }
 
 /** What a drop is called in the lookup's locale: an item's name, or a trophy's. A kind this build does not know renders raw, as an item does. */
-function lootName(contents: LootContentsMessage, lookup: Lookup): string {
+export function lootName(contents: LootContentsMessage, lookup: Lookup): string {
   switch (contents.kind) {
     case 'item':
       return itemName(contents.baseId, contents.tier, contents.line, lookup);

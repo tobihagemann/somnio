@@ -150,12 +150,16 @@ describe("the game's fonts", () => {
       vi.doUnmock('@/ui/appShell');
       vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(((kind: string) =>
         kind === '2d'
-          ? {
-              font: '',
-              measureText(text: string) {
-                return { width: text.length * letterWidth(this.font) };
+          ? new Proxy(
+              {
+                font: '',
+                measureText(text: string) {
+                  return { width: text.length * letterWidth(this.font) };
+                },
               },
-            }
+              // The shell draws as it is made, which changes nothing here.
+              { get: (own, name) => (name in own ? own[name as keyof typeof own] : () => undefined) },
+            )
           : null) as never);
     });
 

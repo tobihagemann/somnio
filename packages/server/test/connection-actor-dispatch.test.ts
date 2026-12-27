@@ -18,6 +18,9 @@ import { makeStubConnectionDependencies } from './support/stubDependencies.ts';
 const move = { x: 10, z: 20, facing: 1, gait: 'run', placementRevision: 0 } as const;
 const moves = { moves: [{ id: 'peer', ...move }] };
 const leave = { entityId: 'peer', leftGame: true };
+const seenGround = { lands: [{ sector: 'Graveyard', cells: 'AQ==' }] };
+const nearbyVitals = { dreamers: [{ entityId: 'peer', health: 0.5 }] };
+const hunters = { monsterIds: ['monster:1'] };
 const entity = {
   id: 'npc:EdariaLibrary/libus',
   kind: 'npc',
@@ -147,6 +150,12 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
     state: 'attached',
   },
   { label: 'post-attach bountiesRanOut', message: { tag: 'bountiesRanOut', payload: { count: 1 } }, state: 'attached' },
+  { label: 'pre-login seenGround', message: { tag: 'seenGround', payload: seenGround }, state: 'awaitingLogin' },
+  { label: 'pre-login nearbyVitals', message: { tag: 'nearbyVitals', payload: nearbyVitals }, state: 'awaitingLogin' },
+  { label: 'pre-login hunters', message: { tag: 'hunters', payload: hunters }, state: 'awaitingLogin' },
+  { label: 'post-attach seenGround', message: { tag: 'seenGround', payload: seenGround }, state: 'attached' },
+  { label: 'post-attach nearbyVitals', message: { tag: 'nearbyVitals', payload: nearbyVitals }, state: 'attached' },
+  { label: 'post-attach hunters', message: { tag: 'hunters', payload: hunters }, state: 'attached' },
   {
     label: 'pre-login revokeSession',
     message: { tag: 'revokeSession', payload: { token: 'tok' } },
@@ -221,6 +230,9 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   },
   { label: 'choosing held', message: { tag: 'held', payload: { targetId: 'player', holderId: 'peer' } }, state: 'authenticated' },
   { label: 'choosing placed', message: { tag: 'placed', payload: { x: 10, z: 21, facing: 0, placementRevision: 1 } }, state: 'authenticated' },
+  { label: 'choosing seenGround', message: { tag: 'seenGround', payload: seenGround }, state: 'authenticated' },
+  { label: 'choosing nearbyVitals', message: { tag: 'nearbyVitals', payload: nearbyVitals }, state: 'authenticated' },
+  { label: 'choosing hunters', message: { tag: 'hunters', payload: hunters }, state: 'authenticated' },
   {
     label: 'choosing enterSpace',
     message: { tag: 'enterSpace', payload: { spaceId: 'outdoors', selfId: 'player', people: 'vigils', worldSeconds: 0, placementRevision: 0 } },

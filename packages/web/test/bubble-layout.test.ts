@@ -303,12 +303,40 @@ describe('a bubble with nothing on screen to hang from', () => {
     expect(placed!.center.y).toBeCloseTo(0, 9);
   });
 
-  it('stays where the line toward its voice leaves the screen when a panel covers all of that line', () => {
-    const [placed] = layout([bubble({ voice: { x: 10, y: 0 } })], { covered: [{ left: -4, bottom: -1, right: 4, top: 1 }] });
+  it('stays where the line toward its voice leaves the screen when panels cover all of the screen', () => {
+    const [placed] = layout([bubble({ voice: { x: 10, y: 0 } })], { covered: [{ left: -4, bottom: -3, right: 4, top: 3 }] });
 
     expect(placed!.mode).toBe('pinned');
     expect(placed!.center.x).toBeCloseTo(4 - INSET - grown.width / 2, 9);
     expect(placed!.center.y).toBeCloseTo(0, 9);
+  });
+
+  /** The big map in the middle and the list of dreamers beside it, which cover the whole of a line to the left edge. */
+  const map = { left: -2, bottom: -2.5, right: 4, top: 2.5 };
+  const list = { left: -4, bottom: -0.5, right: -2.6, top: 1.5 };
+  /** The middle of a bubble right under the list. */
+  const underList = list.bottom - 0.06 - grown.height / 2;
+
+  it('goes to the nearest spot beside its line that is free when panels cover all of that line, passing by one a head is in', () => {
+    const place = (heads: ScreenDisc[]): ScreenPoint => layout([bubble({ voice: { x: -10, y: 1 } })], { covered: [map, list], heads })[0]!.center;
+
+    const free = place([]);
+    expect([free.x, free.y].map((value) => value.toFixed(3))).toEqual([(-4 + INSET + grown.width / 2).toFixed(3), underList.toFixed(3)]);
+    const past = place([head(-3.3, -1, 0.1)]);
+    expect(past.y).toBeCloseTo(1.5 + 0.06 + grown.height / 2, 3);
+    expect([free, past].map((center) => [map, list].some((panel) => overlap(boxOf(center, grown), panel)))).toEqual([false, false]);
+  });
+
+  it('overlaps a head at the nearest spot no panel covers when a head and a bubble take the gaps beside its line too', () => {
+    const under = head(-3, -1.6, 0.7);
+    const above = bubble({ fixed: { x: -3.1, y: 2.2 } });
+
+    const [taken, placed] = layout([above, bubble({ voice: { x: -10, y: 1 } })], { covered: [map, list], heads: [under] });
+
+    expect([taken!.mode, placed!.mode]).toEqual(['fixed', 'pinned']);
+    expect(placed!.center.x).toBeCloseTo(-4 + INSET + grown.width / 2, 3);
+    expect(placed!.center.y).toBeCloseTo(underList, 3);
+    expect(touchesHead(boxOf(placed!.center, grown), under)).toBe(true);
   });
 
   /** Its fixed spot would leave it cut by the screen's edge; pinned, it is centered across the screen. */

@@ -960,3 +960,34 @@ describe('upgrading a database from before the Poppy Meadow took the place of th
     expect(await placeOf(name)).toEqual({ space, ...position, facing: 90 });
   });
 });
+
+describe('upgrading a database from before explored ground', () => {
+  let harness: DatabaseHarness;
+
+  beforeAll(async () => {
+    harness = await startDatabase({ migrate: false });
+    await migrateThrough(harness.db, '0019_boss_trophies');
+    const accountId = crypto.randomUUID();
+    await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'ground@example.com')`.execute(harness.db);
+    await sql`INSERT INTO characters (
+      id, account_id, name, people, space, position_x, position_z, facing,
+      health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, role, coins, level, experience
+    ) VALUES (
+      ${crypto.randomUUID()}, ${accountId}, 'Settler', 'sopors', 'outdoors', 5, 6, 180, 90, 110, 100, 100, 100, 100, NOW(), 'settler', 'mystic', 75, 8, 20
+    )`.execute(harness.db);
+    await migrateToLatest(harness.db);
+  });
+
+  afterAll(async () => {
+    await harness.stop();
+  });
+
+  it('loads a character saved before it where they stood, with no ground explored', async () => {
+    expect(await new PostgresCharacterRepository(harness.db).findByName('Settler')).toMatchObject({
+      space: 'outdoors',
+      position: { x: 5, z: 6 },
+      progression: { level: 8, experience: 20, role: 'mystic' },
+      seen: new Map(),
+    });
+  });
+});

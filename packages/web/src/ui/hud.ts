@@ -25,7 +25,7 @@ import { HEALTH_COLORS, LEVEL_COLORS } from '@/scene/nameplates';
 import { QUEST_MARKER_GOLD, QUEST_MARKER_GRAY } from '@/scene/questMarkers';
 import { cssColor } from '@/scene/overlayArt';
 import { ROPE_COLOR } from '@/scene/ropes';
-import type { PageRect, PortraitSlot } from '@/scene/portraits';
+import type { LivePortraitSlot, PageRect } from '@/scene/portraits';
 import { BarPlacer } from './barPlacer';
 import { AbilitySlot, BalanceMeter, GazeLockButton, LevelBar, PoolGlobe, SlotOneButton, emptySlot, nextTargetButton, pickupButton, walkButton } from './belt';
 import { ChatPane } from './chatPane';
@@ -36,12 +36,21 @@ import type { PortraitPlace } from './portraitHoles';
 import { element, iconButton, isHidden, prefersReducedMotion, setHidden } from './dom';
 import { HUD_ICONS, glyph } from './hudIcons';
 import type { HUDGlyph } from './hudIcons';
-import { HUDTooltip, setTip } from './hudTooltip';
+import { HUDTooltip, actsOnLift, setTip } from './hudTooltip';
 import type { Tip } from './hudTooltip';
+import type { KeyboardInset } from './keyboardInset';
 import { CharacterWindow } from './characterWindow';
 import type { CharacterTab } from './characterWindow';
+import { MapPainter } from './mapPainter';
+import type { MapState, PaintedMap } from './mapPainter';
+import { MapWindow } from './mapWindow';
+import { SmallMap } from './smallMap';
+import { STICK_ZONE, ThumbStick } from './thumbStick';
+import type { ThumbStickCallbacks } from './thumbStick';
 import { HUDWindow, PlayersList } from './hudWindows';
 import type { PlayersSelection } from './hudWindows';
+import { NearbyFrames } from './nearbyFrames';
+import type { NearbyView } from './nearbyFrames';
 import { QuestFeedback } from './questFeedback';
 import { QuestLogList } from './questLog';
 import { itemTitle } from './itemText';
@@ -56,18 +65,20 @@ import type { FramedEntity, OwnFrameState } from './unitFrames';
 
 /**
  * The in-game HUD, DOM over the WebGL canvas so `agent-browser snapshot` and assistive technology
- * see it. On a mouse: the player's own frame top left and the target's top center, the world clock
- * top right, the belt at the bottom center (the Health and Spirit lanterns, Balance, slot 1, five
- * slots for the places of the bar in use, Walk, and the level bar), the menu bottom right, the quests
- * held under the clock, and the chat bottom left. The player's own windows open at the right, and the
- * panel of whoever they talk to at the left.
- * On a finger: one strip of frames along the top with the clock and ≡, the quests held under it,
- * slot 1 and the ability slots in an arc under the right thumb, Balance and the level bar at the
- * bottom, left of center, and the chat behind an icon bottom left. Under the target frame, a line
- * says each count of a quest that moves, and a banner each quest taken on, done, or turned in, and
- * each level risen.
+ * see it. On a mouse: the player's own frame top left with the dreamers near them under it, the target's
+ * top center, the small map top right with the world clock under it, the belt at the bottom center (the
+ * Health and Spirit lanterns, Balance, slot 1, five slots for the places of the bar in use, Walk, and the
+ * level bar), the menu bottom right, the quests held under the clock, and the chat bottom left. The
+ * player's own windows open at the right, and the panel of whoever they talk to at the left.
+ * On a finger: one strip of frames along the top with the chat's icon and ≡, the small map right of it with
+ * the clock under it, the dreamers near and the quests held under the strip, the stick under the left thumb,
+ * slot 1 and the ability slots in an arc under the right one, and between the two Balance, the level bar, and
+ * the chat's newest lines. Under the target frame, a line
+ * says each count of a quest that moves, and a banner each quest taken on, done, or turned in,
+ * each level risen, and each place the player comes to.
  *
- * The menu opens windows. A mouse may keep several open, the newest on top, and a finger one at a time.
+ * The menu opens windows. A mouse may keep several open, the newest on top, and a finger one at a time. The
+ * big map stands in the middle, between what is at the left and at the right.
  * A finger's sheet also opens the Emotes window, which a mouse reaches on its wheel instead.
  */
 
@@ -99,6 +110,8 @@ export interface HUDCallbacks {
   onPressPlayer: (name: string) => void;
   /** A press on the player's own frame, or their own name in the Players window. */
   onPressOwnFrame: () => void;
+  /** A press on the frame of a dreamer near the player. */
+  onPressNearby: (entityId: string) => void;
   onClearTarget: () => void;
   /** A press on Share under a quest in the Quest log. */
   onShareQuest: (questId: QuestOrBountyId) => void;
@@ -114,6 +127,8 @@ export interface HUDCallbacks {
   onWindowClosed: (id: HUDWindowId) => void;
   /** A window the player opened or closed themselves, after `onWindowOpened` or `onWindowClosed`. Never one only brought forward. */
   onPlayerToggledWindow: (id: HUDWindowId, open: boolean) => void;
+  /** What a finger's stick tells of the thumb on it. */
+  stick: ThumbStickCallbacks;
   /** Reports whether the pointer rests on the HUD, so a wheel there scrolls rather than zooms. */
   onHoverChange: (hovering: boolean) => void;
   /** The name of a carrier, by its id, that a done quest is turned in at, asked on each render. */
@@ -133,50 +148,50 @@ export interface HUDOptions {
   signal: AbortSignal;
 }
 
-export type HUDWindowId = 'players' | 'character' | 'talents' | 'quests' | 'emotes';
+export type HUDWindowId = 'players' | 'character' | 'talents' | 'quests' | 'map' | 'emotes';
 
 /**
  * The keys that open and close each window a key opens, the first named in its menu button's tip:
- * the Character window on Diablo's C and I, the Players window on O, Talents on N, and the Quest log
- * on L. The Emotes window has none, since only a finger's sheet opens it.
+ * the Character window on Diablo's C and I, the Players window on O, Talents on N, the Quest log on L,
+ * and the big map on M. The Emotes window has none, since only a finger's sheet opens it.
  */
 export const WINDOW_KEYS: Readonly<Record<Exclude<HUDWindowId, 'emotes'>, readonly [string, ...string[]]>> = {
   players: ['o'],
   character: ['c', 'i'],
   talents: ['n'],
   quests: ['l'],
+  map: ['m'],
 };
 
-/** Where the world clock stands and where the player stands in it, for the plate at the top right. */
+/** Where the world clock stands and where the player stands in it, for the plate under the small map. */
 export interface HUDClock {
   worldSeconds: number | undefined;
   place: string | undefined;
 }
 
 /**
- * The thumb's corner box, in px, and where a finger's slots lie in it: slot 1, then 2 to 6 on an arc
- * round it, Walk at the arc's end, and the gaze lock beyond Walk, a little higher. The next-target orb
- * stands over the lock and the pickup orb over Walk, each higher by one 52 px orb (`hud.css`) and
- * about the arc's 9 px gap.
+ * The right thumb's corner box, in px, and where a finger's buttons lie in it: slot 1 in the corner, 2 to 6
+ * on an arc round it, the pickup left of the arc's end with the next target over it, and the gaze lock
+ * left of the pickup. All but slot 1 are `orb` px wide.
  */
 const THUMB = {
-  width: 388,
-  height: 230,
-  act: { x: 350, y: 192 },
-  walk: { x: 146, y: 204 },
-  lock: { x: 58, y: 178 },
-  nextTarget: { x: 58, y: 117 },
-  pickup: { x: 146, y: 143 },
-  radius: 145,
-  firstDegrees: 92,
-  stepDegrees: 22.5,
+  width: 282,
+  height: 200,
+  act: { x: 242, y: 158 },
+  nextTarget: { x: 83, y: 122 },
+  pickup: { x: 83, y: 176 },
+  lock: { x: 30, y: 176 },
+  orb: 46,
+  radius: 106,
+  firstDegrees: 83,
+  stepDegrees: 26.25,
 } as const;
 
 /** The keys of the slots for abilities, after slot 1's. */
 const ABILITY_KEYS = [2, 3, 4, 5, 6] as const;
 
-/** How far down the thumb's corner box the arc's highest slot reaches, in px: its center less half of its 48 px (`hud.css`). */
-const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index).y)) - 48 / 2;
+/** The gap a finger's small map keeps on its left, in px. */
+const MAP_GAP = 8;
 
 /**
  * How far in from the screen's edge the parts of a mouse's HUD stand, in px, and the gap kept between a
@@ -184,6 +199,9 @@ const THUMB_ARC_TOP = Math.min(...ABILITY_KEYS.map((_, index) => arcPoint(index)
  * lower, and a window's ✕ stands past its corner.
  */
 const PANELS = { edge: 16, gap: 12 } as const;
+
+/** How far above the screen's foot everything at the right ends in a window too narrow for the menu beside the belt, in px, mirroring `hud.css`: the room round the menu, unscaled, plus the scaled belt with the menu above it. */
+const OVER_MENU = { fixed: 30, scaled: 184 } as const;
 
 /**
  * What a mouse's HUD needs of the window, in px, mirroring `hud.css`. Across: the edge and an 8 px
@@ -193,10 +211,13 @@ const PANELS = { edge: 16, gap: 12 } as const;
  * panels (96 px) and the belt with the menu above it (184 px). A shop's banner
  * and purse take more than half of such a panel, which leaves a row of its wares in view.
  */
-const FIT = { across: { fixed: 2 * (PANELS.edge + 8), scaled: 784 }, down: { fixed: PANELS.edge + 30 + 160, scaled: 96 + 184 } } as const;
+const FIT = {
+  across: { fixed: 2 * (PANELS.edge + 8), scaled: 784 },
+  down: { fixed: PANELS.edge + OVER_MENU.fixed + 160, scaled: 96 + OVER_MENU.scaled },
+} as const;
 
-/** How wide each window stands on a mouse, in px. The Emotes window opens on a finger alone. */
-const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, character: 456, talents: 676, quests: 452, emotes: 300 };
+/** How wide each window stands on a mouse, in px, the big map at the most. The Emotes window opens on a finger alone. */
+const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, character: 456, talents: 676, quests: 452, map: 1040, emotes: 300 };
 
 /** How wide a carrier's panel stands on a mouse, in px, by the carrier's service. */
 const PANEL_WIDTHS: Readonly<Record<Service, number>> = { fighterMaster: 560, healerMaster: 560, mysticMaster: 560, shopkeeper: 416, bountyBoard: 462 };
@@ -214,6 +235,16 @@ const BESIDE_CHARACTER = ['players', 'talents', 'quests'] as const;
 
 /** How wide the column down a mouse's right edge is, in px before the HUD's scale, which the clock, the quest tracker, and the menu share (`--hud-column-width` in `hud.css`). */
 const COLUMN_WIDTH = 265;
+
+/** How wide a mouse's window is at the most, in px, where the big map takes that column's room as well, since it is too narrow for the map between two of them. */
+const MAP_OVER_COLUMN = 1240;
+
+/**
+ * How far down the small map and then the clock push what stands under them in that column, in px before the
+ * HUD's scale and with the gap under each, mirroring `hud.css` (`--hud-map-room` and `--hud-under-clock`), and
+ * the least the quests keep under them, their heading and a quest of two lines.
+ */
+const COLUMN_HEIGHTS = { map: 190, clock: 64, quests: 100 } as const;
 
 /**
  * What the column under a mouse's target frame needs each side of the window's middle, in px, mirroring
@@ -234,6 +265,19 @@ const PROMPT_GAP = 8;
 
 /** What the fallen notice keeps clear of beside them, in px before the HUD's scale, mirroring `hud.css`: the player's own frame and the clock. */
 const FALLEN_NOTICE = { ownFrame: 280, clock: COLUMN_WIDTH + 8 } as const;
+
+/**
+ * Where the list of the dreamers near the player starts on a mouse, in px before the HUD's scale from the
+ * top edge on: alone, or under the Shade's frame, and how tall its heading stands with the gap under it. All
+ * mirror `hud.css`.
+ */
+const NEARBY = { top: 100, underShade: 156, heading: 28 } as const;
+
+/** How tall a mouse's closed chat stands at the most, in px, and how far above the screen's foot it does in a window up to `upTo` px wide, over the belt, mirroring `hud.css`. In a wider one it stands at the edge. */
+const CLOSED_CHAT = { height: 140, overBelt: { upTo: 1363, fixed: 18, scaled: 126 } } as const;
+
+/** How far above the screen's foot a mouse's windows and the quest list end in a window wider than `CLOSED_CHAT.overBelt.upTo`, in px, mirroring `hud.css` (`--hud-windows-foot`). In a narrower one they end over the menu (`OVER_MENU`). */
+const WINDOWS_FOOT = 168;
 
 /** How wide what stands at the left is that a mouse's windows at the right can reach, in px, mirroring `hud.css`: the closed chat over the belt, and the Shade's frame, before the HUD's scale. */
 const AT_LEFT = { chat: 330, shadeFrame: 170 } as const;
@@ -358,7 +402,7 @@ export class GameHUD {
   readonly root: HTMLElement;
   readonly chatInput: HTMLTextAreaElement;
   /** The place each portrait is drawn in, on the canvas under it: each frame's circle, and the Character window's body. A carrier's panel holds its own (`ServicePanel.portrait`). */
-  readonly portraits: Record<Exclude<PortraitSlot, 'carrier'>, HTMLElement>;
+  readonly portraits: Record<Exclude<LivePortraitSlot, 'carrier'>, HTMLElement>;
 
   private readonly coarse: boolean;
   private readonly callbacks: HUDCallbacks;
@@ -375,9 +419,16 @@ export class GameHUD {
   private readonly abilityPlaces: HTMLElement[];
   private readonly emptySlots: HTMLElement[];
   private readonly abilitySlots: (AbilitySlot | undefined)[] = ABILITY_KEYS.map(() => undefined);
-  private readonly walk: HTMLButtonElement;
+  /** A mouse's Walk. On a finger, the push of the stick sets the pace. */
+  private readonly walk: HTMLButtonElement | undefined;
+  /** A finger's stick. */
+  private readonly stick: ThumbStick | undefined;
   private readonly gazeLock: GazeLockButton;
   private readonly levelBar = new LevelBar();
+  private readonly smallMap: SmallMap;
+  private readonly map: MapWindow;
+  /** Whether the player keeps the small map on the screen. */
+  private smallMapWanted = true;
   private readonly chat: ChatPane;
   private readonly windows: Record<HUDWindowId, HUDWindow>;
   private readonly players: PlayersList;
@@ -389,6 +440,8 @@ export class GameHUD {
   private talentState: TalentWindowState | undefined;
   /** The player's Shade's own frame, under the player's. */
   private readonly shadeFrame = new ShadeFrame();
+  /** The dreamers near the player, under both. */
+  readonly nearby: NearbyFrames;
   /** The player's own channel, named, above the belt. */
   private readonly ownCast = new CastBar('channel');
   /** World of Warcraft's red screen edge, pulsing while the player's Health is low, under every other part. */
@@ -414,13 +467,16 @@ export class GameHUD {
   private readonly openWindows: HUDWindowId[] = [];
   /** How wide the carrier's panel open at the left is, or `undefined` with none open. */
   private openPanelWidth: number | undefined;
+  /** What an on-screen keyboard leaves of the page in view, or `undefined` while none is up. */
+  private keyboard: KeyboardInset | undefined;
   private viewportWidth = Number.POSITIVE_INFINITY;
+  private viewportHeight = Number.POSITIVE_INFINITY;
   private scale = 1;
   private readonly sheet: HTMLElement | undefined;
   private readonly sheetToggle: HTMLButtonElement | undefined;
   /** What covers the play field whatever is open, beside the windows, the sheet, and the chat. */
   private readonly fixedOccluders: HTMLElement[];
-  /** The parts every window stands over: the frames, the clock, the tracker, the belt, the menu, the chat but a mouse's open one, and a carrier's panel. */
+  /** The parts every window stands over: the frames, the dreamers near, the small map, the clock, the tracker, the belt or a finger's stick and slots, the menu, the chat but a mouse's open one, and a carrier's panel. */
   private readonly underWindows: HTMLElement[];
   /** The carrier's panel the HUD holds (`standCarrierPanel`). */
   private carrierPanel: HTMLElement | undefined;
@@ -447,6 +503,7 @@ export class GameHUD {
 
     this.ownFrame = new OwnFrame(() => callbacks.onPressOwnFrame(), this.coarse);
     this.targetFrame = new TargetFrame(() => callbacks.onClearTarget());
+    this.nearby = new NearbyFrames((entityId) => callbacks.onPressNearby(entityId), this.coarse);
     this.character = new CharacterWindow(
       callbacks,
       this.coarse,
@@ -494,6 +551,10 @@ export class GameHUD {
       className: 'fantasy-plate hud-clock',
       children: [this.clockPlace, element('span', { className: 'hud-clock__time', children: [this.clockGlyph, this.clockTime] })],
     });
+    // One painter for both maps, which so share the lands' pictures and the cloud.
+    const painter = new MapPainter();
+    this.smallMap = new SmallMap(painter, this.coarse, () => this.toggleWindow('map'));
+    this.map = new MapWindow(painter, this.coarse, () => this.closeWindow('map', true), now, options.signal);
     this.balance = new BalanceMeter();
     this.slotOne = new SlotOneButton(() => callbacks.onToggleEngage(), this.coarse);
     this.emptySlots = ABILITY_KEYS.map((key, index) => {
@@ -506,11 +567,14 @@ export class GameHUD {
       return slot;
     });
     this.abilityPlaces = [...this.emptySlots];
-    this.walk = walkButton(() => callbacks.onToggleWalk(), this.coarse);
     this.gazeLock = new GazeLockButton(() => callbacks.onToggleGazeLock(), this.coarse);
 
     this.chat = new ChatPane(
-      { onSubmit: (text) => callbacks.onSubmitChat(text), onFocusChange: (focused) => callbacks.onChatFocusChange(focused) },
+      {
+        onSubmit: (text) => callbacks.onSubmitChat(text),
+        onFocusChange: (focused) => callbacks.onChatFocusChange(focused),
+        onOpenChange: () => this.placeTyping(),
+      },
       options.tables,
       options.locale,
       this.coarse,
@@ -539,6 +603,7 @@ export class GameHUD {
       character: this.character.window,
       talents: this.talents.window,
       quests: new HUDWindow(t('Quest log'), () => this.closeWindow('quests', true), this.quests.nodes),
+      map: this.map.window,
       emotes: new HUDWindow(t('Emotes'), () => this.closeWindow('emotes', true), [this.emotes.root]),
     };
     this.windows.players.root.classList.add('hud-window--players');
@@ -548,6 +613,8 @@ export class GameHUD {
     let layout: HTMLElement[];
     if (this.coarse) {
       this.globes = undefined;
+      this.walk = undefined;
+      this.stick = new ThumbStick(callbacks.stick);
       const sheetButton = (label: string, art: HUDGlyph, onPress: () => void, badge = false): HTMLButtonElement => {
         const node = element('button', {
           className: 'fantasy-button hud-sheet__item',
@@ -566,6 +633,7 @@ export class GameHUD {
           sheetButton(t('Talents'), HUD_ICONS.talents, () => this.openWindow('talents', true), true),
           sheetButton(t('Quest log'), HUD_ICONS.quests, () => this.openWindow('quests', true)),
           sheetButton(t('Emotes'), HUD_ICONS.emotes, () => this.openWindow('emotes', true)),
+          sheetButton(t('Map'), HUD_ICONS.map, () => this.openWindow('map', true)),
           sheetButton(t('Settings'), HUD_ICONS.settings, () => this.openSettings()),
         ],
       });
@@ -581,20 +649,35 @@ export class GameHUD {
       const pickup = pickupButton(() => callbacks.onPickUp());
       const strip = element('div', {
         className: 'hud-strip',
-        children: [this.ownFrame.root, this.targetFrame.root, element('span', { className: 'hud-strip__spacer' }), this.clock, this.sheetToggle],
+        children: [this.ownFrame.root, this.targetFrame.root, element('span', { className: 'hud-strip__spacer' }), this.chat.toggle!, this.sheetToggle],
       });
       const thumb = element('div', {
         className: 'hud-thumb',
         children: [
           placeOnThumb(this.slotOne.root, THUMB.act),
           ...this.emptySlots.map((slot, index) => placeOnArc(slot, index)),
-          placeOnThumb(this.walk, THUMB.walk),
-          placeOnThumb(this.gazeLock.root, THUMB.lock),
           placeOnThumb(nextTarget, THUMB.nextTarget),
           placeOnThumb(pickup, THUMB.pickup),
+          placeOnThumb(this.gazeLock.root, THUMB.lock),
         ],
       });
-      layout = [strip, this.shadeFrame.root, this.sheet, this.tracker.root, this.ownCast.root, this.balance.root, this.levelBar.root, thumb, this.chat.root];
+      for (const underThumb of [thumb, this.nearby.root, this.smallMap.root]) actsOnLift(underThumb);
+      layout = [
+        // Under the dreamers near, whose frames may reach over the square a thumb lands in.
+        this.stick.root,
+        strip,
+        this.smallMap.root,
+        this.clock,
+        this.shadeFrame.root,
+        this.nearby.root,
+        this.sheet,
+        this.tracker.root,
+        this.ownCast.root,
+        this.balance.root,
+        this.levelBar.root,
+        thumb,
+        this.chat.root,
+      ];
       this.fixedOccluders = [
         this.ownFrame.root,
         this.ownFrame.effects.root,
@@ -609,16 +692,18 @@ export class GameHUD {
         this.sheetToggle,
         this.balance.root,
         this.levelBar.root,
+        this.stick.root,
         this.slotOne.root,
-        this.walk,
-        this.gazeLock.root,
         nextTarget,
         pickup,
+        this.gazeLock.root,
       ];
-      this.trackHover(strip, thumb, this.sheet, this.tracker.root, this.balance.root, this.levelBar.root);
+      this.trackHover(strip, this.clock, thumb, this.stick.root, this.sheet, this.tracker.root, this.balance.root, this.levelBar.root);
     } else {
       this.sheet = undefined;
       this.sheetToggle = undefined;
+      this.stick = undefined;
+      this.walk = walkButton(() => callbacks.onToggleWalk());
       this.globes = { health: new PoolGlobe('health', t('Health')), spirit: new PoolGlobe('spirit', t('Spirit')) };
       const slots = element('div', {
         className: 'hud-slots',
@@ -648,11 +733,23 @@ export class GameHUD {
           menuButton('character', t('Character'), HUD_ICONS.character),
           menuButton('talents', t('Talents'), HUD_ICONS.talents),
           menuButton('quests', t('Quest log'), HUD_ICONS.quests),
+          menuButton('map', t('Map'), HUD_ICONS.map),
           setTip(iconButton(t('Settings'), glyph(HUD_ICONS.settings), () => this.openSettings(), { className: 'hud-menu__item' })),
         ],
       });
       const belt = element('div', { className: 'hud-belt', children: [this.globes.health.root, panel, this.globes.spirit.root] });
-      layout = [this.ownFrame.root, this.shadeFrame.root, this.targetFrame.root, this.clock, this.tracker.root, belt, menu, this.chat.root];
+      layout = [
+        this.ownFrame.root,
+        this.shadeFrame.root,
+        this.nearby.root,
+        this.targetFrame.root,
+        this.smallMap.root,
+        this.clock,
+        this.tracker.root,
+        belt,
+        menu,
+        this.chat.root,
+      ];
       this.fixedOccluders = [
         this.ownFrame.root,
         this.ownFrame.effects.root,
@@ -676,10 +773,13 @@ export class GameHUD {
       this.windows.character.root,
       this.windows.talents.root,
       this.windows.quests.root,
+      this.windows.map.root,
       this.windows.emotes.root,
       this.character.card.root,
       this.talents.card.root,
       this.shadeFrame.root,
+      this.nearby.root,
+      this.smallMap.root,
       ...(this.coarse ? [this.chat.root] : []),
     );
 
@@ -695,6 +795,7 @@ export class GameHUD {
         this.windows.character.root,
         this.windows.talents.root,
         this.windows.quests.root,
+        this.windows.map.root,
         this.windows.emotes.root,
         this.character.card.root,
         this.talents.card.root,
@@ -704,13 +805,24 @@ export class GameHUD {
         this.placer.ghost,
       ],
     });
-    this.tooltip = new HUDTooltip(this.root, now, options.signal);
+    this.tooltip = new HUDTooltip(this.root, now, options.signal, (pointerId) => this.placer.carries(pointerId));
     for (const { root } of Object.values(this.windows)) this.heightWatch.observe(root);
     options.signal.addEventListener('abort', () => this.heightWatch.disconnect());
     this.root.append(this.tooltip.root, ...this.tooltip.besideRoots);
     this.root.style.setProperty('--hud-thumb-width', `${THUMB.width}px`);
     this.root.style.setProperty('--hud-thumb-height', `${THUMB.height}px`);
-    this.root.style.setProperty('--hud-thumb-arc-top', `${THUMB_ARC_TOP}px`);
+    this.root.style.setProperty('--hud-map-ring', `${this.smallMap.ring}px`);
+    if (this.coarse) {
+      const mapColumn = this.smallMap.ring + MAP_GAP;
+      const slots = ABILITY_KEYS.map((_, index) => arcPoint(index));
+      const besideMap = slots.filter(({ x }) => x - THUMB.orb / 2 < THUMB.width - mapColumn);
+      this.root.style.setProperty('--hud-map-column', `${mapColumn}px`);
+      this.root.style.setProperty('--hud-orb', `${THUMB.orb}px`);
+      // How far left the slots reach, and how far down the box they begin beside the map's column, where the tracker stands.
+      this.root.style.setProperty('--hud-arc-across', `${THUMB.width - Math.min(...slots.map(({ x }) => x)) + THUMB.orb / 2}px`);
+      this.root.style.setProperty('--hud-arc-top', `${Math.min(...besideMap.map(({ y }) => y)) - THUMB.orb / 2}px`);
+      this.root.style.setProperty('--hud-stick-zone', `${STICK_ZONE}px`);
+    }
     if (!this.coarse) {
       this.root.style.setProperty('--hud-beside-character', `${WINDOW_WIDTHS.character + PANELS.gap}px`);
       for (const [id, window] of Object.entries(this.windows) as [HUDWindowId, HUDWindow][]) {
@@ -730,10 +842,11 @@ export class GameHUD {
     );
   }
 
-  /** What covers the play field now: the frames, the belt or the thumb's slots, the quest tracker, and whatever window, item card, sheet, or chat is open. */
+  /** What covers the play field now: the frames, the dreamers near, the small map, the belt or a finger's stick and slots, the quest tracker, and whatever window, item card, sheet, or chat is open. */
   get occluders(): HTMLElement[] {
     return [
       ...this.fixedOccluders,
+      this.smallMap.root,
       this.tracker.root,
       // A mouse's ability slots lie within the belt's panel.
       ...(this.coarse ? this.abilityPlaces : []),
@@ -742,10 +855,12 @@ export class GameHUD {
       this.windows.character.root,
       this.windows.talents.root,
       this.windows.quests.root,
+      this.windows.map.root,
       this.windows.emotes.root,
       this.character.card.root,
       this.talents.card.root,
       this.shadeFrame.root,
+      this.nearby.root,
       ...(this.sheet === undefined ? [] : [this.sheet]),
     ];
   }
@@ -797,6 +912,7 @@ export class GameHUD {
 
   /** A mouse's HUD shrinks evenly to fit a window too small for it. A finger's layout keeps its size. */
   setViewport(width: number, height: number): void {
+    this.viewportHeight = height;
     if (!this.coarse) {
       this.viewportWidth = width;
       this.scale = hudScale(width, height);
@@ -804,6 +920,31 @@ export class GameHUD {
       this.placePanels();
     }
     this.tracker.fit();
+  }
+
+  /** What an on-screen keyboard leaves of the page in view, `undefined` once it is gone. */
+  setKeyboard(inset: KeyboardInset | undefined): void {
+    this.keyboard = inset;
+    if (inset !== undefined) {
+      this.root.style.setProperty('--hud-hidden-foot', `${inset.hiddenFoot}px`);
+      this.root.style.setProperty('--hud-seen-height', `${inset.seenHeight}px`);
+    }
+    this.placeTyping();
+  }
+
+  /**
+   * While a finger's keyboard is up under the open chat, the chat stands on it alone (`hud--typing`). A
+   * browser that never says the keyboard went keeps nothing hidden once the chat is closed. The stick
+   * hides too, so it lets go of a thumb on it. A walk a thumb left under way goes on, as every walk
+   * does while the player types.
+   */
+  private placeTyping(): void {
+    const typing = this.keyboard !== undefined && this.chat.isOpen;
+    if (typing === this.root.classList.contains('hud--typing')) return;
+    this.root.classList.toggle('hud--typing', typing);
+    if (typing) this.letGoOfStick();
+    // Its lines wrap anew in either width.
+    this.chat.scrollToNewest();
   }
 
   /**
@@ -822,14 +963,14 @@ export class GameHUD {
   /**
    * Whether a window and a carrier's panel fit side by side: on a mouse, in a window as wide as both,
    * the gap between them, and the edge each side. It is told from the widths alone, so it says the same
-   * of a panel hidden for the moment.
+   * of a panel hidden for the moment. The big map, which stands in the middle, takes turns with every panel.
    */
   fitsBeside(id: HUDWindowId, carrier: PanelCarrier): boolean {
     return this.fitsBesideWidth(id, panelWidth(carrier));
   }
 
   private fitsBesideWidth(id: HUDWindowId, width: number): boolean {
-    return !this.coarse && 2 * PANELS.edge + WINDOW_WIDTHS[id] + PANELS.gap + width <= this.viewportWidth;
+    return !this.coarse && id !== 'map' && 2 * PANELS.edge + WINDOW_WIDTHS[id] + PANELS.gap + width <= this.viewportWidth;
   }
 
   /** Closes the windows that no longer fit beside the open carrier's panel, and places the rest. */
@@ -845,8 +986,8 @@ export class GameHUD {
    * the gaps, and the widths. Windows that share a place stack with the newer over the older.
    *
    * It also marks what they reach at the left (`AT_LEFT`). The closed chat, where it stands over the
-   * belt, hides under a carrier's panel or a window that reaches it. Windows that reach the Shade's frame
-   * end under that.
+   * belt, hides under a carrier's panel or a window that reaches it, as the big map always does. Windows
+   * that reach the Shade's frame end under that.
    */
   private placeWindows(): void {
     const panel = this.openPanelWidth === undefined ? 0 : PANELS.gap + this.openPanelWidth;
@@ -856,8 +997,9 @@ export class GameHUD {
       this.windows[id].root.classList.toggle('hud-window--beside', !this.coarse && character && across <= this.viewportWidth);
     }
     const leftOfWindows = this.windowsReach === 0 ? Infinity : this.viewportWidth - 2 * PANELS.edge - this.windowsReach;
-    this.root.classList.toggle('hud--chat-covered', this.panelReach > 0 || leftOfWindows < AT_LEFT.chat);
-    this.root.classList.toggle('hud--windows-by-shade', leftOfWindows < AT_LEFT.shadeFrame * this.scale);
+    this.root.classList.toggle('hud--chat-covered', this.panelReach > 0 || this.openWindows.includes('map') || leftOfWindows < AT_LEFT.chat);
+    this.root.classList.toggle('hud--map-over-columns', this.mapOverColumns);
+    this.root.classList.toggle('hud--windows-by-shade', this.mapOverColumns || leftOfWindows < AT_LEFT.shadeFrame * this.scale);
     this.placeTracker();
   }
 
@@ -866,26 +1008,54 @@ export class GameHUD {
     return this.openPanelWidth !== undefined || this.openWindows.length > 0;
   }
 
+  /** Whether the big map is open on a mouse in a window too narrow for it between the columns at the left and at the right, which it then stands over. */
+  private get mapOverColumns(): boolean {
+    return !this.coarse && this.openWindows.includes('map') && this.viewportWidth <= MAP_OVER_COLUMN;
+  }
+
   /**
-   * Whether the tracker has room to show, which on a mouse also settles whether its list shows. The list
-   * must end over every window that reaches into its column, and over a carrier's panel that does. They
-   * stand at the screen's foot and are as tall as what they hold. Where only the heading ends over them,
-   * the heading is left alone. A window too narrow for anything to be said beside the tracker has no
-   * room for it, and on a finger neither has a screen with a window or a panel open.
+   * How far down the column at a mouse's right edge is free, in px: to the highest window that reaches into
+   * it, and to a carrier's panel that does. The big map is left out, since it stands clear of the column or
+   * over the whole of it (`mapOverColumns`). The others stand at the screen's foot and are as tall as what
+   * they hold.
    */
-  private fitTracker(): boolean {
+  private freeColumnFoot(): number {
+    const inIt = this.openWindows.filter((id) => id !== 'map' && !this.isBesideCharacter(id)).map((id) => this.windows[id].root);
+    if (this.carrierPanel !== undefined && this.panelReach > this.viewportWidth - 2 * PANELS.edge - COLUMN_WIDTH * this.scale) inIt.push(this.carrierPanel);
+    return Math.min(...inIt.map(({ offsetTop }) => offsetTop));
+  }
+
+  /**
+   * Whether the small map shows: where the player wants it, and on a mouse while nothing in the column
+   * reaches up to it or to the clock under it, which moves up into its place. It gives way to the big map
+   * over its column, and on a finger to any window or panel.
+   */
+  private placeSmallMap(columnFoot: number): boolean {
+    const { map, clock } = COLUMN_HEIGHTS;
+    const free = this.coarse ? !this.covered : !this.mapOverColumns && PANELS.edge + (map + clock) * this.scale <= columnFoot;
+    const shown = this.smallMapWanted && free;
+    setHidden(this.smallMap.root, !shown);
+    if (!shown) this.forgetHover(this.smallMap.root);
+    this.root.classList.toggle('hud--map-shown', shown);
+    return shown;
+  }
+
+  /**
+   * Whether the tracker has room to show, which on a mouse also settles whether its list shows. The list must
+   * end over what reaches into its column (`columnFoot`), and in a low window it needs a few lines over the
+   * menu. Where only the heading ends over it, the heading is left alone. A window too narrow for anything to
+   * be said beside the tracker has no room for it, nor has one whose column the big map stands over, and on a
+   * finger neither has a screen with a window or a panel open.
+   */
+  private fitTracker(columnFoot: number, mapShown: boolean): boolean {
     if (this.coarse) return !this.covered;
-    const width = COLUMN_WIDTH * this.scale;
-    if (!this.hasRoomBetween(0, width)) return false;
-    const inItsColumn = this.openWindows.filter((id) => !this.isBesideCharacter(id)).map((id) => this.windows[id].root);
-    if (this.carrierPanel !== undefined && this.panelReach > this.viewportWidth - 2 * PANELS.edge - width) inItsColumn.push(this.carrierPanel);
-    if (inItsColumn.length === 0) {
-      this.tracker.setHeadingAlone(false);
-      return true;
-    }
-    const top = Math.min(...inItsColumn.map(({ offsetTop }) => offsetTop));
-    const fits = (part: 'heading' | 'list'): boolean => this.tracker.footOf(part, this.scale) + PANELS.gap <= top;
-    const listFits = fits('list');
+    if (this.mapOverColumns || !this.hasRoomBetween(0, COLUMN_WIDTH * this.scale)) return false;
+    const menuTop = this.viewportHeight - OVER_MENU.fixed - OVER_MENU.scaled * this.scale;
+    const { map, clock, quests } = COLUMN_HEIGHTS;
+    const fits = (part: 'heading' | 'list'): boolean => this.tracker.footOf(part, this.scale) <= Math.min(columnFoot - PANELS.gap, menuTop);
+    const listFoot = this.viewportWidth > CLOSED_CHAT.overBelt.upTo ? Math.min(menuTop, this.viewportHeight - WINDOWS_FOOT) : menuTop;
+    // Over the menu alone, the list scrolls in what room there is.
+    const listFits = columnFoot === Infinity ? PANELS.edge + ((mapShown ? map : 0) + clock + quests) * this.scale <= listFoot : fits('list');
     this.tracker.setHeadingAlone(!listFits);
     return listFits || fits('heading');
   }
@@ -899,8 +1069,9 @@ export class GameHUD {
     return this.windows[id].root.classList.contains('hud-window--beside');
   }
 
-  /** How far past the edge a mouse's open window reaches, in px, the gap left of it included. */
+  /** How far past the edge a mouse's open window reaches, in px, the gap left of it included, 0 for the big map, which stands clear of the edge. */
   private windowReach(id: HUDWindowId): number {
+    if (id === 'map') return 0;
     const beside = this.isBesideCharacter(id) ? WINDOW_WIDTHS.character + PANELS.gap : 0;
     return beside + WINDOW_WIDTHS[id] + PANELS.gap;
   }
@@ -916,38 +1087,41 @@ export class GameHUD {
   }
 
   /**
-   * The quest tracker stands under the clock, on a mouse always in that column. A window at the right
-   * that reaches up to its list leaves it its heading alone, and one that reaches the heading too hides
-   * it. A carrier's panel at the left that reaches as far as the column does the same. On a finger any
-   * open window or panel hides it. It does not show with no quest held, nor while the Quest log, which
-   * says the same, is open, nor on a mouse in a window too narrow for anything to be said beside it.
+   * On a mouse the small map, the clock, and the quest tracker stand in one column at the right edge. The
+   * small map gives way first (`placeSmallMap`), but in a low window with nothing open, where the tracker does (`fitTracker`).
    *
-   * The column under the target frame keeps clear of the panel at the left, the windows at the right,
-   * and the tracker while it shows. Where that leaves a mouse's column no room under the target frame,
+   * The quest tracker stands under the clock on a mouse, and left of the small map and the clock on a
+   * finger. A window at the right that reaches up to its list leaves it its heading alone, and one that
+   * reaches the heading too hides it. A carrier's panel at the left that reaches as far as the column does
+   * the same. On a finger any open window or panel hides it. It does not show with no quest held, nor while the Quest log, which
+   * says the same, is open. Nor does it on a mouse while the big map stands over the column, or in a window
+   * too narrow for anything to be said beside it.
+   *
+   * On a mouse the column under the target frame keeps clear of the panel at the left, the windows at the right,
+   * and the small map and the tracker while they show. Where that leaves it no room under the target frame,
    * it stands in the middle of what they leave free. Where that is too narrow as well, the line and the
    * banners stand at its foot, over the windows, clear of every window's heading. A finger's wait until
-   * no window and no panel is open (`roomToSay`).
+   * no window and no panel is open (`roomToSay`), and take the tracker's place while they show (`hud.css`).
    *
    * The fallen notice moves between the panel and the windows by the same rule.
    */
   private placeTracker(): void {
     const [left, right] = [this.panelReach, this.windowsReach];
-    const shown = !this.tracker.empty && !this.openWindows.includes('quests') && this.fitTracker();
-    const trackerWidth = shown ? COLUMN_WIDTH * this.scale : 0;
+    const columnFoot = this.coarse ? Infinity : this.freeColumnFoot();
+    const mapShown = this.placeSmallMap(columnFoot);
+    const shown = !this.tracker.empty && !this.openWindows.includes('quests') && this.fitTracker(columnFoot, mapShown);
+    const columnWidth = shown || mapShown ? COLUMN_WIDTH * this.scale : 0;
     const columnRoom =
-      this.coarse || PANELS.edge + Math.max(left, right, trackerWidth) + UNDER_TARGET.gap + UNDER_TARGET.half * this.scale <= this.viewportWidth / 2;
+      this.coarse || PANELS.edge + Math.max(left, right, columnWidth) + UNDER_TARGET.gap + UNDER_TARGET.half * this.scale <= this.viewportWidth / 2;
     this.root.style.setProperty('--hud-panel-beside', `${left}px`);
     this.root.style.setProperty('--hud-windows-beside', `${right}px`);
     const noticeRoom = this.hasRoomBetween(Math.max(left, FALLEN_NOTICE.ownFrame * this.scale), Math.max(right, FALLEN_NOTICE.clock * this.scale));
     this.root.classList.toggle('hud--notice-beside', noticeRoom);
-    const collapsedWidth = !this.coarse || this.tracker.empty || isHidden(this.root) ? undefined : this.tracker.measureCollapsedWidth();
-    if (collapsedWidth === undefined) this.root.style.removeProperty('--hud-tracker-across');
-    else this.root.style.setProperty('--hud-tracker-across', `${collapsedWidth}px`);
     const appears = shown && isHidden(this.tracker.root);
     setHidden(this.tracker.root, !shown);
     if (appears) this.tracker.fit();
     this.root.classList.toggle('hud--tracker-shown', shown);
-    const saidBetween = !columnRoom && this.hasRoomBetween(left, Math.max(right, trackerWidth));
+    const saidBetween = !columnRoom && this.hasRoomBetween(left, Math.max(right, columnWidth));
     this.root.classList.toggle('hud--said-between', saidBetween);
     this.root.classList.toggle('hud--said-at-foot', !columnRoom && !saidBetween);
   }
@@ -956,9 +1130,24 @@ export class GameHUD {
     return !isHidden(this.root);
   }
 
+  /** Keeps the small map in its corner or takes it away, as the player chose. The clock and the quests stand up into its place. */
+  showSmallMap(wanted: boolean): void {
+    this.smallMapWanted = wanted;
+    this.placeTracker();
+  }
+
   /** The tip of something of the world, over where it is drawn, or none (`HUDTooltip.showAt`). */
   showWorldTip(tip: Tip | undefined, box?: { left: number; top: number; width: number; height: number }): void {
     this.tooltip.showAt(tip, box);
+  }
+
+  /** Shows what a map says under a resting mouse or where a finger tapped it, in the one tip the world's things have too, or reports that no map says anything. */
+  showMapTip(): boolean {
+    const onBigMap = this.map.tip();
+    const said = onBigMap ?? this.smallMap.tip();
+    if (said === undefined) return false;
+    this.tooltip.showAt(said.tip, said.box, onBigMap === undefined);
+    return true;
   }
 
   /** Before the player stands in the world nothing of the HUD shows, and whatever was open closes. */
@@ -970,6 +1159,7 @@ export class GameHUD {
       this.questFeedback.clear();
       for (const id of [...this.openWindows]) this.closeWindow(id);
       this.placer.cancelCarry();
+      this.letGoOfStick();
       this.setSheetOpen(false);
       this.slotOne.forget();
     }
@@ -990,7 +1180,17 @@ export class GameHUD {
 
   /** Walk lit while the player walks rather than runs. */
   renderWalk(walking: boolean): void {
-    this.walk.setAttribute('aria-pressed', String(walking));
+    this.walk?.setAttribute('aria-pressed', String(walking));
+  }
+
+  /** Lets go of a thumb on the stick, whose walk ends with it. */
+  letGoOfStick(): void {
+    this.stick?.letGo();
+  }
+
+  /** Each frame, whether the walk a thumb left under way goes on. */
+  followStick(locked: boolean): void {
+    this.stick?.followLocked(locked);
   }
 
   /** Flashes the Balance a swing that landed gave back. */
@@ -1146,6 +1346,21 @@ export class GameHUD {
     this.root.classList.toggle('hud--shade-shown', !isHidden(this.shadeFrame.root));
   }
 
+  /** Follows the dreamers near the player, each frame. */
+  followNearby(view: NearbyView, nowMs: number): void {
+    const shadeShown = !isHidden(this.shadeFrame.root);
+    this.nearby.follow(view, { height: this.viewportHeight, shadeShown, listRoom: this.nearbyRoom(shadeShown) }, nowMs);
+    if (isHidden(this.nearby.root)) this.forgetHover(this.nearby.root);
+  }
+
+  /** How tall the list of the dreamers near the player may stand on a mouse, in px before the HUD's scale, and be clear of the closed chat at its tallest, whatever it says now. The belt never reaches as far up as the chat, which stands beside it, or over it in a narrow window. */
+  private nearbyRoom(shadeShown: boolean): number {
+    const { height, overBelt } = CLOSED_CHAT;
+    const chatFoot = this.viewportWidth <= overBelt.upTo ? overBelt.fixed + overBelt.scaled * this.scale : PANELS.edge;
+    const free = this.viewportHeight - PANELS.edge - chatFoot - height - PANELS.gap;
+    return free / this.scale - (shadeShown ? NEARBY.underShade : NEARBY.top) - NEARBY.heading;
+  }
+
   /**
    * Says a path taken as a banner over the world: "You are now a" over its name, then what it gave
    * the first time, or that its talents and slots are as they were left, what went to the bag, and an
@@ -1234,10 +1449,30 @@ export class GameHUD {
     }
   }
 
+  /** Says over the world the name of the place the player came to, from the next tick on, once what is said before it has had its time. `onShown` is told as it shows. */
+  showPlace(name: string, onShown: (atMs: number) => void): void {
+    this.questFeedback.showPlace(name, onShown);
+  }
+
+  /** Takes away a place's name still waiting to be said. */
+  dropPlace(): void {
+    this.questFeedback.dropPlace();
+  }
+
+  /** Takes away a place's name that shows. */
+  cutPlace(): void {
+    this.questFeedback.cutPlace();
+  }
+
   /** What the quest tracker says, in its order, and how it shows: at all, its list under the heading, and a finger's list folded to its first quest. */
   get questTracker(): { shown: boolean; listShown: boolean; folded: boolean; quests: readonly TrackedQuest[] } {
     const { listShown, folded, quests } = this.tracker;
     return { shown: !isHidden(this.root) && !isHidden(this.tracker.root), listShown, folded, quests };
+  }
+
+  /** The small map and the big one as last shown, each `undefined` while it does not show. */
+  get paintedMaps(): { small: PaintedMap | undefined; big: PaintedMap | undefined } {
+    return this.shown ? { small: this.smallMap.painted, big: this.map.painted } : { small: undefined, big: undefined };
   }
 
   /** How far the Character window's body is turned from its usual view, in radians. */
@@ -1287,11 +1522,12 @@ export class GameHUD {
    * What moves with time rather than with a frame from the server: the clock's minute, the chat's
    * fading, the line and the banner over the world ending, a gain of experience ending, the seconds
    * left on cooldowns, effects, and cast bars, a fallen Shade's frame fading out, and the time a
-   * bounty held has left. The tip shown also follows its part. The line and the banner wait while the
+   * bounty held has left. The maps follow the player and what they mark (`map`, `undefined` while the player is
+   * placed nowhere). The tip shown also follows its part. The line and the banner wait while the
    * fallen notice stands in their place, while a quest shared with the player leaves them no room, and on
    * a finger while that, a window, or a carrier's panel is open (`roomToSay`).
    */
-  tick(nowMs: number, clock: HUDClock): void {
+  tick(nowMs: number, clock: HUDClock, map?: MapState): void {
     const wallMs = this.wallNow();
     this.tracker.tick(wallMs);
     this.quests.tick(wallMs);
@@ -1305,6 +1541,10 @@ export class GameHUD {
     this.targetFrame.effects.tick(nowMs);
     this.targetFrame.cast.tick(nowMs);
     this.ownCast.tick(nowMs);
+    if (this.shown) {
+      this.smallMap.tick(nowMs, map);
+      this.map.tick(nowMs, map);
+    }
     this.tooltip.refresh(nowMs);
     const shown = JSON.stringify([clock.worldSeconds === undefined ? null : Math.floor(clock.worldSeconds / 60), clock.place ?? null]);
     if (shown === this.shownClock) return;
@@ -1336,8 +1576,10 @@ export class GameHUD {
     this.chat.closeChat();
   }
 
-  forgetDraft(): void {
+  /** Lets go of what belongs to one dreamer, as another is played: a line typed and not sent, and who was near them. */
+  forgetDreamer(): void {
     this.chat.forgetDraft();
+    this.nearby.forget();
   }
 
   /**
@@ -1407,8 +1649,9 @@ export class GameHUD {
       if (order < 0) this.forgetHover(window.root);
     }
     this.placeWindows();
-    // What the Character window and Talents have under way goes with them.
+    // What the Character window, the big map, and Talents have under way goes with them.
     if (!this.openWindows.includes('character')) this.character.closed();
+    if (!this.openWindows.includes('map')) this.map.closed();
     if (!this.openWindows.includes('talents')) {
       this.talents.closed();
       this.placer.closed();

@@ -48,7 +48,7 @@ import {
   turnInExperience,
 } from '@somnio/core';
 import type { AbilityId, CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
-import { SOMNIO_PROTOCOL_CONSTANTS, bountyId } from '@somnio/protocol';
+import { SOMNIO_PROTOCOL_CONSTANTS, bountyId, encodeBase64 } from '@somnio/protocol';
 import type { Blocker, BountyMessage, Posture, RaisingState, SomnioMessage, Spec } from '@somnio/protocol';
 import type * as Lands from '../../core/src/lands.ts';
 
@@ -2098,6 +2098,19 @@ describe('fallen', () => {
     expect(rig.session.sensed).toEqual([]);
   });
 
+  it('keeps the nightmares after the player, as the server last said, until a new space', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    let repaints = 0;
+    rig.session.onStateChanged = () => (repaints += 1);
+    for (const monsterIds of [['monster:1', 'monster:2'], ['monster:2']]) rig.controller.dispatch({ tag: 'hunters', payload: { monsterIds } });
+    expect([...rig.session.hunters]).toEqual(['monster:2']);
+    // The maps alone read them, each frame, so nothing is drawn anew for them.
+    expect(repaints).toBe(0);
+    rig.controller.dispatch(enterSpaceFrame('Hall'));
+    expect([...rig.session.hunters]).toEqual([]);
+  });
+
   it('reports no waking after a wake that a raise came ahead of', () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -2107,6 +2120,41 @@ describe('fallen', () => {
 
     rig.controller.dispatch(enterSpaceFrame('Hall'));
     expect(rig.controller.chatHistory).toEqual([]);
+  });
+});
+
+describe('the ground explored', () => {
+  const seenGround = (lands: Record<string, number[]>): SomnioMessage => ({
+    tag: 'seenGround',
+    payload: { lands: Object.entries(lands).map(([sector, cells]) => ({ sector, cells: encodeBase64(Uint8Array.from(cells)) })) },
+  });
+  const held = (rig: Rig) => Object.fromEntries([...rig.session.seenGround].map(([sector, cells]) => [sector, [...cells]]));
+
+  it('takes each land a frame names whole, keeps the others, and tells of it with a new map alone, since a repaint of the page several times a second would cost a walk', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(seenGround({ Meadow: [1, 0], Shore: [255] }));
+    const before = rig.session.seenGround;
+    let repaints = 0;
+    rig.session.onStateChanged = () => (repaints += 1);
+    rig.controller.dispatch(seenGround({ Meadow: [3, 128] }));
+    expect(held(rig)).toEqual({ Meadow: [3, 128], Shore: [255] });
+    expect(rig.session.seenGround).not.toBe(before);
+    expect(repaints).toBe(0);
+  });
+
+  it('stays through a door, and goes with the dreamer, so the next one played starts from their own', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(seenGround({ Meadow: [1], Shore: [255] }));
+    rig.controller.dispatch(enterSpaceFrame('Hall'));
+    expect(held(rig)).toEqual({ Meadow: [1], Shore: [255] });
+
+    rig.controller.onTeardown?.();
+    rig.controller.dispatch(enterSpaceFrame());
+    expect(held(rig)).toEqual({});
+    rig.controller.dispatch(seenGround({ Meadow: [2] }));
+    expect(held(rig)).toEqual({ Meadow: [2] });
   });
 });
 
@@ -3533,6 +3581,39 @@ describe('the target', () => {
     expect(shareOf('bren')).toBe(0);
   });
 
+  describe('the health of a dreamer near the player', () => {
+    const nearby = (...dreamers: { entityId: string; health: number }[]): SomnioMessage => ({ tag: 'nearbyVitals', payload: { dreamers } });
+    const shareOf = (rig: Rig, id: string): number => rig.session.healthShareOf(rig.controller.entities.get(id)!);
+
+    it('fills their bar to the share as sent, untargeted, until a list leaves them out, when their band fills it again', () => {
+      const rig = selecting();
+      rig.controller.dispatch(entityFrame({ id: 'ida', kind: 'player', name: 'Ida', x: 12, z: 10, condition: 'hurt' }));
+      rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'bren', condition: 'hurt' } });
+      let repaints = 0;
+      rig.session.onStateChanged = () => (repaints += 1);
+      rig.controller.dispatch(nearby({ entityId: 'bren', health: 0.42 }, { entityId: 'ida', health: 0.31 }));
+      expect([shareOf(rig, 'bren'), shareOf(rig, 'ida')]).toEqual([0.42, 0.31]);
+      expect([...rig.session.nearbyHealth.keys()]).toEqual(['bren', 'ida']);
+
+      rig.controller.dispatch(nearby({ entityId: 'ida', health: 0.31 }));
+      expect([shareOf(rig, 'bren'), shareOf(rig, 'ida')]).toEqual([0.375, 0.31]);
+      expect(repaints).toBe(2);
+    });
+
+    it('stays known through a leave and a return with no list between them, and goes with the space', () => {
+      const rig = selecting();
+      const bren = entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 11, z: 10, condition: 'hurt' });
+      rig.controller.dispatch(nearby({ entityId: 'bren', health: 0.42 }));
+      rig.controller.dispatch({ tag: 'leave', payload: { entityId: 'bren', leftGame: false } });
+      rig.controller.dispatch(bren);
+      expect(shareOf(rig, 'bren')).toBe(0.42);
+
+      rig.controller.dispatch(enterSpaceFrame('Hall'));
+      rig.controller.dispatch(bren);
+      expect(shareOf(rig, 'bren')).toBe(0.375);
+    });
+  });
+
   it('is the dreamer whose name a press in the Players list lands on, whoever presses it, while they are in view', () => {
     const rig = selecting();
     rig.controller.dispatch(progressionFrame('fighter'));
@@ -4185,6 +4266,72 @@ describe("a finger's press on a body", () => {
     rig.session.release({ x: 16, z: 10 });
     expect([rig.session.engaged, rig.session.predictor.walk]).toEqual([false, undefined]);
     expect(engages(rig)).toEqual([]);
+  });
+
+  describe('while slot 1 fights a nightmare', () => {
+    const OTHER = 'monster:2';
+    const THIRD = 'monster:3';
+
+    function tap(rig: Rig, entityId: string): void {
+      rig.session.holdEntity(entityId, rig.now);
+      rig.session.release(undefined);
+    }
+
+    /** A Healer walking up to the nightmare to the east, which slot 1 fights, with another to the north and one to the north-west. */
+    function fighting(): Rig {
+      const rig = meadowOfBodies({ coarsePointer: true });
+      rig.controller.dispatch(MOONSTONE_IN_HAND);
+      rig.controller.dispatch(HEALER_KIT);
+      rig.controller.dispatch(entityFrame({ id: OTHER, kind: 'monster', name: 'Ghost', x: 10, z: 4 }));
+      rig.controller.dispatch(entityFrame({ id: THIRD, kind: 'monster', name: 'Ghost', x: 5, z: 5 }));
+      tap(rig, GHOST);
+      expect([rig.session.target, rig.session.attacking]).toEqual([GHOST, true]);
+      return rig;
+    }
+
+    it('lines another up behind it, takes it out again on a second tap, and lets the walk up to the target go on', () => {
+      const rig = fighting();
+      tap(rig, OTHER);
+      tap(rig, THIRD);
+      expect(rig.session.queue).toEqual([OTHER, THIRD]);
+      tap(rig, OTHER);
+
+      expect([rig.session.target, rig.session.engaged, rig.session.queue]).toEqual([GHOST, true, [THIRD]]);
+      expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 16, z: 10 } });
+      tickUntil(rig, 0, 5000, () => rig.session.predictor.walk === undefined);
+      const [self, ghost] = ['self', GHOST].map((id) => rig.controller.entities.get(id)!);
+      expect(distance(self!.position, ghost!.position)).toBeLessThanOrEqual(reachDistance(ghost!.radius));
+    });
+
+    it('only selects another it rests on', () => {
+      const rig = fighting();
+      rig.session.holdEntity(OTHER, rig.now);
+      rig.now += FINGER_HOLD_MS;
+      rig.session.release(undefined);
+      expect([rig.session.target, rig.session.queue]).toEqual([OTHER, []]);
+    });
+
+    it('presses the target itself, walking up to it again', () => {
+      const rig = fighting();
+      rig.session.stopWalk();
+      tap(rig, GHOST);
+      expect([rig.session.target, rig.session.predictor.walk?.kind]).toEqual([GHOST, 'path']);
+    });
+
+    it('presses a friend, whom slot 1 then mends, and a nightmare tapped from there', () => {
+      const rig = fighting();
+      tap(rig, 'bren');
+      expect([rig.session.target, rig.session.engaged, rig.session.attacking, rig.session.queue]).toEqual(['bren', true, false, []]);
+      tap(rig, OTHER);
+      expect([rig.session.target, rig.session.attacking, rig.session.queue]).toEqual([OTHER, true, []]);
+    });
+
+    it('presses another once slot 1 is off', () => {
+      const rig = fighting();
+      rig.session.toggleEngage();
+      tap(rig, OTHER);
+      expect([rig.session.target, rig.session.attacking, rig.session.queue]).toEqual([OTHER, true, []]);
+    });
   });
 
   it('steers toward the ground under it once it slides, and walks on to where it lifts, selecting nothing', () => {
@@ -6992,6 +7139,22 @@ describe('emotes, sheathing, and seats', () => {
       expect(at(rig)).toEqual(chair.entries[entry]!.point);
     });
 
+    it('stands a seated player up toward where a push of the stick points, and walks them on from there', () => {
+      const { rig, chair } = meadowOfSeats();
+      seatedOn(rig, chair, chair.entries[2]!.point);
+      rig.drawnPosed = true;
+      rig.sent.length = 0;
+
+      rig.session.pushStick(90, 'run');
+      ticks(rig, 0, 200);
+      expect(rig.sent.filter(({ tag }) => tag === 'stand')).toEqual([{ tag: 'stand', payload: { entry: 0 } }]);
+
+      pose(rig, 'self', {}, 0);
+      rig.drawnPosed = false;
+      ticks(rig, 250, 500);
+      expect(at(rig).x).toBeGreaterThan(chair.entries[0]!.point.x + 0.5);
+    });
+
     it('stands up onto the entry the frame names, not the one their `stand` named, where a strike stood them up first', () => {
       const { rig, chair } = meadowOfSeats();
       seatedOn(rig, chair, chair.entries[2]!.point);
@@ -8542,6 +8705,560 @@ describe('autorun', () => {
     pressT(rig, { x: 10, z: 20 });
     tickUntil(rig, 0, 2000, () => rig.session.predictor.walk === undefined);
     expect(rig.sent.filter((message) => message.tag === 'useDoor')).toEqual([{ tag: 'useDoor', payload: { sector: 'Meadow', doorId: 'exit' } }]);
+  });
+});
+
+describe('the stick', () => {
+  const EAST = 90;
+  const GHOST = 'monster:1';
+  const OTHER = 'monster:2';
+  const GUARD = 'npc:Meadow/guard';
+  const TROPHY = { kind: 'trophy', monsterKind: 'ghost' } as const;
+  type StickState = 'held' | 'locked';
+  const at = (rig: Rig): Point => rig.controller.entities.get('self')!.position;
+  const sentBeyondMoves = (rig: Rig): SomnioMessage[] => rig.sent.filter(({ tag }) => tag !== 'move');
+  const drop = (rig: Rig, lootId: string, x: number, z = 10): void => rig.controller.dispatch({ tag: 'loot', payload: { lootId, x, z, contents: TROPHY } });
+
+  /**
+   * A Fighter on a phone at (4, 10) with full pools, in a meadow with `sector` in it, a nightmare 2.5 m
+   * north of them and another further north-east, an NPC and Bren to the south.
+   */
+  function onPhone(sector: Partial<Sector> = {}): Rig {
+    const rig = makeRig({ coarsePointer: true });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, sector)));
+    rig.controller.dispatch(entityFrame({ x: 4, z: 10 }));
+    rig.controller.dispatch(entityFrame({ id: GHOST, kind: 'monster', name: 'Ghost', x: 4, z: 7.5 }));
+    rig.controller.dispatch(entityFrame({ id: OTHER, kind: 'monster', name: 'Ghost', x: 8, z: 5 }));
+    rig.controller.dispatch(entityFrame({ id: GUARD, kind: 'npc', name: 'Guard', x: 8, z: 15 }));
+    rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', x: 4, z: 15 }));
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    rig.controller.dispatch(FIGHTER_KIT);
+    return rig;
+  }
+
+  /** Ticks every 50 ms, the session's clock with them, and answers the time after the last. */
+  const ticks = (rig: Rig, fromMs: number, toMs: number): number => {
+    let time = fromMs;
+    for (; time <= toMs; time += 50) {
+      rig.now = time;
+      rig.session.runTick(time);
+    }
+    return time;
+  };
+
+  /** The stick pushed east at a run for 0.2 s, and held on or let go to walk on by itself. */
+  function pushedEast(state: StickState, rig = onPhone()): { rig: Rig; time: number } {
+    rig.session.pushStick(EAST, 'run');
+    const time = ticks(rig, 0, 200);
+    if (state === 'locked') rig.session.liftStick(true);
+    rig.sent.length = 0;
+    return { rig, time };
+  }
+
+  /** The stick's walk goes on over the next 0.3 s: due east, at a run. */
+  function walksOn({ rig, time }: { rig: Rig; time: number }): number {
+    const from = { ...at(rig) };
+    const end = ticks(rig, time, time + 300);
+    expect(at(rig).z).toBeCloseTo(from.z, 6);
+    expect(at(rig).x).toBeGreaterThan(from.x + 0.3);
+    expect(rig.gaits.filter(({ id }) => id === 'self').at(-1)).toEqual({ id: 'self', gait: 'run' });
+    return end;
+  }
+
+  it('walks where it points at the gait of the push, turned by each move of it, until it lifts', () => {
+    const rig = onPhone();
+    rig.session.pushStick(EAST, 'jog');
+    let time = ticks(rig, 0, 1000);
+    expect(at(rig).z).toBeCloseTo(10, 6);
+    expect(at(rig).x - 4).toBeCloseTo(gaitMetersPerSecond('jog'), 6);
+
+    const from = { ...at(rig) };
+    rig.session.pushStick(0, 'run');
+    time = ticks(rig, time, time + 450);
+    expect(at(rig).x).toBeCloseTo(from.x, 6);
+    expect(at(rig).z - from.z).toBeCloseTo(gaitMetersPerSecond('run') / 2, 6);
+
+    rig.session.liftStick(false);
+    const stood = { ...at(rig) };
+    ticks(rig, time, time + 300);
+    expect(at(rig)).toEqual(stood);
+  });
+
+  describe.each<StickState>(['held', 'locked'])('%s', (state) => {
+    it.each<[string, (rig: Rig, time: number) => number | void, (rig: Rig) => void]>([
+      [
+        'slot 1',
+        (rig) => {
+          rig.session.selectEntity(GHOST);
+          rig.session.takeMovementToAct();
+          rig.session.toggleEngage();
+        },
+        (rig) => expect(rig.session.engaged).toBe(true),
+      ],
+      [
+        'an ability',
+        (rig) => {
+          rig.session.takeMovementToAct();
+          rig.session.useAbility('brace');
+        },
+        (rig) => expect(sentBeyondMoves(rig)).toEqual([{ tag: 'useAbility', payload: { abilityId: 'brace' } }]),
+      ],
+      ['next target', (rig) => rig.session.cycleTarget(1, undefined, () => true), (rig) => expect(rig.session.engaged).toBe(true)],
+      [
+        'a tap on a nightmare',
+        (rig, time) => {
+          rig.session.holdEntity(GHOST, time);
+          rig.session.release(undefined);
+        },
+        (rig) => expect([rig.session.target, rig.session.engaged]).toEqual([GHOST, true]),
+      ],
+      [
+        'a tap on a dreamer',
+        (rig, time) => {
+          rig.session.holdEntity('bren', time);
+          rig.session.release(undefined);
+        },
+        (rig) => expect(rig.session.target).toBe('bren'),
+      ],
+      [
+        'a tap that lines a nightmare up',
+        (rig, time) => {
+          rig.session.selectEntity(GHOST);
+          rig.session.toggleEngage();
+          rig.session.holdEntity(OTHER, time);
+          rig.session.release(undefined);
+        },
+        (rig) => expect([rig.session.target, rig.session.queue]).toEqual([GHOST, [OTHER]]),
+      ],
+      [
+        'a finger resting on a body past its time before it lifts',
+        (rig, time) => {
+          rig.session.holdEntity(OTHER, time);
+          const end = ticks(rig, time, time + FINGER_HOLD_MS);
+          expect(rig.session.target).toBe(OTHER);
+          rig.session.release(undefined);
+          return end;
+        },
+        (rig) => expect([rig.session.target, rig.session.engaged]).toEqual([OTHER, false]),
+      ],
+      [
+        'a finger lifted from a body it rested on past its time with no frame since',
+        (rig, time) => {
+          rig.session.holdEntity(OTHER, time - FINGER_HOLD_MS - 50);
+          rig.session.release(undefined);
+        },
+        (rig) => expect([rig.session.target, rig.session.engaged]).toEqual([OTHER, false]),
+      ],
+      [
+        'the nightmare queued behind a target driven off',
+        (rig) => {
+          rig.session.selectEntity(GHOST);
+          rig.session.queueEntity(OTHER);
+          rig.controller.dispatch({ tag: 'condition', payload: { entityId: GHOST, condition: 'fallen' } });
+        },
+        (rig) => expect([rig.session.target, rig.session.engaged]).toEqual([OTHER, true]),
+      ],
+      ['the chat taking the keyboard', (rig) => rig.controller.setChatInputFocused(true), () => {}],
+      [
+        'a pinch begun beside it',
+        (rig, time) => {
+          rig.session.holdGround({ x: 4, z: 14 }, time);
+          rig.session.letGo();
+        },
+        () => {},
+      ],
+    ])('walks on through %s', (_label, act, did) => {
+      const { rig, time } = pushedEast(state);
+      const end = act(rig, time) ?? time;
+      did(rig);
+      walksOn({ rig, time: end });
+      expect(rig.session.predictor.walk?.kind).toBe(state === 'held' ? 'steer' : 'autorun');
+    });
+
+    it('walks on once a Lunge has landed', () => {
+      const { rig, time } = pushedEast(state);
+      rig.session.select(GHOST);
+      rig.session.takeMovementToAct();
+      rig.session.useAbility('lunge');
+      rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'lunge', targetId: GHOST } });
+      ticks(rig, time, time);
+      expect(rig.session.predictor.walk?.kind).toBe('leap');
+      const landed = tickUntil(rig, time + 50, time + 2000, () => rig.session.predictor.walk?.kind !== 'leap');
+      expect(at(rig).z).toBeLessThan(9);
+      walksOn({ rig, time: landed });
+    });
+
+    it('waits out a channel begun meanwhile, whichever way the thumb moves, and then walks on', () => {
+      const rig = onPhone();
+      rig.controller.dispatch(MOONSTONE_IN_HAND);
+      rig.controller.dispatch(HEALER_KIT);
+      const { time } = pushedEast(state, rig);
+      rig.session.selectEntity('bren');
+      rig.session.takeMovementToAct();
+      rig.session.useAbility('deep-mend');
+      rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
+      const still = { ...at(rig) };
+      if (state === 'held') rig.session.pushStick(EAST + 40, 'run');
+      let end = ticks(rig, time, time + 700);
+      if (state === 'held') rig.session.pushStick(EAST, 'run');
+      end = ticks(rig, end, end + 700);
+      expect(at(rig)).toEqual(still);
+
+      rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'done' } });
+      walksOn({ rig, time: end });
+    });
+
+    it('backs away from the nightmare the facing is held on at half pace', () => {
+      const { rig, time } = pushedEast(state);
+      rig.controller.dispatch(entityFrame({ id: 'monster:3', kind: 'monster', name: 'Ghost', x: 1, z: 10 }));
+      const from = at(rig).x;
+      const freed = ticks(rig, time, time + 450);
+      const full = at(rig).x - from;
+      rig.session.selectEntity('monster:3');
+      ticks(rig, freed, freed + 450);
+      expect(at(rig).x - from - full).toBeCloseTo(full / 2, 6);
+    });
+  });
+
+  /** What asks to walk somewhere, or to stand still for a pose or a move, with what it does once it has the player's movement. */
+  const TAKERS: [string, (rig: Rig, time: number) => number | void, (rig: Rig) => void][] = [
+    [
+      'a tap on the ground',
+      (rig, time) => {
+        rig.session.holdGround({ x: 6, z: 14 }, time);
+        rig.session.release({ x: 6, z: 14 });
+      },
+      (rig) => expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 6, z: 14 } }),
+    ],
+    [
+      'a press held on the ground',
+      (rig, time) => {
+        rig.session.holdGround({ x: 6, z: 14 }, time);
+        return ticks(rig, time, time + HOLD_TO_STEER_MS + 50);
+      },
+      (rig) => expect(rig.session.predictor.walk).toEqual({ kind: 'steer', toward: { x: 6, z: 14 } }),
+    ],
+    [
+      'a press slid over the ground',
+      (rig, time) => {
+        rig.session.holdGround({ x: 6, z: 14 }, time);
+        rig.session.moveHold({ x: 7, z: 14 });
+        rig.session.steer();
+        rig.session.release({ x: 7, z: 14 });
+      },
+      (rig) => expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 7, z: 14 } }),
+    ],
+    [
+      'a press slid off a body',
+      (rig, time) => {
+        rig.session.holdEntity(GHOST, time);
+        rig.session.moveHold({ x: 6, z: 14 });
+        rig.session.steer();
+        rig.session.release({ x: 6, z: 14 });
+      },
+      (rig) => expect([rig.session.target, rig.session.predictor.walk]).toEqual([undefined, expect.objectContaining({ destination: { x: 6, z: 14 } })]),
+    ],
+    [
+      'a tap on a townsperson',
+      (rig, time) => {
+        rig.session.holdEntity(GUARD, time);
+        rig.session.release(undefined);
+      },
+      (rig) => expect([rig.session.target, rig.session.predictor.walk?.kind]).toEqual([GUARD, 'path']),
+    ],
+    [
+      'a tap on a drop',
+      (rig, time) => {
+        rig.session.holdPress({ kind: 'loot', lootId: 'far' }, time);
+        rig.session.release(undefined);
+      },
+      (rig) => expect(rig.session.predictor.walk).toMatchObject({ kind: 'path', destination: { x: 4, z: 13 } }),
+    ],
+    ['a pose', (rig) => void rig.session.submitChat('/sit'), (rig) => expect(sentBeyondMoves(rig)).toEqual([{ tag: 'emote', payload: { emoteId: 'sit' } }])],
+    ['Follow', (rig) => void rig.session.submitChat('/follow'), (rig) => expect(rig.session.followsLeader).toBe(true)],
+    ['a swap', (rig) => void rig.session.submitChat('/swap'), (rig) => expect(rig.session.predictor.walk?.kind).toBe('path')],
+  ];
+  /** The stick pushed among what the takers act on. */
+  function amongTakers(state: StickState, label: string): { rig: Rig; time: number } {
+    const { rig, time } = pushedEast(state);
+    drop(rig, 'far', 4, 13);
+    if (label === 'Follow' || label === 'a swap') rig.session.selectEntity('bren');
+    rig.sent.length = 0;
+    return { rig, time };
+  }
+
+  it.each(TAKERS)('locked gives way to %s', (label, take, taken) => {
+    const { rig, time } = amongTakers('locked', label);
+    const end = take(rig, time) ?? time;
+    taken(rig);
+    const from = at(rig).x;
+    ticks(rig, end, end + 300);
+    expect(rig.session.predictor.walk?.kind).not.toBe('autorun');
+    // 0.3 s of the run east it has given up would be over 1 m.
+    expect(at(rig).x - from).toBeLessThan(1);
+  });
+
+  it.each(TAKERS)('held lets %s do nothing', (label, take) => {
+    const { rig, time } = amongTakers('held', label);
+    const target = rig.session.target;
+    const end = take(rig, time) ?? time;
+    const after = walksOn({ rig, time: end });
+    expect([rig.session.target, sentBeyondMoves(rig), rig.pressMarks]).toEqual([target, [], []]);
+
+    rig.session.liftStick(false);
+    ticks(rig, after, after + 100);
+    expect(rig.session.predictor.walk).toBeUndefined();
+  });
+
+  describe('the pickup button', () => {
+    const pickUps = (rig: Rig): string[] => rig.sent.flatMap((message) => (message.tag === 'pickUp' ? [message.payload.lootId] : []));
+    const pickUp = (rig: Rig): void => {
+      rig.session.takeMovement('pickup');
+      rig.session.queuePickup();
+    };
+
+    it('takes the nearest drop of their own in reach at once while it is held, one a press, and walks on', () => {
+      const { rig, time } = pushedEast('held');
+      const { x } = at(rig);
+      drop(rig, 'behind', x - 0.8);
+      drop(rig, 'beside', x, 10.5);
+      rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'shared', x, z: 10, contents: TROPHY, shared: true } });
+      pickUp(rig);
+      expect(pickUps(rig)).toEqual(['beside']);
+      pickUp(rig);
+      expect(pickUps(rig)).toEqual(['beside', 'behind']);
+      walksOn({ rig, time });
+      expect(rig.pickupQueues.flat()).toEqual([]);
+    });
+
+    it('leaves a drop out of reach while it is held, queuing nothing for after it lifts', () => {
+      const { rig, time } = pushedEast('held');
+      drop(rig, 'far', at(rig).x, 10 + PICKUP_REACH + 0.1);
+      pickUp(rig);
+      const end = walksOn({ rig, time });
+      rig.session.liftStick(false);
+      ticks(rig, end, end + 500);
+      expect([pickUps(rig), rig.session.predictor.walk]).toEqual([[], undefined]);
+    });
+
+    it('reports where the player stands before it asks for a drop that came into reach since the last report', () => {
+      const rig = onPhone();
+      rig.session.pushStick(EAST, 'run');
+      ticks(rig, 0, 250);
+      const reported = rig.sent.filter((message) => message.tag === 'move').at(-1)!.payload;
+      expect(reported.x).toBeLessThan(at(rig).x);
+      drop(rig, 'ahead', at(rig).x + PICKUP_REACH - 0.01);
+      expect(distance(reported, rig.session.loot.get('ahead')!)).toBeGreaterThan(PICKUP_REACH);
+      rig.sent.length = 0;
+      pickUp(rig);
+      expect(rig.sent).toEqual([
+        { tag: 'move', payload: expect.objectContaining({ ...at(rig) }) },
+        { tag: 'pickUp', payload: { lootId: 'ahead' } },
+      ]);
+    });
+
+    it('asks for nothing while a door it walked into has yet to answer', () => {
+      const rig = onPhone(makeDoor('exit', { x: 4, z: 12 }, { sector: 'Hall', door: 'entry' }));
+      rig.session.pushStick(0, 'run');
+      tickUntil(rig, 0, 2000, () => rig.session.predictor.doorPending);
+      drop(rig, 'near', at(rig).x, at(rig).z);
+      pickUp(rig);
+      expect(pickUps(rig)).toEqual([]);
+    });
+
+    it('ends a locked one and walks to the drop', () => {
+      const { rig, time } = pushedEast('locked');
+      drop(rig, 'far', 4, 13);
+      pickUp(rig);
+      expect(rig.session.predictor.walk?.kind).toBe('path');
+      tickUntil(rig, time, time + 5000, () => pickUps(rig).length > 0);
+      expect(pickUps(rig)).toEqual(['far']);
+    });
+  });
+
+  it('reads a sight a finger taps beside it, walking on', () => {
+    const { rig, time } = pushedEast('held');
+    const read: string[] = [];
+    rig.session.onSightTapped = (sightId) => read.push(sightId);
+    rig.session.holdPress({ kind: 'sight', sightId: 'post' }, time);
+    rig.session.release(undefined);
+    expect(read).toEqual(['post']);
+    walksOn({ rig, time });
+  });
+
+  it.each<StickState>(['held', 'locked'])('is struck without the attacker becoming the target while %s', (state) => {
+    const { rig, time } = pushedEast(state);
+    rig.controller.dispatch({ tag: 'correction', payload: { ...at(rig) } });
+    rig.controller.dispatch({ tag: 'blow', payload: { attackerId: GHOST, targetId: 'self', hit: true } });
+    expect(rig.session.target).toBeUndefined();
+    if (state === 'held') walksOn({ rig, time });
+  });
+
+  describe('what ends a locked one, and only holds a held one up', () => {
+    it.each<[string, Partial<Sector>, (rig: Rig, time: number) => number, (rig: Rig) => void]>([
+      [
+        'a wall',
+        { blockers: [{ id: 'wall', x: 7, z: 10, width: 1, depth: 8, yaw: 0 }] },
+        (rig, time) => ticks(rig, time, time + 2500),
+        (rig) => rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }))),
+      ],
+      [
+        'a fall',
+        {},
+        (rig, time) => {
+          rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+          return ticks(rig, time, time + 200);
+        },
+        (rig) => rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'hurt' } }),
+      ],
+      [
+        'a correction',
+        {},
+        (rig, time) => {
+          rig.controller.dispatch({ tag: 'correction', payload: { x: 4, z: 10 } });
+          return time;
+        },
+        () => {},
+      ],
+    ])('%s', (_label, sector, meet, clear) => {
+      for (const state of ['held', 'locked'] as const) {
+        const { rig, time } = pushedEast(state, onPhone(sector));
+        const met = meet(rig, time);
+        clear(rig);
+        if (state === 'held') walksOn({ rig, time: met });
+        else {
+          const stood = { ...at(rig) };
+          ticks(rig, met, met + 300);
+          expect([at(rig), rig.session.predictor.walk]).toEqual([stood, undefined]);
+        }
+      }
+    });
+
+    it('a door', () => {
+      for (const state of ['held', 'locked', 'locked on the way'] as const) {
+        const rig = onPhone(makeDoor('exit', { x: 4, z: 12 }, { sector: 'Hall', door: 'entry' }));
+        rig.session.pushStick(0, 'run');
+        if (state === 'locked') rig.session.liftStick(true);
+        const time = tickUntil(rig, 0, 2000, () => rig.session.predictor.doorPending);
+        expect(rig.sent.filter(({ tag }) => tag === 'useDoor')).toHaveLength(1);
+        rig.controller.dispatch(enterSpaceFrame('Hall'));
+        rig.controller.dispatch(sectorFrame(interiorSector('Hall')));
+        if (state === 'locked on the way') rig.session.liftStick(true);
+        rig.controller.dispatch(entityFrame({ x: 3, z: 2 }));
+        ticks(rig, time, time + 300);
+        if (state === 'held') expect(at(rig).z).toBeGreaterThan(2.5);
+        else expect(at(rig)).toEqual({ x: 3, z: 2 });
+      }
+    });
+  });
+
+  describe('a push that begins', () => {
+    it.each<[string, (rig: Rig) => void, (rig: Rig) => boolean]>([
+      ['a walk toward a body', (rig) => rig.session.pressEntity(GUARD), (rig) => rig.sent.some(({ tag }) => tag === 'interact')],
+      [
+        'the pickup queue',
+        (rig) => {
+          drop(rig, 'far', 4, 13);
+          rig.session.takeMovement('pickup');
+          rig.session.queuePickup();
+        },
+        (rig) => rig.sent.some(({ tag }) => tag === 'pickUp'),
+      ],
+      [
+        'a follow',
+        (rig) => {
+          rig.session.selectEntity('bren');
+          rig.session.takeMovement('follow');
+          rig.session.startFollow();
+        },
+        (rig) => rig.session.followsLeader,
+      ],
+      ['a steer', (rig) => rig.session.pressGround({ x: 4, z: 14 }, -HOLD_TO_STEER_MS), () => false],
+    ])('ends %s', (_label, start, goesOn) => {
+      const rig = onPhone();
+      start(rig);
+      ticks(rig, 0, 100);
+      rig.session.pushStick(EAST, 'run');
+      const time = walksOn({ rig, time: 150 });
+      rig.session.liftStick(false);
+      ticks(rig, time, time + 2000);
+      expect([goesOn(rig), rig.session.predictor.walk]).toEqual([false, undefined]);
+      expect(rig.pressMarks.at(-1)?.[0]).not.toBe('show');
+    });
+
+    it('breaks a channel begun standing, and one begun before it came back into its dead zone', () => {
+      const rig = onPhone();
+      rig.controller.dispatch(MOONSTONE_IN_HAND);
+      rig.controller.dispatch(HEALER_KIT);
+      rig.session.pushStick(EAST, 'run');
+      const time = ticks(rig, 0, 200);
+      rig.session.selectEntity('bren');
+      rig.session.takeMovementToAct();
+      rig.session.useAbility('deep-mend');
+      rig.controller.dispatch({ tag: 'ability', payload: { entityId: 'self', abilityId: 'deep-mend', phase: 'start', seconds: 1.5 } });
+      const still = { ...at(rig) };
+      rig.session.endStick();
+      const end = ticks(rig, time, time + 200);
+      expect(at(rig)).toEqual(still);
+
+      rig.session.pushStick(EAST, 'run');
+      walksOn({ rig, time: end });
+    });
+
+    it('leaves a press of another finger still resting on a body, which acts as it lifts', () => {
+      const rig = onPhone();
+      rig.session.holdEntity(GHOST, 0);
+      rig.session.pushStick(EAST, 'run');
+      const time = ticks(rig, 0, 100);
+      rig.session.release(undefined);
+      expect([rig.session.target, rig.session.engaged]).toEqual([GHOST, true]);
+      walksOn({ rig, time });
+    });
+  });
+
+  describe('lifted to walk on during a leap', () => {
+    function lockedInLeap(): { rig: Rig; time: number } {
+      const { rig, time } = pushedEast('held');
+      rig.session.selectEntity(GHOST);
+      rig.session.predictor.leapAt({ x: at(rig).x, z: 14, radius: 0.3 }, 2, 6);
+      ticks(rig, time, time);
+      rig.session.liftStick(true);
+      expect(rig.session.predictor.walk?.kind).toBe('leap');
+      return { rig, time: time + 50 };
+    }
+    const land = (rig: Rig, time: number): number => tickUntil(rig, time, time + 2000, () => rig.session.predictor.walk?.kind !== 'leap');
+
+    it('runs on once it lands', () => {
+      const { rig, time } = lockedInLeap();
+      walksOn({ rig, time: land(rig, time) });
+      expect(rig.session.predictor.walk).toEqual({ kind: 'autorun', heading: EAST });
+    });
+
+    it.each<[string, (rig: Rig) => void]>([
+      ['Escape, which keeps the target', (rig) => expect(rig.session.stopWalk()).toBe(true)],
+      ['an overlay', (rig) => rig.session.endAutorun()],
+      ['a touch of the stick', (rig) => rig.session.endStick()],
+    ])('stands where it lands after %s', (_label, end) => {
+      const { rig, time } = lockedInLeap();
+      end(rig);
+      const landed = land(rig, time);
+      expect(at(rig).z).toBeGreaterThan(11.5);
+      const stood = { ...at(rig) };
+      ticks(rig, landed, landed + 300);
+      expect([at(rig), rig.session.predictor.walk, rig.session.target]).toEqual([stood, undefined, GHOST]);
+    });
+  });
+
+  it('stops on Escape while locked, and is passed over by it while held', () => {
+    const locked = pushedEast('locked');
+    expect(locked.rig.session.stopWalk()).toBe(true);
+    expect(locked.rig.session.predictor.walk).toBeUndefined();
+    expect(locked.rig.session.stopWalk()).toBe(false);
+
+    const held = pushedEast('held');
+    expect(held.rig.session.stopWalk()).toBe(false);
+    walksOn(held);
   });
 });
 

@@ -7,12 +7,13 @@ set -euo pipefail
 #
 # Env-var contract:
 #   SOMNIO_ASSET_SOURCE   — required. Absolute path to the asset root. Geometry comes from
-#                           Web/Models/ (glTF), the favicons, home-screen icon, and
-#                           wordmark from Web/Branding/, and the sounds and their audio.json
-#                           from Web/Audio/. The panel textures come from the *root* UI/,
-#                           which are already web-native PNGs and are therefore not
-#                           duplicated under Web/. Floors are drawn by procedural recipes,
-#                           so the pack carries no floor texture.
+#                           Web/Models/ (glTF), the favicons, home-screen and
+#                           installed-app icons, and wordmark from Web/Branding/, the
+#                           sounds and their audio.json from Web/Audio/, and the maps'
+#                           pictures from Web/Maps/. The panel
+#                           textures come from the *root* UI/, which are already web-native
+#                           PNGs and are therefore not duplicated under Web/. Floors are
+#                           drawn by procedural recipes, so the pack carries no floor texture.
 #   SOMNIO_WEB_ASSET_DEST — required. Directory that becomes `/assets` on the served
 #                           site. Normally `packages/web/dist/assets`.
 #
@@ -45,12 +46,15 @@ DEST="${SOMNIO_WEB_ASSET_DEST%/}"
 # UI/ and Branding/ are hard failures: neither the panel chrome nor the favicon and
 # wordmark have a designed fallback, so every panel would render as an unstyled box and
 # the page would ship without its wordmark and icons. Audio/ is a hard failure too: a clip
-# the SoundRegistry binds and the pack lacks is a moment that plays in silence.
+# the SoundRegistry binds and the pack lacks is a moment that plays in silence. Maps/ has to be
+# there, but a sector without its picture passes: taking one needs a bundled pack first, and the map
+# draws that sector plain. CI's pack check asks for them all.
 SUBTREES=(
   "Web/Models:Models:optional"
   "Web/Branding:Branding:required"
   "UI:UI:required"
   "Web/Audio:Audio:required"
+  "Web/Maps:Maps:required"
 )
 
 # Checked file by file after the copy: a directory check alone passes a partial export.
@@ -58,6 +62,8 @@ BRANDING_FILES=(
   "somnio-icon-64.png"
   "somnio-icon-dark-64.png"
   "somnio-icon-180.png"
+  "somnio-icon-192.png"
+  "somnio-icon-512.png"
   "somnio-wordmark.png"
 )
 
@@ -88,6 +94,7 @@ UI_FILES=(
   "Kit/globe-back.png"
   "Kit/globe-front.png"
   "Kit/lock.png"
+  "Kit/map-ring.png"
   "Kit/moon.png"
   "Kit/panel-thin-raised.png"
   "Kit/panel-thin.png"

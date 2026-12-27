@@ -57,6 +57,8 @@ import type {
   MovesMessage,
   NoExperienceMessage,
   FightMessage,
+  HuntersMessage,
+  NearbyVitalsMessage,
   NoticeMessage,
   OtherSessionsMessage,
   OtherSessionsRevokedMessage,
@@ -73,6 +75,7 @@ import type {
   RevokeSessionMessage,
   SayMessage,
   SectorMessage,
+  SeenGroundMessage,
   PlacementsMessage,
   SelectCharacterMessage,
   SellMessage,
@@ -175,6 +178,7 @@ export type SomnioMessage =
   | { tag: 'questShared'; payload: QuestSharedMessage }
   | { tag: 'questShareAnswer'; payload: QuestShareAnswerMessage }
   | { tag: 'bountiesRanOut'; payload: BountiesRanOutMessage }
+  | { tag: 'seenGround'; payload: SeenGroundMessage }
   | { tag: 'condition'; payload: ConditionMessage }
   | { tag: 'outfit'; payload: OutfitMessage }
   | { tag: 'posture'; payload: PostureMessage }
@@ -184,7 +188,9 @@ export type SomnioMessage =
   | { tag: 'placed'; payload: PlacedMessage }
   | { tag: 'followed'; payload: FollowedMessage }
   | { tag: 'vitals'; payload: VitalsMessage }
+  | { tag: 'nearbyVitals'; payload: NearbyVitalsMessage }
   | { tag: 'threat'; payload: ThreatMessage }
+  | { tag: 'hunters'; payload: HuntersMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }
   | { tag: 'ability'; payload: AbilityMessage }

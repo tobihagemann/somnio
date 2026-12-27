@@ -1,0 +1,11 @@
+# Explored ground
+
+Part of `packages/core`'s instructions, indexed in `packages/core/AGENTS.md`. A "see ..." names a subject listed there or in a file the root `AGENTS.md` lists under "Instructions by package".
+
+**Explored ground.** The rule is in `packages/core/src/seenGround.ts`, and the client's maps draw a cloud over what it leaves unseen (see "The two maps" in `packages/web/AGENTS.md`). Every outdoor sector lies in square cells of 2.56 m (`SEEN_CELL_METERS`), counted from its north-west corner (`seenGrid`). A cell is seen for good once the dreamer stood within 11 m of its middle (`SEEN_REACH_METERS`), whichever outdoor sector it lies in, one that does not touch theirs included. Rooms have no cells. The maps ask that file too where a cell lies and whether it is seen (`cellMiddles`, `seenCellsOf`), so the grid is laid out there alone. Edaria (`TOWN_SECTOR`) is seen whole by rule, so every dreamer has it from the start. Its cells are revealed and stored as any land's all the same, though which of them are changes nothing.
+
+Only the server reveals (`reveal`): the ground round a dreamer as they join a space (`SpaceActor.attach`) and whenever they come to stand on another point (`placePlayer`), by a walk, a seat, a fall, a swap, a push, or a drag. A turn on the spot and a refused move reveal nothing. The client predicts none of it, since its player can stand for a moment where the server never accepts them, and two sides marking would drift apart.
+
+`seenGround {lands: [{sector, cells}]}` goes to the dreamer alone. A join's carries all they explored of the lands this build has, and has no lands for a new dreamer, who wakes in a room. Later ones go at the end of a step and carry each land that gained a cell, its cells whole. `cells` is the base64 text of one bit a cell, row by row from the north-west corner, a byte's lowest bit first. The character's row keeps the same bits (see "Database" in `packages/data/AGENTS.md`).
+
+A land that moves keeps its cells, since they count from its own corner. Bits of another length than a land's grid takes count as unseen, are not sent, and are replaced with the next cell gained, so a resized land starts under the cloud. A new grid that happens to take as many bytes would show the old ground scrambled, so a change that resizes a land removes its entry in a migration.

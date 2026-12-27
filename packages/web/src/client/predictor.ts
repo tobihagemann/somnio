@@ -62,14 +62,21 @@ export const PATH_FOLLOWING = {
   maxReplans: 4,
 } as const;
 
+/**
+ * When autorun counts as stopped: once every tick has covered less than `share` of its step, for `meters`
+ * of steps in a row. Slipping round a body met nearly in its middle starts as slowly and takes about 1.6 m
+ * of steps at any pace. A tree met square on one of its flat sides is a wall.
+ */
+export const AUTORUN_STALL = { share: 0.1, meters: 2 } as const;
+
 /** Within this distance of the point a held pointer steers toward, the player stands still, so a pointer resting on them does not turn them on the spot. */
 const STEER_STANDS_WITHIN_METERS = 0.25;
 /** How near the player a point is too near to face. */
 const FACING_DEADZONE_METERS = 0.05;
 /** Less than this nearer a waypoint in a tick is no progress. */
 const PROGRESS_METERS = 1e-3;
-/** How far ahead along its heading autorun aims each tick. */
-const AUTORUN_AIM_METERS = 8;
+/** How far ahead along its heading autorun and the stick's walk aim each tick. */
+export const HEADING_AIM_METERS = 8;
 
 /** What a walk does once the player stands within its range, at most once. */
 export interface Arrival {
@@ -101,8 +108,8 @@ export interface Arrival {
  * Where the player is walking. A path is followed waypoint by waypoint to a destination, and
  * searched again round what stops it. One with an arrival acts as it comes in range, there or short
  * of it. A steer heads straight for a point a held pointer moves. A leap heads straight for its end
- * at a speed of its own, and ends where it stops. Autorun heads on along its heading, and ends where
- * it stops.
+ * at a speed of its own, and ends where it stops. Autorun heads on along its heading, and ends once
+ * it all but stops (`AUTORUN_STALL`).
  */
 export type Walk =
   | {
@@ -196,7 +203,7 @@ export interface PredictorOptions {
   send: (message: SomnioMessage) => void;
   /** The point the player faces, given whether they travel this tick, or `undefined` to face the way they walk. */
   lookAt: (travelling: boolean) => Point | undefined;
-  /** The gait the player asks for: a run, unless Walk is on, or the leader's while they follow. */
+  /** The gait the player asks for: the stick's while it walks them, else the leader's while they follow, else a run unless Walk is on. */
   gait: () => Gait;
   /** The effects the player holds, which may hold them below a run. */
   effects: () => readonly EffectId[];
@@ -232,6 +239,8 @@ export class GameplayPredictor {
   /** The placement revision of the last seat move the server made of the player that this client applied, which every report names. */
   private placementRevision = 0;
   private walkUnderWay: Walk | undefined;
+  /** How many meters of steps autorun has all but stood still for. */
+  private stalledMeters = 0;
   private ended: 'short' | undefined;
   /** Set from sending `useDoor` until the server answers it. */
   private awaitingDoor = false;
@@ -286,6 +295,7 @@ export class GameplayPredictor {
   private begin(walk: Walk): void {
     this.walking = walk;
     this.ended = undefined;
+    this.stalledMeters = 0;
   }
 
   /**
@@ -324,7 +334,7 @@ export class GameplayPredictor {
 
   /**
    * Walks on along `heading` from the next tick, in place of any walk, a leap included, as a walk the
-   * player starts replaces one. A step that brings the player no further ends it.
+   * player starts replaces one. It ends once it all but stops (`AUTORUN_STALL`).
    */
   autorun(heading: Heading): void {
     this.begin({ kind: 'autorun', heading });
@@ -549,7 +559,7 @@ export class GameplayPredictor {
       this.walking = undefined;
       return undefined;
     }
-    if (walking.kind === 'autorun') return pointAhead(self.position, walking.heading, AUTORUN_AIM_METERS);
+    if (walking.kind === 'autorun') return pointAhead(self.position, walking.heading, HEADING_AIM_METERS);
     if (walking.searchAtMs !== undefined && nowMs >= walking.searchAtMs) this.search(world, self, walking, nowMs);
     if (this.walking !== walking) return undefined;
     while (walking.waypoints.length > 0 && distance(self.position, walking.waypoints[0]!) <= PATH_FOLLOWING.arrivalMeters) walking.waypoints.shift();
@@ -589,13 +599,14 @@ export class GameplayPredictor {
    * Walks `meters` of the walk: straight for the tick's `course` on a steer, a leap, or autorun, or
    * through the path's waypoints in turn, dropping each once there. A leg that brings the player no
    * nearer its waypoint for `stallMs`, as when a body steps into it, has the path searched again; a
-   * path walked to its end ends the walk, and so do a leap and autorun that are stopped.
+   * path walked to its end ends the walk, and so do a leap that is stopped and autorun that stalls.
    */
   private follow(world: ClientWorld, self: ClientEntity, course: Point, meters: number, nowMs: number): Point {
     const walking = this.walking!;
     if (walking.kind !== 'path') {
       const position = this.stepToward(world, self, self.position, course, meters);
-      if (walking.kind !== 'steer' && meters > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
+      if (walking.kind === 'leap' && meters > 0 && position.x === self.position.x && position.z === self.position.z) this.walking = undefined;
+      if (walking.kind === 'autorun') this.endStalled(distance(self.position, position), meters);
       return position;
     }
     const leg = walking.waypoints[0]!;
@@ -615,6 +626,13 @@ export class GameplayPredictor {
     else if (nowMs - walking.progressAtMs >= PATH_FOLLOWING.stallMs) walking.searchAtMs = nowMs;
     if (walking.waypoints.length === 0) this.walking = undefined;
     return position;
+  }
+
+  /** Ends autorun once its steps have stalled for `AUTORUN_STALL`. A tick that holds it still takes no step, so it counts for nothing here. */
+  private endStalled(walked: number, meters: number): void {
+    if (meters === 0) return;
+    this.stalledMeters = walked < meters * AUTORUN_STALL.share ? this.stalledMeters + meters : 0;
+    if (this.stalledMeters >= AUTORUN_STALL.meters) this.walking = undefined;
   }
 
   private stepToward(world: ClientWorld, self: ClientEntity, from: Point, to: Point, meters: number): Point {

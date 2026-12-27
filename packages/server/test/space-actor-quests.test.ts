@@ -792,11 +792,6 @@ describe('the bounty board', () => {
   };
   const striker = { progression: progression('fighter', { strike: 25 }) };
   const bountiesSent = (messages: readonly SomnioMessage[]) => payloads(messages, 'quests').map(({ bounties }) => bounties);
-  /** The `quests` frame among `messages` and the frame right after it. */
-  const questsAndNext = (messages: readonly SomnioMessage[]): SomnioMessage[] => {
-    const at = messages.findIndex(({ tag }) => tag === 'quests');
-    return messages.slice(at, at + 2);
-  };
   /** Runs the simulation until the Skeleton driven off is back, which gives the striker their balance back too. */
   const awaitNextSkeleton = (world: Town): void => world.steps(Math.ceil(monsterKind('skeleton-minion').respawnSeconds / 0.05) + 1);
 
@@ -863,7 +858,7 @@ describe('the bounty board', () => {
     expect(bountiesSent(carol.sent)).toEqual([[todays]]);
   });
 
-  it('drops a bounty of an earlier day as its holder joins, and tells them right after their quests', () => {
+  it('drops a bounty of an earlier day as its holder joins, and tells them right after their quests and the ground they explored', () => {
     const world = graveyardOn(DAY + 1);
     const yesterdays = offered(DAY)[0]!;
     const todays = offered(DAY + 1)[0]!;
@@ -875,8 +870,10 @@ describe('the bounty board', () => {
     });
     const kept: QuestLog = { active: [{ questId: bountyIdOf(todays), progress: [1], definition: todays }], done: [], bounties: [] };
     attachPlayer(world.space, AT_MEMOR, 'bob', { outbox: bob.outbox, character: { quests: kept } });
-    expect(questsAndNext(alice.sent)).toEqual([
+    const at = alice.sent.findIndex(({ tag }) => tag === 'quests');
+    expect(alice.sent.slice(at, at + 3)).toEqual([
       { tag: 'quests', payload: { ...NO_QUESTS, bounties: [todays] } },
+      { tag: 'seenGround', payload: expect.anything() },
       { tag: 'bountiesRanOut', payload: { count: 1 } },
     ]);
     expect(payloads(bob.sent, 'quests')).toEqual([{ ...kept, bounties: [todays] }]);

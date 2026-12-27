@@ -1,6 +1,9 @@
 /** The sector file API route, shared by the dev-server middleware and the editor's client. */
 export const SECTOR_API_PREFIX = '/__editor/sectors';
 
+/** The route the maps' pictures are written through, shared the same way. */
+export const MAP_PICTURE_API_PREFIX = '/__editor/map-pictures';
+
 /**
  * Byte budget for a decoded sector name. A POSIX filename component is capped at 255 bytes, and
  * the on-disk name is the stem plus `.somnio-sector` (14 bytes) plus the atomic write's

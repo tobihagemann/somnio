@@ -12,30 +12,33 @@ import { windowHead } from './hudWindows';
  * The chat, as Clan Lord's text pane. On a mouse its newest lines lie over the world's bottom left
  * corner with no panel round them, fading once nothing has been said for a while and coming back
  * while the pointer rests on them. Enter opens it: a panel with the whole history and the field.
- * On a finger the newest lines peek above a chat icon, which opens the same panel.
+ * On a finger the newest lines peek at the screen's foot, and a chat icon opens the same panel.
  */
 
 /** How long the closed pane's lines stay after the last line arrived, or the pointer left them. */
 export const CHAT_IDLE_MS = 8000;
-/** How many of the newest lines peek above a finger's chat icon. */
+/** How many of the newest lines a finger's peek holds, of which it shows those that fit. */
 const PEEK_LINES = 3;
 
 export interface ChatPaneCallbacks {
   /** `false` when the line was not taken, which keeps it in the field and the chat open. */
   onSubmit: (text: string) => boolean;
   onFocusChange: (focused: boolean) => void;
+  /** The chat opened or closed, after it shows so. */
+  onOpenChange: () => void;
 }
 
 export class ChatPane {
-  /** What the HUD places: a mouse's pane, or a finger's peek, icon, and panel together. */
+  /** What the HUD places: a mouse's pane, or a finger's peek and panel together. */
   readonly root: HTMLElement;
+  /** A finger's icon that opens the chat, which the HUD places by itself. */
+  readonly toggle: HTMLButtonElement | undefined;
   readonly input: HTMLTextAreaElement;
   private readonly scrollback: HTMLElement;
   /** The panel round the history and the field while open: the pane itself on a mouse. */
   private readonly panel: HTMLElement;
-  /** A finger's newest lines and the icon that opens the chat. */
-  private readonly peek: HTMLElement | undefined;
-  private readonly toggle: HTMLButtonElement | undefined;
+  /** A finger's newest lines. */
+  private readonly peek: { root: HTMLElement; rows: HTMLElement } | undefined;
   private readonly callbacks: ChatPaneCallbacks;
   private readonly tables: CatalogTables;
   private readonly locale: CatalogLocale;
@@ -67,7 +70,8 @@ export class ChatPane {
     this.input.addEventListener('keydown', (event) => this.handleKeydown(event));
 
     if (coarse) {
-      this.peek = element('div', { className: 'hud-chat-peek', attributes: { 'aria-hidden': 'true' } });
+      const rows = element('div', { className: 'hud-chat-peek__rows' });
+      this.peek = { root: element('div', { className: 'hud-chat-peek', attributes: { 'aria-hidden': 'true' }, children: [rows] }), rows };
       this.toggle = setTip(
         iconButton(t('Chat'), glyph(HUD_ICONS.chat), () => this.openChat(), {
           className: 'fantasy-button fantasy-button--compact hud-chat-toggle',
@@ -79,7 +83,7 @@ export class ChatPane {
         attributes: { 'aria-label': t('Chat') },
         children: [...windowHead(t('Chat'), () => this.closeChat()), this.scrollback, this.input],
       });
-      this.root = element('div', { className: 'hud-chat-corner', children: [this.peek, this.toggle, this.panel] });
+      this.root = element('div', { className: 'hud-chat-corner', children: [this.peek.root, this.panel] });
     } else {
       this.panel = element('div', { className: 'hud-chat', children: [this.scrollback, this.input] });
       setHidden(this.input, true);
@@ -120,7 +124,7 @@ export class ChatPane {
     // The greeting is synthesized here rather than stored, so the scrollback cap never trims it away.
     const withGreeting: readonly ChatLine[] = [{ kind: 'startupGreeting' }, ...lines];
     this.scrollback.replaceChildren(...withGreeting.map((line) => this.lineElement(line)));
-    this.peek?.replaceChildren(...withGreeting.slice(-PEEK_LINES).map((line) => this.lineElement(line)));
+    this.peek?.rows.replaceChildren(...withGreeting.slice(-PEEK_LINES).map((line) => this.lineElement(line)));
     // Scrolled on to the newest line only when the reader was there already, so reading back is not yanked away.
     if (atNewest) this.scrollToNewest();
     this.activeAtMs = this.now();
@@ -133,6 +137,7 @@ export class ChatPane {
       this.open = true;
       this.showOpen();
       this.scrollToNewest();
+      this.callbacks.onOpenChange();
     }
     this.input.focus({ preventScroll: true });
   }
@@ -148,6 +153,11 @@ export class ChatPane {
     this.showOpen();
     this.scrollToNewest();
     this.activeAtMs = this.now();
+    this.callbacks.onOpenChange();
+  }
+
+  scrollToNewest(): void {
+    this.scrollback.scrollTop = this.scrollback.scrollHeight;
   }
 
   /** Drops a draft, which belongs to the dreamer who began it. */
@@ -184,7 +194,7 @@ export class ChatPane {
     if (this.toggle !== undefined) {
       setHidden(this.panel, !this.open);
       setHidden(this.toggle, this.open);
-      if (this.peek !== undefined) setHidden(this.peek, this.open);
+      if (this.peek !== undefined) setHidden(this.peek.root, this.open);
       this.toggle.setAttribute('aria-expanded', String(this.open));
       return;
     }
@@ -198,7 +208,7 @@ export class ChatPane {
   private showIdle(idle: boolean): void {
     if (idle === this.idle) return;
     this.idle = idle;
-    (this.peek ?? this.panel).classList.toggle('hud-chat--idle', idle);
+    (this.peek?.root ?? this.panel).classList.toggle('hud-chat--idle', idle);
   }
 
   private lineElement(line: ChatLine): HTMLElement {
@@ -230,9 +240,5 @@ export class ChatPane {
   /** Within a line (24px) of the newest. */
   private scrollbackAtNewest(): boolean {
     return this.scrollback.scrollHeight - this.scrollback.scrollTop - this.scrollback.clientHeight < 24;
-  }
-
-  private scrollToNewest(): void {
-    this.scrollback.scrollTop = this.scrollback.scrollHeight;
   }
 }

@@ -3,7 +3,7 @@ import { WORLD_TIME_RATE } from '@somnio/core';
 import { SUN_SHADOW } from './dayNightSun';
 import { RestoredContext } from './restoredContext';
 
-// The shadow layers, beside the portraits' 1 to 3, 11, and 12 (`PORTRAIT_LAYERS`). Every
+// The shadow layers, beside the portraits' 1 to 3, 11, 12, and 15 (`PORTRAIT_LAYERS`). Every
 // mesh of the world keeps layer 0, so the world's camera still draws it, and these layers say which
 // shadow passes draw it too. Only the merge casters and the capture light leave layer 0, since no
 // camera of the world may draw them.

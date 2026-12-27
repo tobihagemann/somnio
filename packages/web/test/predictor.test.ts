@@ -4,6 +4,7 @@ import {
   OUTDOOR_SPACE_ID,
   bundledModelRegistry,
   distance,
+  gaitMetersPerSecond,
   headingFromVector,
   isLegalMove,
   neighborSectors,
@@ -15,6 +16,7 @@ import {
 import type { EffectId, Point } from '@somnio/core';
 import type { Gait, SectorView, SomnioMessage } from '@somnio/protocol';
 import {
+  AUTORUN_STALL,
   ClientWorld,
   FACING_EMIT_THRESHOLD_DEGREES,
   GameplayPredictor,
@@ -1155,19 +1157,65 @@ describe('autorun', () => {
     expectLegalReports(rig, START);
   });
 
-  it('slides along a wall it meets at a slant, and ends where a step brings it no further', () => {
+  describe('at a wall', () => {
+    /** The most ticks of 50 ms at a run that autorun gets nowhere for and goes on. */
+    const STALL_TICKS = Math.ceil(AUTORUN_STALL.meters / (gaitMetersPerSecond('run') * 0.05)) - 1;
     const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10, yaw: 0 };
-    const rig = makeRig({ sector: { blockers: [westWall] } });
-    rig.predictor.autorun(225);
-    runTicks(rig, 1, 100);
-    expect(rig.self().position.z).toBeLessThan(START.z);
-    expect(rig.predictor.walk?.kind).toBe('autorun');
+    /** The player at the wall, running at it along `heading`. */
+    const running = (heading: number): Rig => {
+      const rig = makeRig({ sector: { blockers: [westWall] }, entities: [self({ position: { x: 10.01, z: 14 } })] });
+      rig.gait = 'run';
+      rig.predictor.autorun(heading);
+      return rig;
+    };
 
-    rig.predictor.autorun(270);
-    const at = rig.self().position;
-    runTicks(rig, 1, 100);
-    expect(rig.self().position).toEqual(at);
-    expect(rig.predictor.walk).toBeUndefined();
+    it('slides on along one it meets at a slant', () => {
+      const rig = running(245);
+      runTicks(rig, 40, 50);
+      expect(rig.self().position.z).toBeLessThan(11.6);
+      expect(rig.predictor.walk?.kind).toBe('autorun');
+    });
+
+    it.each<[Gait, number, number]>([
+      ['run', 270, 650],
+      ['run', 267, 650],
+      ['jog', 270, 950],
+    ])('ends at one it meets head-on or nearly so, at a %s along %i°, once it has got nowhere for over %i ms', (gait, heading, stalledMs) => {
+      const rig = running(heading);
+      rig.gait = gait;
+      runTicks(rig, stalledMs / 50, 50);
+      expect(rig.predictor.walk?.kind).toBe('autorun');
+      runTicks(rig, 2, 50);
+      expect(rig.predictor.walk).toBeUndefined();
+      expect(distance(rig.self().position, { x: 10, z: 14 })).toBeLessThan(0.2);
+    });
+
+    it('counts none of the time it was held still', () => {
+      const rig = running(270);
+      runTicks(rig, STALL_TICKS - 1, 50);
+      rig.heldStill = true;
+      runTicks(rig, 40, 50);
+      rig.heldStill = false;
+      runTicks(rig, 1, 50);
+      expect(rig.predictor.walk?.kind).toBe('autorun');
+      runTicks(rig, 2, 50);
+      expect(rig.predictor.walk).toBeUndefined();
+    });
+  });
+
+  it.each<[Gait, string, number | undefined]>([
+    ['run', '', undefined],
+    ['jog', '', undefined],
+    ['run', ', backing away from what they face', 270],
+    ['jog', ', backing away from what they face', 270],
+  ])('slips round a dreamer it meets nearly in the middle, at a %s%s', (gait, _, facing) => {
+    const rig = makeRig({ entities: [self(), clientEntity({ id: 'peer', kind: 'peer', position: { x: 12, z: 10.005 } })] });
+    rig.gait = gait;
+    rig.lookAt = facing === undefined ? undefined : toward(facing, { x: START.x - 50, z: START.z });
+    rig.predictor.autorun(90);
+    runTicks(rig, facing === undefined ? 250 : 400, 16);
+    expect(rig.self().position.x).toBeGreaterThan(13);
+    expect(rig.predictor.walk?.kind).toBe('autorun');
   });
 });
 

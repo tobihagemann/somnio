@@ -859,9 +859,24 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 45
+      "protocolVersion": 46
     },
     "tag": "hello"
+  },
+  "hunters": {
+    "payload": {
+      "monsterIds": [
+        "monster:7",
+        "monster:12"
+      ]
+    },
+    "tag": "hunters"
+  },
+  "hunters-none": {
+    "payload": {
+      "monsterIds": []
+    },
+    "tag": "hunters"
   },
   "interact": {
     "payload": {
@@ -1483,6 +1498,27 @@
       ]
     },
     "tag": "moves"
+  },
+  "nearbyVitals": {
+    "payload": {
+      "dreamers": [
+        {
+          "entityId": "3e4f5a6b-7c8d-4e9f-a0b1-c2d3e4f5a6b7",
+          "health": 0
+        },
+        {
+          "entityId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+          "health": 0.63
+        }
+      ]
+    },
+    "tag": "nearbyVitals"
+  },
+  "nearbyVitals-none": {
+    "payload": {
+      "dreamers": []
+    },
+    "tag": "nearbyVitals"
   },
   "noExperience": {
     "payload": {
@@ -2274,6 +2310,27 @@
       }
     },
     "tag": "sector"
+  },
+  "seenGround": {
+    "payload": {
+      "lands": [
+        {
+          "cells": "4AHwA/gH+AfwA+ABAAA=",
+          "sector": "BlossomMeadow"
+        },
+        {
+          "cells": "/38=",
+          "sector": "BeeFields"
+        }
+      ]
+    },
+    "tag": "seenGround"
+  },
+  "seenGround-none": {
+    "payload": {
+      "lands": []
+    },
+    "tag": "seenGround"
   },
   "selectCharacter": {
     "payload": {

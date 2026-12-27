@@ -593,6 +593,9 @@ interface SpeechBubble {
   drawn: ScreenPoint | undefined;
 }
 
+/** How far up a head has to point to count as held up, as the height of its unit vector: within 30° of upright. */
+const HEAD_UP = Math.cos(Math.PI / 6);
+
 /** How large a fallen dreamer's marker is drawn on the page, in CSS pixels: its badge, the arrow round it, and its name under it. */
 export const SENSED_MARKER_PIXELS = { width: 96, height: 66 } as const;
 
@@ -844,7 +847,7 @@ export const SECTOR_BUDGET_MS = 1;
  * only where its worst case fits the frame's `SECTOR_BUDGET_MS`, or where it is the frame's first.
  * `build` is one placement built and attached, its fixtures registered and marked. Timed in headless
  * Chrome on the reference at load 3 to 7, at the page clock's 0.1 ms resolution, over crossings of
- * Edaria Square's west and north gates by day and at dusk, it took at most 0.3 ms over 2,730 builds.
+ * Edaria's west and north gates by day and at dusk, it took at most 0.3 ms over 2,730 builds.
  * `dispose` is one left sector's group, ground, contact map, and scatter disposed, most of it the turf's
  * tiles. At load 20 to 100, over twelve disposals of each of the 17 outdoor lands, it took 1.5 ms as a
  * rule and at most 3.4 ms. That is past the whole budget, so a disposal runs only as its frame's first step.
@@ -912,6 +915,11 @@ export function createWorldRenderer(canvas: HTMLCanvasElement): THREE.WebGLRende
   guardDirectLights();
   smoothShadowEdges();
   installWorldLook();
+  // Chrome copies a canvas blank (`drawImage`) after it restored the context a crashed GPU process lost, until its size is set again.
+  canvas.addEventListener('webglcontextrestored', () => {
+    const { width } = canvas;
+    canvas.width = width;
+  });
   // The stencil holds where turf shows (see `turf.ts`).
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true });
   configureWorldRenderer(renderer);
@@ -1323,8 +1331,10 @@ export class WorldScene implements WorldRenderSurface {
   private carriedBubble: Pick<SpeechBubble, 'request' | 'expiresAtMs'> | undefined;
   /** The ring round the player's target, as its mark says. Its id is the target whose plaque shows through the world. */
   private selection: { id: string; mesh: THREE.Mesh; mark: TargetMark } | undefined;
-  /** The share of the target's Health its bar shows; `undefined` shows the middle of its condition's band, as anyone else's bar does. */
+  /** The share of the target's Health its bar shows; `undefined` shows what the bar would show of anyone. */
   private targetHealth: number | undefined;
+  /** The shares the bars of the dreamers near the player show. Anyone else's shows the middle of their condition's band. */
+  private nearbyHealth: ReadonlyMap<string, number> = new Map();
   /** The entity a mouse points at. */
   private pointed: string | undefined;
   /** The player's level, which the color of a nightmare's name is read against. */
@@ -1412,6 +1422,7 @@ export class WorldScene implements WorldRenderSurface {
     targetOfTarget: undefined,
     carrier: undefined,
     body: undefined,
+    nearby: undefined,
   };
   private portraitPass: PortraitPass | undefined;
   /** Whether the portraits' renders are under way (`cullFor`). */
@@ -3271,6 +3282,18 @@ export class WorldScene implements WorldRenderSurface {
     return state !== undefined && (this.isDressed(state) || (state.dressed === undefined && this.wornRows(state).length === 0));
   }
 
+  /** Whether a dreamer's own body is drawn in all they wear, so a picture of it is one of them. The box of a body that failed to load is not. */
+  isBodyDrawn(entityId: string): boolean {
+    const state = this.entityStates.get(entityId);
+    return state !== undefined && !state.isPlaceholder && this.isDressed(state);
+  }
+
+  /** Whether a body is drawn with its head up, so not lying, falling, or on its way up from the ground. One with no head bone always is. */
+  holdsHeadUp(entityId: string): boolean {
+    const state = this.entityStates.get(entityId);
+    return state !== undefined && (state.headBone === undefined || headUpOf(state, state.headBone).y >= HEAD_UP);
+  }
+
   /**
    * Starts over the load of every model a join or an entry waits for, for one that stalls. An entry's are what
    * every space needs, each placement and body in reach, and what the bodies in view wear and hold.
@@ -3567,6 +3590,13 @@ export class WorldScene implements WorldRenderSurface {
     if (share === this.targetHealth) return;
     this.targetHealth = share;
     this.refreshPlaques(this.selection?.id);
+  }
+
+  /** Sets the share of their Health the bar of each dreamer near the player shows. */
+  showNearbyHealth(shares: ReadonlyMap<string, number>): void {
+    const previous = this.nearbyHealth;
+    this.nearbyHealth = shares;
+    this.refreshPlaques(...[...new Set([...previous.keys(), ...shares.keys()])].filter((id) => previous.get(id) !== shares.get(id)));
   }
 
   /** Names the entity a mouse points at for as long as it does. */
@@ -6039,7 +6069,7 @@ export class WorldScene implements WorldRenderSurface {
     });
     // A nightmare's name is its kind's catalog key, or an elite's, and a summon is a Shade; a dreamer's or an NPC's is their own.
     const text = kind === 'monster' ? t(nightmareLabelKey(state.name, state.trait, state.named)) : kind === 'summon' ? t('Shade') : state.name;
-    const share = (targeted ? this.targetHealth : undefined) ?? conditionMidpoint(condition);
+    const share = (targeted ? this.targetHealth : undefined) ?? this.nearbyHealth.get(id) ?? conditionMidpoint(condition);
     return {
       name: shows.name ? { text, color: nameColor(state, this.ownLevel) } : undefined,
       bar: shows.bar ? { fill: barFill(share), color: HEALTH_COLORS[conditionOf(share, 1)] } : undefined,
@@ -7530,8 +7560,7 @@ export class WorldScene implements WorldRenderSurface {
     // head points as it is posed now, so a head lying on the ground is framed as one held up.
     if (state.people !== undefined && bone !== undefined && height > state.headBoneRest) {
       const headSpan = height - state.headBoneRest;
-      bone.updateWorldMatrix(true, false);
-      const headUp = state.headBoneUp.clone().transformDirection(bone.matrixWorld);
+      const headUp = headUpOf(state, bone);
       const head = bone.getWorldPosition(new THREE.Vector3()).addScaledVector(headUp, headSpan);
       return { head, feet, height, yaw: state.currentYaw, headSpan, headUp };
     }
@@ -8852,6 +8881,12 @@ function standingSkin(node: THREE.Object3D, skeleton: THREE.Skeleton | undefined
 /** A body's own skinned meshes, its regions, the first of which each bake of it is bound to: never the bake, nor what a hand holds. */
 function bodyMeshes(model: THREE.Object3D): THREE.SkinnedMesh[] {
   return skinnedMeshes(model).filter((mesh) => mesh.name !== BAKED_OUTFIT && mesh.userData[HELD_PROP] !== true);
+}
+
+/** The way a body's head points as it is posed now, from its bone up. */
+function headUpOf(state: EntityRenderState, bone: THREE.Object3D): THREE.Vector3 {
+  bone.updateWorldMatrix(true, false);
+  return state.headBoneUp.clone().transformDirection(bone.matrixWorld);
 }
 
 function skinnedMeshes(root: THREE.Object3D): THREE.SkinnedMesh[] {

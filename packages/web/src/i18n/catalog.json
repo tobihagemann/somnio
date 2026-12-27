@@ -655,6 +655,10 @@
     "en": "%@ sells common gear and buys what you find.",
     "de": "%@ verkauft gewöhnliche Ausrüstung und kauft, was du findest."
   },
+  "%@ has a quest for you.": {
+    "en": "%@ has a quest for you.",
+    "de": "%@ hat eine Quest für dich."
+  },
   "%@ shares a quest": {
     "en": "%@ shares a quest",
     "de": "%@ teilt eine Quest"
@@ -1183,9 +1187,9 @@
     "en": "Drop",
     "de": "Fallen lassen"
   },
-  "Edaria Square": {
-    "en": "Edaria Square",
-    "de": "Edaria-Platz"
+  "Edaria": {
+    "en": "Edaria",
+    "de": "Edaria"
   },
   "Effects": {
     "en": "Effects",
@@ -1431,6 +1435,42 @@
     "en": "Main hand",
     "de": "Haupthand"
   },
+  "Map": {
+    "en": "Map",
+    "de": "Karte"
+  },
+  "You": {
+    "en": "You",
+    "de": "Du"
+  },
+  "Dreamers": {
+    "en": "Dreamers",
+    "de": "Träumer"
+  },
+  "Townsfolk": {
+    "en": "Townsfolk",
+    "de": "Bewohner"
+  },
+  "Doors": {
+    "en": "Doors",
+    "de": "Türen"
+  },
+  "Your drops": {
+    "en": "Your drops",
+    "de": "Deine Beute"
+  },
+  "Nightmares of your quest": {
+    "en": "Nightmares of your quest",
+    "de": "Albträume deiner Quest"
+  },
+  "Where your quest leads": {
+    "en": "Where your quest leads",
+    "de": "Wohin deine Quest führt"
+  },
+  "Find me": {
+    "en": "Find me",
+    "de": "Wo bin ich?"
+  },
   "Master": {
     "en": "Master",
     "de": "Gesamt"
@@ -1471,9 +1511,21 @@
     "en": "Music",
     "de": "Musik"
   },
+  "Shift": {
+    "en": "Shift",
+    "de": "Umschalt"
+  },
   "Mute": {
     "en": "Mute",
     "de": "Stummschalten"
+  },
+  "Display": {
+    "en": "Display",
+    "de": "Anzeige"
+  },
+  "Small map": {
+    "en": "Small map",
+    "de": "Kleine Karte"
   },
   "Mystic Tower": {
     "en": "Mystic Tower",
@@ -1482,6 +1534,10 @@
   "Mystics only": {
     "en": "Mystics only",
     "de": "Nur Mystiker"
+  },
+  "Nearby": {
+    "en": "Nearby",
+    "de": "In der Nähe"
   },
   "Neck": {
     "en": "Neck",
@@ -1927,9 +1983,9 @@
     "en": "Somnio",
     "de": "Somnio"
   },
-  "Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.": {
-    "en": "Somnio is played in landscape. Tap the ground to walk, and tap a nightmare to target it.",
-    "de": "Somnio wird im Querformat gespielt. Tippe auf den Boden, um zu gehen, und auf einen Albtraum, um ihn als Ziel zu wählen."
+  "Somnio is played in landscape. Walk with the stick on the left, and tap a nightmare to target it.": {
+    "en": "Somnio is played in landscape. Walk with the stick on the left, and tap a nightmare to target it.",
+    "de": "Somnio wird im Querformat gespielt. Gehe mit dem Stick links und tippe auf einen Albtraum, um ihn als Ziel zu wählen."
   },
   "Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.": {
     "en": "Somnio needs WebGL. Try a current version of Safari, Chrome, or Firefox.",

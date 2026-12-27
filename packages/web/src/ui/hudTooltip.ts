@@ -9,6 +9,10 @@ import { itemSlot } from './itemIcons';
  * shows it at once, and leaving the part, pressing, scrolling, or resizing hides it. A finger has
  * no hover, so a part held for `FINGER_HOLD_MS` shows it until the finger lifts, and that press then
  * presses nothing. A tap, or a hold that slides past `TAP_SLOP_PX` first, presses as usual.
+ *
+ * A button marked to act on the lift (`actsOnLift`) is pressed as its own finger lifts over it, since a
+ * browser may make no click of a second finger while the first holds the stick. Which finger's hold
+ * showed a tip, and so presses nothing, is known here alone.
  */
 
 /** One fact in a row of them, in Spirit's color when it is an ability's cost, and in the warning's red when it rules the reader out. */
@@ -122,6 +126,28 @@ export function setTip<T extends HTMLElement>(node: T, source: TipSource = () =>
   return node;
 }
 
+/** Marks the buttons in a part of the HUD, or the part itself, as pressed by the finger that lifts over them (`HUDTooltip`). */
+export function actsOnLift(part: HTMLElement): void {
+  part.dataset['actsOnLift'] = '';
+}
+
+/** The button that acts on the lift at or above `target`. */
+function liftButtonOf(target: Element | null): HTMLElement | undefined {
+  const button = target?.closest('button') ?? undefined;
+  return button !== undefined && button.closest('[data-acts-on-lift]') !== null ? button : undefined;
+}
+
+/** How long after a finger lifted a click of the browser may still be its own, in ms. */
+const LATE_CLICK_MS = 1000;
+
+/** A finger or a pen down on the HUD, from its press until it lifts. */
+interface Touch {
+  /** The button a finger landed on that acts as it lifts. */
+  button: HTMLElement | undefined;
+  /** Whether its hold showed the part's tip, after which it presses nothing. */
+  showedTip: boolean;
+}
+
 /** The room between the tip and its part, and between the tip and the window's edges. */
 const TIP_GAP_PX = 8;
 
@@ -146,12 +172,17 @@ export class HUDTooltip {
   private shift = false;
   /** A finger's press on a part, before it has been held long enough to show the part's tip. */
   private hold: { pointerId: number; x: number; y: number; timer: ReturnType<typeof setTimeout> } | undefined;
-  /** A finger whose hold showed a tip, whose press then presses nothing. */
+  /** The finger or pen still down whose hold showed a tip last, whether that tip is still up or not. */
   private heldPointer: number | undefined;
-  private swallowClick = false;
+  /** The fingers and pens down on the HUD, by pointer id. */
+  private readonly touches = new Map<number, Touch>();
+  /** The fingers and pens whose press was settled as they lifted, by a hold's tip or by a lift button, and when, by pointer id. A click the browser still makes for one is swallowed. */
+  private readonly settled = new Map<number, number>();
+  /** The pointer that lifted last, by its id. */
+  private lifted: number | undefined;
 
-  /** `container` is the HUD's root, which holds the tip and every part with one. */
-  constructor(container: HTMLElement, now: () => number, signal: AbortSignal) {
+  /** `container` is the HUD's root, which holds the tip and every part with one, and `carries` says whether a pointer carries an ability off its slot. */
+  constructor(container: HTMLElement, now: () => number, signal: AbortSignal, carries: (pointerId: number) => boolean) {
     this.container = container;
     this.now = now;
     tipSequence += 1;
@@ -202,13 +233,18 @@ export class HUDTooltip {
     container.addEventListener('pointerdown', (event) => {
       this.hide();
       this.cancelHold();
-      this.swallowClick = false;
+      // A pen keeps its id from one press to the next.
+      this.settled.delete(event.pointerId);
+      const target = event.target instanceof Element ? event.target : null;
       if (event.pointerType === 'mouse') return;
-      const anchor = this.anchorOf(event.target);
+      const anchor = this.anchorOf(target);
+      const touch: Touch = { button: event.pointerType === 'touch' ? liftButtonOf(target) : undefined, showedTip: false };
+      this.touches.set(event.pointerId, touch);
       if (anchor === undefined) return;
       const timer = setTimeout(() => {
         this.hold = undefined;
         this.heldPointer = event.pointerId;
+        touch.showedTip = true;
         this.show(anchor, now());
       }, FINGER_HOLD_MS);
       this.hold = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, timer };
@@ -218,10 +254,22 @@ export class HUDTooltip {
     });
     const release = (event: PointerEvent): void => {
       if (this.hold?.pointerId === event.pointerId) this.cancelHold();
-      if (this.heldPointer !== event.pointerId) return;
-      this.heldPointer = undefined;
-      this.swallowClick = event.type === 'pointerup';
-      this.hide();
+      const touch = this.touches.get(event.pointerId);
+      this.touches.delete(event.pointerId);
+      if (this.heldPointer === event.pointerId) {
+        this.heldPointer = undefined;
+        this.hide();
+      }
+      if (event.type !== 'pointerup') return;
+      this.lifted = event.pointerId;
+      if (touch === undefined) return;
+      const { button, showedTip } = touch;
+      if (!showedTip && (button === undefined || carries(event.pointerId))) return;
+      // The browser may still make a click of its own for it, on whatever lies there after the press below, or on the button for a finger that lifts a little beside it.
+      for (const [pointerId, liftedMs] of this.settled) if (now() - liftedMs > LATE_CLICK_MS) this.settled.delete(pointerId);
+      this.settled.set(event.pointerId, now());
+      if (showedTip || button === undefined) return;
+      if (liftButtonOf(document.elementFromPoint(event.clientX, event.clientY)) === button) button.click();
     };
     container.addEventListener('pointerup', release);
     container.addEventListener('pointercancel', release);
@@ -229,8 +277,13 @@ export class HUDTooltip {
     container.addEventListener(
       'click',
       (event) => {
-        if (!this.swallowClick || event.detail === 0) return;
-        this.swallowClick = false;
+        if (event.detail === 0) return;
+        // Safari before 18.2 says no pointer of a click, which then comes of the one that lifted last.
+        const pointerId = event instanceof PointerEvent ? event.pointerId : this.lifted;
+        const liftedMs = pointerId === undefined ? undefined : this.settled.get(pointerId);
+        if (pointerId === undefined || liftedMs === undefined) return;
+        this.settled.delete(pointerId);
+        if (now() - liftedMs > LATE_CLICK_MS) return;
         event.preventDefault();
         event.stopPropagation();
       },
@@ -287,9 +340,10 @@ export class HUDTooltip {
   /**
    * Shows what something of the world says over where it is drawn, in CSS px from the container's top
    * left, or puts that tip away. It takes the place of a HUD part's tip as it comes up, and gives way
-   * to one that comes up after it.
+   * to one that comes up after it. `beside` has it stand beside the box, which it does anyway where
+   * there is no room over it.
    */
-  showAt(tip: Tip | undefined, box?: { left: number; top: number; width: number; height: number }): void {
+  showAt(tip: Tip | undefined, box?: { left: number; top: number; width: number; height: number }, beside = false): void {
     if (tip === undefined || box === undefined) {
       this.worldTip = false;
       if (this.anchor === this.worldAnchor) this.hide();
@@ -299,7 +353,7 @@ export class HUDTooltip {
     this.worldTip = true;
     for (const [side, px] of Object.entries(box)) this.worldAnchor.style.setProperty(side, `${Math.round(px)}px`);
     // Under it, the tip would cover whoever stands before it, so with no room over it, it stands beside it.
-    this.worldAnchor.toggleAttribute('data-tip-beside', box.top < WORLD_TIP_ROOM_PX);
+    this.worldAnchor.toggleAttribute('data-tip-beside', beside || box.top < WORLD_TIP_ROOM_PX);
     setTip(this.worldAnchor, () => tip);
     if (this.anchor === this.worldAnchor) this.refresh(this.now());
     else this.show(this.worldAnchor, this.now());

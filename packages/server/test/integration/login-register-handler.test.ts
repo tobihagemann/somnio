@@ -179,6 +179,7 @@ describe('login handler over Postgres', () => {
       'energy',
       'progression',
       'quests',
+      'seenGround',
       'cooldowns',
       'entity',
     ]);

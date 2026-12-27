@@ -609,6 +609,33 @@ describe('dressing a body', () => {
     expect(scene.isSettled()).toBe(false);
   });
 
+  it('counts a dreamer as drawn once dressed in all they wear, and never by the box of a body that failed', async () => {
+    const failed = dressingScene({ character: false }).scene;
+    failed.placeEntity(dreamer('peer', [], { kind: 'peer' }));
+    dressAll(failed);
+    expect([failed.isBodyDrawn('peer'), failed.isBodyDrawn('nobody')]).toEqual([false, false]);
+
+    const { scene, load } = dressingScene();
+    scene.placeEntity(dreamer('peer', outfit({ chest: 'tunic' }), { kind: 'peer' }));
+    dressAll(scene);
+    expect(scene.isBodyDrawn('peer')).toBe(false);
+    await load('WearTunic');
+    dressAll(scene);
+    expect(scene.isBodyDrawn('peer')).toBe(true);
+  });
+
+  it('says a body holds its head up unless it lies', () => {
+    const { scene, models } = dressingScene();
+    scene.placeEntity(dreamer('peer', [], { kind: 'peer' }));
+    dressAll(scene);
+    const head = models[0]!.getObjectByName('head')!;
+    const tipped = [0, 20, 80].map((degrees) => {
+      head.rotation.x = THREE.MathUtils.degToRad(degrees);
+      return scene.holdsHeadUp('peer');
+    });
+    expect(tipped).toEqual([true, true, false]);
+  });
+
   it('shows the player dressed as a new space is revealed when everything they wear is loaded', async () => {
     const { scene, models, load } = dressingScene();
     scene.placeEntity(dreamer('self', outfit({ chest: 'tunic' })));

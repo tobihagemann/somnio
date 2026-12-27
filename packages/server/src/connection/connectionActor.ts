@@ -422,6 +422,7 @@ export class ConnectionActor {
         case 'questShared':
         case 'questShareAnswer':
         case 'bountiesRanOut':
+        case 'seenGround':
         case 'condition':
         case 'outfit':
         case 'posture':
@@ -431,7 +432,9 @@ export class ConnectionActor {
         case 'placed':
         case 'followed':
         case 'vitals':
+        case 'nearbyVitals':
         case 'threat':
+        case 'hunters':
         case 'effects':
         case 'blow':
         case 'ability':
@@ -541,6 +544,7 @@ export class ConnectionActor {
         case 'questShared':
         case 'questShareAnswer':
         case 'bountiesRanOut':
+        case 'seenGround':
         case 'condition':
         case 'outfit':
         case 'posture':
@@ -550,7 +554,9 @@ export class ConnectionActor {
         case 'placed':
         case 'followed':
         case 'vitals':
+        case 'nearbyVitals':
         case 'threat':
+        case 'hunters':
         case 'effects':
         case 'blow':
         case 'ability':
@@ -721,6 +727,7 @@ export class ConnectionActor {
       case 'questShared':
       case 'questShareAnswer':
       case 'bountiesRanOut':
+      case 'seenGround':
       case 'condition':
       case 'outfit':
       case 'posture':
@@ -730,7 +737,9 @@ export class ConnectionActor {
       case 'placed':
       case 'followed':
       case 'vitals':
+      case 'nearbyVitals':
       case 'threat':
+      case 'hunters':
       case 'effects':
       case 'blow':
       case 'ability':

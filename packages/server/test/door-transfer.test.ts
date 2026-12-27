@@ -12,8 +12,8 @@ import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDepe
 import { StubCharacterRepository } from './support/stubRepositories.ts';
 
 const WORLD_SECONDS = worldSecondsAtWallTime(NOON_WALL_MS);
-/** The first join of a player alone in a one-sector view: `enterSpace`, `sector`, `entity`, `inventory`, `energy`, `progression`, `quests`, `cooldowns`. */
-const JOIN_FRAMES = 8;
+/** The first join of a player alone in a one-sector view: `enterSpace`, `sector`, `entity`, `inventory`, `energy`, `progression`, `quests`, `seenGround`, `cooldowns`. */
+const JOIN_FRAMES = 9;
 /** Not the fresh character's default, so a join that dropped the character's people would show. */
 const PEOPLE = 'umbrae';
 
@@ -59,7 +59,17 @@ describe('handleUseDoor', () => {
     const w = attachedAt(town(), { x: 10, z: 9.7 });
     w.useDoor('Town', 'inside');
     const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
-    expect(arrival.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'progression', 'quests', 'cooldowns']);
+    expect(arrival.map((message) => message.tag)).toEqual([
+      'enterSpace',
+      'sector',
+      'entity',
+      'inventory',
+      'energy',
+      'progression',
+      'quests',
+      'seenGround',
+      'cooldowns',
+    ]);
     expect(arrival[0]).toEqual({
       tag: 'enterSpace',
       payload: { spaceId: 'Hall', selfId: w.entityId, people: PEOPLE, worldSeconds: WORLD_SECONDS, placementRevision: 1 },
@@ -161,7 +171,17 @@ describe('handleUseDoor', () => {
     expect(w.snapshotIn('Hall')).toBeUndefined();
     // The restoring `enterSpace` is what releases the client's wait for the transfer.
     const restore = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
-    expect(restore.map((message) => message.tag)).toEqual(['enterSpace', 'sector', 'entity', 'inventory', 'energy', 'progression', 'quests', 'cooldowns']);
+    expect(restore.map((message) => message.tag)).toEqual([
+      'enterSpace',
+      'sector',
+      'entity',
+      'inventory',
+      'energy',
+      'progression',
+      'quests',
+      'seenGround',
+      'cooldowns',
+    ]);
     expect(restore[0]).toMatchObject({ payload: { spaceId: OUTDOOR_SPACE_ID, people: PEOPLE, placementRevision: 1 } });
   });
 
@@ -194,6 +214,7 @@ describe('handleUseDoor', () => {
         'energy',
         'progression',
         'quests',
+        'seenGround',
         'cooldowns',
         'effects',
       ]);
@@ -230,6 +251,7 @@ describe('handleUseDoor', () => {
         'energy',
         'progression',
         'quests',
+        'seenGround',
         'cooldowns',
         'effects',
       ]);

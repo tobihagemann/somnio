@@ -34,25 +34,33 @@ export interface QuestTurnIn {
   items: readonly { name: string; rarity: Rarity }[];
 }
 
+/** The name of a place the player came to, and what is told each time it shows. */
+interface PlaceName {
+  said: HTMLElement;
+  onShown: (atMs: number) => void;
+}
+
 /**
  * What is said over the world under the target frame: one line as a count moves in a quest held, or for
  * a hint, and a banner, larger and in gold, as a quest is taken on, done, or turned in, a level is
- * risen, a path is taken, or a master resets the talents. Each is timed on the HUD's clock and ends on
- * its tick.
+ * risen, a path is taken, a master resets the talents, or the player comes to another place. Each is
+ * timed on the HUD's clock and ends on its tick.
  *
  * One shows at a time. A newer count replaces the line and starts it over, and a banner cuts the line
- * short. A banner waits behind those that show or wait before it. A count waits behind every banner,
- * and the newest replaces any count that waits.
+ * short. A banner waits behind those that show or wait before it, and a place's name behind every other
+ * banner. A count waits behind them all. The newest name replaces any name that waits, and the newest
+ * count any count.
  *
  * What is taller than the room left to it (`tick`) waits as well, in the same order, but a count that
- * fits passes a banner that does not. What showed as the room went goes back to the head, unless it
- * had half its time already or, for a count, a newer one waits.
+ * fits passes a banner that does not. What showed as the room went goes back to the head of its kind,
+ * unless it had half its time already or, for a count or a place's name, a newer one waits.
  */
 export class QuestFeedback {
   readonly line: HTMLElement;
   readonly banner: HTMLElement;
-  private shown: { place: HTMLElement; said: HTMLElement; startedAtMs: number; durationMs: number } | undefined;
+  private shown: { place: HTMLElement; said: HTMLElement; startedAtMs: number; durationMs: number; placeName: PlaceName | undefined } | undefined;
   private readonly waitingBanners: HTMLElement[] = [];
+  private waitingPlaceName: PlaceName | undefined;
   private waitingCount: { said: HTMLElement; durationMs: number } | undefined;
   private room = Infinity;
   /** How tall each saying stands, and in how wide a column, since a narrower one wraps it. */
@@ -133,6 +141,24 @@ export class QuestFeedback {
     );
   }
 
+  /**
+   * Says the name of the place the player came to over the world, in its turn, from the next tick on, which
+   * knows the room there is. `onShown` is told as it shows, which may be long after.
+   */
+  showPlace(name: string, onShown: (atMs: number) => void): void {
+    this.waitingPlaceName = { said: bannerSaid(name, []), onShown };
+  }
+
+  /** Takes away a place's name that waits. One that shows has its time. */
+  dropPlace(): void {
+    this.waitingPlaceName = undefined;
+  }
+
+  /** Takes away a place's name that shows. Every other banner has its time. */
+  cutPlace(): void {
+    if (this.shown?.placeName !== undefined) this.end();
+  }
+
   /** Ends what has had its time, takes back what is taller than `room` now, and says what waits next and fits. `room` is in px, and nothing fits in 0. */
   tick(nowMs: number, room: number): void {
     this.room = room;
@@ -143,13 +169,16 @@ export class QuestFeedback {
     this.sayNext(nowMs);
   }
 
-  /** Says the banner that has waited longest, or else the count that waits, where it fits. Only a banner showing holds either back. */
+  /** Says the banner that has waited longest, or else the place's name or then the count that waits, where it fits. Only a banner showing holds any of them back. */
   private sayNext(nowMs: number): void {
     if (this.shown?.place === this.banner) return;
-    const [banner] = this.waitingBanners;
+    const placeName = this.waitingBanners.length === 0 ? this.waitingPlaceName : undefined;
+    const banner = placeName?.said ?? this.waitingBanners[0];
     if (banner !== undefined && this.fits(this.banner, banner)) {
-      this.waitingBanners.shift();
-      this.say(this.banner, banner, QUEST_BANNER_MS, nowMs);
+      if (placeName === undefined) this.waitingBanners.shift();
+      else this.waitingPlaceName = undefined;
+      this.say(this.banner, banner, QUEST_BANNER_MS, nowMs, placeName);
+      placeName?.onShown(nowMs);
       return;
     }
     const count = this.waitingCount;
@@ -175,6 +204,7 @@ export class QuestFeedback {
   clear(): void {
     this.end();
     this.waitingBanners.length = 0;
+    this.waitingPlaceName = undefined;
     this.waitingCount = undefined;
   }
 
@@ -183,31 +213,24 @@ export class QuestFeedback {
     if (shown === undefined) return;
     this.end();
     if (nowMs >= shown.startedAtMs + shown.durationMs / 2) return;
-    if (shown.place === this.banner) this.waitingBanners.unshift(shown.said);
+    if (shown.placeName !== undefined) this.waitingPlaceName ??= shown.placeName;
+    else if (shown.place === this.banner) this.waitingBanners.unshift(shown.said);
     else this.waitingCount ??= shown;
   }
 
-  /** A banner, its title in gold over its lines and under a small `kicker` where it has one, said at once unless it has to wait its turn. */
+  /** A banner, said at once unless it has to wait its turn. */
   private showBanner(title: string, lines: readonly HTMLElement[], nowMs: number, kicker?: string): void {
-    const said = element('div', {
-      className: 'hud-quest-banner__said',
-      children: [
-        ...(kicker === undefined ? [] : [element('p', { className: 'hud-quest-banner__kicker', text: kicker })]),
-        element('p', { className: 'hud-quest-banner__title', text: title }),
-        ...lines,
-      ],
-    });
-    this.waitingBanners.push(said);
+    this.waitingBanners.push(bannerSaid(title, lines, kicker));
     this.sayNext(nowMs);
   }
 
   /** Shows what is said in its place for its time. Its fade is a CSS animation, which starts only on a new element, so each saying is one. */
-  private say(place: HTMLElement, said: HTMLElement, durationMs: number, nowMs: number): void {
+  private say(place: HTMLElement, said: HTMLElement, durationMs: number, nowMs: number, placeName?: PlaceName): void {
     this.end();
     said.style.animationDuration = `${durationMs}ms`;
     place.replaceChildren(said);
     setHidden(place, false);
-    this.shown = { place, said, startedAtMs: nowMs, durationMs };
+    this.shown = { place, said, startedAtMs: nowMs, durationMs, placeName };
   }
 
   private end(): void {
@@ -216,6 +239,18 @@ export class QuestFeedback {
     this.shown.place.replaceChildren();
     this.shown = undefined;
   }
+}
+
+/** What a banner says: its title in gold over its lines and under a small `kicker` where it has one. */
+function bannerSaid(title: string, lines: readonly HTMLElement[], kicker?: string): HTMLElement {
+  return element('div', {
+    className: 'hud-quest-banner__said',
+    children: [
+      ...(kicker === undefined ? [] : [element('p', { className: 'hud-quest-banner__kicker', text: kicker })]),
+      element('p', { className: 'hud-quest-banner__title', text: title }),
+      ...lines,
+    ],
+  });
 }
 
 /**

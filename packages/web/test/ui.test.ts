@@ -7,12 +7,15 @@ import { AppShell, FallenNotice, Overlays, ServicePanel, UPRIGHT_PHONE_QUERY, el
 import { setLocale } from '@/i18n';
 import { makeDebugAPI } from '@/debugApi';
 import { ITEM_ICONS, WARDROBE_ICONS } from '@/ui/itemIcons';
+import { NORTH_TURN } from '@/ui/mapPainter';
 import { QuestLogList } from '@/ui/questLog';
 import { HttpModelAssets } from '@/scene/modelAssets';
+import { worldMovement } from '@/scene/cameraRig';
 import { PRE_LOGIN_CARD, WORDMARK_BAND_INSET } from '@/splash/reel';
-import { committedNPCNames } from '@/splash/sectors';
+import { committedNPCNames, committedSectors } from '@/splash/sectors';
 import { SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
+import { readDisplaySettings, writeDisplaySettings } from '@/ui/displaySettings';
 import type { RegistrationForm } from '@/client';
 import { FINGER_HOLD_MS, HOLD_TO_STEER_MS, MAX_TICK_ELAPSED_MS, NO_PROGRESSION_MESSAGE, TAP_SLOP_PX } from '@/client';
 import {
@@ -32,8 +35,9 @@ import {
   gaitMetersPerSecond,
   headingFromVector,
   quest as questOf,
+  seenGrid,
 } from '@somnio/core';
-import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeSomnioMessage } from '@somnio/protocol';
+import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeBase64, encodeSomnioMessage } from '@somnio/protocol';
 import type { CharacterSummaryMessage, EntityMessage, ItemPiece, Posture, ProgressionMessage, Service, SomnioMessage, Spec } from '@somnio/protocol';
 import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { canvasOf, entityStateOf } from './helpers/entityState';
@@ -91,8 +95,11 @@ function overlayCallbacks(): ConstructorParameters<typeof Overlays>[0] {
     onRetryConnection: () => {},
     onRetryLoading: () => {},
     onToggleFullscreen: () => {},
+    offersFullscreen: true,
     soundSettings: () => ({ ...DEFAULT_SOUND_SETTINGS }),
     onSoundSettings: () => {},
+    displaySettings: () => ({ smallMap: true }),
+    onDisplaySettings: () => {},
     coarse: false,
   };
 }
@@ -149,10 +156,20 @@ describe('panel chrome metrics', () => {
     // Without it the browser takes a drag as a scroll and a pinch as a page zoom, and cancels the pointer.
     expect(canvas).toContain('touch-action: none');
     expect(canvas).toContain('-webkit-touch-callout: none');
+    const hud = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    for (const dragged of ['hud-stick', 'hud-world-map__ground']) {
+      expect(new RegExp(`\\n\\.${dragged} \\{([^}]*)\\}`).exec(hud)?.[1], dragged).toContain('touch-action: none');
+    }
     const coarse = /\n@media \(pointer: coarse\) \{([\s\S]*?)\n\}/.exec(css)?.[1];
     // Under 16px, iOS zooms the page into the chat field a tap focuses.
     expect(/\n {2}\.fantasy-field\s*\{([^}]*)\}/.exec(coarse ?? '')?.[1]).toContain('font-size: 16px');
     expect(/\n {2}\.fantasy-button--compact\s*\{([^}]*)\}/.exec(coarse ?? '')?.[1]).toContain('min-height: 44px');
+  });
+
+  it('hides the stick, the actions, the quests, and the dreamers near while a phone types', () => {
+    const hud = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    const hidden = /\n\.hud--typing > :is\(([^)]*)\) \{\s*visibility: hidden;\s*\}/.exec(hud)?.[1];
+    expect(hidden?.split(', ')).toEqual(['.hud-stick', '.hud-thumb', '.hud-tracker', '.hud-nearby']);
   });
 
   /**
@@ -180,9 +197,8 @@ describe('panel chrome metrics', () => {
     const notice = /\n\.fallen-notice\s*\{([^}]*)\}/.exec(hud)?.[1];
     expect(/--fallen-left: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('var(--somnio-self-frame-width) * var(--hud-scale)');
     expect(/--fallen-width: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('100% - var(--fallen-left) - var(--fallen-right)');
-    // A mouse's clock is as wide as its column, and a finger's as what it says.
+    // A mouse's clock is as wide as its column. A finger's notice clears the strip's icons (`hud.test.ts`).
     expect(/--fallen-right: ([^;]*);/.exec(notice ?? '')?.[1]).toContain('var(--hud-clock-room) * var(--hud-scale)');
-    expect(/\n\.hud \{([^}]*)\}/.exec(hud)?.[1]).toContain('--hud-clock-room: 180px;');
     expect(/\n\.hud--fine \{([^}]*)\}/.exec(hud)?.[1]).toContain('--hud-clock-room: calc(var(--hud-column-width) + 8px);');
     // Without the floor the confirmation's buttons spill out of the plate in the narrowest windows.
     expect(notice).toContain('min-width: min-content');
@@ -197,7 +213,26 @@ describe('the page head', () => {
     expect(links.find((link) => link.includes('somnio-icon-64.png'))).not.toContain('media=');
     expect(links.find((link) => link.includes('somnio-icon-dark-64.png'))).toContain('media="(prefers-color-scheme: dark)"');
     expect(links.find((link) => link.includes('rel="apple-touch-icon"'))).toContain('href="/assets/Branding/somnio-icon-180.png"');
-    for (const link of links) expect(link).toContain('href="/assets/Branding/');
+    for (const link of links.filter((each) => /rel="[^"]*icon"/.test(each))) expect(link).toContain('href="/assets/Branding/');
+  });
+
+  it("links the installed app's manifest, whose icons the pack is checked for and whose colors are the page's", () => {
+    const html = readFileSync(resolve(WEB_ROOT, 'index.html'), 'utf8');
+    const file = /<link rel="manifest" href="\/([^"]+)"/.exec(html)?.[1];
+    const manifest = JSON.parse(readFileSync(resolve(WEB_ROOT, 'public', file!), 'utf8')) as {
+      background_color: string;
+      theme_color: string;
+      icons: { src: string; sizes: string }[];
+    };
+    expect(manifest).toMatchObject({ display: 'standalone', orientation: 'landscape', start_url: '/' });
+
+    const background = /\nhtml,\nbody \{[^}]*\n {2}background: ([^;]+);/.exec(readFileSync(chromePath, 'utf8'))?.[1];
+    expect(background).toBeDefined();
+    const themeColor = /<meta name="theme-color" content="([^"]+)"/.exec(html)?.[1];
+    expect([manifest.background_color, manifest.theme_color, themeColor]).toEqual([background, background, background]);
+
+    const icons = manifest.icons.map(({ src, sizes }) => [src, sizes]);
+    expect(icons).toEqual(['192x192', '512x512'].map((sizes) => [`/assets/Branding/somnio-icon-${sizes.split('x')[0]}.png`, sizes]));
   });
 });
 
@@ -348,7 +383,7 @@ describe('overlays', () => {
       ]);
     };
     expect(keys(false)).toEqual([
-      [['M'], 'M'],
+      [['Shift', 'M'], 'Shift+M'],
       [['Alt', 'Enter'], 'Alt+Enter'],
     ]);
     expect(keys(true)).toEqual([
@@ -3181,6 +3216,100 @@ describe('the play field and the panels through the shell', () => {
     return { pointer, under, focus, frame, rest, settle, cursor: () => p.canvas.className };
   }
 
+  /** A player in Edaria, who can enter its inn, and what the band says in a frame drawn `afterMs` after the last. */
+  function atTheInn() {
+    let clock = 1000;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const square = outdoorSector('EdariaSquare', { x: 0, z: 0 });
+    const p = playing(square);
+    const banner = container.querySelector('.hud-quest-banner')!;
+    const said = (afterMs = 100): string | null | undefined => {
+      clock += afterMs;
+      (p.shell as unknown as { onFrame(timestamp: number): void }).onFrame(clock);
+      return banner.classList.contains('hidden') ? undefined : banner.textContent;
+    };
+    const enterInn = (): void => {
+      p.deliver(enterSpaceFrame('EdariaInn'));
+      p.deliver(sectorFrame(interiorSector('EdariaInn')));
+      p.deliver(entityFrame({ x: 5, z: 5 }));
+    };
+    return { ...p, square, said, enterInn };
+  }
+
+  it('names each place the player enters after the first in a band, and starts anew for the dreamer played next', () => {
+    const { shell, deliver, square, said, enterInn } = atTheInn();
+    expect(said()).toBeUndefined();
+    enterInn();
+    expect(said()).toBe('Inn');
+    expect(said(25_100)).toBeUndefined();
+
+    deliver(enterSpaceFrame());
+    deliver(sectorFrame(square));
+    deliver(entityFrame());
+    expect(said()).toBeUndefined();
+    expect(said(1100)).toBe('Edaria');
+    shell.hud.openWindow('map');
+    expect(said()).toBeUndefined();
+    shell.hud.closeWindow('map');
+    expect(said()).toBeUndefined();
+
+    shell.controller.leaveGame();
+    expect(said()).toBeUndefined();
+    deliver({ tag: 'characters', payload: { characters: [] } });
+    enterInn();
+    expect(shell.controller.inWorld).toBe(true);
+    expect(said()).toBeUndefined();
+  });
+
+  it('names no place while the loading cover stands, and names it once that goes', () => {
+    const { shell, said, enterInn } = atTheInn();
+    expect(said()).toBeUndefined();
+    const covered = vi.spyOn(shell.controller, 'loadingCovered', 'get').mockReturnValue(true);
+    enterInn();
+    expect([said(), said()]).toEqual([undefined, undefined]);
+    covered.mockReturnValue(false);
+    expect(said()).toBe('Inn');
+  });
+
+  it('lets go of who was near one dreamer as the player leaves them for another', () => {
+    const { shell, said } = atTheInn();
+    said();
+    expect(shell.hud.nearby.laidOut.places).toEqual(['bren']);
+    shell.controller.leaveGame();
+    said();
+    expect(shell.hud.nearby.laidOut.places).toEqual([]);
+  });
+
+  it('hands the maps the ground, the quests, the drops, and the hunters the server told of, and the night outdoors in a room too', () => {
+    const { shell, deliver, said, enterInn } = atTheInn();
+    const { columns, rows } = seenGrid(committedSectors().find(({ name }) => name === 'WestMeadow')!);
+    const cells = encodeBase64(new Uint8Array(Math.ceil((columns * rows) / 8)).fill(0xff));
+    deliver(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Shambler', x: 12, z: 10 }));
+    const ticked = vi.spyOn(shell.hud, 'tick');
+    const shown = () => {
+      said();
+      const small = shell.hud.paintedMaps.small!;
+      // The town, whose ground everyone knows, ends 10 m west of the player.
+      const west = 15 * small.view.pixelsPerMeter;
+      return {
+        west: small.placeAt({ x: -west * Math.cos(NORTH_TURN), y: -west * Math.sin(NORTH_TURN) })?.says.title,
+        turnsIn: small.pins.filter(({ mark }) => mark.marker === 'turnIn').flatMap(({ mark }) => mark.quests),
+        found: small.dots.map(({ mark }) => mark.look).filter((look) => look === 'drop' || look === 'hunter'),
+      };
+    };
+    expect(shown()).toEqual({ west: undefined, turnsIn: [], found: [] });
+    deliver({ tag: 'seenGround', payload: { lands: [{ sector: 'WestMeadow', cells }] } });
+    deliver({ tag: 'quests', payload: { active: [{ questId: 'newcomer-errand', progress: [1, 1, 1, 1, 1] }], done: [], bounties: [] } });
+    deliver({ tag: 'loot', payload: { lootId: 'near', x: 8, z: 12, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+    deliver({ tag: 'hunters', payload: { monsterIds: ['monster:1'] } });
+    expect(shown()).toEqual({ west: 'West Meadow', turnsIn: ['newcomer-errand'], found: ['drop', 'hunter'] });
+
+    // `enterSpaceFrame` starts the world at midnight.
+    enterInn();
+    said();
+    expect(ticked.mock.lastCall?.[2]).toMatchObject({ spaceId: 'EdariaInn', night: 1 });
+  });
+
   describe('what of the land says something', () => {
     const POST = 'sight:EarlySummer/signpost';
     const POT = 'sight:EarlySummer/pot';
@@ -3217,7 +3346,7 @@ describe('the play field and the panels through the shell', () => {
         ? undefined
         : [...tip.querySelectorAll('.hud-tip__title, .hud-tip__line, .hud-tip__way > :not(.hud-tip__arrow)')].map((node) => node.textContent);
     };
-    const SIGNPOST = ['Signpost', 'Edaria Square', 'Savanna', 'Level 7 to 8'];
+    const SIGNPOST = ['Signpost', 'Edaria', 'Savanna', 'Level 7 to 8'];
 
     it('names under a resting mouse the land each arm of a signpost points to, its arrow the way it does on the screen, with the levels at home there in the color they read in, and leaves the cursor and a press as they are', () => {
       const p = meadow();
@@ -5174,10 +5303,10 @@ describe('the play field and the panels through the shell', () => {
   });
 
   it('asks for fullscreen on Alt+Enter, under an overlay too, without opening the chat, and not from the chat field', () => {
-    const p = playing();
-    // jsdom has no Fullscreen API: nothing is fullscreen, so each toggle asks to enter it.
+    // happy-dom has no Fullscreen API: nothing is fullscreen, so each toggle asks to enter it.
     const requestFullscreen = vi.fn(() => Promise.resolve());
     container.requestFullscreen = requestFullscreen;
+    const p = playing();
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => null });
     onTestFinished(() => {
       delete (document as { fullscreenElement?: unknown }).fullscreenElement;
@@ -5201,10 +5330,10 @@ describe('the play field and the panels through the shell', () => {
   });
 
   it('locks Escape while the game holds fullscreen, by whichever way the browser offers, and lets it go once out of it', () => {
-    playing();
     let fullscreen: Element | null = null;
     const requestFullscreen = vi.fn(() => Promise.resolve());
     container.requestFullscreen = requestFullscreen;
+    playing();
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => fullscreen });
     const keyboard = { lock: vi.fn(() => Promise.reject(new Error('refused'))), unlock: vi.fn() };
     Object.defineProperty(navigator, 'keyboard', { configurable: true, value: keyboard });
@@ -5225,9 +5354,72 @@ describe('the play field and the panels through the shell', () => {
     expect([keyboard.lock.mock.calls.length, keyboard.unlock.mock.calls.length > unlocked]).toEqual([1, true]);
   });
 
+  describe('the small map', () => {
+    const mapShown = (p: ReturnType<typeof playing>): boolean => !p.shell.hud.root.querySelector('.hud-map')!.classList.contains('hidden');
+
+    it('goes and comes with its switch in Options, which a page loaded later finds as it was left', () => {
+      const p = playing();
+      const flip = (shell: AppShell): void => {
+        shell.controller.presentedOverlay = { kind: 'options' };
+        const label = [...shell.overlays.presentedCard!.querySelectorAll('label')].find((node) => node.textContent === 'Small map')!;
+        document.getElementById(label.htmlFor)!.click();
+      };
+      expect(mapShown(p)).toBe(true);
+      flip(p.shell);
+      expect(mapShown(p)).toBe(false);
+      p.shell.dispose();
+      container.replaceChildren();
+
+      const later = playing();
+      expect(mapShown(later)).toBe(false);
+      flip(later.shell);
+      expect(mapShown(later)).toBe(true);
+      later.shell.dispose();
+      container.replaceChildren();
+      expect(mapShown(playing())).toBe(true);
+    });
+
+    it('is shown for a choice stored as junk or in a storage that throws, and a choice that cannot be kept throws nothing', () => {
+      const reads = ['not json', 'null', '7', '{}', '{"smallMap":"no"}', '{"smallMap":false}'].map(
+        (kept) => readDisplaySettings({ getItem: () => kept }).smallMap,
+      );
+      expect(reads).toEqual([true, true, true, true, true, false]);
+      const blocked = vi.fn(() => {
+        throw new Error('blocked');
+      });
+      expect(readDisplaySettings({ getItem: blocked })).toEqual({ smallMap: true });
+      expect(() => writeDisplaySettings({ smallMap: false }, { setItem: blocked })).not.toThrow();
+      expect(blocked).toHaveBeenCalledTimes(2);
+    });
+
+    it('says what lies under a mouse that rests on it over frames without a move', () => {
+      let clock = 1000;
+      vi.spyOn(performance, 'now').mockImplementation(() => clock);
+      const p = playing();
+      const { frame, under } = resting(p);
+      const map = p.shell.hud.root.querySelector<HTMLElement>('.hud-map')!;
+      vi.spyOn(map, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 184, 184));
+      under.mockReturnValue(map);
+      clock += 40;
+      frame();
+      map.dispatchEvent(new PointerEvent('pointermove', { clientX: 92, clientY: 92, pointerType: 'mouse', bubbles: true }));
+      const tip = p.shell.hud.root.querySelector('[role="tooltip"]')!;
+      const said = (): string | undefined => (tip.classList.contains('hidden') ? undefined : (tip.querySelector('.hud-tip__title')?.textContent ?? undefined));
+      // Pugnax stands a meter from the player, who is in the middle of the map.
+      const titles = [0, 1, 2].map(() => {
+        clock += 40;
+        frame();
+        return said();
+      });
+      map.dispatchEvent(new PointerEvent('pointerleave', { pointerType: 'mouse' }));
+      frame();
+      expect([titles, said()]).toEqual([['Pugnax', 'Pugnax', 'Pugnax'], undefined]);
+    });
+  });
+
   describe('the sound settings', () => {
-    const pressM = (target: EventTarget, init: KeyboardEventInit = {}): boolean =>
-      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true, ...init }));
+    const pressShiftM = (target: EventTarget, init: KeyboardEventInit = {}): boolean =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', shiftKey: true, bubbles: true, cancelable: true, ...init }));
 
     /** Options presented, and its Mute and its sliders by their labels. */
     function openOptions(p: ReturnType<typeof playing>) {
@@ -5243,7 +5435,8 @@ describe('the play field and the panels through the shell', () => {
 
     beforeEach(() => writeSoundSettings({ ...DEFAULT_SOUND_SETTINGS }));
 
-    it('lists the sound settings above Fullscreen, and keeps its elements across a repaint and an M press', () => {
+    it('lists the sound settings above Fullscreen, and keeps its elements across a repaint and a Shift+M press', () => {
+      container.requestFullscreen = () => Promise.resolve();
       const p = playing();
       const options = openOptions(p);
       expect([...options.card.querySelectorAll('h2, label, p, button')].map((node) => node.textContent)).toEqual([
@@ -5253,6 +5446,8 @@ describe('the play field and the panels through the shell', () => {
         'Ambience',
         'Effects',
         'Mute',
+        'Display',
+        'Small map',
         'FullscreenAltEnter',
         'Close',
       ]);
@@ -5260,32 +5455,41 @@ describe('the play field and the panels through the shell', () => {
       p.shell.render();
       p.shell.render();
       options.mute.focus();
-      pressM(options.mute);
+      pressShiftM(options.mute);
       expect(options.mute.checked).toBe(true);
       expectSameElements([...options.card.querySelectorAll('*')], before);
     });
 
-    it('mutes and unmutes on M under the Options overlay, whose Mute follows, and not in the chat, under the game menu, on a repeat, or with a modifier', () => {
+    it('leaves Fullscreen out where the page has none, and Alt+Enter then does nothing', () => {
+      const p = playing();
+      const { card } = openOptions(p);
+      expect([...card.querySelectorAll('button')].map((node) => node.textContent)).toEqual(['Close']);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, cancelable: true }));
+      expect(p.shell.controller.presentedOverlay).toEqual({ kind: 'options' });
+    });
+
+    it('mutes and unmutes on Shift+M under the Options overlay, whose Mute follows, and not in the chat, under the game menu, on a repeat, with another modifier, or without Shift', () => {
       const p = playing();
       p.shell.hud.openChat();
-      pressM(p.shell.hud.chatInput);
+      pressShiftM(p.shell.hud.chatInput);
       p.shell.hud.closeChat();
       p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
-      pressM(document.body);
+      pressShiftM(document.body);
       const { mute } = openOptions(p);
       expect(mute.checked).toBe(false);
 
       mute.focus();
-      expect(pressM(mute)).toBe(false);
+      expect(pressShiftM(mute)).toBe(false);
       expect(mute.checked).toBe(true);
-      pressM(mute, { repeat: true });
-      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) pressM(mute, { [modifier]: true });
-      expect(mute.checked).toBe(true);
-      pressM(mute);
+      pressShiftM(mute, { repeat: true });
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) pressShiftM(mute, { [modifier]: true });
+      pressShiftM(mute, { key: 'm', shiftKey: false });
+      expect([mute.checked, p.shell.hud.isWindowOpen('map')]).toEqual([true, false]);
+      pressShiftM(mute);
       expect(mute.checked).toBe(false);
     });
 
-    it('mutes nothing on M behind the card asking an upright phone to turn, with Options open behind it too, and mutes once it goes', () => {
+    it('mutes nothing on Shift+M behind the card asking an upright phone to turn, with Options open behind it too, and mutes once it goes', () => {
       const p = playing();
       const { mute } = openOptions(p);
       Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
@@ -5293,23 +5497,23 @@ describe('the play field and the panels through the shell', () => {
       layOut(390, 844);
       try {
         expect(p.shell.notices.standing).toBe(true);
-        pressM(document.body);
+        pressShiftM(document.body);
         expect(mute.checked).toBe(false);
       } finally {
         Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
         layOut(innerWidth, innerHeight);
       }
       expect(p.shell.notices.standing).toBe(false);
-      pressM(document.body);
+      pressShiftM(document.body);
       expect(mute.checked).toBe(true);
     });
 
-    it('shows Mute checked when Options opens again after M in the world', () => {
+    it('shows Mute checked when Options opens again after Shift+M in the world', () => {
       const p = playing();
       expect(openOptions(p).mute.checked).toBe(false);
       p.shell.controller.presentedOverlay = undefined;
 
-      pressM(document.body);
+      pressShiftM(document.body);
 
       expect(openOptions(p).mute.checked).toBe(true);
     });
@@ -5436,8 +5640,16 @@ describe('the play field and the panels through the shell', () => {
           tabTo('visible');
         },
       ],
-    ])('ends autorun on %s', (_label, interrupt) => {
+    ])('ends autorun on %s, a locked stick included', (_label, interrupt) => {
       const p = playing();
+      p.shell.session.pushStick(0, 'run');
+      p.shell.session.liftStick(true);
+      frame(p);
+      expect(p.shell.session.predictor.walk?.kind).toBe('autorun');
+      interrupt(p);
+      frame(p);
+      expect(p.shell.session.predictor.walk).toBeUndefined();
+
       press('t');
       frame(p);
       frame(p);
@@ -5459,6 +5671,251 @@ describe('the play field and the panels through the shell', () => {
       expect(p.shell.session.predictor.walk).toBeUndefined();
       return p;
     }
+
+    describe.each(['held', 'locked'] as const)('with the stick %s', (state) => {
+      /** A Fighter walking south by the stick, a nightmare out of reach to the west, on a phone's layout. */
+      function onStick() {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+        onTestFinished(() => {
+          Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+        });
+        const p = playing();
+        p.deliver(progressionFrame('fighter', { brace: 1 }));
+        p.deliver(entityFrame({ id: 'monster:1', kind: 'monster', x: 4, z: 14 }));
+        p.shell.session.pushStick(0, 'run');
+        frame(p);
+        if (state === 'locked') p.shell.session.liftStick(true);
+        frame(p);
+        return p;
+      }
+      /** Whether the player goes on due south over the next frame. */
+      const walksOn = (p: ReturnType<typeof playing>): boolean => {
+        const from = self(p);
+        frame(p);
+        return self(p).z > from.z + 0.2 && Math.abs(self(p).x - from.x) < 1e-6;
+      };
+      const pressKey = (key: string, code: string): boolean => window.dispatchEvent(new KeyboardEvent('keydown', { key, code, cancelable: true }));
+
+      it('switches slot 1 on and uses an ability, by their keys and their buttons, and walks on', () => {
+        const p = onStick();
+        p.shell.session.selectEntity('monster:1');
+        pressKey('1', 'Digit1');
+        expect([p.shell.session.engaged, walksOn(p)]).toEqual([true, true]);
+        container.querySelector<HTMLButtonElement>('button[aria-label^="Attack"]')!.click();
+        expect([p.shell.session.engaged, walksOn(p)]).toEqual([false, true]);
+        pressKey('2', 'Digit2');
+        expect([p.tags().filter((tag) => tag === 'useAbility').length, walksOn(p)]).toEqual([1, true]);
+      });
+
+      it("picks up from a finger's orb: what lies in reach and walks on while held, and by a walk of its own while locked", () => {
+        const p = onStick();
+        const { x, z } = self(p);
+        p.deliver({ tag: 'loot', payload: { lootId: 'near', x: x - 0.5, z: z + 0.5, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+        container.querySelector<HTMLButtonElement>('button[aria-label="Pick up"]')!.click();
+        expect(pickUps(p)).toEqual(state === 'held' ? ['near'] : []);
+        expect(walksOn(p)).toBe(state === 'held');
+        expect(pickUps(p)).toEqual(['near']);
+      });
+
+      it.each<[string, (p: ReturnType<typeof playing>) => void]>([
+        ['T', () => press('t')],
+        ['X', () => press('x')],
+        [
+          "a mouse's press on the ground",
+          (p) => {
+            vi.spyOn(p.shell.scene!, 'pressTargetAt').mockReturnValueOnce({ kind: 'ground', point: { x: 4, z: 10 } });
+            p.canvas.dispatchEvent(onCanvas(p)('pointerdown', { x: 30, y: 20 }, { ...mouse, pointerId: 1, isPrimary: true }));
+            window.dispatchEvent(onCanvas(p)('pointerup', { x: 30, y: 20 }, { ...mouse, pointerId: 1, isPrimary: true }));
+          },
+        ],
+      ])('%s takes the walk over only while it is locked', (label, input) => {
+        const p = onStick();
+        p.shell.controller.entities.get('self')!.facing = 90;
+        // T with no cursor aims ahead of the facing, which here is not the way the stick points.
+        if (label === 'T') vi.spyOn(p.shell as unknown as { cursorGround: unknown }, 'cursorGround', 'get').mockReturnValue(undefined);
+        input(p);
+        expect(walksOn(p)).toBe(state === 'held');
+        expect(p.tags().includes('emote')).toBe(label === 'X' && state === 'locked');
+      });
+
+      it('stops on Escape while locked, and else clears the target and walks on', () => {
+        const p = onStick();
+        p.shell.session.selectEntity('monster:1');
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+        expect([p.shell.session.target, walksOn(p)]).toEqual(state === 'held' ? [undefined, true] : ['monster:1', false]);
+      });
+    });
+
+    describe("a thumb on a finger's stick", () => {
+      const MIDDLE = 88;
+      /** A phone's layout with the player on open ground, and the stick's square at the page's left top corner. */
+      function withStick() {
+        Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 1, configurable: true });
+        onTestFinished(() => {
+          Object.defineProperty(window.navigator, 'maxTouchPoints', { value: 0, configurable: true });
+        });
+        const p = playing();
+        // The first frame takes no time.
+        frame(p);
+        const stick = container.querySelector<HTMLElement>('.hud-stick')!;
+        const thumb = (type: string, x: number, y: number): void => {
+          stick.dispatchEvent(
+            new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', button: 0, clientX: MIDDLE + x, clientY: MIDDLE + y }),
+          );
+        };
+        const walks = (): boolean => {
+          const from = self(p);
+          frame(p);
+          return Math.hypot(self(p).x - from.x, self(p).z - from.z) > 0.05;
+        };
+        return { p, stick, thumb, walks };
+      }
+
+      it('walks the player where it points on the screen until it lifts, or on from past the ring until it lands again', () => {
+        const { p, stick, thumb, walks } = withStick();
+        thumb('pointerdown', 0, 0);
+        expect(walks()).toBe(false);
+        thumb('pointermove', 0, -40);
+        const from = self(p);
+        expect(walks()).toBe(true);
+        const { dx, dz } = worldMovement(0, -1);
+        const went = { x: self(p).x - from.x, z: self(p).z - from.z };
+        expect(Math.atan2(went.x, went.z)).toBeCloseTo(Math.atan2(dx, dz), 6);
+        thumb('pointerup', 0, -40);
+        expect(walks()).toBe(false);
+
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', 0, -100);
+        thumb('pointerup', 0, -100);
+        expect([walks(), stick.classList.contains('hud-stick--locked')]).toEqual([true, true]);
+        thumb('pointerdown', 0, 0);
+        expect(walks()).toBe(false);
+      });
+
+      it('shows that the walk it left under way ended', () => {
+        const { p, stick, thumb } = withStick();
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', 100, 0);
+        thumb('pointerup', 100, 0);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }));
+        frame(p);
+        expect(stick.classList.contains('hud-stick--locked')).toBe(false);
+      });
+
+      it.each<[string, (p: ReturnType<typeof playing>) => void]>([
+        [
+          'an overlay',
+          (p) => {
+            p.shell.controller.presentedOverlay = { kind: 'gameMenu' };
+            p.shell.controller.presentedOverlay = undefined;
+          },
+        ],
+        [
+          'a hidden tab',
+          () => {
+            tabTo('hidden');
+            tabTo('visible');
+          },
+        ],
+        [
+          'the big map',
+          (p) => {
+            p.shell.hud.openWindow('map');
+            p.shell.hud.closeWindow('map');
+          },
+        ],
+        [
+          'Talents',
+          (p) => {
+            p.shell.hud.openWindow('talents');
+            p.shell.hud.closeWindow('talents');
+          },
+        ],
+        [
+          'the card that asks to turn an upright phone',
+          () => {
+            const { innerWidth, innerHeight } = window;
+            layOut(390, 844);
+            layOut(innerWidth, innerHeight);
+          },
+        ],
+      ])('is let go of for %s, and walks no one until it lands again, nor on by itself', (_label, interrupt) => {
+        const { p, thumb, walks } = withStick();
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', -40, 0);
+        expect(walks()).toBe(true);
+        interrupt(p);
+        thumb('pointermove', 0, 40);
+        expect(walks()).toBe(false);
+        thumb('pointerup', 0, 40);
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', 0, 100);
+        thumb('pointerup', 0, 100);
+        expect(walks()).toBe(true);
+        interrupt(p);
+        expect(walks()).toBe(false);
+      });
+
+      it('is let go of as the keyboard comes up under the chat and hides the stick, while a walk it left under way goes on', () => {
+        const viewport = Object.assign(new EventTarget(), { height: 343, offsetTop: 0, scale: 1 });
+        vi.stubGlobal('visualViewport', viewport);
+        onTestFinished(() => void vi.unstubAllGlobals());
+        container.getBoundingClientRect = () => new DOMRect(0, 0, 734, 343);
+        const keyboard = (height: number): void => {
+          viewport.height = 343 - height;
+          viewport.dispatchEvent(new Event('resize'));
+        };
+        const { p, thumb, walks } = withStick();
+        const typing = (): boolean => p.shell.hud.root.classList.contains('hud--typing');
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', -40, 0);
+        p.shell.hud.openChat();
+        expect([typing(), walks()]).toEqual([false, true]);
+        keyboard(186);
+        thumb('pointermove', 0, 40);
+        expect([typing(), walks()]).toEqual([true, false]);
+        keyboard(0);
+        thumb('pointerup', 0, 40);
+        expect([typing(), walks()]).toEqual([false, false]);
+
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', 0, 100);
+        thumb('pointerup', 0, 100);
+        keyboard(186);
+        expect([typing(), walks()]).toEqual([true, true]);
+      });
+
+      it('is let go of as the window loses the focus, while a walk it left under way goes on', () => {
+        const { p, stick, thumb, walks } = withStick();
+        /** The window loses the focus, after which the first frame takes no time. */
+        const blur = (): void => {
+          window.dispatchEvent(new Event('blur'));
+          frame(p);
+        };
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', -40, 0);
+        expect(walks()).toBe(true);
+        blur();
+        thumb('pointermove', 0, 40);
+        expect([walks(), stick.classList.contains('hud-stick--held')]).toEqual([false, false]);
+        thumb('pointerup', 0, 40);
+
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', 0, 100);
+        thumb('pointerup', 0, 100);
+        blur();
+        expect([walks(), stick.classList.contains('hud-stick--locked')]).toEqual([true, true]);
+      });
+
+      it.each(['held', 'locked'])('walks on beside an open window, %s', (state) => {
+        const { p, thumb, walks } = withStick();
+        thumb('pointerdown', 0, 0);
+        thumb('pointermove', -100, 0);
+        if (state === 'locked') thumb('pointerup', -100, 0);
+        p.shell.hud.openWindow('quests');
+        expect(walks()).toBe(true);
+      });
+    });
 
     it('stops a standing follower on Escape, keeping the target and opening no menu', () => {
       const p = following();
@@ -6340,6 +6797,46 @@ describe('the play field and the panels through the shell', () => {
     });
   });
 
+  describe('the big map', () => {
+    const { innerWidth, innerHeight } = window;
+
+    afterEach(() => layOut(innerWidth, innerHeight));
+
+    const pressKey = (init: KeyboardEventInit): boolean =>
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }));
+
+    it('opens and closes on M, whatever Caps Lock writes, and not on Shift+M, on a repeat, or in the chat', () => {
+      const p = playing();
+      const open = (): boolean => p.shell.hud.isWindowOpen('map');
+      pressKey({ key: 'M', shiftKey: true });
+      const opened = [open()];
+      pressKey({ key: 'm', repeat: true });
+      opened.push(open());
+      p.shell.hud.openChat();
+      p.shell.hud.chatInput.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true, cancelable: true }));
+      opened.push(open());
+      p.shell.hud.closeChat();
+      pressKey({ key: 'm' });
+      opened.push(open());
+      pressKey({ key: 'M' });
+      opened.push(open());
+      expect(opened).toEqual([false, false, false, true, false]);
+    });
+
+    it("takes turns with a carrier's panel whichever opens first, in a window wide enough for both", () => {
+      const p = playing();
+      layOut(2560, 1300);
+      const shown = () => ({ map: p.shell.hud.isWindowOpen('map'), panel: p.shell.session.servicePanel !== undefined });
+      p.shell.session.pressEntity(PUGNAX);
+      for (let time = 0; time <= 4000 && p.shell.session.predictor.walk !== undefined; time += 50) p.shell.session.runTick(time);
+      expect(shown()).toEqual({ map: false, panel: true });
+      pressKey({ key: 'm' });
+      expect(shown()).toEqual({ map: true, panel: false });
+      p.shell.session.pressEntity(PUGNAX);
+      expect(shown()).toEqual({ map: false, panel: true });
+    });
+  });
+
   describe('at the shop, with the Character window to sell from', () => {
     const { innerWidth, innerHeight } = window;
     /** The narrowest window in which the Character window stands beside the shop's panel: the 16 px edges, 456 px, the 12 px gap, and 416 px. The next is one too narrow. */
@@ -6764,21 +7261,22 @@ describe('the play field and the panels through the shell', () => {
       expect([covering(), document.activeElement]).toEqual([false, p.shell.hud.chatInput]);
     });
 
-    it('mutes nothing on M under the cover, and mutes once it lowers', async () => {
+    it('mutes nothing on Shift+M under the cover, and mutes once it lowers', async () => {
       const arrive = slowWardrobe();
       const p = playing();
-      // An earlier test may have left the stored settings muted, so this shell's own settings, against where they started, say whether it heard M.
+      // An earlier test may have left the stored settings muted, so this shell's own settings, against where they started, say whether it heard the press.
       const muted = (): boolean => (p.shell as unknown as { soundSettings: { muted: boolean } }).soundSettings.muted;
-      const pressM = (): boolean => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', code: 'KeyM', bubbles: true, cancelable: true }));
+      const pressShiftM = (): boolean =>
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'M', code: 'KeyM', shiftKey: true, bubbles: true, cancelable: true }));
       const before = muted();
       door(p, { outfit: TUNIC });
       expect(covering()).toBe(true);
-      pressM();
+      pressShiftM();
       expect(muted()).toBe(before);
 
       await arrive(p.shell);
       expect(covering()).toBe(false);
-      pressM();
+      pressShiftM();
       expect(muted()).toBe(!before);
     });
 

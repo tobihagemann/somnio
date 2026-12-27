@@ -42,6 +42,7 @@ import {
   setPieceItem,
   countingSetBonuses,
   talent,
+  OUTDOOR_SPACE_ID,
 } from '@somnio/core';
 import type { AbilityId, ActiveQuest, ItemInstance, People, QuestLog, SetBonuses, TalentId } from '@somnio/core';
 import type { HUDCallbacks } from '@/ui/hud';
@@ -91,6 +92,7 @@ function recording() {
     onUseAbility: record('onUseAbility'),
     onPressPlayer: record('onPressPlayer'),
     onPressOwnFrame: record('onPressOwnFrame'),
+    onPressNearby: record('onPressNearby'),
     onClearTarget: record('onClearTarget'),
     onShareQuest: record('onShareQuest'),
     onAbandonQuest: record('onAbandonQuest'),
@@ -100,6 +102,7 @@ function recording() {
     onWindowClosed: record('onWindowClosed'),
     onPlayerToggledWindow: record('onPlayerToggledWindow'),
     onHoverChange: record('onHoverChange'),
+    stick: { onPush: () => undefined, onRest: () => undefined, onLift: () => undefined },
     carrierName: NAMES,
   };
   return { callbacks, calls, chat, named: (name: keyof HUDCallbacks) => calls.filter(([called]) => called === name).map(([, ...args]) => args) };
@@ -114,19 +117,25 @@ function hover(node: Element, init: PointerEventInit = {}): void {
   point(node, 'pointerover', init);
 }
 
-/** A press as a pointer of the type makes it: down, up, and a click. */
-function pointerPress(node: Element, pointerType = 'mouse'): void {
-  point(node, 'pointerdown', { pointerType });
-  point(node, 'pointerup', { pointerType });
-  node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+/** A browser's own click for a pointer. */
+function clickOf(node: Element, pointerId: number, detail = 1): void {
+  node.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail, pointerId }));
+}
+
+let lastFinger = 1000;
+
+/** A press as a pointer of the type makes it: down, up, and a click. A finger has a new id each time it lands. */
+function pointerPress(node: Element, pointerType = 'mouse', detail = 1): void {
+  const pointerId = pointerType === 'mouse' ? 1 : (lastFinger += 1);
+  point(node, 'pointerdown', { pointerType, pointerId });
+  point(node, 'pointerup', { pointerType, pointerId });
+  clickOf(node, pointerId, detail);
 }
 
 /** Two presses in quick succession, as a browser reports a double click. */
 function doubleClick(node: Element, pointerType = 'mouse'): void {
   pointerPress(node, pointerType);
-  point(node, 'pointerdown', { pointerType });
-  point(node, 'pointerup', { pointerType });
-  node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 2 }));
+  pointerPress(node, pointerType, 2);
   node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
 }
 
@@ -306,6 +315,7 @@ describe("a mouse's HUD", () => {
       'Character',
       'Talents',
       'Quest log',
+      'Map',
       'Settings',
     ]);
     expect($('.chat-scrollback').getAttribute('role')).toBe('log');
@@ -391,7 +401,7 @@ describe("a mouse's HUD", () => {
     expect(button('Walk').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it.each([false, true])('draws the gaze lock beside Walk, always enabled, lit while locked, and reports a press (coarse %s)', (coarse) => {
+  it.each([false, true])('draws the gaze lock, beside Walk on a mouse, always enabled, lit while locked, and reports a press (coarse %s)', (coarse) => {
     const { hud, $, named } = makeHUD(coarse);
     const lock = $<HTMLButtonElement>(coarse ? '.hud-orb--lock' : '.hud-slot--lock');
     const shown = () => [lock.disabled, lock.getAttribute('aria-pressed'), drawnPicture(lock)];
@@ -1023,7 +1033,7 @@ describe("a mouse's HUD", () => {
     hud.tick(clock, { worldSeconds: day + 14 * 3600 + 5 * 60, place: placeName('EdariaSquare') });
     expect(time()).toBe('sun 14:05');
     expect($('.hud-clock__glyph').getAttribute('aria-hidden')).toBe('true');
-    expect($('.hud-clock__place').textContent).toBe('Edaria Square');
+    expect($('.hud-clock__place').textContent).toBe('Edaria');
     // The sun is up from 6 to 20, as the world's light has it.
     hud.tick(clock, { worldSeconds: day + 5 * 3600 + 59 * 60, place: undefined });
     expect(time()).toBe('moon 05:59');
@@ -1394,6 +1404,32 @@ describe("a mouse's HUD", () => {
     clock += QUEST_BANNER_MS;
     hud.tick(clock, NO_CLOCK);
     expect(shown()).toEqual([undefined, undefined]);
+  });
+
+  it("says a place's name alone, behind every quest banner and before a count, the newest in place of one that waits", () => {
+    const { hud, $ } = makeHUD();
+    const shown = () => [$('.hud-quest-line'), $('.hud-quest-banner')].map((node) => (node.classList.contains('hidden') ? undefined : node.textContent));
+    const told: [string, number][] = [];
+    const enter = (name: string) => hud.showPlace(name, (atMs) => told.push([name, atMs]));
+    const next = () => {
+      clock += QUEST_BANNER_MS;
+      hud.tick(clock, NO_CLOCK);
+      return shown();
+    };
+    enter('Edaria');
+    hud.tick(clock, NO_CLOCK);
+    expect(shown()).toEqual([undefined, 'Edaria']);
+    enter('Inn');
+    enter('Library');
+    hud.showQuestNews(moved({ questId: 'drawing-back-task', progress: [20] }));
+    hud.showQuestNews({ kind: 'done', held: { questId: 'follow-through-task', progress: [3] } });
+    expect(next()).toEqual([undefined, 'Three Without a Fall completeReturn to Pugnax.']);
+    expect(next()).toEqual([undefined, 'Library']);
+    expect(next()).toEqual(['Mend 60 health on other dreamers: 20/60', undefined]);
+    expect(told).toEqual([
+      ['Edaria', 1000],
+      ['Library', 1000 + 2 * QUEST_BANNER_MS],
+    ]);
   });
 
   describe('while something else asks for the player where the line and the banner stand', () => {
@@ -1963,25 +1999,6 @@ describe("a mouse's HUD", () => {
     expect(measures(() => hud.renderQuests(holding(2), 1, undefined))).toBe(true);
   });
 
-  it("lays a finger's tracker out as the HUD shows, for quests that came while it did not", () => {
-    const { hud, $ } = makeHUD(true);
-    const tracker = $('.hud-tracker');
-    // Nothing of a hidden HUD has a width.
-    const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this === tracker && hud.shown ? 120 : 0;
-    });
-    onTestFinished(() => measured.mockRestore());
-    $<HTMLButtonElement>('.hud-tracker__head').click();
-    const across = () => hud.root.style.getPropertyValue('--hud-tracker-across');
-    const quests: QuestLog = { active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] };
-    hud.setShown(false);
-    hud.renderQuests(quests, 1, undefined);
-    expect(across()).toBe('');
-    hud.setShown(true);
-    hud.renderQuests(quests, 1, undefined);
-    expect(across()).toBe('120px');
-  });
-
   it('holds the tracker to the taller of two windows that share its column', () => {
     const { hud, $, button } = makeHUD();
     const tracker = $('.hud-tracker');
@@ -2023,12 +2040,26 @@ describe("a mouse's HUD", () => {
     const column = px(/--hud-column-width: (\d+)px;/);
     const chat = px(/\n {2}\.hud--fine \.hud-chat \{[^}]*width: (\d+)px;/);
     const shadeFrame = px(/\n\.hud-unit\.hud-shade \{[^}]*width: (\d+)px;/);
+    const map = px(/\n\.hud--fine\.hud--map-shown \{\s*--hud-map-room: calc\((\d+)px \* var\(--hud-scale\)\);/);
+    const clockRoom = px(/--hud-under-clock: calc\(var\(--somnio-edge-padding\) \+ var\(--hud-map-room\) \+ (\d+)px \* var\(--hud-scale\)\);/);
     /** Whether the HUD carries the class in a window this wide and 900 px tall, and in one a pixel narrower. */
     const atAndUnder = (hud: GameHUD, name: string, width: number): boolean[] =>
       [width, width - 1].map((across) => {
         hud.setViewport(across, 900);
         return hud.root.classList.contains(name);
       });
+
+    it('keeps the big map clear of the widest row of tiles at the left', () => {
+      const tile = px(/--hud-tile-width: (\d+)px;/);
+      const across = px(/\[data-size='tile'\] \.hud-nearby__list \{\s*grid-template-columns: repeat\((\d+), var\(--hud-tile-width\)\);/);
+      const gap = px(/\[data-size='tile'\] \.hud-nearby__list \{[^}]*\bgap: (\d+)px;/);
+      expect(px(/--hud-left-column-width: (\d+)px;/)).toBe(across * tile + (across - 1) * gap);
+      expect(css).toMatch(/\n\.hud--fine \.hud-window--map \{[^}]*var\(--hud-left-column-width\) \+ 12px/);
+    });
+
+    it("leaves the tracker's heading alone at its whole height, however low the window, for the HUD to measure", () => {
+      expect(css).toMatch(/\n\.hud-tracker \{[^}]*max-height: calc[^]*\n\.hud-tracker--collapsed \{\s*max-height: none;/);
+    });
 
     it('hides the closed chat under a window that reaches it, and ends one that reaches the Shade under its frame', () => {
       const { hud, button } = makeHUD();
@@ -2044,6 +2075,69 @@ describe("a mouse's HUD", () => {
       hud.setCarrierPanelOpen(undefined);
       // Nothing lies over it, however narrow the window.
       expect(atAndUnder(hud, 'hud--chat-covered', 300)).toEqual([false, false]);
+    });
+
+    it('ends the small map and the clock where the windows are measured against them', () => {
+      const { hud, $ } = makeHUD();
+      expect(map).toBeGreaterThan(Number.parseInt(hud.root.style.getPropertyValue('--hud-map-ring')));
+      let windowTop = edge + map + clockRoom;
+      laid('offsetTop', () => windowTop);
+      hud.setViewport(1440, 900);
+      hud.openWindow('players');
+      const shown = [!$('.hud-map').classList.contains('hidden')];
+      hud.closeWindow('players');
+      windowTop -= 1;
+      hud.openWindow('players');
+      shown.push(!$('.hud-map').classList.contains('hidden'));
+      expect(shown).toEqual([true, false]);
+    });
+
+    it('stands as many of the dreamers near as fit over the closed chat at its tallest, whatever stands over the list or beside the belt', () => {
+      const chrome = readFileSync(resolve(WEB_ROOT, 'src/ui/chrome.css'), 'utf8');
+      const small = Number(/--somnio-text-small: (\d+)px;/.exec(chrome)?.[1]);
+      const line = Number(/\n {2}font: var\(--somnio-text-body\) \/ ([\d.]+) /.exec(chrome)?.[1]);
+      const gap = 12;
+      const chatHeight = px(/\n\.hud-chat \.chat-scrollback \{\s*max-height: (\d+)px;/);
+      const overBelt =
+        px(/--hud-over-belt: calc\((\d+)px \+ \d+px \* var\(--hud-scale\)\);/) + px(/--hud-over-belt: calc\(\d+px \+ (\d+)px \* var\(--hud-scale\)\);/);
+      const narrow = px(/\n@media \(max-width: (\d+)px\) \{\n {2}\.hud--fine \{\n {4}--hud-over-belt:/);
+      const top = px(/\n\.hud--fine > \.hud-nearby \{\s*top: calc\(var\(--somnio-edge-padding\) \+ (\d+)px \* var\(--hud-scale\)\);/);
+      const underShade = px(/--hud-under-shade: calc\(var\(--somnio-edge-padding\) \+ (\d+)px \* var\(--hud-scale\)\);/);
+      const [, below, above, foot] = /\n\.hud-nearby__head \{[^}]*margin: 0 0 (\d+)px;\s*padding: (\d+)px \d+px (\d+)px/.exec(css)!.map(Number);
+      const heading = Math.ceil(below! + above! + foot! + small * px(/\n\.hud-nearby__head \{[^}]*font: 500 var\(--somnio-text-small\) \/ ([\d.]+) /));
+      const more = Math.ceil(px(/\n\.hud-nearby__more \{[^}]*padding-top: (\d+)px;/) + small * line);
+      const portrait = { height: px(/\n\.hud-nearby__one \{\s*--hud-ring: (\d+)px;/), gap: px(/\n\.hud-nearby__list \{[^}]*gap: (\d+)px;/) };
+      const bar = {
+        height: px(/\n\.hud-nearby\[data-size='bar'\] \.hud-nearby__plate \{[^}]*height: (\d+)px;/),
+        gap: px(/\n\.hud-nearby\[data-size='bar'\] \.hud-nearby__list \{\s*gap: (\d+)px;/),
+      };
+      const tile = {
+        height: px(/\n\.hud-nearby\[data-size='tile'\] \{[^}]*--hud-tile-height: (\d+)px;/),
+        gap: px(/\n\.hud-nearby\[data-size='tile'\] \.hud-nearby__list \{[^}]*gap: (\d+)px;/),
+      };
+      const rows = (count: number, row: { height: number; gap: number }): number => count * (row.height + row.gap) - row.gap;
+      const fieldPoint = { x: 0, z: 0 };
+      const listed = (width: number, height: number, shade: boolean, count: number): string => {
+        const { hud } = makeHUD();
+        hud.setViewport(width, height);
+        if (shade) hud.renderShade({ health: 1, fallen: false });
+        const dreamers = new Map(Array.from({ length: count }, (_, index) => [`d${index}`, fieldPoint]));
+        const framed = (id: string) => ({ entity: clientEntity({ id, kind: 'peer' }), health: 1, effects: [] });
+        hud.followNearby({ from: fieldPoint, sector: 'NorthMeadow', spaceId: OUTDOOR_SPACE_ID, dreamers, framed, target: undefined }, clock);
+        return `${hud.nearby.laidOut.places.length} ${hud.nearby.laidOut.size}`;
+      };
+      for (const [width, shade] of [
+        [narrow, false],
+        [narrow, true],
+        [narrow + 1, false],
+      ] as const) {
+        const around = edge + (shade ? underShade : top) + heading + gap + chatHeight + (width === narrow ? overBelt : edge);
+        const atAndUnderHeight = (list: number, count: number): string[] => [0, 1].map((less) => listed(width, around + list - less, shade, count));
+        expect(atAndUnderHeight(rows(5, portrait), 5), `${width} ${shade}`).toEqual(['5 portrait', '5 bar']);
+        expect(atAndUnderHeight(rows(8, bar), 8), `${width} ${shade}`).toEqual(['8 bar', '8 tile']);
+        expect(atAndUnderHeight(rows(5, tile) + more, 30), `${width} ${shade}`).toEqual(['25 tile', '20 tile']);
+      }
+      expect([listed(1280, 720, false, 8), listed(1280, 720, false, 9)]).toEqual(['8 bar', '9 tile']);
     });
 
     it("leaves the column at the right free of the target frame, which gives way to the own frame's width on both sides", () => {
@@ -2083,38 +2177,6 @@ describe("a mouse's HUD", () => {
     panelTop = 115;
     hud.setViewport(768, 380);
     expect(shown()).toBe(true);
-  });
-
-  it("counts a finger's tracker by its heading alone while its list is hidden, laid out once per count it says", () => {
-    const { hud, $ } = makeHUD(true);
-    const tracker = $('.hud-tracker');
-    const measured = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-      return this === tracker ? 120 : 0;
-    });
-    onTestFinished(() => measured.mockRestore());
-    const placed = () => [tracker.classList.contains('hidden'), hud.root.style.getPropertyValue('--hud-tracker-across')];
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
-    const listShown = placed();
-    $<HTMLButtonElement>('.hud-tracker__head').click();
-    const headingAlone = placed();
-    const layouts = () => measured.mock.contexts.filter((node) => node === tracker).length;
-    hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [3] }], done: [], bounties: [] }, 1, undefined);
-    const sameCount = layouts();
-    hud.renderQuests(
-      {
-        active: [
-          { questId: 'restless-graves', progress: [3] },
-          { questId: 'cracked-skulls', progress: [1] },
-        ],
-        done: [],
-        bounties: [],
-      },
-      1,
-      undefined,
-    );
-    const newCount = layouts();
-    $<HTMLButtonElement>('.hud-tracker__head').click();
-    expect([listShown, headingAlone, sameCount, newCount, placed()]).toEqual([[false, ''], [false, '120px'], 1, 2, [false, '']]);
   });
 
   it('marks the HUD while the tracker shows, so what stands under the target frame keeps clear of it', () => {
@@ -2159,14 +2221,174 @@ describe("a mouse's HUD", () => {
     expect(placed()).toEqual(['at-foot', '468px', '572px']);
   });
 
-  it('counts the quest tracker as taken while it shows where the line and the banners stand between', () => {
+  it('counts the column of the small map and the quest tracker as taken while either shows where the line and the banners stand between', () => {
     const { hud } = makeHUD();
     const between = () => hud.root.classList.contains('hud--said-between');
     hud.setViewport(1100, 900);
     hud.setCarrierPanelOpen(MASTER);
-    const alone = between();
+    const beside = [between()];
+    hud.showSmallMap(false);
+    beside.push(between());
     hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
-    expect([alone, between()]).toEqual([true, false]);
+    beside.push(between());
+    expect(beside).toEqual([false, true, false]);
+  });
+
+  describe('the small map over the clock', () => {
+    /** A HUD at 1440 x 900 px with a quest held, its open windows reaching up to `windowTop`. */
+    function withWindows() {
+      const made = makeHUD();
+      const { hud, $ } = made;
+      const at = { windowTop: 0 };
+      const tracker = $('.hud-tracker');
+      const underClock = (): number => 16 + (hud.root.classList.contains('hud--map-shown') ? 254 : 64) * Number(hud.root.style.getPropertyValue('--hud-scale'));
+      laid('offsetTop', (node) => (node.classList.contains('hud-window') ? at.windowTop : node === tracker ? underClock() : 0));
+      laid('offsetHeight', (node) => (node === tracker ? (tracker.classList.contains('hud-tracker--collapsed') ? 36 : 180) : 0));
+      hud.setViewport(1440, 900);
+      hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
+      const shows = () => ({ map: !$('.hud-map').classList.contains('hidden'), marked: hud.root.classList.contains('hud--map-shown'), ...hud.questTracker });
+      return { ...made, at, shows };
+    }
+
+    it('gives way with the clock and the quests moving up while a window at the right reaches the clock under it, and is back once that closes', () => {
+      const { hud, at, shows } = withWindows();
+      expect(shows()).toMatchObject({ map: true, marked: true, shown: true, listShown: true });
+      // The map and the clock end at 16 + 190 + 64 px.
+      at.windowTop = 270;
+      hud.openWindow('players');
+      expect(shows()).toMatchObject({ map: true, marked: true, shown: false });
+      hud.closeWindow('players');
+      at.windowTop = 269;
+      hud.openWindow('players');
+      // In the map's place there is room for the quests under the clock.
+      expect(shows()).toMatchObject({ map: false, marked: false, shown: true, listShown: false });
+      hud.closeWindow('players');
+      expect(shows()).toMatchObject({ map: true, marked: true, shown: true, listShown: true });
+    });
+
+    it('stays beside a window that stands left of the column', () => {
+      const { hud, at, shows } = withWindows();
+      at.windowTop = 100;
+      hud.openWindow('character');
+      expect(shows().map).toBe(false);
+      hud.closeWindow('character');
+      hud.setCarrierPanelOpen(BOARD);
+      expect(shows().map).toBe(true);
+    });
+
+    it('is gone while the player keeps it off the screen, the clock and the quests in its corner, and no longer hovered', () => {
+      const { hud, $, named, shows } = withWindows();
+      $('.hud-map').dispatchEvent(new Event('pointerenter'));
+      hud.showSmallMap(false);
+      expect(shows()).toMatchObject({ map: false, marked: false, shown: true, listShown: true });
+      expect(named('onHoverChange')).toEqual([[true], [false]]);
+      hud.openWindow('players');
+      hud.closeWindow('players');
+      expect(shows().map).toBe(false);
+      hud.showSmallMap(true);
+      expect(shows()).toMatchObject({ map: true, marked: true });
+    });
+
+    it('stays in a low window, where the quests give way: under 584 px to their heading, whose press opens the Quest log, and to nothing where that would reach the menu', () => {
+      const { hud, $, shows } = withWindows();
+      const at = (height: number, width = 1280) => {
+        hud.setViewport(width, height);
+        const { map, shown, listShown } = shows();
+        return [map, shown ? (listShown ? 'list' : 'heading') : 'nothing'];
+      };
+      // The menu's top is 214 px over the window's foot, and the heading ends 306 px down.
+      expect([at(584), at(583), at(520), at(519)]).toEqual([
+        [true, 'list'],
+        [true, 'heading'],
+        [true, 'heading'],
+        [true, 'nothing'],
+      ]);
+      hud.showSmallMap(false);
+      expect(at(486)).toEqual([false, 'list']);
+      hud.showSmallMap(true);
+      // Lower still the HUD shrinks, but in a wide window the list ends 168 px over the foot at any scale.
+      expect([at(380), at(379), at(379, 1363), at(379, 1364), at(290, 1364), at(289, 1364)]).toEqual([
+        [true, 'heading'],
+        [true, 'list'],
+        [true, 'list'],
+        [true, 'heading'],
+        [true, 'heading'],
+        [true, 'list'],
+      ]);
+      expect(at(583)).toEqual([true, 'heading']);
+      $('.hud-tracker__head').click();
+      expect(hud.isWindowOpen('quests')).toBe(true);
+    });
+  });
+
+  describe('the big map', () => {
+    /** Whether it is open, what of the right column shows, and what the map stands over. */
+    const reads = ({ hud, $ }: ReturnType<typeof makeHUD>) => ({
+      open: hud.isWindowOpen('map'),
+      smallMap: !$('.hud-map').classList.contains('hidden'),
+      tracker: hud.questTracker.shown && hud.questTracker.listShown,
+      overColumns: hud.root.classList.contains('hud--map-over-columns'),
+      byShade: hud.root.classList.contains('hud--windows-by-shade'),
+      chatCovered: hud.root.classList.contains('hud--chat-covered'),
+    });
+
+    /** A mouse's HUD 900 px tall with a quest held, whose windows all reach up to the screen's top. */
+    function withQuest(width: number) {
+      const made = makeHUD();
+      laid('offsetTop', (node) => (node.classList.contains('hud-window') ? 0 : 270));
+      laid('offsetHeight', (node) => (node.classList.contains('hud-tracker') ? 180 : 0));
+      made.hud.setViewport(width, 900);
+      made.hud.renderQuests({ active: [{ questId: 'restless-graves', progress: [2] }], done: [], bounties: [] }, 1, undefined);
+      return made;
+    }
+
+    it('opens and closes on a press of the small map, and lies beside the small map and the quests, however high it reaches, in a window over 1240 px wide', () => {
+      const made = withQuest(1241);
+      made.$<HTMLButtonElement>('.hud-map').click();
+      expect(reads(made)).toEqual({ open: true, smallMap: true, tracker: true, overColumns: false, byShade: false, chatCovered: true });
+      made.$<HTMLButtonElement>('.hud-map').click();
+      expect(reads(made)).toMatchObject({ open: false, chatCovered: false });
+      expect(made.named('onPlayerToggledWindow')).toEqual([
+        ['map', true],
+        ['map', false],
+      ]);
+    });
+
+    it('stands over the columns in a window up to 1240 px wide, where the small map and the quests give way until it closes', () => {
+      const made = withQuest(1240);
+      made.hud.openWindow('map');
+      expect(reads(made)).toEqual({ open: true, smallMap: false, tracker: false, overColumns: true, byShade: true, chatCovered: true });
+      made.hud.setViewport(1241, 900);
+      expect(reads(made)).toMatchObject({ smallMap: true, tracker: true, overColumns: false });
+      made.hud.setViewport(1240, 900);
+      made.hud.closeWindow('map');
+      expect(reads(made)).toMatchObject({ open: false, smallMap: true, tracker: true, overColumns: false });
+    });
+
+    it("takes turns with a carrier's panel in a window of any width", () => {
+      const { hud } = withQuest(4000);
+      hud.openWindow('quests');
+      hud.openWindow('map');
+      expect(hud.fitsBeside('map', BOARD)).toBe(false);
+      hud.setCarrierPanelOpen(BOARD);
+      expect([hud.isWindowOpen('map'), hud.isWindowOpen('quests')]).toEqual([false, true]);
+    });
+
+    it("opens on a finger's press of the small map, which gives way to it", () => {
+      const made = makeHUD(true);
+      made.$<HTMLButtonElement>('.hud-map').click();
+      expect(reads(made)).toMatchObject({ open: true, smallMap: false });
+    });
+
+    it('covers the play field for speech bubbles, and keeps the wheel from the world while the mouse is over it', () => {
+      const { hud, $, named } = withQuest(1440);
+      hud.openWindow('map');
+      const map = $('.hud-window--map');
+      expect(hud.occluders).toContain(map);
+      map.dispatchEvent(new Event('pointerenter'));
+      hud.closeWindow('map');
+      expect(named('onHoverChange')).toEqual([[true], [false]]);
+    });
   });
 
   it('moves the fallen notice between the windows and the carrier panel only where they leave it room', () => {
@@ -2261,6 +2483,7 @@ describe("a mouse's HUD", () => {
         '.hud-unit--target .hud-effects',
         '.hud-unit--target .hud-timed',
         '.hud-clock',
+        '.hud-map',
         '.hud-globe--health',
         '.hud-belt__panel',
         '.hud-globe--spirit',
@@ -2268,7 +2491,7 @@ describe("a mouse's HUD", () => {
         '.hud-chat',
         '.hud-tracker',
       ].map(covers),
-    ).toEqual(Array(13).fill(true));
+    ).toEqual(Array(14).fill(true));
     button('Players').click();
     expect([covers('.hud-window--players'), covers('.hud-item-card')]).toEqual([true, true]);
     hud.tick(clock + CHAT_IDLE_MS + 1, { worldSeconds: undefined, place: undefined });
@@ -4321,6 +4544,36 @@ describe('the paths and the ability book', () => {
     }
   });
 
+  it('takes an ability from the book, moves it, clears it, and uses none for a finger that carries one, back onto its own slot too', () => {
+    const { slot, row, drag, over, named } = book(fighterOn(undefined, ['lunge', 'brace', undefined, undefined, undefined]), false, true);
+    const under = vi.spyOn(document, 'elementFromPoint').mockImplementation((x, y) => {
+      const at = [0, 1, 2, 3, 4].find((index) => Math.abs(x - over(index).x) <= 24 && Math.abs(y - over(index).y) <= 24);
+      return at === undefined ? document.body : slot(at);
+    });
+    onTestFinished(() => under.mockRestore());
+    const touch = { pointerType: 'touch' };
+    drag(row('rally').querySelector('.tw__cell')!, over(3), touch);
+    drag(slot(0), over(1), touch);
+    drag(slot(1), { x: 100, y: 100 }, touch);
+    drag(slot(0), over(0), touch);
+    expect([named('onSetBar'), named('onUseAbility')]).toEqual([
+      [
+        [['lunge', 'brace', undefined, 'rally', undefined]],
+        [['brace', 'lunge', undefined, undefined, undefined]],
+        [['lunge', undefined, undefined, undefined, undefined]],
+        [['lunge', 'brace', undefined, undefined, undefined]],
+      ],
+      [],
+    ]);
+    // A tap uses it, and one after an ability is picked up in the book puts that there instead.
+    point(slot(0), 'pointerdown', { ...touch, clientX: over(0).x, clientY: over(0).y });
+    point(slot(0), 'pointerup', { ...touch, clientX: over(0).x, clientY: over(0).y });
+    pointerPress(row('rally'), 'touch');
+    point(slot(1), 'pointerdown', { ...touch, clientX: over(1).x, clientY: over(1).y });
+    point(slot(1), 'pointerup', { ...touch, clientX: over(1).x, clientY: over(1).y });
+    expect([named('onSetBar').at(-1), named('onUseAbility')]).toEqual([[['lunge', 'rally', undefined, undefined, undefined]], [['lunge']]]);
+  });
+
   it("drops a finger's ability on the nearest slot within 44 px, and drags it by its glyph alone", () => {
     const { $, row, drag, named } = book(fighterOn(undefined, [undefined, undefined, undefined, undefined, undefined]), false, true);
     expect($('.tw__how').textContent).toBe('Drag an ability onto a slot, or tap it and then the slot.');
@@ -4333,16 +4586,17 @@ describe('the paths and the ability book', () => {
 });
 
 describe("a finger's HUD", () => {
-  it('puts the frames in one strip at the top, with the clock and ≡ at its end, and the pools on the own frame', () => {
+  it('puts the frames in one strip at the top, with the chat and ≡ at its end and the clock under the small map, and the pools on the own frame', () => {
     const { hud, $ } = makeHUD(true);
     const strip = $('.hud-strip');
     expect([...strip.children].map((node) => node.className.split(' ').find((name) => name.startsWith('hud-')))).toEqual([
       'hud-unit',
       'hud-unit',
       'hud-strip__spacer',
-      'hud-clock',
+      'hud-chat-toggle',
       'hud-sheet-toggle',
     ]);
+    expect($('.hud-map').nextElementSibling).toBe($('.hud-clock'));
     expect(hud.root.querySelector('.hud-globe')).toBeNull();
     hud.renderPools(POOLS, 0.5);
     expect([...$('.hud-unit--self').querySelectorAll('.hud-bar:not(.hidden)')].map((bar) => bar.getAttribute('aria-label'))).toEqual([
@@ -4352,6 +4606,30 @@ describe("a finger's HUD", () => {
     hud.renderSelf(HEALER);
     expect([hud.portraits.own.parentElement, hud.portraits.target.parentElement]).toEqual([$('.hud-unit--self'), $('.hud-unit--target')]);
     expect($('.hud-balance .hud-bar__fill').style.width).toBe('25.00%');
+  });
+
+  it('stands the open chat on the keyboard at its newest line, and hides nothing once the chat closes, though nothing says the keyboard went', () => {
+    const { hud, $ } = makeHUD(true);
+    const scrollback = $('.hud-chat .chat-scrollback');
+    Object.defineProperty(scrollback, 'scrollHeight', { value: 400 });
+    const typing = (): boolean => hud.root.classList.contains('hud--typing');
+    hud.setKeyboard({ hiddenFoot: 186, seenHeight: 157 });
+    expect(typing()).toBe(false);
+    hud.openChat();
+    expect(typing()).toBe(true);
+    expect(['--hud-hidden-foot', '--hud-seen-height'].map((name) => hud.root.style.getPropertyValue(name))).toEqual(['186px', '157px']);
+    hud.closeChat();
+    expect(typing()).toBe(false);
+
+    hud.setKeyboard(undefined);
+    hud.openChat();
+    scrollback.scrollTop = 100;
+    hud.setKeyboard({ hiddenFoot: 186, seenHeight: 157 });
+    expect([typing(), scrollback.scrollTop]).toEqual([true, 400]);
+    // Its lines wrap anew as it stands narrower again.
+    scrollback.scrollTop = 350;
+    hud.setKeyboard(undefined);
+    expect([typing(), scrollback.scrollTop]).toEqual([false, 400]);
   });
 
   it('folds the tracker to the quest that last moved, unfolds the rest from "+N more", and gives way to a window', () => {
@@ -4411,43 +4689,52 @@ describe("a finger's HUD", () => {
     expect(hud.root.style.getPropertyValue('--hud-scale')).toBe('');
   });
 
-  it('puts slot 1 under the right thumb, slots 2 to 6 on an arc round it, Walk at its end, the gaze lock beyond Walk, and the next target and the pickup over the lock and Walk', () => {
+  it('puts slot 1 under the right thumb, slots 2 to 6 on an arc round it, and left of them the pickup, the next target over it and the gaze lock beside it, with no Walk', () => {
     const { hud, $, button, named } = makeHUD(true);
-    const thumb = $('.hud-thumb');
-    const orbs = [...thumb.children] as HTMLElement[];
+    const orbs = [...$('.hud-thumb').children] as HTMLElement[];
     expect(orbs.map((orb) => orb.className)).toEqual([
       'hud-orb hud-orb--act',
       ...Array(5).fill('hud-orb hud-orb--empty'),
-      'hud-orb hud-orb--walk',
-      'hud-orb hud-orb--lock',
       'hud-orb hud-orb--next-target',
       'hud-orb hud-orb--pickup',
+      'hud-orb hud-orb--lock',
     ]);
     expect(orbs.slice(1, 6).map((orb) => orb.textContent)).toEqual(['2', '3', '4', '5', '6']);
-    // Each orb on the arc lies the arc's radius from slot 1.
     const at = (orb: HTMLElement) => ({ x: Number.parseFloat(orb.style.left), y: Number.parseFloat(orb.style.top) });
-    const act = at(orbs[0]!);
-    for (const orb of orbs.slice(1, 6)) expect(Math.hypot(at(orb).x - act.x, at(orb).y - act.y)).toBeCloseTo(145, 3);
-    expect($('.hud-orb--walk').getAttribute('aria-label')).toBe('Walk');
-    // The lock stands beyond Walk from slot 1, and among what covers the play field.
-    expect(at(orbs[7]!).x).toBeLessThan(at(orbs[6]!).x);
-    expect(hud.occluders).toContain(orbs[7]);
-    // The next target stands straight over the lock and the pickup over Walk, each a 52 px orb and the arc's gap higher, clear of the arc.
-    const arcGap = Math.hypot(at(orbs[2]!).x - at(orbs[1]!).x, at(orbs[2]!).y - at(orbs[1]!).y) - 48;
-    for (const [over, under] of [
-      [orbs[8]!, orbs[7]!],
-      [orbs[9]!, orbs[6]!],
-    ] as const) {
-      expect([at(over).x, at(under).y - at(over).y]).toEqual([at(under).x, expect.closeTo(52 + arcGap, 0)]);
-      for (const slot of orbs.slice(1, 6)) expect(Math.hypot(at(over).x - at(slot).x, at(over).y - at(slot).y)).toBeGreaterThan(52 / 2 + 48 / 2);
-      expect(hud.occluders).toContain(over);
-    }
+    const [act, , , , , , nextTarget, pickup, lock] = orbs.map(at);
+    for (const orb of orbs.slice(1, 6)) expect(Math.hypot(at(orb).x - act!.x, at(orb).y - act!.y)).toBeCloseTo(106, 3);
+    expect([nextTarget!.x, nextTarget!.y < pickup!.y, lock!.y, lock!.x < pickup!.x]).toEqual([pickup!.x, true, pickup!.y, true]);
+
+    // Each stands clear of the rest, whole in the corner's box.
+    const sized = (name: string): number => Number.parseFloat(hud.root.style.getPropertyValue(name));
+    const css = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    const slotOne = Number(/\n\.hud-orb--act \{\s*width: (\d+)px;/.exec(css)?.[1]);
+    const placed = orbs.map((orb, index) => ({ ...at(orb), size: index === 0 ? slotOne : sized('--hud-orb') }));
+    const crowded = placed.flatMap((a, index) => placed.slice(index + 1).filter((b) => Math.hypot(a.x - b.x, a.y - b.y) < (a.size + b.size) / 2));
+    const outside = placed.filter(
+      ({ x, y, size }) => Math.min(x, y) < size / 2 || x + size / 2 > sized('--hud-thumb-width') || y + size / 2 > sized('--hud-thumb-height'),
+    );
+    expect([crowded, outside]).toEqual([[], []]);
+    for (const orb of orbs) expect(hud.occluders).toContain(orb);
+
     button('Next target').click();
     button('Pick up').click();
     expect([named('onNextTarget'), named('onPickUp')]).toEqual([[[]], [[]]]);
     hud.renderSlotOne(false, 'mend', false, undefined);
     expect(orbs[0]!.getAttribute('aria-label')).toBe('Mend');
-    expect(hud.root.querySelector('.hud-menu')).toBeNull();
+    expect(hud.root.querySelector('.hud-menu, button[aria-label="Walk"]')).toBeNull();
+  });
+
+  it('leaves whom the target is after what the strip has left, and the fallen notice clear of its icons', () => {
+    const css = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    const px = (pattern: RegExp): number => Number(pattern.exec(css)?.[1]);
+    const gap = px(/\n\.hud-strip \{[^}]*gap: (\d+)px;/);
+    const icons = 2 * (gap + px(/\n\.hud-chat-toggle \{\s*width: (\d+)px;/));
+    const own = px(/--somnio-self-frame-width: (\d+)px;/);
+    const target = px(/\n\.hud--coarse \.hud-unit--target \{\s*width: (\d+)px;/);
+    const beside = px(/\n\.hud--coarse \.hud-tot \{[^}]*left: calc\(100% \+ (\d+)px\);/);
+    expect(px(/\n\.hud--coarse \.hud-tot \{[^}]*var\(--hud-map-across\) - (\d+)px\);/)).toBe(own + gap + target + beside + icons);
+    expect(px(/--hud-clock-room: calc\(var\(--hud-map-across\) \+ (\d+)px\);/)).toBe(icons);
   });
 
   it('shows a mouse no next-target or pickup orb, since Tab and G serve it', () => {
@@ -4468,7 +4755,7 @@ describe("a finger's HUD", () => {
     expect(hud.occluders).not.toContain(empty);
   });
 
-  it('opens a sheet from ≡ with Players, Character, Talents, the Quest log, Emotes, and Settings, and shows one window at a time in its place', () => {
+  it('opens a sheet from ≡ with Players, Character, Talents, the Quest log, Emotes, the Map, and Settings, and shows one window at a time in its place', () => {
     const { hud, $, button, named } = makeHUD(true);
     const sheet = $('.hud-sheet');
     expect(sheet.classList.contains('hidden')).toBe(true);
@@ -4482,6 +4769,7 @@ describe("a finger's HUD", () => {
       'Talents',
       'Quest log',
       'Emotes',
+      'Map',
       'Settings',
     ]);
 
@@ -4500,6 +4788,9 @@ describe("a finger's HUD", () => {
     button('Menu').click();
     press('Emotes');
     expect([hud.isWindowOpen('quests'), hud.isWindowOpen('emotes')]).toEqual([false, true]);
+    button('Menu').click();
+    press('Map');
+    expect([hud.isWindowOpen('emotes'), hud.isWindowOpen('map')]).toEqual([false, true]);
     button('Menu').click();
     press('Settings');
     expect(named('onOpenSettings')).toEqual([[]]);
@@ -4577,7 +4868,14 @@ describe("a finger's HUD", () => {
       { kind: 'joined', playerName: 'B' },
       { kind: 'joined', playerName: 'C' },
     ]);
-    expect([...$('.hud-chat-peek').children].map((line) => line.textContent)).toEqual(['A entered the game.', 'B entered the game.', 'C entered the game.']);
+    expect([...$('.hud-chat-peek__rows').children].map((line) => line.textContent)).toEqual([
+      'A entered the game.',
+      'B entered the game.',
+      'C entered the game.',
+    ]);
+    const css = readFileSync(resolve(WEB_ROOT, 'src/ui/hud.css'), 'utf8');
+    expect(css).toMatch(/\n\.hud-chat-peek__rows \{[^}]*max-height: calc\(2 \* var\(--chat-line-height\)\);\s*overflow: hidden;/);
+    expect(css).toMatch(/\n\.chat-line \{[^}]*line-height: var\(--chat-line-height\);/);
     const panel = $('.hud-chat');
     expect(panel.classList.contains('hidden')).toBe(true);
 
@@ -4802,6 +5100,8 @@ describe("the HUD's tip", () => {
       const { hud, button, named } = makeHUD(true);
       hud.renderAbilities([ready('cleave')]);
       const orb = button('Cleave');
+      const under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(orb);
+      onTestFinished(() => under.mockRestore());
       const tap = (held: number): void => {
         point(orb, 'pointerdown', { pointerType: 'touch' });
         vi.advanceTimersByTime(held);
@@ -4823,6 +5123,232 @@ describe("the HUD's tip", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  describe('for a finger on what acts as it lifts', () => {
+    /** A finger's HUD with Cleave and Brace on slots 2 and 3, and what lies under a finger, by default what it landed on. */
+    function fingers() {
+      vi.useFakeTimers();
+      onTestFinished(() => void vi.useRealTimers());
+      const made = makeHUD(true);
+      made.hud.renderAbilities([ready('cleave'), ready('brace')]);
+      const under = vi.spyOn(document, 'elementFromPoint');
+      onTestFinished(() => under.mockRestore());
+      const down = (node: Element, pointerId = 1) => point(node, 'pointerdown', { pointerType: 'touch', pointerId });
+      const up = (node: Element, pointerId = 1, over: Element = node) => {
+        under.mockReturnValue(over);
+        point(node, 'pointerup', { pointerType: 'touch', pointerId });
+      };
+      const nativeClick = (node: Element, pointerId = 1) => clickOf(node, pointerId);
+      return { ...made, under, down, up, nativeClick, used: () => made.named('onUseAbility').map(([abilityId]) => abilityId) };
+    }
+
+    it.each([false, true])('presses once on a tap and not after a hold, with a click of the browser after it or without (%s)', (clicks) => {
+      const { button, down, up, nativeClick, used } = fingers();
+      const orb = button('Cleave');
+      const press = (heldMs: number): void => {
+        down(orb);
+        vi.advanceTimersByTime(heldMs);
+        up(orb);
+        if (clicks) nativeClick(orb);
+      };
+      press(FINGER_HOLD_MS - 50);
+      expect(used()).toEqual(['cleave']);
+      press(FINGER_HOLD_MS);
+      expect(used()).toEqual(['cleave']);
+      press(0);
+      expect(used()).toEqual(['cleave', 'cleave']);
+    });
+
+    it('presses nothing for a finger that lifts off the button, over another one, or that the browser took', () => {
+      const { $, button, down, up, used } = fingers();
+      const orb = button('Cleave');
+      for (const over of [$('.hud-thumb'), button('Brace')]) {
+        down(orb);
+        up(orb, 1, over);
+      }
+      down(orb);
+      point(orb, 'pointercancel', { pointerType: 'touch' });
+      expect(used()).toEqual([]);
+    });
+
+    it('presses each of two at once by its own finger, whichever clicks the browser makes, and neither for a tip the other cut short', () => {
+      const { hud, button, down, up, nativeClick, used } = fingers();
+      const [cleave, brace] = [button('Cleave'), button('Brace')];
+      down(cleave, 1);
+      down(brace, 2);
+      up(cleave, 1);
+      up(brace, 2);
+      nativeClick(brace, 2);
+      nativeClick(cleave, 1);
+      expect(used()).toEqual(['cleave', 'brace']);
+
+      down(cleave, 1);
+      vi.advanceTimersByTime(FINGER_HOLD_MS);
+      expect(tipSays(hud.root)?.[0]).toBe('Cleave');
+      down(brace, 2);
+      expect(tipSays(hud.root)).toBeUndefined();
+      up(cleave, 1);
+      up(brace, 2);
+      expect(used()).toEqual(['cleave', 'brace', 'brace']);
+    });
+
+    it('leaves a pen, a mouse, and what is not under a thumb to the browser', () => {
+      const { button, down, up, used, under } = fingers();
+      const orb = button('Cleave');
+      under.mockReturnValue(orb);
+      for (const pointerType of ['pen', 'mouse']) {
+        point(orb, 'pointerdown', { pointerType });
+        point(orb, 'pointerup', { pointerType });
+      }
+      down(button('Menu'));
+      up(button('Menu'));
+      expect([used(), button('Menu').getAttribute('aria-expanded')]).toEqual([[], 'false']);
+    });
+
+    it("opens the big map from the small one, and keeps it open as the browser's click then lands on its ✕", () => {
+      const { hud, $, button, down, up, nativeClick } = fingers();
+      down($('.hud-map'));
+      up($('.hud-map'));
+      expect(hud.isWindowOpen('map')).toBe(true);
+      nativeClick(button('Close Map'));
+      expect(hud.isWindowOpen('map')).toBe(true);
+    });
+
+    it("presses nothing with the browser's click for a finger that lifted beside the button, and swallows no later tap and no keyboard's click for it", () => {
+      const { $, button, down, up, nativeClick, used } = fingers();
+      const [cleave, brace, menu] = [button('Cleave'), button('Brace'), button('Menu')];
+      const liftBeside = (): void => {
+        down(cleave);
+        up(cleave, 1, $('.hud-thumb'));
+      };
+      liftBeside();
+      nativeClick(cleave);
+      expect(used()).toEqual([]);
+
+      // The browser makes no click for these.
+      liftBeside();
+      cleave.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+      expect(used()).toEqual(['cleave']);
+      liftBeside();
+      down(brace, 2);
+      up(brace, 2);
+      nativeClick(brace, 2);
+      expect(used()).toEqual(['cleave', 'brace']);
+      liftBeside();
+      down(menu, 3);
+      up(menu, 3);
+      nativeClick(menu, 3);
+      expect(menu.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it("presses a button once though the browser's click for its finger comes after another finger landed", () => {
+      const { button, down, up, nativeClick, used } = fingers();
+      const [cleave, brace] = [button('Cleave'), button('Brace')];
+      down(cleave, 1);
+      up(cleave, 1);
+      down(brace, 2);
+      nativeClick(cleave, 1);
+      expect(used()).toEqual(['cleave']);
+      up(brace, 2);
+      expect(used()).toEqual(['cleave', 'brace']);
+    });
+
+    it.each(['mouse', 'touch'])('leaves a click of a %s that rested on Menu as a finger lifted off its button to Menu', (pointerType) => {
+      const { button, down, up, nativeClick, used } = fingers();
+      const [cleave, menu] = [button('Cleave'), button('Menu')];
+      point(menu, 'pointerdown', { pointerType, pointerId: 7 });
+      down(cleave, 2);
+      up(cleave, 2);
+      point(menu, 'pointerup', { pointerType, pointerId: 7 });
+      nativeClick(menu, 7);
+      expect([used(), menu.getAttribute('aria-expanded')]).toEqual([['cleave'], 'true']);
+    });
+
+    it("takes a click for the browser's own for a finger until a second after it lifted", () => {
+      const { button, down, up, nativeClick, used } = fingers();
+      const cleave = button('Cleave');
+      const clickAfter = (ms: number): number => {
+        down(cleave);
+        up(cleave);
+        clock += ms;
+        nativeClick(cleave);
+        return used().length;
+      };
+      expect(clickAfter(1000)).toBe(1);
+      expect(clickAfter(1001)).toBe(3);
+    });
+
+    it('swallows the click of a finger whose hold showed a tip wherever it lands', () => {
+      const { hud, button, down, up, nativeClick, used } = fingers();
+      const [cleave, menu] = [button('Cleave'), button('Menu')];
+      down(cleave);
+      vi.advanceTimersByTime(FINGER_HOLD_MS);
+      expect(tipSays(hud.root)?.[0]).toBe('Cleave');
+      up(cleave, 1, menu);
+      nativeClick(menu);
+      expect([used(), menu.getAttribute('aria-expanded')]).toEqual([[], 'false']);
+    });
+
+    it('swallows one click that says no pointer after a finger lifted, as older Safari makes them', () => {
+      const { button, down, up, used } = fingers();
+      const [cleave, menu] = [button('Cleave'), button('Menu')];
+      down(cleave);
+      up(cleave);
+      const menuOpens = (): boolean => {
+        menu.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+        return menu.getAttribute('aria-expanded') === 'true';
+      };
+      expect([used(), menuOpens(), menuOpens()]).toEqual([['cleave'], false, true]);
+    });
+
+    it('takes a click that says no pointer for the click of the finger that lifted last, whichever landed since and however many lifts had none', () => {
+      const { button, down, up, used } = fingers();
+      const [cleave, brace, menu] = [button('Cleave'), button('Brace'), button('Menu')];
+      const namelessClick = (node: Element) => node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+      down(cleave, 2);
+      up(cleave, 2);
+      down(brace, 3);
+      namelessClick(cleave);
+      expect(used()).toEqual(['cleave']);
+      up(brace, 3);
+      down(cleave, 4);
+      up(cleave, 4);
+      down(menu, 5);
+      up(menu, 5);
+      namelessClick(menu);
+      expect([used(), menu.getAttribute('aria-expanded')]).toEqual([['cleave', 'brace', 'cleave'], 'true']);
+    });
+
+    it('presses a button by a pen right after it held another for its tip, of which the browser made no click', () => {
+      const { hud, button, nativeClick } = fingers();
+      const [cleave, menu] = [button('Cleave'), button('Menu')];
+      point(cleave, 'pointerdown', { pointerType: 'pen' });
+      vi.advanceTimersByTime(FINGER_HOLD_MS);
+      expect(tipSays(hud.root)?.[0]).toBe('Cleave');
+      point(cleave, 'pointerup', { pointerType: 'pen' });
+      point(menu, 'pointerdown', { pointerType: 'pen' });
+      point(menu, 'pointerup', { pointerType: 'pen' });
+      nativeClick(menu);
+      expect(menu.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('targets a dreamer near by their tile once, while another finger holds the stick', () => {
+      const { hud, $, down, up, nativeClick, named } = fingers();
+      const at = { x: 0, z: 0 };
+      const framed = (id: string) => ({ entity: clientEntity({ id, kind: 'peer' }), health: 1, effects: [] });
+      hud.followNearby({ from: at, sector: 'NorthMeadow', spaceId: OUTDOOR_SPACE_ID, dreamers: new Map([['mira', at]]), framed, target: undefined }, clock);
+      const tile = $('.hud-nearby__one');
+      down($('.hud-stick'), 1);
+      down(tile, 2);
+      up(tile, 2);
+      // The browser makes a click of a first finger alone.
+      expect(named('onPressNearby')).toEqual([['mira']]);
+      down(tile);
+      up(tile);
+      nativeClick(tile);
+      expect(named('onPressNearby')).toEqual([['mira'], ['mira']]);
+    });
   });
 
   it("names the gaze lock's round button on a finger's hold, with no key beside it", () => {
@@ -4862,6 +5388,8 @@ describe("the HUD's tip", () => {
       const { hud, button, named } = makeHUD(true);
       hud.renderAbilities([ready('cleave')]);
       const orb = button('Cleave');
+      const under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(orb);
+      onTestFinished(() => under.mockRestore());
       const press = (slide: number): void => {
         point(orb, 'pointerdown', { pointerType: 'touch', clientX: 100, clientY: 100 });
         point(orb, 'pointermove', { pointerType: 'touch', clientX: 100 + slide, clientY: 100 });

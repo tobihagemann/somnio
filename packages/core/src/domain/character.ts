@@ -5,6 +5,7 @@ import type { Luck } from '../loot.ts';
 import type { Progression } from '../progression.ts';
 import type { People } from '../people.ts';
 import type { QuestLog } from '../quests.ts';
+import type { SeenGround } from '../seenGround.ts';
 
 export interface Character {
   id: string;
@@ -18,6 +19,7 @@ export interface Character {
   progression: Progression;
   quests: QuestLog;
   luck: Luck;
+  seen: SeenGround;
   lastSeen: Date;
 }
 

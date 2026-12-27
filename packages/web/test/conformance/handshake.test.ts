@@ -76,6 +76,69 @@ function closeCodeAfter(send: (socket: WebSocket) => void): Promise<CloseOutcome
   });
 }
 
+/** Sockets of the `ws` package for the real transport, each text handed to `onSend` as it goes out. */
+function socketFactory(onSend?: (text: string) => void): GameplaySocketFactory {
+  return (url, handlers) => {
+    const socket = new WebSocket(url, { maxPayload: MAX_WIRE_FRAME_SIZE * 4 });
+    socket.on('open', () => handlers.onOpen());
+    socket.on('message', (data, isBinary) => {
+      if (isBinary) handlers.onBinary();
+      else handlers.onText(textOf(data));
+    });
+    socket.on('close', () => handlers.onClose());
+    socket.on('error', (error) => handlers.onError(error));
+    const adapter: GameplaySocket = {
+      send: (text) => {
+        onSend?.(text);
+        socket.send(text);
+      },
+      close: (code, reason) => socket.close(code, reason),
+    };
+    return adapter;
+  };
+}
+
+/**
+ * Registers an account of its own, logs in, creates a dreamer, and plays them, and answers the frames
+ * of the join, from `enterSpace` to the `cooldowns` that every join carries behind what the dreamer keeps.
+ */
+function joinAsNewDreamer(): Promise<SomnioMessage[]> {
+  return new Promise((resolve, reject) => {
+    const name = `conformance-${crypto.randomUUID().slice(0, 8)}`;
+    const credentials = { email: `${name}@example.com`, password: 'conformance-pass' };
+    const transport = new GameplayTransport(socketFactory());
+    const join: SomnioMessage[] = [];
+    let characterId: string | undefined;
+    const end = (settle: () => void): void => {
+      clearTimeout(timer);
+      transport.disconnect();
+      settle();
+    };
+    const timer = setTimeout(() => end(() => reject(new Error('no join within 20s'))), 20_000);
+
+    transport.connect(GATEWAY, (event) => {
+      if (event.kind !== 'message') {
+        end(() => reject(new Error(`the connection failed before the join: ${event.kind}`)));
+        return;
+      }
+      const { message } = event;
+      if (message.tag === 'enterSpace' || join.length > 0) join.push(message);
+      if (message.tag === 'hello') transport.send({ tag: 'register', payload: { ...credentials, passwordRepeat: credentials.password } });
+      if ((message.tag === 'registerResult' || message.tag === 'loginResult' || message.tag === 'characterResult') && message.payload.result !== 'ok') {
+        end(() => reject(new Error(`the server answered ${JSON.stringify(message)}`)));
+        return;
+      }
+      if (message.tag === 'registerResult') transport.send({ tag: 'login', payload: credentials });
+      if (message.tag === 'characters') {
+        characterId = message.payload.characters[0]?.id;
+        if (characterId === undefined) transport.send({ tag: 'createCharacter', payload: { name, people: 'vigils' } });
+      }
+      if (message.tag === 'characterResult' && characterId !== undefined) transport.send({ tag: 'selectCharacter', payload: { characterId } });
+      if (message.tag === 'cooldowns') end(() => resolve(join));
+    });
+  });
+}
+
 describe('server handshake conformance', () => {
   beforeAll(async () => {
     // Fail loudly rather than letting every case time out one by one.
@@ -153,28 +216,9 @@ describe('production outbound path', () => {
    */
   it('sends a valid message through the real transport as a text frame', async () => {
     const sent: { text: string; wasString: boolean }[] = [];
-    const factory: GameplaySocketFactory = (url, handlers) => {
-      const socket = new WebSocket(url, { maxPayload: MAX_WIRE_FRAME_SIZE * 4 });
-      socket.on('open', () => handlers.onOpen());
-      socket.on('message', (data, isBinary) => {
-        if (isBinary) handlers.onBinary();
-        else handlers.onText(textOf(data));
-      });
-      socket.on('close', () => handlers.onClose());
-      socket.on('error', (error) => handlers.onError(error));
-      const adapter: GameplaySocket = {
-        send: (text) => {
-          // Records the *actual* argument type, which is what proves the transport did not hand
-          // the socket an ArrayBuffer.
-          sent.push({ text, wasString: typeof text === 'string' });
-          socket.send(text);
-        },
-        close: (code, reason) => socket.close(code, reason),
-      };
-      return adapter;
-    };
-
-    const transport = new GameplayTransport(factory);
+    // Records the *actual* argument type, which is what proves the transport did not hand the
+    // socket an ArrayBuffer.
+    const transport = new GameplayTransport(socketFactory((text) => sent.push({ text, wasString: typeof text === 'string' })));
     const inbound: SomnioMessage[] = [];
     await new Promise<void>((resolve) => {
       const timer = setTimeout(resolve, 8000);
@@ -198,5 +242,12 @@ describe('production outbound path', () => {
     expect(say?.wasString).toBe(true);
     // The frame the server received is exactly what the production encoder produced.
     expect(say?.text).toBe(encodeSomnioMessage({ tag: 'clientSay', payload: { text: 'conformance', kind: 'say' } }));
+  });
+});
+
+describe('join conformance', () => {
+  it('sends the ground a dreamer explored right after their quests, none for a new one, who wakes in a room', async () => {
+    const join = await joinAsNewDreamer();
+    expect(join[join.findIndex(({ tag }) => tag === 'quests') + 1]).toEqual({ tag: 'seenGround', payload: { lands: [] } });
   });
 });

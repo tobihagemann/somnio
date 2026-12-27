@@ -11,7 +11,7 @@ import { attachPlayer, makeDoor, makeNPC, makeSector } from './support/sectorFac
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
 
 const WORLD_SECONDS = worldSecondsAtWallTime(NOON_WALL_MS);
-const JOIN_FRAMES = 8;
+const JOIN_FRAMES = 9;
 const FELL_AT: Point = { x: 10, z: 9.7 };
 const FALLEN: Partial<Character> = { people: 'sopors', energy: energy({ healthCurrent: 0, balanceCurrent: 3, spiritCurrent: 60 }) };
 const INN_SPAWN = { x: 3, z: 4, facing: headingFromCardinal('east') };
@@ -60,6 +60,7 @@ describe('handleWake', () => {
       'energy',
       'progression',
       'quests',
+      'seenGround',
       'cooldowns',
       'entity',
     ]);

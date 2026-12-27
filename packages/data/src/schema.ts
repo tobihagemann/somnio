@@ -37,6 +37,8 @@ export interface CharactersTable {
   experience: number;
   /** The path in use, from level 10. */
   spec: string | null;
+  /** The ground explored, a sector's name to its cells as base64: written as JSON text, read back parsed. */
+  seen_ground: ColumnType<unknown, string, string>;
 }
 
 /** A talent a character holds, at the rank they hold it. */

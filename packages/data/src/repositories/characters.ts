@@ -5,6 +5,7 @@ import {
   NO_LUCK,
   NO_PROGRESSION,
   NO_QUESTS,
+  NO_SEEN_GROUND,
   fullPools,
   gained,
   headingFromCardinal,
@@ -20,7 +21,7 @@ import {
   specRole,
   talent,
 } from '@somnio/core';
-import type { AbilityId, BarKey, Bars, Character, HeldTalent, Inventory, LevelProgress, Luck, People, Progression } from '@somnio/core';
+import type { AbilityId, BarKey, Bars, Character, HeldTalent, Inventory, LevelProgress, Luck, People, Progression, SeenGround } from '@somnio/core';
 import type { SomnioDatabase } from '../db.ts';
 import { confusableSkeleton } from '../namePolicy/namePolicy.ts';
 import type { Database } from '../schema.ts';
@@ -86,6 +87,7 @@ const CHARACTER_COLUMNS = [
   'level',
   'experience',
   'spec',
+  'seen_ground',
 ] as const;
 
 type CharacterRow = {
@@ -107,6 +109,7 @@ type CharacterRow = {
   level: number;
   experience: number;
   spec: string | null;
+  seen_ground: unknown;
 };
 
 type TalentRow = {
@@ -136,7 +139,7 @@ const SET_LUCK_PREFIX = 'set:';
 
 /**
  * Spawn defaults: the starter sector's space, full energy with the people's lean, no role, the
- * first level, the `(0, 0)` sentinel the runtime re-resolves, and never played.
+ * first level, no explored ground, the `(0, 0)` sentinel the runtime re-resolves, and never played.
  */
 export function newCharacter(id: string, name: string, people: People): Character {
   return {
@@ -150,6 +153,7 @@ export function newCharacter(id: string, name: string, people: People): Characte
     progression: NO_PROGRESSION,
     quests: NO_QUESTS,
     luck: NO_LUCK,
+    seen: NO_SEEN_GROUND,
     lastSeen: new Date(NEVER_PLAYED_MS),
   };
 }
@@ -233,6 +237,23 @@ function luckRowsOf(characterId: string, luck: Luck): LuckRow[] {
   return counts.filter(([, misses]) => misses > 0).map(([key, misses]) => ({ character_id: characterId, key, misses }));
 }
 
+/** The ground explored in each sector named, one this build does not know included. */
+function decodeSeenGround(raw: unknown): SeenGround {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new RepositoryDecodingError('seen_ground', JSON.stringify(raw));
+  return new Map(
+    Object.entries(raw).map(([sectorName, cells]: [string, unknown]) => {
+      const bits = typeof cells === 'string' ? Buffer.from(cells, 'base64') : undefined;
+      // `Buffer.from` skips what is not base64, so text it changed does not encode back to itself.
+      if (bits === undefined || bits.toString('base64') !== cells) throw new RepositoryDecodingError('seen_ground', JSON.stringify(raw));
+      return [sectorName, new Uint8Array(bits)];
+    }),
+  );
+}
+
+function encodeSeenGround(seen: SeenGround): string {
+  return JSON.stringify(Object.fromEntries([...seen].map(([sectorName, cells]) => [sectorName, Buffer.from(cells).toString('base64')])));
+}
+
 function decodeCharacter(row: CharacterRow, talentRows: readonly TalentRow[], barRows: readonly BarRow[], luckRows: readonly LuckRow[]): Character {
   if (!isPeople(row.people)) throw new RepositoryDecodingError('people', row.people);
   const role = row.role === null ? undefined : decodeRole('role', row.role);
@@ -260,6 +281,7 @@ function decodeCharacter(row: CharacterRow, talentRows: readonly TalentRow[], ba
     },
     quests: NO_QUESTS,
     luck: decodeLuck(luckRows),
+    seen: decodeSeenGround(row.seen_ground),
     lastSeen: row.last_seen,
   };
 }
@@ -282,6 +304,7 @@ function characterColumns(character: Character) {
     level: character.progression.level,
     experience: character.progression.experience,
     spec: character.progression.spec ?? null,
+    seen_ground: encodeSeenGround(character.seen),
   };
 }
 

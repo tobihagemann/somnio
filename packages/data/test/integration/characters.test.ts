@@ -1,6 +1,6 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_STATS, fullPools, headingFromCardinal, commonInstance } from '@somnio/core';
+import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_SEEN_GROUND, NO_STATS, fullPools, headingFromCardinal, commonInstance } from '@somnio/core';
 import type { Character, Inventory, Progression, QuestLog } from '@somnio/core';
 import { PostgresAccountRepository } from '../../src/repositories/accounts.ts';
 import { CharacterNameTakenError, PostgresCharacterRepository, hasBeenPlayed } from '../../src/repositories/characters.ts';
@@ -114,6 +114,7 @@ describe('character repository', () => {
       progression: NO_PROGRESSION,
       quests: NO_QUESTS,
       luck: NO_LUCK,
+      seen: NO_SEEN_GROUND,
       lastSeen: new Date(),
     };
     expect(await characters.snapshot(phantom)).toBe(false);
@@ -203,6 +204,21 @@ describe('character repository', () => {
     expect(rows.rows.map(({ key }) => key)).toEqual(['set:ver']);
   });
 
+  it('round-trips the explored ground through a checkpoint, that of a sector it does not know included', async () => {
+    const account = await accounts.create('explorer@example.com', 'stub');
+    const original = await characters.create(account.id, 'Explorer', 'lumina', NOTHING);
+    expect((await characters.findByName('Explorer'))?.seen).toEqual(new Map());
+    const everyByte = Uint8Array.from({ length: 256 }, (_, byte) => byte);
+    const seen = new Map([
+      ['BeeFields', everyByte],
+      ['SunkenLand', Uint8Array.of(0xff, 0x01)],
+    ]);
+    const explored = { ...original, seen, lastSeen: new Date(original.lastSeen.getTime() + 60_000) };
+    expect(await characters.persistCheckpoint(explored, NOTHING)).toBe(true);
+    expect((await characters.findByName('Explorer'))?.seen).toEqual(seen);
+    expect((await characters.findByAccount(account.id)).map((character) => character.seen)).toEqual([seen]);
+  });
+
   it('leaves the talent rows alone when a checkpoint is skipped as stale', async () => {
     const account = await accounts.create('stale-ranks@example.com', 'stub');
     const original = await characters.create(account.id, 'StaleRanks', 'vigils', NOTHING);
@@ -236,6 +252,9 @@ describe('character repository', () => {
     ['a path', sql`UPDATE characters SET role = 'fighter', spec = 'fighter-mage' WHERE name = 'Odd'`],
     ['a path of another role', sql`UPDATE characters SET role = 'fighter', spec = 'healer-mender' WHERE name = 'Odd'`],
     ['a bar', sql`INSERT INTO character_bars (character_id, bar_key, place, ability_id) SELECT id, 'fighter', 0, 'cleave' FROM characters WHERE name = 'Odd'`],
+    ['an explored ground that is a list', sql`UPDATE characters SET seen_ground = '["AQ=="]' WHERE name = 'Odd'`],
+    ['an explored ground of numbers', sql`UPDATE characters SET seen_ground = '{"BeeFields": 1}' WHERE name = 'Odd'`],
+    ['an explored ground that is not base64', sql`UPDATE characters SET seen_ground = '{"BeeFields": "A Q=="}' WHERE name = 'Odd'`],
   ])('throws on %s it does not know', async (_label, corrupt) => {
     const account = await accounts.create(`odd-${crypto.randomUUID().slice(0, 6)}@example.com`, 'h');
     await characters.create(account.id, 'Odd', 'vigils', NOTHING);

@@ -7,6 +7,7 @@ import {
   NO_QUESTS,
   QUEST_IDS,
   advancedQuests,
+  carrierMark,
   collectsTrophy,
   drivesOff,
   forbidsStriking,
@@ -34,7 +35,7 @@ import {
   withTurnedIn,
   withoutQuest,
 } from '../src/quests.ts';
-import type { QuestId, QuestLog, QuestObjective, SharedQuest } from '../src/quests.ts';
+import type { CarrierMark, QuestCarrier, QuestId, QuestLog, QuestObjective, SharedQuest } from '../src/quests.ts';
 import { bountyIdOf } from '../src/bounties.ts';
 import type { Bounty } from '../src/bounties.ts';
 import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
@@ -619,5 +620,49 @@ describe('the marker over a carrier', () => {
 
   it('shows nothing over a carrier that gives and takes nothing', () => {
     expect(markerFor({ id: 'npc:EdariaShop/mercus', service: 'shopkeeper' }, NO_QUESTS, NOBODY)).toBeUndefined();
+  });
+
+  describe('names the quests behind it', () => {
+    const verna = { id: quest('the-first-green').giver };
+    const board = { id: 'fixture:EdariaSquare/fixture-1', service: 'bountyBoard' } as const;
+    const arena: Bounty = { day: 3, land: 'EdariaArena', monsterKind: 'ghost', objective: 'driveOff', count: 6, reward: { coins: 72 } };
+    const meadow: Bounty = { ...arena, land: 'BlossomMeadow', monsterKind: 'petal-wisp' };
+    const held = (bounty: Bounty, done: number) => ({ questId: bountyIdOf(bounty), progress: [done], definition: bounty });
+    const green = (done: number) => ({ questId: 'the-first-green' as const, progress: [done] });
+    const hares = { questId: 'hares-on-the-road' as const, progress: [2] };
+    /** Its one step is asking at Verna, which her turn-in counts. */
+    const word = { questId: 'word-for-memor-fighter' as const, progress: [0] };
+
+    it.each<[what: string, carrier: QuestCarrier, log: Partial<QuestLog>, mark: CarrierMark]>([
+      [
+        'quests ready to turn in, not one still open or a bounty',
+        verna,
+        { active: [green(5), hares, held(meadow, 6), word] },
+        { marker: 'turnIn', held: [green(5), word] },
+      ],
+      [
+        'bounties ready to turn in, not a quest still open',
+        verna,
+        { active: [green(4), held(meadow, 6)] },
+        { marker: 'bountyTurnIn', held: [held(meadow, 6)] },
+      ],
+      ['the quests they may take on', pugnax, {}, { marker: 'offer', offers: ['follow-through-task', 'word-for-memor-fighter'] }],
+      [
+        'the bounties left, not one taken',
+        board,
+        { active: [held(arena, 0)], bounties: [arena, { ...arena, day: 4 }] },
+        { marker: 'bountyOffer', bounties: [{ ...arena, day: 4 }] },
+      ],
+      [
+        'what is still open there, not a quest returned elsewhere',
+        verna,
+        { active: [green(4), { questId: 'cracked-skulls', progress: [0] }, held(meadow, 5)] },
+        { marker: 'inProgress', held: [green(4), held(meadow, 5)] },
+      ],
+    ])('%s', (_, carrier, log, mark) => {
+      const whole = { ...NO_QUESTS, ...log };
+      expect(carrierMark(carrier, whole, ofRole('fighter'))).toEqual(mark);
+      expect(markerFor(carrier, whole, ofRole('fighter'))).toBe(mark.marker);
+    });
   });
 });

@@ -26,8 +26,8 @@ import { DETAIL_STEPS, DetailGovernor } from '@/scene/detail';
 import { WorldScene, createWorldRenderer, sizeWorldRenderer, watchViewport } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import { paintBubbles } from '@/scene/bubbleLayer';
-import { PORTRAIT_SLOTS, portraitViewport, visiblePart } from '@/scene/portraits';
-import type { PageRect, PortraitSlot } from '@/scene/portraits';
+import { LIVE_PORTRAIT_SLOTS, PORTRAIT_SLOTS, portraitViewport, visiblePart } from '@/scene/portraits';
+import type { LivePortraitSlot, PageRect, PortraitSlot } from '@/scene/portraits';
 import { HttpModelAssets } from '@/scene/modelAssets';
 import { ModelPlan } from '@/scene/modelPlan';
 import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
@@ -46,6 +46,7 @@ import { cursorFor, hideFist, preloadCursors, showFist } from './cursors';
 import type { CursorName } from './cursors';
 import { FallenNotice } from './fallenNotice';
 import { FallVeil } from './fallVeil';
+import { followKeyboard } from './keyboardInset';
 import { LoadingCover, LoadingNote } from './loadingCover';
 import { PortraitHoles } from './portraitHoles';
 import type { PortraitPlace } from './portraitHoles';
@@ -53,16 +54,22 @@ import { QuestOfferPrompt } from './questOfferPrompt';
 import { SensedMarkers } from './sensedMarkers';
 import { FrameStats } from './frameStats';
 import type { FramePart } from './frameStats';
+import { readDisplaySettings, writeDisplaySettings } from './displaySettings';
+import type { DisplaySettings } from './displaySettings';
+import { prepareMapMarks } from './mapMarks';
+import type { MapState } from './mapPainter';
 import { GameHUD, WINDOW_KEYS } from './hud';
 import { AUTORUN_KEY, CHAIN_TARGET_KEY, GAZE_LOCK_KEY, PICKUP_KEY, WALK_KEY } from './belt';
 import { EMOTE_WHEEL_KEY, EmoteWheel, SHEATHE_KEYS, SIT_KEY, emoteChoices } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
 import type { HUDClock, HUDWindowId } from './hud';
+import type { NearbyView } from './nearbyFrames';
 import type { ScreenPortrait, StageScreen } from './dreamerScreens';
 import { BlockingNotices, Overlays } from './overlays';
 import { ServicePanel } from './servicePanel';
 import type { FramedEntity, FramedTargetOfTarget } from './unitFrames';
 import type { Tip } from './hudTooltip';
+import { PlaceBand } from './placeBand';
 import { placeName } from './placeNames';
 import { boardTip, sightTip } from './sightText';
 import { screenOccluders, viewportPoint } from './occluders';
@@ -70,7 +77,8 @@ import { element, prefersReducedMotion, setHidden } from './dom';
 
 /**
  * The key pressed, in lower case, unless Alt, Ctrl, or Cmd is held with it, since those presses are
- * the browser's or the system's. Shift is no modifier here, so a key held with Shift does what it does alone.
+ * the browser's or the system's. Shift is no modifier here, so a key held with Shift does what it does alone,
+ * but for Tab, which it turns round, and M (`isMutePress`).
  */
 function plainKey(event: KeyboardEvent): string | undefined {
   return event.metaKey || event.ctrlKey || event.altKey ? undefined : event.key.toLowerCase();
@@ -81,8 +89,10 @@ function onControl(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('button, input, select, textarea, [tabindex]') !== null;
 }
 
-/** Mutes and unmutes the sound wherever the world or the Options overlay has the keyboard. */
-const MUTE_KEY = 'm';
+/** Whether the press is Shift+M, which mutes and unmutes the sound wherever the world or the Options overlay has the keyboard. M alone opens the big map. */
+function isMutePress(event: KeyboardEvent): boolean {
+  return event.shiftKey && plainKey(event) === 'm';
+}
 
 /** The Keyboard Lock API, which Chromium offers and the DOM typings lack. */
 interface KeyboardLock {
@@ -236,8 +246,8 @@ export class AppShell {
   private readonly dreamerStage: DreamerStage | undefined;
   readonly hud: GameHUD;
   readonly servicePanel: ServicePanel;
-  /** Where on the page each portrait is drawn. */
-  private readonly portraitPlaces: Record<PortraitSlot, HTMLElement>;
+  /** Where on the page each live portrait is drawn. */
+  private readonly portraitPlaces: Record<LivePortraitSlot, HTMLElement>;
   readonly fallenNotice: FallenNotice;
   /** Over the world and the HUD while the player's own body is dressed on entering a space. */
   private readonly loadingCover: LoadingCover;
@@ -284,6 +294,8 @@ export class AppShell {
   private soundSector: string | undefined;
   /** The volume settings, kept per browser. */
   private soundSettings: SoundSettings;
+  /** What of the HUD the player keeps on the screen, kept per browser. */
+  private displaySettings: DisplaySettings = readDisplaySettings();
   /** Whether the session's sound plays: from the world first shown to the player until the session ends. */
   private soundLive = false;
   /** Whether the pre-login screens hear the title: once a pre-login card has shown, so a resume at page load, which shows none, hears none. */
@@ -294,7 +306,14 @@ export class AppShell {
   private readonly locateSubject = (subject: string): Point | undefined => this.scene?.groundPositionOf(subject);
   /** Whether the primary pointer is coarse, a finger, which leaves no cursor over the world to face. */
   private readonly coarsePointer: boolean;
+  private readonly offersFullscreen: boolean;
   private renderer: THREE.WebGLRenderer | undefined;
+  /** Says over the world the name of each place the player enters. */
+  private readonly placeBand = new PlaceBand({
+    say: (sector, onShown) => this.hud.showPlace(placeName(sector), onShown),
+    drop: () => this.hud.dropPlace(),
+    cut: () => this.hud.cutPlace(),
+  });
   private readonly detail = new DetailGovernor();
   private hoveringHUD = false;
   /** Whether a render pass is running, and whether a call during it asked for one more. */
@@ -366,6 +385,7 @@ export class AppShell {
     const reducedMotion = prefersReducedMotion();
     const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     this.coarsePointer = coarsePointer;
+    this.offersFullscreen = 'requestFullscreen' in this.container;
     this.scene = capabilities.hasWebGL ? new WorldScene(new HttpModelAssets(registry), registry, this.aspect(), reducedMotion) : undefined;
     if (this.scene !== undefined) {
       const scene = this.scene;
@@ -431,6 +451,7 @@ export class AppShell {
         onSetBar: (places) => this.session.setBar(places),
         onPressPlayer: (name) => this.session.pressPlayerName(name),
         onPressOwnFrame: () => this.session.pressOwnFrame(),
+        onPressNearby: (entityId) => this.session.selectEntity(entityId),
         onClearTarget: () => this.session.clearTarget(),
         onShareQuest: (questId) => this.session.shareQuest(questId),
         onAbandonQuest: (questId) => this.session.abandonQuest(questId),
@@ -439,6 +460,11 @@ export class AppShell {
         onWindowOpened: (id) => this.windowOpened(id),
         onWindowClosed: () => this.render(),
         onPlayerToggledWindow: (_id, open) => this.sound.play(open ? 'ui-open' : 'ui-close'),
+        stick: {
+          onPush: (heading, gait) => this.session.pushStick(heading, gait),
+          onRest: () => this.session.endStick(),
+          onLift: (walkOn) => this.session.liftStick(walkOn),
+        },
         onHoverChange: (hovering) => {
           this.hoveringHUD = hovering;
         },
@@ -470,6 +496,7 @@ export class AppShell {
     this.hud.standUnderTarget(this.questOfferPrompt.root);
     this.hud.standCarrierPanel(this.servicePanel.root);
     this.hud.standFallenNotice(this.fallenNotice.root);
+    this.hud.showSmallMap(this.displaySettings.smallMap);
     this.portraitPlaces = { ...this.hud.portraits, carrier: this.servicePanel.portrait };
     this.loadingCover = new LoadingCover([this.hud.root], () => this.scene?.retryEntry());
 
@@ -524,8 +551,15 @@ export class AppShell {
         this.controller.beginSession();
       },
       onToggleFullscreen: () => this.toggleFullscreen(),
+      offersFullscreen: this.offersFullscreen,
       soundSettings: () => this.soundSettings,
       onSoundSettings: (settings) => this.changeSoundSettings(settings),
+      displaySettings: () => this.displaySettings,
+      onDisplaySettings: (settings) => {
+        this.displaySettings = settings;
+        writeDisplaySettings(settings);
+        this.hud.showSmallMap(settings.smallMap);
+      },
       coarse: coarsePointer,
     });
 
@@ -567,7 +601,7 @@ export class AppShell {
       this.splashWordmark,
       this.edgeCursor.root,
     );
-    this.controller.onDreamerForgotten = () => this.hud.forgetDraft();
+    this.controller.onDreamerForgotten = () => this.hud.forgetDreamer();
     this.controller.onChatLinesChanged = () => this.render();
     this.controller.onPlayersChanged = () => this.render();
     this.controller.onOtherSessionsChanged = () => this.render();
@@ -578,9 +612,10 @@ export class AppShell {
     this.controller.onOverlayChanged = (overlay) => {
       // The gate reads `presentedOverlay`, so a held press has to go the moment an overlay appears —
       // otherwise a press held when the menu opens resumes steering when it closes. Autorun and the
-      // pickup queue end with it, so neither walks on once it closes.
+      // pickup queue end with it, so neither walks on once it closes, nor does a thumb on the stick.
       if (overlay !== undefined) {
         this.endPress();
+        this.hud.letGoOfStick();
         this.session.letGo();
         this.session.endAutorun();
         this.session.clearPickupQueue();
@@ -689,6 +724,7 @@ export class AppShell {
       signal,
     );
     this.askToTurnWhileUpright();
+    if (this.coarsePointer) followKeyboard(this.container, (inset) => this.hud.setKeyboard(inset), signal);
 
     // Captured on the document, so a press on the login card's controls lets the sound start too.
     for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true, signal });
@@ -715,8 +751,8 @@ export class AppShell {
           this.toggleFullscreen();
           return;
         }
-        // M is not the world's alone, so it works under the Options overlay too, though never in a text field.
-        if (plainKey(event) === MUTE_KEY && !event.repeat && this.hearsMuteKey(event.target)) {
+        // Shift+M is not the world's alone, so it works under the Options overlay too, though never in a text field.
+        if (isMutePress(event) && !event.repeat && this.hearsMuteKey(event.target)) {
           event.preventDefault();
           this.toggleMute();
           return;
@@ -745,15 +781,13 @@ export class AppShell {
         else if (key === WALK_KEY) this.session.toggleWalk();
         else if (key === PICKUP_KEY) this.queuePickup();
         else if (key === AUTORUN_KEY) {
-          this.session.takeMovement('autorun');
-          this.session.startAutorun(this.cursorGround);
+          if (this.session.takeMovement('autorun')) this.session.startAutorun(this.cursorGround);
         } else if (key === CHAIN_TARGET_KEY) this.session.chainTarget(this.cursorGround, (entityId) => this.onScreen(entityId));
         else if (key === EMOTE_WHEEL_KEY) this.openEmoteWheel();
         else if (key === SIT_KEY) {
-          this.session.takeMovement('press');
-          this.session.sitOrStand();
+          if (this.session.takeMovement('press')) this.session.sitOrStand();
         } else if (SHEATHE_KEYS.includes(key)) this.session.toggleSheathe();
-        else if (windowId !== undefined) this.hud.toggleWindow(windowId);
+        else if (windowId !== undefined && !isMutePress(event)) this.hud.toggleWindow(windowId);
         else this.useAbilityOnKey(event.code);
       },
       { signal },
@@ -814,6 +848,7 @@ export class AppShell {
         if (document.visibilityState === 'hidden') {
           this.closeEmoteWheel(false);
           this.forgetDownPointers();
+          this.hud.letGoOfStick();
           this.session.handleVisibilityLoss();
           this.session.endAutorun();
           this.startHiddenTicks();
@@ -828,6 +863,14 @@ export class AppShell {
       { signal },
     );
     window.addEventListener('pagehide', () => this.controller.rememberDreamer(), { signal });
+    // Safari fires no event for a 2D canvas that a lost GPU process left blank, but it does for the world's canvas. That event is passed on to every canvas of the HUD.
+    this.canvas.addEventListener(
+      'webglcontextrestored',
+      () => {
+        for (const canvas of this.hud.root.querySelectorAll('canvas')) canvas.dispatchEvent(new Event('contextrestored'));
+      },
+      { signal },
+    );
     // A page loaded in a hidden tab, as a remembered session can be, starts quiet as a hide would leave it.
     if (document.visibilityState === 'hidden') this.hideSound();
     window.addEventListener(
@@ -835,6 +878,7 @@ export class AppShell {
       () => {
         this.closeEmoteWheel(false);
         this.forgetDownPointers();
+        this.hud.letGoOfStick();
         this.session.handleVisibilityLoss();
       },
       { signal },
@@ -944,7 +988,7 @@ export class AppShell {
     // A finger's or a pen's press takes over the player's movement and acts only as it resolves, so a
     // slide steers instead, and one a second finger turns into a pinch leaves everything as it is.
     const resolvesLater = event.pointerType === 'touch' || event.pointerType === 'pen';
-    if (target !== undefined && !resolvesLater) this.session.takeMovement('press');
+    if (target !== undefined && !resolvesLater && !this.session.takeMovementToPress(target)) return;
     if (target?.kind === 'loot' && !resolvesLater) showFist(event.pointerType);
     switch (target?.kind) {
       case undefined:
@@ -1063,10 +1107,12 @@ export class AppShell {
 
   /**
    * Shows, over where it is drawn, what a sight says that a mouse rests on or a finger tapped, or what the
-   * bounty board says that a mouse rests on. A press puts it away. While slot 1 acts, what a mouse passes
-   * over keeps quiet, so only a tap brings anything up over a fight.
+   * bounty board says that a mouse rests on. A press puts it away. While slot 1 acts, what of the world
+   * a mouse passes over keeps quiet, so only a tap brings its tip up over a fight. What a map says is asked
+   * first, in a fight too, since the HUD has this one tip for them all.
    */
   private showWorldTip(): void {
+    if (this.hud.showMapTip()) return;
     if (this.tappedSight !== undefined && performance.now() >= this.tappedSight.untilMs) this.tappedSight = undefined;
     const pointedAt = this.session.engaged ? undefined : this.pointedAt;
     const pointed = this.pressPointerId === undefined ? (pointedAt ?? this.tappedSight?.on) : undefined;
@@ -1324,10 +1370,11 @@ export class AppShell {
    * simply did nothing. A denied toggle is not an error worth reporting, so it is swallowed here.
    */
   private toggleFullscreen(): void {
+    if (!this.offersFullscreen) return;
     // Firefox and Safari lock Esc by this request itself.
     const options: KeyboardLockFullscreenOptions = { keyboardLock: 'browser' };
-    const request = document.fullscreenElement === null ? this.container.requestFullscreen?.(options) : document.exitFullscreen?.();
-    request?.catch(() => {});
+    const request = document.fullscreenElement === null ? this.container.requestFullscreen(options) : document.exitFullscreen();
+    request.catch(() => {});
   }
 
   /**
@@ -1363,10 +1410,18 @@ export class AppShell {
 
   /**
    * Shows the turn-sideways card while the phone is upright. Turning it resizes the page, which takes
-   * the card away, and the game is there as it was left.
+   * the card away, and the game is there as it was left, but for the stick, which the card covers.
    */
   private askToTurnWhileUpright(): void {
-    this.notices.setUpright(window.matchMedia?.(UPRIGHT_PHONE_QUERY).matches ?? false);
+    const upright = window.matchMedia?.(UPRIGHT_PHONE_QUERY).matches ?? false;
+    this.notices.setUpright(upright);
+    if (upright) this.endStick();
+  }
+
+  /** Ends the stick's walk, with a thumb on it or without, as something covers it. */
+  private endStick(): void {
+    this.hud.letGoOfStick();
+    this.session.endStick();
   }
 
   private handleResize(): void {
@@ -1396,6 +1451,7 @@ export class AppShell {
     if (scene === undefined) return;
     this.renderer = createWorldRenderer(this.canvas);
     if (!this.coarsePointer) preloadCursors();
+    prepareMapMarks();
     // Counted over the whole frame, the sun's capture and the portraits' renders with the world's.
     this.renderer.info.autoReset = false;
     this.bubbleContext = this.bubbleCanvas.getContext('2d');
@@ -1546,16 +1602,19 @@ export class AppShell {
     // Read with the panels', so a frame lays the page out once.
     const bodyPage = this.hud.bodyPage.getBoundingClientRect();
     const carrierPanel = this.servicePanel.root.getBoundingClientRect();
-    const hudPortraits = PORTRAIT_SLOTS.map((slot) => {
+    const hudPortraits = LIVE_PORTRAIT_SLOTS.map((slot) => {
       const rect = this.portraitPlaces[slot].getBoundingClientRect();
       const within = slot === 'body' ? bodyPage : slot === 'carrier' ? carrierPanel : undefined;
       return { slot, rect, shown: within === undefined ? rect : visiblePart(rect, within) };
     });
-    const shownOf = (wanted: PortraitSlot): PageRect => hudPortraits.find(({ slot }) => slot === wanted)!.shown;
+    const shownOf = (wanted: LivePortraitSlot): PageRect => hudPortraits.find(({ slot }) => slot === wanted)!.shown;
     this.hud.openHoles(shownOf('body'), shownOf('carrier'));
     const screenPortraits = this.overStage ? this.overlays[this.stageScreen ?? 'dreamers'].portraits : undefined;
     const portraitRects = screenPortraits === undefined ? hudPortraits : this.screenPortraits(screenPortraits, canvasRect);
     const stageRoom = this.stageRoom(canvasRect);
+    const { scene: stillScene } = this;
+    const still = stillScene === undefined || !this.hud.shown ? undefined : this.hud.nearby.stillDue(stillScene);
+    const stillRect = still?.ring.getBoundingClientRect();
     this.fallVeil.follow(canvasRect, canvasRect.height / (2 * scaleForZoomFactor(this.session.zoom.factor)), portraitRects);
     this.hud.openLowHealthEdge(canvasRect, portraitRects);
     this.speechHoles.open(portraitRects, canvasRect);
@@ -1563,7 +1622,9 @@ export class AppShell {
     const layout = lap();
     this.tickEmotePlaces();
     this.edgeCursor.draw();
-    this.hud.tick(performance.now(), this.clock());
+    this.tickHUD(performance.now());
+    this.followNearby(performance.now());
+    this.hud.followStick(this.session.stickLocked);
     this.fallVeil.tick(performance.now());
     this.fallVeil.setNight(this.nightShare());
     this.fallenNotice.tick(performance.now());
@@ -1605,19 +1666,27 @@ export class AppShell {
               targetOfTarget: this.session.targetThreat?.targetId,
               carrier: this.session.servicePanel?.id,
               body: this.controller.selfId,
+              nearby: still?.entityId,
             }
           : Object.fromEntries(screenPortraits.map(({ slot, body }) => [slot, this.dreamerStage?.placedOf(body)]));
       for (const slot of PORTRAIT_SLOTS) this.scene.setPortraitSubject(slot, subjects[slot]);
       const ratio = this.renderer.getPixelRatio();
+      const stillViewport = stillRect === undefined ? undefined : portraitViewport(stillRect, canvasRect, ratio);
       this.scene.drawPortraits(
         this.renderer,
-        portraitRects.flatMap(({ slot, rect, shown }) => {
-          const viewport = portraitViewport(rect, canvasRect, ratio);
-          const scissor = portraitViewport(shown, canvasRect, ratio);
-          return viewport === undefined || scissor === undefined ? [] : [{ slot, viewport, scissor }];
-        }),
+        [
+          ...portraitRects.flatMap(({ slot, rect, shown }) => {
+            const viewport = portraitViewport(rect, canvasRect, ratio);
+            const scissor = portraitViewport(shown, canvasRect, ratio);
+            return viewport === undefined || scissor === undefined ? [] : [{ slot, viewport, scissor }];
+          }),
+          ...(stillViewport === undefined ? [] : [{ slot: 'nearby' as const, viewport: stillViewport, scissor: stillViewport }]),
+        ],
         this.hud.bodyTurn(performance.now()),
       );
+      // The canvas holds what was drawn on it only until this task ends.
+      if (stillViewport !== undefined && !this.renderer.getContext().isContextLost())
+        still?.keepStill(this.canvas, stillViewport, this.scene.holdsHeadUp(still.entityId));
       const portraits = lap();
       const placed = this.scene.placedBubbles();
       // Hidden while it holds no bubble, so a frame without one pays nothing for its mask.
@@ -1768,8 +1837,61 @@ export class AppShell {
 
   /** How far night has fallen where the player stands, 0 to 1. Rooms keep their light at every hour. */
   private nightShare(): number {
+    return this.controller.world?.spaceId === OUTDOOR_SPACE_ID ? this.nightOutdoors() : 0;
+  }
+
+  /** How far night has fallen outdoors, 0 to 1, wherever the player stands. */
+  private nightOutdoors(): number {
     const worldSeconds = this.controller.worldSecondsNow();
-    return worldSeconds === undefined || this.controller.world?.spaceId !== OUTDOOR_SPACE_ID ? 0 : turnShares(hourOfDay(worldSeconds)).night;
+    return worldSeconds === undefined ? 0 : turnShares(hourOfDay(worldSeconds)).night;
+  }
+
+  /** Follows where the player stands before the HUD says anything, so a name held back is never said once they have left its place. */
+  private tickHUD(nowMs: number): void {
+    const { inWorld, loadingCovered, world } = this.controller;
+    // Behind the loading cover they are nowhere yet, since a name said there would go unseen.
+    const sector = loadingCovered ? undefined : world?.predictedSector;
+    if (!inWorld) this.placeBand.forget();
+    else {
+      const place = sector === undefined ? undefined : { sector, room: world?.spaceId !== OUTDOOR_SPACE_ID };
+      this.placeBand.follow(place, this.hud.isWindowOpen('map'), nowMs);
+    }
+    this.hud.tick(nowMs, this.clock(), this.mapState());
+  }
+
+  /** What the maps show, or `undefined` while the player is placed nowhere, as from a door until their body arrives in the space behind it. */
+  private mapState(): MapState | undefined {
+    const { world, entities, selfId, selfPeople } = this.controller;
+    const self = selfId === undefined ? undefined : entities.get(selfId);
+    if (world === undefined || self === undefined) return undefined;
+    const { seenGround, quests, progression, sensed, loot, hunters } = this.session;
+    return {
+      spaceId: world.spaceId,
+      seen: seenGround,
+      quests,
+      role: progression.role,
+      people: selfPeople,
+      entities,
+      sensed,
+      loot,
+      hunters,
+      self: { at: self.position, facing: self.facing },
+      night: this.nightOutdoors(),
+    };
+  }
+
+  /** Hands the HUD the other dreamers as they stand round the player, once the player stands somewhere. */
+  private followNearby(nowMs: number): void {
+    const { entities, selfId, world } = this.controller;
+    const self = selfId === undefined ? undefined : entities.get(selfId);
+    if (self === undefined || world?.predictedSector === undefined) return;
+    const dreamers = new Map<string, Point>();
+    for (const [id, { kind, position }] of entities) if (kind === 'peer') dreamers.set(id, position);
+    const framed: NearbyView['framed'] = (entityId) => {
+      const entity = entities.get(entityId)!;
+      return { entity, health: this.session.healthShareOf(entity), effects: this.session.effectsOf(entityId) };
+    };
+    this.hud.followNearby({ from: self.position, sector: world.predictedSector, spaceId: world.spaceId, dreamers, framed, target: this.session.target }, nowMs);
   }
 
   /** The world's time now, and the place the player stands in, for the HUD's clock. */
@@ -1828,7 +1950,7 @@ export class AppShell {
   /**
    * Does what a choice on the wheel or in a finger's Emotes window names. Every choice but Sheathe,
    * Draw, and Stop following takes over the player's movement, Follow for itself. Stop following is
-   * itself the follower's input.
+   * itself the follower's input. While the stick is held, no choice that would take it does anything.
    */
   private chooseEmote(choice: EmoteChoice): void {
     if (choice === 'sheathe' || choice === 'draw') {
@@ -1839,7 +1961,7 @@ export class AppShell {
       this.session.stopFollowing();
       return;
     }
-    this.session.takeMovement(choice === 'follow' ? 'follow' : 'press');
+    if (!this.session.takeMovement(choice === 'follow' ? 'follow' : 'press')) return;
     if (choice === 'stand') this.session.standUp();
     else if (choice === 'follow') this.session.startFollow();
     else if (isMoveKind(choice)) this.session.moveOn(choice);
@@ -1855,19 +1977,19 @@ export class AppShell {
     if (abilityId !== undefined) this.useAbility(abilityId);
   }
 
-  /** Slot 1's button or the 1 key, which take over the player's movement first. */
+  /** Slot 1's button or the 1 key, which take over the player's movement first, unless the stick walks them. */
   private toggleEngage(): void {
-    this.session.takeMovement('press');
+    this.session.takeMovementToAct();
     this.session.toggleEngage();
   }
 
-  /** An ability's slot or key, which take over the player's movement first. */
+  /** An ability's slot or key, which take over the player's movement first, unless the stick walks them. */
   private useAbility(abilityId: AbilityId): void {
-    this.session.takeMovement('press');
+    this.session.takeMovementToAct();
     this.session.useAbility(abilityId);
   }
 
-  /** G or the pickup orb, which take over the player's movement for the pickup queue first. */
+  /** G or the pickup orb, which take over the player's movement for the pickup queue first. A held stick keeps it, and the session then picks up only what lies in reach. */
   private queuePickup(): void {
     this.session.takeMovement('pickup');
     this.session.queuePickup();
@@ -1897,9 +2019,11 @@ export class AppShell {
   /**
    * A window opening where it does not fit beside a carrier's panel ends that panel, as the two take
    * turns, but for the Character window at the shopkeeper's, which stands in for his panel while the
-   * shop stays open.
+   * shop stays open. The big map and a finger's Talents cover the stick, whose walk ends with a thumb on
+   * it or without, since nothing on the screen could stop it then.
    */
   private windowOpened(id: HUDWindowId): void {
+    if (id === 'map' || id === 'talents') this.endStick();
     const carrier = this.session.servicePanel;
     if (carrier !== undefined && !this.hud.fitsBeside(id, carrier) && !(id === 'character' && carrier.service === 'shopkeeper')) {
       this.session.closeServicePanel();
@@ -1987,6 +2111,8 @@ export class AppShell {
     this.hud.renderPools(this.session.energy, self === undefined ? ownPoolShare : this.session.healthShareOf(self));
     this.scene?.setOwnLevel(this.session.progression.level);
     this.scene?.showTargetHealth(target === undefined ? undefined : this.session.healthShareOf(target));
+    const near = [...this.session.nearbyHealth.keys()].flatMap((id) => this.controller.entities.get(id) ?? []);
+    this.scene?.showNearbyHealth(new Map(near.map((entity) => [entity.id, this.session.healthShareOf(entity)])));
     this.hud.renderWalk(this.session.walking);
     this.hud.renderGazeLock(!this.session.facingFree);
     this.hud.renderSlotOne(this.session.engaged, this.session.engageAction(), target?.condition === 'fallen', this.session.attackRefusal());
@@ -2058,6 +2184,6 @@ export class AppShell {
     });
     this.hud.renderQuests(this.session.quests, this.session.progression.level, this.session.progression.role);
     this.hud.renderEmotes(emotePlaces);
-    this.hud.tick(performance.now(), this.clock());
+    this.tickHUD(performance.now());
   }
 }

@@ -1,6 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { describe, expect, it, onTestFinished } from 'vitest';
+import { committedSectors } from '@/splash/sectors';
 import { REPO_ROOT, WEB_ROOT } from './helpers/paths';
 import { sourceFiles } from './helpers/sourceFiles';
 
@@ -70,6 +73,13 @@ describe('the UI files the client loads', () => {
   });
 });
 
+/** Every brand file named by an `/assets/Branding/...` URL in the client's sources, its page, and the installed app's manifest. */
+function referencedBrandFiles(): string[] {
+  const paths = [...sourceFiles(/\.ts$/), resolve(WEB_ROOT, 'index.html'), resolve(WEB_ROOT, 'public/manifest.json')];
+  const texts = paths.map((path) => readFileSync(path, 'utf8'));
+  return [...new Set(texts.flatMap((text) => [...text.matchAll(/\/assets\/Branding\/([\w.-]+)/g)].map((match) => match[1]!)))].sort();
+}
+
 /** The body of CI's "Verify the asset pack has what the client needs" step. */
 function packCheckStep(): string {
   const workflow = readFileSync(resolve(REPO_ROOT, '.github/workflows/ci.yml'), 'utf8');
@@ -78,20 +88,39 @@ function packCheckStep(): string {
   return step!;
 }
 
+function bundledSubtrees(): string[] {
+  const subtrees = /\nSUBTREES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
+  expect(subtrees).toBeDefined();
+  return [...subtrees!.matchAll(/"([^"]+)"/g)].map((match) => match[1]!);
+}
+
+function subtreesCheckedInCI(): string[] {
+  const loop = /for subtree in ([^;]+); do/.exec(packCheckStep())?.[1];
+  expect(loop).toBeDefined();
+  return loop!.trim().split(/\s+/);
+}
+
+describe('the brand files the client loads', () => {
+  it("are each named in the bundle script and in CI's pack check, and nothing else is", () => {
+    const referenced = referencedBrandFiles();
+    expect(referenced).toEqual(expect.arrayContaining(['somnio-icon-64.png', 'somnio-icon-512.png', 'somnio-wordmark.png']));
+    const bundled = /\nBRANDING_FILES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
+    expect([...bundled!.matchAll(/"([^"]+)"/g)].map((match) => match[1]!).sort()).toEqual(referenced);
+    const checked = /for file in ([^;]+); do\n\s*if \[\[ ! -f "assets\/Web\/Branding\/\$\{file\}" \]\]/.exec(packCheckStep())?.[1];
+    expect(checked!.trim().split(/\s+/).sort()).toEqual(referenced);
+  });
+});
+
 // The pack's `Web/Audio/` is held to the SoundRegistry by `Scripts/check-audio-pack.mjs`, which needs
 // the private pack and so runs only where the pack is: in the bundle script, in dev and inside the web
 // image build, and in CI's pack check. This holds each of those to running it.
 describe('the audio pack', () => {
   it('is a required subtree of the bundle script', () => {
-    const subtrees = /\nSUBTREES=\(\n([^)]*)\)/.exec(bundleScript())?.[1];
-    expect(subtrees).toBeDefined();
-    expect([...subtrees!.matchAll(/"([^"]+)"/g)].map((match) => match[1])).toContain('Web/Audio:Audio:required');
+    expect(bundledSubtrees()).toContain('Web/Audio:Audio:required');
   });
 
   it("is a subtree CI's pack check requires", () => {
-    const loop = /for subtree in ([^;]+); do/.exec(packCheckStep())?.[1];
-    expect(loop).toBeDefined();
-    expect(loop!.trim().split(/\s+/)).toContain('Web/Audio');
+    expect(subtreesCheckedInCI()).toContain('Web/Audio');
   });
 
   it("is checked by the bundle script and CI's pack check", () => {
@@ -101,6 +130,39 @@ describe('the audio pack', () => {
 
   it('is checked inside the web image build, whose `COPY Scripts/` line carries the checker', () => {
     expect(copiedIntoWebImage()).toContain('Scripts/check-audio-pack.mjs');
+  });
+});
+
+// The maps' pictures are taken from a bundled pack (`takeMapPictures` in the editor), so the bundle script
+// takes a pack without them. CI's pack check is what asks for the clouds and for every committed sector's.
+describe("the maps' pictures", () => {
+  it("are a subtree the bundle script and CI's pack check require", () => {
+    expect(bundledSubtrees()).toContain('Web/Maps:Maps:required');
+    expect(subtreesCheckedInCI()).toContain('Web/Maps');
+  });
+
+  it("are asked for by CI's pack check, which names each sector without one and each cloud", () => {
+    const pack = mkdtempSync(join(tmpdir(), 'somnio-map-pack-'));
+    onTestFinished(() => rmSync(pack, { recursive: true }));
+    symlinkSync(resolve(REPO_ROOT, 'packages'), join(pack, 'packages'));
+    mkdirSync(join(pack, 'assets/Web/Maps'), { recursive: true });
+    const maps = /\n( *for file in cloud\.webp [\s\S]*?\n *if \[\[ "\$unpictured" == 1 [^\n]*)/.exec(packCheckStep())?.[1];
+    expect(maps).toBeDefined();
+    const check = (): { status: number | null; missing: string[] } => {
+      const { status, stderr } = spawnSync('bash', ['-euo', 'pipefail', '-c', maps!], { cwd: pack, encoding: 'utf8' });
+      return { status, missing: [...stderr.matchAll(/missing Web\/Maps\/(\S+)\.webp/g)].map((match) => match[1]!) };
+    };
+    const picture = (name: string): string => join(pack, 'assets/Web/Maps', `${name}.webp`);
+
+    expect(check()).toEqual({ status: 1, missing: ['cloud'] });
+    writeFileSync(picture('cloud'), '');
+    expect(check()).toEqual({ status: 1, missing: ['cloud-night'] });
+    writeFileSync(picture('cloud-night'), '');
+    const sectors = committedSectors().map(({ name }) => name);
+    for (const name of sectors) writeFileSync(picture(name), '');
+    expect(check()).toEqual({ status: 0, missing: [] });
+    for (const name of ['EdariaInn', 'Hive']) rmSync(picture(name));
+    expect(check()).toEqual({ status: 1, missing: ['EdariaInn', 'Hive'] });
   });
 });
 

@@ -1,7 +1,20 @@
 import { renderChatLine } from '@/i18n';
 import { catalogTables, currentLocale } from '@/i18n';
-import { inventoryMessage, laidArea, questsMessage, sameSeat, thingStanding } from '@somnio/core';
-import type { AbilityId, EffectId, EliteTraitId, EngageAction, People, Point, QuestMarker, NamedEliteId, TelegraphArea, ThingStanding } from '@somnio/core';
+import { inventoryMessage, laidArea, questsMessage, sameSeat, seenCellsOf, seenGrid, thingStanding } from '@somnio/core';
+import type {
+  AbilityId,
+  EffectId,
+  EliteTraitId,
+  EngageAction,
+  NamedEliteId,
+  People,
+  Point,
+  QuestMarker,
+  QuestOrBountyId,
+  SeenGround,
+  TelegraphArea,
+  ThingStanding,
+} from '@somnio/core';
 import type {
   Energy,
   InventoryMessage,
@@ -15,8 +28,12 @@ import type {
   TelegraphKind,
   ThingVerb,
 } from '@somnio/protocol';
+import type { MapArea, MapDot, MapPin, MarkTip } from '@/ui/mapMarks';
+import { committedSectors } from '@/splash/sectors';
 import type { AppShell } from '@/ui/appShell';
 import type { FrameStatsSummary } from '@/ui/frameStats';
+import type { PaintedMap } from '@/ui/mapPainter';
+import type { NearbySize } from '@/ui/nearbyPlaces';
 import type { SoundEngineState } from '@/audio/soundEngine';
 import type { PlaceVoiceState } from '@/audio/placeSound';
 
@@ -26,10 +43,11 @@ import type { PlaceVoiceState } from '@/audio/placeSound';
  * It reads through `_`-prefixed test seams on `WorldScene` (`scene/worldScene.ts`) and adds
  * controller and session state the scene never sees — connection state, the space and sector, the
  * chat scrollback, the presented overlay, the zoom factor, the player's own pools, progression,
- * inventory, and quests, the quest markers in view, what the quest tracker says, where the
- * Character window draws their body, what each dreamer's hands hold, the walk under way, the
- * target, the belt's abilities with their cooldowns, the frames' effects, channels, and raises, the
- * fallen a Mystic senses, the telegraphs in view, the drops lying for the player, and what the sound plays.
+ * inventory, and quests, the quest markers in view, what the quest tracker says, what the maps mark,
+ * who has which place among the dreamers near them, where the Character window draws their body, what
+ * each dreamer's hands hold, the walk under way, the target, the belt's abilities with their
+ * cooldowns, the frames' effects, channels, and raises, the fallen a Mystic senses, the telegraphs in
+ * view, the drops lying for the player, and what the sound plays.
  *
  * It exists because a WebGL canvas is opaque to a DOM-driving agent: `agent-browser snapshot` can
  * see the panels and the chat input, but nothing about where the character stands, which sector
@@ -37,14 +55,33 @@ import type { PlaceVoiceState } from '@/audio/placeSound';
  * holds; nothing mutates the session, so exposing it cannot change gameplay.
  */
 
+/** A mark of a map: where it stands in the space it names, what its tip says, and the quests and bounties it is there for. */
+interface DebugMark {
+  space: string;
+  x: number;
+  z: number;
+  says: MarkTip;
+  quests: readonly QuestOrBountyId[];
+}
+
+interface DebugMap {
+  dots: (DebugMark & Pick<MapDot, 'look'>)[];
+  pins: (DebugMark & Pick<MapPin, 'marker'>)[];
+  areas: (DebugMark & Pick<MapArea, 'radius'>)[];
+}
+
 export interface SomnioDebugAPI {
   connectionState(): string;
   /** `undefined` until the entity stream places the player. Meters, in the space's coordinates. */
   player(): { x: number; z: number; facing: number; gait: string; name: string } | undefined;
-  /** Where the player is walking: a path's destination and the waypoints left, the point a held pointer steers toward, where a leap ends, or autorun's heading. */
+  /**
+   * Where the player is walking: a path's destination and the waypoints left, the point a held pointer steers
+   * toward, a finger's stick's heading and gait, under the finger or locked, where a leap ends, or autorun's heading.
+   */
   walk():
     | { kind: 'path'; destination: Point; waypoints: Point[] }
     | { kind: 'steer'; toward: Point }
+    | { kind: 'stick'; state: 'held' | 'locked'; heading: number; gait: string }
     | { kind: 'leap'; end: Point }
     | { kind: 'autorun'; heading: number }
     | undefined;
@@ -105,6 +142,14 @@ export interface SomnioDebugAPI {
     folded: boolean;
     quests: { questId: string; title: string; lines: string[]; met?: string; returnTo?: string }[];
   };
+  /**
+   * What the small map and the big one mark as they are painted, each left out while it does not show, and the share
+   * of each land's ground the dreamer has seen, without the lands they have seen nothing of. A dot past the
+   * edge of its map is left out, and so is a pin of the big map. The small map holds a pin at its rim.
+   */
+  map(): { small?: DebugMap; big?: DebugMap; seen: { sector: string; share: number }[] };
+  /** Who holds each place among the dreamers near the player, by entity id, `undefined` for an empty place, how large their frames are drawn, and whether the list is folded away. */
+  nearby(): { places: readonly (string | undefined)[]; size: NearbySize | undefined; folded: boolean };
   /**
    * Where the Character window draws the player's body on the page, in CSS pixels, and how far it
    * is turned from its usual view, in degrees; `undefined` while it is not shown.
@@ -236,6 +281,27 @@ function secondsUntil(atMs: number): number {
   return Math.max(0, (atMs - performance.now()) / 1000);
 }
 
+function marksOn({ dots, pins, areas }: PaintedMap): DebugMap {
+  const plain = ({ space, at, says, quests }: MapDot | MapPin | MapArea): DebugMark => ({ space, x: at.x, z: at.z, says, quests });
+  return {
+    dots: dots.map(({ mark }) => ({ look: mark.look, ...plain(mark) })),
+    pins: pins.map(({ mark }) => ({ marker: mark.marker, ...plain(mark) })),
+    areas: areas.map(({ mark }) => ({ radius: mark.radius, ...plain(mark) })),
+  };
+}
+
+function seenShares(seen: SeenGround): { sector: string; share: number }[] {
+  return committedSectors()
+    .filter(({ kind }) => kind === 'outdoor')
+    .map((sector) => {
+      const { columns, rows } = seenGrid(sector);
+      const isCellSeen = seenCellsOf(seen, sector);
+      const cells = Array.from({ length: columns * rows }, (_, index) => isCellSeen(index));
+      return { sector: sector.name, share: cells.filter(Boolean).length / cells.length };
+    })
+    .filter(({ share }) => share > 0);
+}
+
 export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
   return {
     connectionState: () => shell.controller.connectionState,
@@ -255,6 +321,8 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
     walk: () => {
       const walk = shell.session.predictor.walk;
       if (walk === undefined) return undefined;
+      const stick = shell.session.stickWalk;
+      if (stick !== undefined) return { kind: 'stick', state: stick.state, heading: stick.heading, gait: stick.gait };
       if (walk.kind === 'steer') return { kind: 'steer', toward: { ...walk.toward } };
       if (walk.kind === 'leap') return { kind: 'leap', end: { ...walk.end } };
       if (walk.kind === 'autorun') return { kind: 'autorun', heading: walk.heading };
@@ -302,6 +370,15 @@ export function makeDebugAPI(shell: AppShell): SomnioDebugAPI {
         })),
       };
     },
+    map: () => {
+      const { small, big } = shell.hud.paintedMaps;
+      return {
+        ...(small === undefined ? {} : { small: marksOn(small) }),
+        ...(big === undefined ? {} : { big: marksOn(big) }),
+        seen: seenShares(shell.session.seenGround),
+      };
+    },
+    nearby: () => shell.hud.nearby.laidOut,
     characterBody: () => {
       const { left, top, width, height } = shell.hud.portraits.body.getBoundingClientRect();
       if (width === 0 || height === 0) return undefined;

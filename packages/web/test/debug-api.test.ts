@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell, element } from '@/ui';
 import { installDebugAPI, makeDebugAPI } from '@/debugApi';
 import { ClientWorld, NO_PROGRESSION_MESSAGE } from '@/client';
+import { OUTDOOR_SPACE_ID, seenGrid } from '@somnio/core';
 import type { PlacedSeat, Point } from '@somnio/core';
+import { encodeBase64 } from '@somnio/protocol';
+import { committedSectors } from '@/splash/sectors';
 import { TEST_REGISTRY, outdoorSector } from '../../core/test/support/worldFixture.ts';
 import { carrying, inventoryFrame, item } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, outfit, sectorFrame } from './helpers/worldFixture';
 import { FakeAudioContext } from './helpers/fakeAudio';
+import { seenFrom, stateOf } from './helpers/mapState';
 import { ownShell } from './helpers/shells';
 
 /**
@@ -388,6 +392,90 @@ describe('the debug API', () => {
 
     app.session.predictor.steerToward({ x: 6, z: 7 });
     expect(api.walk()).toEqual({ kind: 'steer', toward: { x: 6, z: 7 } });
+  });
+
+  it("tells a finger's stick held from one locked, by its heading and gait, and a leap under either as a leap", () => {
+    const app = shell();
+    const api = makeDebugAPI(app);
+    app.controller.dispatch(enterSpaceFrame());
+    app.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    app.controller.dispatch(entityFrame());
+    app.controller.presentedOverlay = undefined;
+
+    app.session.pushStick(90, 'jog');
+    app.session.runTick(0);
+    expect(api.walk()).toEqual({ kind: 'stick', state: 'held', heading: 90, gait: 'jog' });
+    app.session.liftStick(true);
+    expect(api.walk()).toEqual({ kind: 'stick', state: 'locked', heading: 90, gait: 'jog' });
+    app.session.predictor.leapAt({ x: 10, z: 4, radius: 0.3 }, 3, 6);
+    expect(api.walk()).toMatchObject({ kind: 'leap' });
+  });
+
+  it('lists what each map that shows marks, in the space it names and with its quests, and the share of each land seen', () => {
+    const app = shell();
+    const api = makeDebugAPI(app);
+    expect(api.map()).toEqual({ seen: [{ sector: 'EdariaSquare', share: 1 }] });
+
+    const meadow = committedSectors().find(({ name }) => name === 'BlossomMeadow')!;
+    const { columns, rows } = seenGrid(meadow);
+    const cells = new Uint8Array(Math.ceil((columns * rows) / 8));
+    cells.set([0xff, 0xff]);
+    app.controller.dispatch(enterSpaceFrame());
+    app.controller.dispatch({ tag: 'seenGround', payload: { lands: [{ sector: 'BlossomMeadow', cells: encodeBase64(cells) }] } });
+    expect(api.map().seen.find(({ sector }) => sector === 'BlossomMeadow')).toEqual({ sector: 'BlossomMeadow', share: 16 / (columns * rows) });
+
+    vi.spyOn(app.controller, 'inWorld', 'get').mockReturnValue(true);
+    app.render();
+    const mira = { x: 25, z: 24 };
+    const state = stateOf({
+      seen: seenFrom({ x: 24, z: 24 }),
+      quests: { active: [{ questId: 'newcomer-errand', progress: [1, 0, 1, 1, 1] }], done: [], bounties: [] },
+      entities: new Map([['mira', clientEntity({ id: 'mira', kind: 'peer', name: 'Mira', position: mira })]]),
+    });
+    app.hud.tick(1000, { worldSeconds: undefined, place: undefined }, state);
+    const { small, big } = api.map();
+    expect(big).toBeUndefined();
+    expect(small!.dots).toContainEqual({ look: 'dreamer', space: OUTDOOR_SPACE_ID, ...mira, says: { title: 'Mira', lines: [] }, quests: [] });
+    expect(small!.areas).toEqual([
+      {
+        space: OUTDOOR_SPACE_ID,
+        x: expect.any(Number),
+        z: expect.any(Number),
+        radius: 1.5,
+        says: { title: "A Newcomer's Errand", lines: ['Read the bounty board on the square: 0/1'] },
+        quests: ['newcomer-errand'],
+      },
+    ]);
+    // The trial Tacita offers waits at the door of her tower.
+    expect(small!.pins.find(({ quests }) => quests.includes('mystic-trial'))).toMatchObject({ marker: 'offer', space: OUTDOOR_SPACE_ID });
+
+    const ground = app.hud.root.querySelector<HTMLCanvasElement>('.hud-world-map__ground')!;
+    vi.spyOn(ground, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(ground, 'clientHeight', 'get').mockReturnValue(500);
+    app.hud.toggleWindow('map');
+    expect(api.map().big).toBeUndefined();
+    app.hud.tick(1100, { worldSeconds: undefined, place: undefined }, state);
+    expect(api.map().big?.areas).toEqual(small!.areas);
+    app.hud.toggleWindow('map');
+    app.hud.showSmallMap(false);
+    expect([api.map().small, api.map().big]).toEqual([undefined, undefined]);
+  });
+
+  it('lists who has which place among the dreamers near the player, how large their frames are, and whether the list is folded', () => {
+    const app = shell();
+    const api = makeDebugAPI(app);
+    expect(api.nearby()).toEqual({ places: [], size: undefined, folded: true });
+    const from = { x: 10, z: 10 };
+    const follow = (ids: string[], nowMs: number): void => {
+      const dreamers = new Map(ids.map((id) => [id, from]));
+      const framed = (id: string) => ({ entity: clientEntity({ id, kind: 'peer' }), health: 1, effects: [] });
+      app.hud.followNearby({ from, sector: 'NorthMeadow', spaceId: OUTDOOR_SPACE_ID, dreamers, framed, target: undefined }, nowMs);
+    };
+    follow(['mira', 'joris'], 1000);
+    app.hud.root.querySelector<HTMLButtonElement>('.hud-nearby__head')!.click();
+    follow(['joris'], 1100);
+    expect(api.nearby()).toEqual({ places: [undefined, 'joris'], size: 'portrait', folded: false });
+    localStorage.clear();
   });
 
   it('reports the space, and the sector the predicted position stands in', () => {

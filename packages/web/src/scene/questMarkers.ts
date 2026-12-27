@@ -39,7 +39,7 @@ export const QUEST_MARKER_PICTURES: Readonly<Record<QuestOwnMarker, { url: strin
 };
 
 /** Every mark's picture of the pack's, and what recolors it: a bounty's is the quest's in its blue. */
-const MARKS: Readonly<Record<QuestMarker, { url: string; recolor?: readonly ['hue' | 'saturation', string] }>> = {
+export const QUEST_MARKS: Readonly<Record<QuestMarker, { url: string; recolor?: readonly ['hue' | 'saturation', string] }>> = {
   offer: { url: QUEST_MARKER_PICTURES.offer.url },
   turnIn: { url: QUEST_MARKER_PICTURES.turnIn.url },
   bountyOffer: { url: QUEST_MARKER_PICTURES.offer.url, recolor: ['hue', cssColor(BOUNTY_MARKER_BLUE)] },
@@ -144,8 +144,8 @@ export class QuestMarkers {
       pictures.set(url, asked);
       return asked;
     };
-    for (const marker of Object.keys(MARKS) as QuestMarker[]) {
-      const { url, recolor } = MARKS[marker];
+    for (const marker of Object.keys(QUEST_MARKS) as QuestMarker[]) {
+      const { url, recolor } = QUEST_MARKS[marker];
       const { canvas, material } = this.art[marker];
       pictureAt(url)
         .then((glyph) => {
@@ -198,7 +198,7 @@ function markArt(): MarkArt[QuestMarker] {
 }
 
 /** The picture with `color` blended over it by its `blend`, its lights and darks kept. A blend rather than a canvas `filter`, which Safari lacks. */
-function recolored(picture: HTMLImageElement, blend: 'hue' | 'saturation', color: string): HTMLCanvasElement {
+export function recolored(picture: HTMLImageElement, blend: 'hue' | 'saturation', color: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = PICTURE_SIZE.file;
   canvas.height = PICTURE_SIZE.file;

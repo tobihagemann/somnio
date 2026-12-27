@@ -157,7 +157,7 @@ it('a Mystic joins as stored, with the spirit their Spirit Deepening gives and t
   expect(after).toMatchObject({ progression, energy });
 });
 
-it("a bounty of an earlier day loads, and joining drops it and says so right after the quests, while today's turned-in bounties stay", async () => {
+it("a bounty of an earlier day loads, and joining drops it and says so right after the quests and the explored ground, while today's turned-in bounties stay", async () => {
   const lands = bountyLands([...server.server.worldRouter.world.spaces.values()].flatMap((space) => space.sectors));
   const day = boardDay(NOON_WALL_MS);
   const [first, second] = dayBounties(0, lands);
@@ -174,8 +174,9 @@ it("a bounty of an earlier day loads, and joining drops it and says so right aft
   // The one turned in counts as one of the three.
   const bounties = chosenBounties(day, lands, { id: stored.id, level: stored.progression.level }, [turnedIn]);
   expect(bounties).toHaveLength(2);
-  expect(joined.join.slice(at, at + 2)).toEqual([
+  expect(joined.join.slice(at, at + 3)).toEqual([
     { tag: 'quests', payload: { active: [], done: [bountyIdOf(turnedIn)], bounties } },
+    { tag: 'seenGround', payload: expect.anything() },
     { tag: 'bountiesRanOut', payload: { count: 1 } },
   ]);
   await closeAndAwaitCleanup(joined, server);

@@ -136,6 +136,11 @@ export class BarPlacer {
     return carry.lifted;
   }
 
+  /** Whether the pointer carries an ability, whose lift then presses nothing. */
+  carries(pointerId: number): boolean {
+    return this.carry?.pointerId === pointerId && this.carry.lifted;
+  }
+
   /** As Talents closes: an ability pressed in the book or picked up there goes with it. */
   closed(): void {
     if (this.carry?.from === undefined) this.cancelCarry();

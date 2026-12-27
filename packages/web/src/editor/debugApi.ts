@@ -1,11 +1,12 @@
 import type { EditorShell } from './editorShell';
+import { takeMapPictures } from './mapPictures';
 import type { EditorSelection } from './selection';
 import { issueMessages } from './surroundings';
 
 /**
- * Read-only introspection surface for automated verification, following
- * `src/debugApi.ts`'s shape: everything here is a getter over state the editor already
- * holds, because the WebGL canvas is opaque to a DOM-driving agent. Installed
+ * Introspection surface for automated verification, following `src/debugApi.ts`'s shape:
+ * everything here but `takeMapPictures` is a getter over state the editor already holds,
+ * because the WebGL canvas is opaque to a DOM-driving agent. Installed
  * unconditionally — the editor page exists only under `vite dev`, so there is no
  * production build to gate.
  */
@@ -23,6 +24,8 @@ interface SomnioEditorDebugAPI {
   undoDepth(): number;
   placeholderObjectCount(): number;
   cameraScale(): number;
+  /** Takes the maps' pictures of the committed sectors named, or of all, one after another. */
+  takeMapPictures(names?: readonly string[]): Promise<void>;
 }
 
 function makeEditorDebugAPI(shell: EditorShell): SomnioEditorDebugAPI {
@@ -37,6 +40,7 @@ function makeEditorDebugAPI(shell: EditorShell): SomnioEditorDebugAPI {
     undoDepth: () => shell.document.undoDepth,
     placeholderObjectCount: () => shell.scene._placeholderObjectCount(),
     cameraScale: () => shell.camera.framing.scale,
+    takeMapPictures,
   };
 }
 

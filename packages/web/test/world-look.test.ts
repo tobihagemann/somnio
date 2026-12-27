@@ -66,6 +66,18 @@ describe("the look in three's chunks", () => {
     expect(made).not.toEqual(SHIPPED);
   });
 
+  /** Until then Chrome copies such a canvas blank, so no picture could be taken of a dreamer near again. */
+  it('has a canvas that got its context back sized again', () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 640;
+    vi.spyOn(canvas, 'getContext').mockReturnValue(null);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => createWorldRenderer(canvas)).toThrow('WebGL');
+    const sized = vi.spyOn(canvas, 'width', 'set');
+    canvas.dispatchEvent(new Event('webglcontextrestored'));
+    expect(sized.mock.calls).toEqual([[640]]);
+  });
+
   /** By `LOOK_REACH`: `far` is above 0 outdoors, 0 in a room, and below 0 in a portrait, and `near` below 0 without clouds. */
   it.each([
     ['the clouds outdoors alone, and only while there are any', 'lights_fragment_begin', 'if ( fogFar > 0.0 && fogNear >= 0.0 ) {\n\tvec2 lookDrift'],

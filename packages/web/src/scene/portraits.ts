@@ -2,7 +2,7 @@
  * The portraits of the HUD and of the screens that choose and make a dreamer: each circle, and the Character
  * window's body, is a window onto the canvas, where the in-world body itself is drawn again, after the world,
  * through a camera of its own. The body is not a copy, so whatever it does in the world the portrait shows in
- * the same frame.
+ * the same frame. Only the circle of a dreamer near the player keeps a still instead (`PORTRAIT_SLOTS`).
  *
  * Each portrait has a layer, which its subject's model and the scene's lights carry. Its camera draws
  * that body, with what its hands hold, under the world's own lights retuned for the pass, and nothing
@@ -15,16 +15,20 @@ import { applyFrustum, directionAt } from './cameraRig';
 
 /**
  * The frames' three circles (the player's, their target's, and its target's), `carrier`, the circle of
- * whoever a carrier's panel is of, and `body`, the Character window's whole body, drawn in a rect.
+ * whoever a carrier's panel is of, and `body`, the Character window's whole body, drawn in a rect. Each
+ * is drawn every frame it shows. `nearby` is the circle of a dreamer near the player, drawn for one frame
+ * that is kept as a still, since a live one for each would cost a draw a frame.
  */
-export const PORTRAIT_SLOTS = ['own', 'target', 'targetOfTarget', 'carrier', 'body'] as const;
+export const PORTRAIT_SLOTS = ['own', 'target', 'targetOfTarget', 'carrier', 'body', 'nearby'] as const;
 export type PortraitSlot = (typeof PORTRAIT_SLOTS)[number];
+export type LivePortraitSlot = Exclude<PortraitSlot, 'nearby'>;
+export const LIVE_PORTRAIT_SLOTS = PORTRAIT_SLOTS.filter((slot): slot is LivePortraitSlot => slot !== 'nearby');
 
 /**
  * The layer each portrait's camera draws. The world's camera draws layer 0 alone, which every object
  * of the world keeps. Only the sun's merge casters and capture light leave it (`sunSnapshots.ts`).
  */
-export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, targetOfTarget: 11, carrier: 12, body: 3 };
+export const PORTRAIT_LAYERS: Record<PortraitSlot, number> = { own: 1, target: 2, targetOfTarget: 11, carrier: 12, body: 3, nearby: 15 };
 
 /**
  * How a portrait frames its body, in shares of the body's standing height: `frame` from the top of
@@ -258,6 +262,7 @@ export class PortraitPass {
       targetOfTarget: portraitCamera(PORTRAIT_LAYERS.targetOfTarget),
       carrier: portraitCamera(PORTRAIT_LAYERS.carrier),
       body: portraitCamera(PORTRAIT_LAYERS.body),
+      nearby: portraitCamera(PORTRAIT_LAYERS.nearby),
     };
     const shape = new THREE.Shape([new THREE.Vector2(-2, -2), new THREE.Vector2(2, -2), new THREE.Vector2(2, 2), new THREE.Vector2(-2, 2)]);
     shape.holes.push(new THREE.Path().absarc(0, 0, 1, 0, Math.PI * 2, false));

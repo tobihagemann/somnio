@@ -80,6 +80,7 @@ export type GameplayMessage = Extract<
       | 'questShared'
       | 'questShareAnswer'
       | 'bountiesRanOut'
+      | 'seenGround'
       | 'blow'
       | 'raising'
       | 'handling'
@@ -87,7 +88,9 @@ export type GameplayMessage = Extract<
       | 'landed'
       | 'poolOfLight'
       | 'vitals'
+      | 'nearbyVitals'
       | 'threat'
+      | 'hunters'
       | 'effects'
       | 'ability'
       | 'cooldowns'
@@ -801,6 +804,7 @@ export class ConnectionController {
       case 'questShared':
       case 'questShareAnswer':
       case 'bountiesRanOut':
+      case 'seenGround':
       case 'blow':
       case 'raising':
       case 'handling':
@@ -808,7 +812,9 @@ export class ConnectionController {
       case 'landed':
       case 'poolOfLight':
       case 'vitals':
+      case 'nearbyVitals':
       case 'threat':
+      case 'hunters':
       case 'effects':
       case 'ability':
       case 'cooldowns':

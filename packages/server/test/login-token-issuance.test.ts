@@ -97,6 +97,7 @@ describe('session token issuance', () => {
       'energy',
       'progression',
       'quests',
+      'seenGround',
       'cooldowns',
     ]);
     expect(sessions.isStored(issued.token)).toBe(true);

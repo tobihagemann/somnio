@@ -1,3 +1,4 @@
+import { base64ByteLength, base64Length, isBase64 } from './base64.ts';
 import { WireDecodingError } from './errors.ts';
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from './constants.ts';
 
@@ -210,6 +211,19 @@ export function requireDistinctIds(
 /** A non-empty string within a UTF-8 byte cap. */
 export function requireBoundedString(container: Record<string, unknown>, key: string, path: string, maxBytes: number): string {
   return requireBoundedStringValue(container[key], maxBytes, `${path}.${key}`);
+}
+
+/** The base64 text of 1 to `maxBytes` bytes. The text's length is capped before it is read as base64. */
+export function requireBase64(container: Record<string, unknown>, key: string, path: string, maxBytes: number): string {
+  const text = requireBoundedString(container, key, path, base64Length(maxBytes));
+  if (!isBase64(text)) {
+    throw new WireDecodingError(`${path}.${key}`, 'expected padded base64');
+  }
+  const byteLength = base64ByteLength(text);
+  if (byteLength > maxBytes) {
+    throw new WireDecodingError(`${path}.${key}`, `exceeds ${maxBytes} bytes (got ${byteLength})`);
+  }
+  return text;
 }
 
 /**

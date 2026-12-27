@@ -779,6 +779,19 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     message: { tag: 'questShareAnswer', payload: { questId: BOUNTY_ID, name: 'Mira', outcome: 'bountiesTaken' } },
   },
   { name: 'bountiesRanOut', message: { tag: 'bountiesRanOut', payload: { count: 2 } } },
+  {
+    name: 'seenGround',
+    message: {
+      tag: 'seenGround',
+      payload: {
+        lands: [
+          { sector: 'BlossomMeadow', cells: '4AHwA/gH+AfwA+ABAAA=' },
+          { sector: 'BeeFields', cells: '/38=' },
+        ],
+      },
+    },
+  },
+  { name: 'seenGround-none', message: { tag: 'seenGround', payload: { lands: [] } } },
   { name: 'condition', message: { tag: 'condition', payload: { entityId: 'monster:7', condition: 'hurt' } } },
   {
     name: 'outfit',
@@ -858,8 +871,23 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'followed', message: { tag: 'followed', payload: { name: 'Lyra', on: true } } },
   { name: 'followed-stopped', message: { tag: 'followed', payload: { name: 'Lyra', on: false } } },
   { name: 'vitals', message: { tag: 'vitals', payload: { entityId: 'monster:7', health: 0.42 } } },
+  {
+    name: 'nearbyVitals',
+    message: {
+      tag: 'nearbyVitals',
+      payload: {
+        dreamers: [
+          { entityId: FALLEN_PLAYER_ID, health: 0 },
+          { entityId: OTHER_PLAYER_ID, health: 0.63 },
+        ],
+      },
+    },
+  },
+  { name: 'nearbyVitals-none', message: { tag: 'nearbyVitals', payload: { dreamers: [] } } },
   { name: 'threat', message: { tag: 'threat', payload: { monsterId: 'monster:7', status: 2, share: 108, targetId: PLAYER_ID } } },
   { name: 'threat-off-the-table', message: { tag: 'threat', payload: { monsterId: 'monster:7', status: 0, targetId: OTHER_PLAYER_ID } } },
+  { name: 'hunters', message: { tag: 'hunters', payload: { monsterIds: ['monster:7', 'monster:12'] } } },
+  { name: 'hunters-none', message: { tag: 'hunters', payload: { monsterIds: [] } } },
   { name: 'effects', message: { tag: 'effects', payload: { entityId: PLAYER_ID, effects: [{ effectId: 'braced', seconds: 3.25 }] } } },
   {
     name: 'effects-mystic',
