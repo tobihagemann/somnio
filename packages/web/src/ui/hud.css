@@ -809,11 +809,14 @@
 
 /* ---------- The fallen a Mystic senses ---------- */
 
-/* Laid out by the scene with the speech bubbles, so it keeps clear of every HUD part; it takes no pointer. */
+/* Laid out by the scene with the speech bubbles, so it keeps clear of every HUD part. Like their canvas it is open over the portraits. It takes no pointer. */
 .hud-sensed {
   position: absolute;
   inset: 0;
   overflow: hidden;
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    var(--portrait-holes, none);
   pointer-events: none;
 }
 

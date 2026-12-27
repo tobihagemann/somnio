@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import type { BlowMessage, LandedMessage, MendMessage } from '@somnio/protocol';
 import { t, wholeNumber } from '@/i18n';
+import type { ScreenRect } from './bubbleLayout';
 import { outlinedTextSize, overlayMaterial, paintOutlinedText } from './overlayArt';
 
 /** What the attacker's and the target's own copy of a `blow` says landed. */
@@ -134,19 +135,26 @@ export function sayCombatText(said: CombatSaid): string {
 
 /**
  * How the lines move, in overlay pixels and seconds, from their origin over a body: the top of its
- * head, or clear over the name it shows (`CombatEffects`). No line ever stands under that origin, so
- * none covers the name.
+ * head, or clear over the name it shows (`CombatEffects`). None comes under that origin before it is
+ * well to its side and fading, so the name stays readable.
  *
- * A line starts `out` to its side and arcs out `speed.across` a second and up `speed.up`, which
- * `gravity` (half the pull) bends down. So it peaks about 39 to 56 up and ends about 1 to 31 above where
- * it began, 40 to 67 further out, after `seconds`, fading over the last `fadeSeconds`.
+ * A line always starts over its own body, so the player sees whose it is: `out` to its side, and arcs
+ * out `speed.across` a second and up `speed.up`, which `gravity` (half the pull) bends down. On its
+ * first arc it peaks about 39 to 56 up and ends about 1 to 31 above where it began, 40 to 67 further out, after `seconds`,
+ * fading over the last `fadeSeconds`.
+ *
+ * Where that arc would cover a line still showing, it flies another as smooth, wider, flatter, or
+ * nearly straight up (`ARCS`). In a thick fight lines cross for a moment rather than leave their body.
  *
  * A critical one pops to `crit.peak` times its size in `crit.popSeconds`, settles at `crit.settle` by
- * `crit.settleSeconds`, and stands `crit.lift` up. A second one held there stands `line` and a half
- * higher, and past two, `crit.beside` to its side.
+ * `crit.settleSeconds`, and stands still at a spot of its own round the head, drawn anew for each: up to
+ * `crit.aside` to either side and between `crit.up` over the origin, clear of the lines still showing
+ * where one of `crit.tries` is.
  *
- * Under reduced motion a line holds still and only fades, in the lowest of three places, a `line` apart,
- * at whose height no line still shows. Past the three it stands `stepAside` to its side.
+ * Under reduced motion a line holds still and only fades, one that is not critical some `line`s higher
+ * or `beside` the head where another shows (`STILL_PLACES`).
+ *
+ * `letters` is the part of a line's height its letters fill, their edge included, in shares from its foot.
  */
 export const COMBAT_TEXT = {
   fontSize: 22,
@@ -157,9 +165,45 @@ export const COMBAT_TEXT = {
   speed: { across: [21, 35], up: [82, 98] },
   gravity: 43,
   line: 21,
-  stepAside: 26,
-  crit: { peak: 2, settle: 1.25, popSeconds: 0.05, settleSeconds: 0.2, lift: 16, jitter: 8, beside: 40 },
+  beside: 40,
+  letters: { foot: 0.18, top: 0.82 },
+  crit: { peak: 2, settle: 1.25, popSeconds: 0.05, settleSeconds: 0.2, aside: 34, up: [8, 58], tries: 16 },
 } as const;
+
+/** The arcs a line may fly, in overlay pixels a second added to the speeds drawn for it, the first one clear being taken. */
+const ARCS: readonly Readonly<{ across: number; up: number }>[] = [
+  { across: 0, up: 0 },
+  { across: 18, up: 0 },
+  { across: 0, up: 18 },
+  { across: -24, up: 26 },
+  { across: 18, up: 18 },
+  { across: 34, up: 0 },
+  { across: 34, up: -22 },
+  { across: 18, up: -20 },
+  { across: -24, up: 4 },
+];
+
+/** How far apart the spots tried for a critical line lie, in shares of the space round the head: the steps of the R2 sequence, which fill it evenly. */
+const SPOT_STEP = { aside: 0.7549, up: 0.5698 } as const;
+
+/** Where a line that is not critical may stand under reduced motion: how far to its side, and how many rows up. */
+const STILL_PLACES: readonly Readonly<{ out: number; row: number }>[] = [
+  { out: 0, row: 0 },
+  { out: 0, row: 1 },
+  { out: 0, row: 2 },
+  { out: COMBAT_TEXT.beside, row: 0 },
+  { out: COMBAT_TEXT.beside, row: 1 },
+  { out: 0, row: 3 },
+];
+
+/** The share of the smaller of two lines that may be covered and both still be read. */
+const MAY_COVER = 0.1;
+/** How often along their paths two lines are compared. */
+const PATH_STEP_SECONDS = 0.05;
+/** How long a line is there to be read: until it is half faded. */
+const READ_SECONDS = COMBAT_TEXT.seconds - COMBAT_TEXT.fadeSeconds / 2;
+/** How long a line that flies may take to come clear of the others over its own body, which it leaves where they did. */
+const LEAVE_SECONDS = 0.3;
 
 /** How many lines show at once: past it the oldest is taken again. */
 export const COMBAT_TEXT_POOL_SIZE = 16;
@@ -181,11 +225,13 @@ function combatTextHeight(): number {
 export class CombatTextMesh extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> {
   /** Its height in overlay pixels at its own size. */
   readonly heightPixels = combatTextHeight();
-  /** Whom it floats over, when it rose on the effects' clock, and the side it went to, 1 right or −1 left. */
+  /** Whom it floats over, when it rose on the effects' clock, and the side it went to or stands on, 1 right or −1 left. */
   overId = '';
   born = 0;
   side: 1 | -1 = 1;
   crit = false;
+  /** Where the lines' origin over its body stands on the screen, in overlay pixels, `y` up. */
+  readonly origin = new THREE.Vector2();
   /** Where it starts from the lines' origin (`COMBAT_TEXT`), and how fast it moves, in overlay pixels, `y` up. */
   readonly start = new THREE.Vector2();
   readonly speed = new THREE.Vector2();
@@ -261,31 +307,90 @@ export function combatTextOpacity(elapsed: number): number {
   return THREE.MathUtils.clamp((seconds - elapsed) / fadeSeconds, 0, 1);
 }
 
+/** One way a line may go: its side, where it starts from the lines' origin, and how fast it moves, in overlay pixels, `y` up. */
+interface Way {
+  side: 1 | -1;
+  start: readonly [number, number];
+  speed: readonly [number, number];
+}
+
 /**
- * Where a new line starts and how it moves, from the lines still showing over the same body: it goes
- * to the side away from the newest of them. A critical one stands clear of the critical ones held there,
- * and any other under reduced motion clear of every line held there. A critical one may come to stand
- * over others held under reduced motion, and is drawn over them.
+ * Where a painted line starts and how it moves: by the first of its ways (`waysOf`) that covers none of
+ * the lines still `showing` over any body, or, where every one covers a line, by the one that covers least.
  */
-export function placeCombatText(mesh: CombatTextMesh, showing: readonly CombatTextMesh[], reducedMotion: boolean, random: () => number = Math.random): void {
-  const newest = showing.reduce<CombatTextMesh | undefined>((last, line) => (last === undefined || line.born >= last.born ? line : last), undefined);
-  mesh.side = newest === undefined ? 1 : newest.side === 1 ? -1 : 1;
-  const { out, speed, line, stepAside, crit } = COMBAT_TEXT;
-  const between = ([low, high]: readonly [number, number]): number => low + (high - low) * random();
-  mesh.speed.set(0, 0);
-  if (mesh.crit) {
-    const held = showing.filter((other) => other.crit).length;
-    mesh.start.set((random() * 2 - 1) * crit.jitter + (held >= 2 ? mesh.side * crit.beside : 0), crit.lift + (held % 2) * line * 1.5);
-    return;
+export function placeCombatText(mesh: CombatTextMesh, showing: readonly CombatTextMesh[], reducedMotion: boolean): void {
+  const newest = showing.reduce<CombatTextMesh | undefined>(
+    (last, line) => (line.overId === mesh.overId && (last === undefined || line.born >= last.born) ? line : last),
+    undefined,
+  );
+  const take = ({ side, start, speed }: Way): void => {
+    mesh.side = side;
+    mesh.start.set(...start);
+    mesh.speed.set(...speed);
+  };
+  const ways = waysOf(mesh.crit, newest?.side === 1 ? -1 : 1, reducedMotion);
+  let best = ways[0]!;
+  let least = Infinity;
+  for (const way of ways) {
+    take(way);
+    const covered = showing.reduce((sum, other) => sum + coveredSeconds(mesh, other, reducedMotion), 0);
+    if (covered < least) [best, least] = [way, covered];
+    if (covered === 0) break;
   }
-  if (reducedMotion) {
-    const taken = (up: number): boolean => showing.some(({ start }) => start.y <= up + line / 2 && up + line / 2 < start.y + line);
-    const free = [0, line, 2 * line].find((up) => !taken(up));
-    mesh.start.set(free === undefined ? mesh.side * stepAside : 0, free ?? 0);
-    return;
+  take(best);
+}
+
+/**
+ * The ways a line may go, the likeliest first, always from its own body. A critical one stands at one of
+ * the spots round the head. Any other flies one of the `ARCS`, or under reduced motion stands at one of the
+ * `STILL_PLACES`, all of them on its `own` side before any on the other.
+ */
+function waysOf(crit: boolean, own: 1 | -1, reducedMotion: boolean): Way[] {
+  const { out, speed, line, crit: spots } = COMBAT_TEXT;
+  const within = ([low, high]: readonly [number, number], share: number): number => low + (high - low) * share;
+  if (crit) {
+    const [aside, up] = [Math.random(), Math.random()];
+    return Array.from({ length: spots.tries }, (_, index) => {
+      const x = within([-spots.aside, spots.aside], (aside + index * SPOT_STEP.aside) % 1);
+      return { side: x < 0 ? -1 : 1, start: [x, within(spots.up, (up + index * SPOT_STEP.up) % 1)], speed: [0, 0] };
+    });
   }
-  mesh.start.set(mesh.side * out, 0);
-  mesh.speed.set(mesh.side * between(speed.across), between(speed.up));
+  const sides = [own, own === 1 ? -1 : 1] as const;
+  if (reducedMotion) return sides.flatMap((side) => STILL_PLACES.map((place): Way => ({ side, start: [side * place.out, place.row * line], speed: [0, 0] })));
+  const across = within(speed.across, Math.random());
+  const up = within(speed.up, Math.random());
+  return sides.flatMap((side) => ARCS.map((arc): Way => ({ side, start: [side * out, 0], speed: [side * (across + arc.across), up + arc.up] })));
+}
+
+/** For how long a new line and one still showing cover each other past `MAY_COVER` while both can be read, weighed by how much. */
+function coveredSeconds(mesh: CombatTextMesh, other: CombatTextMesh, reducedMotion: boolean): number {
+  const age = mesh.born - other.born;
+  let covered = 0;
+  const leaves = !mesh.crit && !reducedMotion && other.overId === mesh.overId;
+  for (let elapsed = leaves ? LEAVE_SECONDS : 0; elapsed + age < READ_SECONDS; elapsed += PATH_STEP_SECONDS) {
+    const [ink, otherInk] = [inkBox(mesh, elapsed, reducedMotion), inkBox(other, elapsed + age, reducedMotion)];
+    const width = Math.min(ink.right, otherInk.right) - Math.max(ink.left, otherInk.left);
+    const height = Math.min(ink.top, otherInk.top) - Math.max(ink.bottom, otherInk.bottom);
+    if (width <= 0 || height <= 0) continue;
+    const share = (width * height) / Math.min(boxArea(ink), boxArea(otherInk));
+    if (share > MAY_COVER) covered += share * PATH_STEP_SECONDS;
+  }
+  return covered;
+}
+
+const inkOffset = new THREE.Vector2();
+
+/** What a line's letters fill of the screen `elapsed` seconds in, in overlay pixels, a critical one at its settled size, as its pop is over at once. */
+function inkBox(mesh: CombatTextMesh, elapsed: number, reducedMotion: boolean): ScreenRect {
+  const { x, y } = combatTextOffset(mesh, elapsed, reducedMotion, inkOffset).add(mesh.origin);
+  const size = mesh.crit ? COMBAT_TEXT.crit.settle : 1;
+  const half = (mesh.widthPixels * size) / 2;
+  const height = mesh.heightPixels * size;
+  return { left: x - half, right: x + half, bottom: y + height * COMBAT_TEXT.letters.foot, top: y + height * COMBAT_TEXT.letters.top };
+}
+
+function boxArea({ left, right, bottom, top }: ScreenRect): number {
+  return (right - left) * (top - bottom);
 }
 
 /** Where a line stands `elapsed` seconds in, in overlay pixels from the lines' origin (`COMBAT_TEXT`), `y` up, written to `out`. */

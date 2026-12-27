@@ -3723,6 +3723,23 @@ describe('what a pointer is over, and the target', () => {
       }
     });
 
+    it('moves the names of drops lying close apart as they land, each and each model still taking the press for its own drop', () => {
+      const scene = makeScene({ ...stubModelAssets(), ground: () => new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3).translate(0, 0.05, 0)) });
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      const ids = ['a', 'b', 'c', 'd', 'e'];
+      ids.forEach((lootId, index) => scene.showLoot({ ...drop(lootId, 10 + 0.4 * index, 13 + 0.2 * (index % 2)), from: { x: 10, z: 12 } }));
+      for (let elapsed = 0; elapsed < 1.5; elapsed += 0.05) scene.tick(0.05);
+      const pressed = (lootId: string, part: 'label' | 'model') => {
+        const point = scene._viewportPointOfLoot(lootId, part)!;
+        return scene.pressTargetAt(point.x, point.y);
+      };
+      for (const lootId of ids) {
+        expect(pressed(lootId, 'label'), lootId).toEqual({ kind: 'loot', lootId });
+        expect(pressed(lootId, 'model'), lootId).toEqual({ kind: 'loot', lootId });
+      }
+    });
+
     it("stands a full bag's plate a gap clear above its model on screen, centered over it, a long model lying any way included", () => {
       const laid: THREE.Mesh[] = [];
       const longFlat = (): THREE.Mesh => new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.05, 0.12).translate(0, 0.025, 0));

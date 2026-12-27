@@ -199,6 +199,10 @@ describe('a fall in the game', () => {
         'linear-gradient(#000 0 0) 99px 199px / 292px 101px no-repeat',
     );
     expect(f.lids.style.getPropertyValue('--portrait-holes')).toBe(holes());
+    // A bubble or a marker laid out behind a panel does not show through its portrait either.
+    for (const layer of ['#somnio-bubbles', '.hud-sensed']) {
+      expect(container.querySelector<HTMLElement>(layer)!.style.getPropertyValue('--portrait-holes'), layer).toBe(holes());
+    }
     expect(f.ground.style.getPropertyValue('--fall-meter')).toBe('90.00px');
   });
 

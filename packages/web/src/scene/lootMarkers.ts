@@ -3,8 +3,9 @@
  * where it fell, turned by a yaw of its own so neighboring drops do not line up, and its name under
  * it on screen in its rarity's color, a trophy's on a leather tag, through the world, since nothing
  * has to be pressed to read it.
- * The name stands clear of the model, and below the feet of a body standing on the drop, so a press
- * on it reaches a drop under a body. A rare or an epic drop raises a beam of light in its color, and an
+ * Where it has the room, the name stands clear of the model, and below the feet of a body standing on
+ * the drop, so a press on it reaches a drop under a body. Where it would cover another name, or another
+ * drop's model, it moves aside (`layoutLabels`). A rare or an epic drop raises a beam of light in its color, and an
  * uncommon, a rare, or an epic one glows on the ground under its model. A trophy lies as its kind's model the same way. A
  * drop draws its name alone while its model is not loaded, and for good when it has none.
  *
@@ -36,10 +37,12 @@
 import * as THREE from 'three';
 import type { LootContentsMessage, Rarity } from '@somnio/protocol';
 import { hashString } from '@somnio/core';
+import type { ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
 import { GROUND_RING_LIFT } from './combatEffects';
 import { fadeOut } from './fadeOut';
 import type { FadeOut } from './fadeOut';
 import { lightMaterial, whiteTexture } from './lightMaterials';
+import { layoutLabels } from './lootLabelLayout';
 import { prototypeMeshesOf } from './modelAssets';
 import { cssColor, overlayTexture, renderTextPlate, renderTrophyTag } from './overlayArt';
 
@@ -64,7 +67,7 @@ export const RARITY_COLORS: Readonly<Record<Rarity, number>> = { common: 0xf2efe
 
 /** How far round a drop's model, as it lies, a mouse press still lands on it. */
 const LOOT_PICK_METERS = 0.1;
-/** How far under its model on screen the top edge of a drop's name stands, in meters: past where a mouse press lands on the model. */
+/** How far under its model on screen the top edge of a drop's name stands where it has the room, in meters: past where a mouse press lands on the model. */
 const LOOT_LABEL_GAP = 0.12;
 /** Drawn after every plaque, and through the world, as the target's plaque is. */
 export const LOOT_LABEL_ORDER = 9;
@@ -157,6 +160,8 @@ interface Marker {
   beam: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   label: THREE.Object3D;
   plate: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
+  /** How far on screen from its place under the drop the name was moved, or `undefined` before it is placed. */
+  labelOffset: ScreenPoint | undefined;
   /** The drop it draws, or `undefined` while it is free or fading. */
   loot: ShownLoot | undefined;
   flight: Flight | undefined;
@@ -175,8 +180,11 @@ function lootYaw(lootId: string): number {
 export class LootMarkers {
   readonly root = new THREE.Object3D();
   private readonly orientation: THREE.Quaternion;
-  /** Up the screen, in the world: the way a name stands under its model. */
+  /** Right across the screen and up it, in the world, which a name is placed along. */
+  private readonly screenRight: THREE.Vector3;
   private readonly screenUp: THREE.Vector3;
+  /** From the world into the screen's own axes: right, up, and toward the camera. */
+  private readonly toScreen: THREE.Matrix4;
   /** A clone of the model a drop of the contents lies on the ground as, or `undefined` while there is none. */
   private readonly groundModel: (contents: LootContentsMessage) => THREE.Object3D | undefined;
   private readonly reducedMotion: boolean;
@@ -196,6 +204,8 @@ export class LootMarkers {
   /** Where the player stands, which the pool draws the drops nearest to; `undefined` while they stand nowhere. */
   private readonly viewpoint: () => { x: number; z: number } | undefined;
   private overlayScale = 1;
+  /** Whether a drop came, landed, or got its model, or the overlay's scale changed, since the names were laid out. */
+  private namesDue = false;
   /** The scene's clock as the last tick left it, which a flight is timed by. */
   private clock = 0;
   /** By base, the transform from its hand model's frame to its ground model's, or `undefined` where the two are not one piece. */
@@ -212,7 +222,9 @@ export class LootMarkers {
     this.orientation = orientation;
     this.hang = hang;
     this.viewpoint = viewpoint;
+    this.screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(orientation);
     this.screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
+    this.toScreen = new THREE.Matrix4().makeRotationFromQuaternion(orientation).invert();
     this.groundModel = groundModel;
     this.reducedMotion = reducedMotion;
     this.beamYaw = new THREE.Euler().setFromQuaternion(orientation, 'YXZ').y;
@@ -240,6 +252,8 @@ export class LootMarkers {
 
   /** Takes a drop away: at once when `taken` up, under reduced motion, or undrawn, and otherwise fading out where it lay. */
   remove(lootId: string, taken: boolean): void {
+    // A drop that goes before a tick placed its name fades out with it in place.
+    this.layNames();
     this.shown.delete(lootId);
     const marker = this.markerOf(lootId);
     if (marker === undefined) return;
@@ -270,8 +284,14 @@ export class LootMarkers {
 
   /** How many times its size in meters a name is drawn, as the plaques are. */
   setOverlayScale(scale: number): void {
+    if (scale === this.overlayScale) return;
     this.overlayScale = scale;
-    for (const marker of this.markers) marker.label.scale.setScalar(scale);
+    for (const marker of this.markers) {
+      marker.label.scale.setScalar(scale);
+      // Placed afresh, so a name moved aside while it was drawn larger comes back.
+      marker.labelOffset = undefined;
+    }
+    this.namesDue = true;
   }
 
   /**
@@ -279,7 +299,7 @@ export class LootMarkers {
    * into the scene's clock; under reduced motion the beams hold steady. After a `stalled` tab, every
    * drop in the air lies where it falls, and every drop fading is gone. Then, with drops waiting,
    * chooses the pool again where a fade freed a marker or one lies nearer than a drawn drop, a drop
-   * that has just landed included.
+   * that has just landed included. Then it lays the names out where that is due.
    */
   tick(seconds: number, stalled: boolean): void {
     this.clock = seconds;
@@ -299,6 +319,7 @@ export class LootMarkers {
       }
     }
     if (freed || this.waitingLiesNearer()) this.drawNearest();
+    this.layNames();
     const pulse = this.reducedMotion ? 0 : (1 - Math.cos((seconds / BEAM_PULSE_SECONDS) * Math.PI * 2)) / 2;
     for (const material of Object.values(this.beamMaterials)) material.opacity = BEAM_OPACITY * (1 - BEAM_PULSE_DEPTH * pulse);
   }
@@ -321,6 +342,7 @@ export class LootMarkers {
 
   /** The drop whose name the raycaster's ray meets first. A drop in the air shows none yet. */
   labelAt(raycaster: THREE.Raycaster): string | undefined {
+    this.layNames();
     const drawn = this.drawn().filter((marker) => marker.label.visible);
     this.root.updateMatrixWorld(true);
     const [hit] = raycaster.intersectObjects(
@@ -356,6 +378,7 @@ export class LootMarkers {
     const marker = this.markerOf(lootId);
     if (marker === undefined) return undefined;
     if (part === 'model') return marker.model === undefined ? undefined : marker.bounds.getCenter(new THREE.Vector3());
+    this.layNames();
     this.root.updateMatrixWorld(true);
     return marker.plate.getWorldPosition(new THREE.Vector3());
   }
@@ -456,7 +479,21 @@ export class LootMarkers {
     label.add(plate);
     root.add(toss, glow, beam, label);
     this.root.add(root);
-    return { root, toss, holder, model: undefined, bounds: new THREE.Box3(), glow, beam, label, plate, loot: undefined, flight: undefined, fading: undefined };
+    return {
+      root,
+      toss,
+      holder,
+      model: undefined,
+      bounds: new THREE.Box3(),
+      glow,
+      beam,
+      label,
+      plate,
+      labelOffset: undefined,
+      loot: undefined,
+      flight: undefined,
+      fading: undefined,
+    };
   }
 
   private draw(marker: Marker, loot: ShownLoot): void {
@@ -478,6 +515,7 @@ export class LootMarkers {
     // Its top edge at the label's origin, centered under the drop.
     marker.plate.position.set(0, -height / 2, 0);
     marker.root.visible = true;
+    this.namesDue = true;
   }
 
   /** Takes the drop up into the air until its release; its name and its light wait for it to land. */
@@ -589,6 +627,7 @@ export class LootMarkers {
   /** Shows the drop's name, and the glow and the beam its rarity raises. */
   private showLanded(marker: Marker): void {
     const rarity = marker.loot === undefined ? 'common' : rarityOf(marker.loot.contents);
+    if (!marker.label.visible) this.namesDue = true;
     marker.label.visible = true;
     marker.glow.visible = rarity !== 'common';
     marker.beam.visible = raisesBeam(rarity);
@@ -603,8 +642,8 @@ export class LootMarkers {
   }
 
   /**
-   * Puts the drop's model in the holder in place of any other, measures where it lies, and stands
-   * the name under it. The model is the cache's clone, so it is let go, never disposed.
+   * Puts the drop's model in the holder in place of any other and measures where it lies. The model is
+   * the cache's clone, so it is let go, never disposed.
    */
   private layModel(marker: Marker, loot: ShownLoot): void {
     marker.model?.removeFromParent();
@@ -615,27 +654,64 @@ export class LootMarkers {
       settle(marker.toss);
       marker.root.updateMatrixWorld(true);
       marker.bounds.setFromObject(marker.model);
+      this.namesDue = true;
     }
-    this.placeLabel(marker);
   }
 
-  /** Stands the name's top edge `LOOT_LABEL_GAP` under the lowest point on screen of the drop's model, or of its point while it has none. */
-  private placeLabel(marker: Marker): void {
-    marker.label.position.copy(this.screenUp).multiplyScalar(-(this.screenReach(marker, -1) + LOOT_LABEL_GAP));
+  /**
+   * Stands each name showing with its top edge `LOOT_LABEL_GAP` under the lowest point on screen of its
+   * drop's model, or of its point while it has none, and moves it from there where another name or
+   * another drop's model needs the room (`layoutLabels`). The camera looks one way, so where names stand
+   * to each other changes only as a drop comes, lands, or gets its model, or as the overlay's scale does.
+   * As one goes, the others stay where they are.
+   */
+  private layNames(): void {
+    if (!this.namesDue) return;
+    this.namesDue = false;
+    const named = [...this.shown.keys()].flatMap((lootId) => this.markerOf(lootId) ?? []).filter(({ label }) => label.visible);
+    const offsets = layoutLabels({
+      labels: named.map((marker) => ({ home: this.nameHome(marker), size: this.nameSize(marker), held: marker.labelOffset })),
+      models: this.drawn()
+        .filter(({ model }) => model !== undefined)
+        .map((marker) => this.modelRect(marker)),
+    });
+    named.forEach((marker, index) => {
+      const offset = offsets[index]!;
+      marker.labelOffset = offset;
+      marker.label.position
+        .copy(this.screenUp)
+        .multiplyScalar(offset.y - this.nameDepth(marker))
+        .addScaledVector(this.screenRight, offset.x);
+    });
+  }
+
+  /** The middle on screen of a drop's name in its place under the drop. */
+  private nameHome(marker: Marker): ScreenPoint {
+    const { position } = marker.root;
+    return { x: position.dot(this.screenRight), y: position.dot(this.screenUp) - this.nameDepth(marker) - this.nameSize(marker).height / 2 };
+  }
+
+  /** How far under the drop's point on screen its name's top edge stands in its place under the drop. */
+  private nameDepth(marker: Marker): number {
+    return this.screenReach(marker, -1) + LOOT_LABEL_GAP;
+  }
+
+  private nameSize({ plate }: Marker): ScreenSize {
+    return { width: plate.scale.x * this.overlayScale, height: plate.scale.y * this.overlayScale };
+  }
+
+  /** What a drop's model covers of the screen as it lies. */
+  private modelRect({ bounds }: Marker): ScreenRect {
+    const { min, max } = bounds.clone().applyMatrix4(this.toScreen);
+    return { left: min.x, right: max.x, bottom: min.y, top: max.y };
   }
 
   /** How far up (`1`) or down (`-1`) the screen the drop's model reaches past the drop's point as it lies, and 0 while it has none. */
   private screenReach(marker: Marker, way: 1 | -1): number {
-    let reach = 0;
-    if (marker.model === undefined) return reach;
-    const { min, max } = marker.bounds;
-    const corner = new THREE.Vector3();
-    for (const x of [min.x, max.x]) {
-      for (const y of [min.y, max.y]) {
-        for (const z of [min.z, max.z]) reach = Math.max(reach, way * corner.set(x, y, z).sub(marker.root.position).dot(this.screenUp));
-      }
-    }
-    return reach;
+    if (marker.model === undefined) return 0;
+    const at = marker.root.position.dot(this.screenUp);
+    const { bottom, top } = this.modelRect(marker);
+    return Math.max(0, way === 1 ? top - at : at - bottom);
   }
 
   /** Lets the marker go, first ending any fade with every material it drew with put back, so the next drop draws whole. */
@@ -646,6 +722,7 @@ export class LootMarkers {
     marker.model?.removeFromParent();
     marker.model = undefined;
     marker.loot = undefined;
+    marker.labelOffset = undefined;
     marker.root.visible = false;
   }
 }

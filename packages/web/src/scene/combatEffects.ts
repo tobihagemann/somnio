@@ -1287,6 +1287,7 @@ export class CombatEffects {
   private readonly screenRight: THREE.Vector3;
   private readonly screenUp: THREE.Vector3;
   private readonly textOffset = new THREE.Vector2();
+  private readonly textOrigin = new THREE.Vector3();
   private readonly shells: EffectPool<THREE.Mesh>;
   private readonly bolts: EffectPool<THREE.Mesh>;
   private readonly orbs: EffectPool<THREE.Mesh>;
@@ -3516,33 +3517,44 @@ export class CombatEffects {
   /**
    * A line of the floating combat text over the body's head, clear of the name the body shows as the
    * line starts, and as large as the plaques are drawn. It fountains out to one side and fades, or,
-   * critical, pops and stands still (`placeCombatText`). Under reduced motion it stands still and fades,
-   * a critical one at its settled size.
+   * critical, pops and stands still, keeping clear of the lines still showing over any body as far as it
+   * can from there (`placeCombatText`). Under reduced motion it stands still and fades, a critical one at
+   * its settled size.
    */
   private showText(entityId: string, text: CombatText | undefined): void {
-    if (text === undefined || this.host.body(entityId) === undefined) return;
-    const showing = this.combatTexts.items.filter((line) => this.running.has(line) && line.overId === entityId);
+    const over = this.host.body(entityId);
+    if (text === undefined || over === undefined) return;
     const line = this.combatTexts.take();
+    const showing = this.combatTexts.items.filter((other) => other !== line && this.running.has(other));
     line.overId = entityId;
     line.crit = text.crit;
     line.born = this.clock;
-    placeCombatText(line, showing, this.reducedMotion);
     line.paint(this.host.sayCombatText(text.said), COMBAT_TEXT_COLORS[text.tone]);
     line.renderOrder = (text.crit ? COMBAT_TEXT_ORDER.crit : COMBAT_TEXT_ORDER.line) + (this.combatTextsShown % COMBAT_TEXT_POOL_SIZE) * COMBAT_TEXT_ORDER_STEP;
     this.combatTextsShown += 1;
     const nameReach = this.host.nameReach(entityId);
     const clear = nameReach === 0 ? 0 : COMBAT_TEXT.line / 2;
+    /** Where the lines' origin over the body stands now, in the world, which the line keeps for the others to be placed by. */
+    const follow = ({ node, headHeight }: EffectBody, meters: number): THREE.Vector3 => {
+      const origin = this.textOrigin.copy(node.position);
+      origin.y += headHeight;
+      origin.addScaledVector(this.screenUp, clear * meters + nameReach);
+      line.origin.set(origin.dot(this.screenRight), origin.dot(this.screenUp)).divideScalar(meters);
+      return origin;
+    };
+    const overlayPixel = (): number => OVERLAY_METERS_PER_PIXEL * this.host.overlayScale();
+    follow(over, overlayPixel());
+    placeCombatText(line, showing, this.reducedMotion);
     this.animate(line, (elapsed) => {
       const body = this.host.body(entityId);
       if (body === undefined) return false;
-      const meters = OVERLAY_METERS_PER_PIXEL * this.host.overlayScale();
+      const meters = overlayPixel();
       const offset = combatTextOffset(line, elapsed, this.reducedMotion, this.textOffset);
       const size = combatTextScale(line.crit, elapsed, this.reducedMotion) * meters;
-      const feet = body.node.position;
       line.position
-        .set(feet.x, feet.y + body.headHeight, feet.z)
+        .copy(follow(body, meters))
         .addScaledVector(this.screenRight, offset.x * meters)
-        .addScaledVector(this.screenUp, (offset.y + clear) * meters + nameReach);
+        .addScaledVector(this.screenUp, offset.y * meters);
       line.scale.set(line.widthPixels * size, line.heightPixels * size, 1);
       line.material.opacity = combatTextOpacity(elapsed);
       return elapsed < COMBAT_TEXT.seconds;

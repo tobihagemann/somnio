@@ -290,11 +290,11 @@ function rimPoint(anchor: ScreenDisc, toward: ScreenPoint): ScreenPoint {
   return { x: anchor.center.x + (dx / length) * anchor.radius, y: anchor.center.y + (dy / length) * anchor.radius };
 }
 
-function boxAt(center: ScreenPoint, size: ScreenSize): ScreenRect {
+export function boxAt(center: ScreenPoint, size: ScreenSize): ScreenRect {
   return { left: center.x - size.width / 2, bottom: center.y - size.height / 2, right: center.x + size.width / 2, top: center.y + size.height / 2 };
 }
 
-function overlaps(a: ScreenRect, b: ScreenRect, margin: number): boolean {
+export function overlaps(a: ScreenRect, b: ScreenRect, margin: number): boolean {
   return a.left < b.right + margin && b.left < a.right + margin && a.bottom < b.top + margin && b.bottom < a.top + margin;
 }
 

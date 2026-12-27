@@ -1165,6 +1165,8 @@ export class WorldScene implements WorldRenderSurface {
   private previousRoot: THREE.Object3D | undefined;
   /** The contact maps of the outgoing space's grounds, still on screen with it. */
   private previousContacts: SectorContacts[] = [];
+  /** The player's body in the outgoing space, still on screen with it, which their portraits show until the reveal. */
+  private previousPlayer: EntityRenderState | undefined;
   private pendingPlayerReveal = false;
   /** Which tick the last reveal came after. */
   private revealedAfterTick: number | undefined;
@@ -1883,6 +1885,7 @@ export class WorldScene implements WorldRenderSurface {
       for (const drawn of this.sectors.values()) this.buildRest(drawn);
       this.previousRoot = this.spaceRoot;
       this.previousContacts = [...this.grounds.values()].map((ground) => ground.contacts);
+      this.previousPlayer = this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId);
     } else {
       this.occluders.clear();
       disposeSubtree(this.spaceRoot);
@@ -1950,13 +1953,14 @@ export class WorldScene implements WorldRenderSurface {
     if (!hold) this.lightDrawnSpace();
   }
 
-  /** Disposes the space held on screen, if any, with its spots and its grounds' contact maps. */
+  /** Disposes the space held on screen, if any, with its spots and its grounds' contact maps, and lets go of the player's body in it. */
   private disposePrevious(): void {
     if (this.previousRoot !== undefined) this.occluders.clear();
     disposeSubtree(this.previousRoot);
     this.previousRoot = undefined;
     for (const contacts of this.previousContacts) contacts.dispose();
     this.previousContacts = [];
+    this.previousPlayer = undefined;
   }
 
   /**
@@ -7515,7 +7519,9 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   private portraitSubjectOf(entityId: string | undefined): PortraitSubject | undefined {
-    const state = entityId === undefined ? undefined : this.entityStates.get(entityId);
+    if (entityId === undefined) return undefined;
+    const held = this.previousPlayer?.id === entityId ? this.previousPlayer : undefined;
+    const state = this.entityStates.get(entityId) ?? held;
     if (state === undefined) return undefined;
     const feet = state.node.position.clone().setY(state.node.position.y - state.waded);
     const height = state.headHeight + this.headRise(state);

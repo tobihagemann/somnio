@@ -2447,11 +2447,122 @@ describe('the floating combat text', () => {
     // The first has gone, and the second still holds the place over it.
     expect(heights()).toEqual([COMBAT_TEXT.line, 0]);
     run(scene, 2);
+    // A critical one low over the head, which the two after it stand clear of.
+    vi.spyOn(Math, 'random').mockReturnValue(0.15);
     scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 40, crit: true });
     run(scene, BLADE_LANDS + 0.01);
     miss();
     miss();
-    expect(heights()).toEqual([COMBAT_TEXT.crit.lift, 0, 2 * COMBAT_TEXT.line]);
+    expect(heights()).toEqual([16, 0, 2 * COMBAT_TEXT.line]);
+  });
+
+  /** What a line's letters fill on the screen, in overlay pixels, at the size it settles at. */
+  function inkOf(scene: WorldScene, line: CombatTextMesh) {
+    const { x, y } = onScreen(scene, line);
+    const size = line.crit ? COMBAT_TEXT.crit.settle : 1;
+    const half = (line.widthPixels * size) / 2;
+    const height = line.heightPixels * size;
+    return { left: x - half, right: x + half, bottom: y + height * COMBAT_TEXT.letters.foot, top: y + height * COMBAT_TEXT.letters.top };
+  }
+
+  /** The pairs of lines that cover each other by more than an eighth of the smaller for over 0.6 s in all, while both are at least half there, until the last is gone. */
+  function covering(scene: WorldScene): string[] {
+    const STEP = 0.03;
+    const seconds = new Map<string, number>();
+    while (visible(combatTexts(scene)).length > 0) {
+      const shown = visible(combatTexts(scene)).filter((line) => line.material.opacity >= 0.5);
+      for (const [index, a] of shown.entries()) {
+        for (const b of shown.slice(index + 1)) {
+          const [p, q] = [inkOf(scene, a), inkOf(scene, b)];
+          const width = Math.max(0, Math.min(p.right, q.right) - Math.max(p.left, q.left));
+          const height = Math.max(0, Math.min(p.top, q.top) - Math.max(p.bottom, q.bottom));
+          const smaller = Math.min((p.right - p.left) * (p.top - p.bottom), (q.right - q.left) * (q.top - q.bottom));
+          const pair = `${a.text} over ${a.overId} and ${b.text} over ${b.overId}`;
+          if (width * height > smaller / 8) seconds.set(pair, (seconds.get(pair) ?? 0) + STEP);
+        }
+      }
+      run(scene, STEP, STEP);
+    }
+    return [...seconds].filter(([, covered]) => covered > 0.6).map(([pair, covered]) => `${pair} for ${covered.toFixed(2)} s`);
+  }
+
+  it.each([false, true])('keeps lines clear of each other over two bodies that stand close, whichever way (reduced motion: %s)', (reducedMotion) => {
+    const covered: string[] = [];
+    for (const random of [0, 0.5, 0.999]) {
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      for (let degrees = 0; degrees < 360; degrees += 45) {
+        for (const gap of [0, 0.3, 0.6]) {
+          const scene = fighting({ reducedMotion });
+          const radians = (degrees * Math.PI) / 180;
+          place(scene, 'monster:1', { x: 10 + 1.1 * Math.sin(radians), z: 10 + 1.1 * Math.cos(radians) });
+          scene.showSelection('monster:1', { locked: false, acting: false });
+          scene.showBlow('self', 'monster:1', false);
+          run(scene, gap, 0.03);
+          scene.showBlow('monster:1', 'self', false, false, undefined, 0, { avoided: 'block' });
+          run(scene, BLADE_LANDS + 0.01);
+          for (const pair of covering(scene)) covered.push(`${pair}, ${degrees} degrees, ${gap} s, ${random}`);
+        }
+      }
+    }
+    expect(covered).toEqual([]);
+  });
+
+  it.each([false, true])('keeps lines clear of each other over one body, critical ones among them (reduced motion: %s)', (reducedMotion) => {
+    const covered: string[] = [];
+    for (const random of [0, 0.5, 0.999]) {
+      vi.spyOn(Math, 'random').mockReturnValue(random);
+      for (const crits of [[], [0], [1], [2], [0, 1], [0, 1, 2]]) {
+        for (const gap of [0.2, 0.3, 0.6]) {
+          const scene = fighting({ reducedMotion });
+          for (let blow = 0; blow < 3; blow += 1) {
+            scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 12 + blow, ...(crits.includes(blow) && { crit: true }) });
+            run(scene, gap, 0.03);
+          }
+          run(scene, Math.max(0, BLADE_LANDS - 3 * gap) + 0.01);
+          for (const pair of covering(scene)) covered.push(`${pair}, critical ${crits.join()}, ${gap} s, ${random}`);
+        }
+      }
+    }
+    expect(covered).toEqual([]);
+  });
+
+  it('throws every line from its own head on one smooth arc, however many show at once', () => {
+    const scene = fighting();
+    const off: string[] = [];
+    const paths = new Map<number, { x: number; y: number }[]>();
+    for (let blow = 0; blow < 40; blow += 1) {
+      if (blow % 2 === 0 && blow < 20) scene.showBlow('monster:1', 'self', false, false, undefined, 0, { avoided: 'block' });
+      run(scene, 0.05, 0.05);
+      for (const line of visible(combatTexts(scene))) paths.set(line.renderOrder, [...(paths.get(line.renderOrder) ?? []), onScreen(scene, line)]);
+    }
+    const head = onScreen(scene, new THREE.Vector3(10, CHARACTER_SCALE, 10));
+    expect(paths.size).toBe(10);
+    for (const path of paths.values()) {
+      if (Math.abs(path[0]!.x - head.x) > 10 || Math.abs(path[0]!.y - head.y) > 10) off.push(`starts at ${path[0]!.x - head.x}, ${path[0]!.y - head.y}`);
+      // Steadily to its side, and bent down by the one pull all share.
+      const steps = path.slice(1).map((at, index) => ({ x: at.x - path[index]!.x, y: at.y - path[index]!.y }));
+      steps.slice(1).forEach((step, index) => {
+        if (Math.abs(step.x - steps[index]!.x) > 0.01 || Math.abs(steps[index]!.y - step.y - 2 * COMBAT_TEXT.gravity * 0.05 ** 2) > 0.01)
+          off.push(`bends at step ${index}`);
+      });
+    }
+    expect(off).toEqual([]);
+  });
+
+  it('spreads critical lines round the head, each at a spot of its own', () => {
+    const scene = fighting();
+    const { aside, up } = COMBAT_TEXT.crit;
+    const spots: [number, number][] = [];
+    for (let blow = 0; blow < 40; blow += 1) {
+      scene.showBlow('self', 'monster:1', true, false, undefined, 0, { amount: 20 + blow, crit: true });
+      run(scene, BLADE_LANDS + 0.01);
+      const { start } = visible(combatTexts(scene)).reduce((last, line) => (line.born > last.born ? line : last));
+      spots.push([start.x, start.y]);
+      run(scene, 2, 0.1);
+    }
+    expect(spots.filter(([x, y]) => Math.abs(x) > aside || y < up[0] || y > up[1])).toEqual([]);
+    const xs = spots.map(([x]) => x);
+    expect([Math.min(...xs) < -aside / 2, Math.max(...xs) > aside / 2]).toEqual([true, true]);
   });
 
   it("shows the player's own harm over whom it landed on, and what they take and are given over themselves, in WoW's colors", () => {

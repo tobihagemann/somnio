@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
+import { ClientWorld } from '@/client';
 import { WorldScene } from '@/scene/worldScene';
 import type { ModelAssets } from '@/scene/modelAssets';
 import { BODY_VIEW, PORTRAIT, PORTRAIT_LAYERS, bodyFraming, portraitFraming, portraitViewport, setPortraitLayer, visiblePart } from '@/scene/portraits';
@@ -511,6 +512,31 @@ describe('drawing portraits', () => {
     scene.setPortraitSubject('own', 'self');
     scene.drawPortraits(renderer as unknown as PortraitRenderer, [whole('own', { x: 0, y: 0, width: 80, height: 80 })]);
     expect(calls.filter(([name]) => name === 'render').at(-2)?.[1]).toMatchObject({ clip: 2 });
+  });
+
+  it("goes on showing the player's body in the space a door holds on screen, until they stand in the next one", () => {
+    const scene = makeScene();
+    scene.placeEntity(clientEntity({ id: 'self', kind: 'player', position: { x: 2, z: 5 } }));
+    scene.setPortraitSubject('own', 'self');
+    scene.setPortraitSubject('body', 'self');
+    /** Where the bodies stand that the portraits' cameras draw, by x, after a frame; none for a portrait of the backdrop alone. */
+    const shown = (): number[] => {
+      const { renderer, calls } = fakeRenderer(scene);
+      const at = { x: 0, y: 0, width: 100, height: 100 };
+      scene.tick(0.01);
+      scene.drawPortraits(renderer as unknown as PortraitRenderer, [whole('own', at), whole('body', at)]);
+      return worldRenders(calls).length === 2 ? [...drawnOn(scene, PORTRAIT_LAYERS.own), ...drawnOn(scene, PORTRAIT_LAYERS.body)] : [];
+    };
+    expect(shown()).toEqual([2, 2]);
+
+    scene.enterSpace(new ClientWorld('Hall', TEST_REGISTRY));
+    expect(shown()).toEqual([2, 2]);
+    scene.placeEntity(clientEntity({ id: 'self', kind: 'player', position: { x: 7, z: 5 } }));
+    expect(shown()).toEqual([7, 7]);
+
+    scene.enterSpace(new ClientWorld('Square', TEST_REGISTRY));
+    scene.showSplash();
+    expect(shown()).toEqual([]);
   });
 
   it('draws the backdrop alone while the subject is not in view, and nothing without a frame shown', () => {

@@ -267,6 +267,8 @@ export class AppShell {
   private shownDipOpacity = 0;
   /** What lies over the portraits on the screens over the stage: the veil and each panel's own fill. */
   private readonly screenHoles: Record<'veil' | 'dreamers' | 'newDreamer', PortraitHoles>;
+  /** What the scene lays out over the canvas, which a portrait covers as its panel does: the speech bubbles and the markers of the sensed fallen. */
+  private readonly speechHoles: PortraitHoles;
   /** The wordmark over every pre-login screen, with the line a silent resume reports under it. */
   private readonly splashWordmark: HTMLElement;
   private readonly wordmarkImage: HTMLImageElement;
@@ -538,6 +540,7 @@ export class AppShell {
       dreamers: new PortraitHoles(this.overlays.dreamers.panel),
       newDreamer: new PortraitHoles(this.overlays.newDreamer.panel),
     };
+    this.speechHoles = new PortraitHoles(this.bubbleCanvas, this.sensedMarkers.root);
     this.wordmarkImage = element('img', {
       className: 'splash-wordmark__image',
       attributes: { alt: t('Somnio'), src: '/assets/Branding/somnio-wordmark.png' },
@@ -1555,6 +1558,7 @@ export class AppShell {
     const stageRoom = this.stageRoom(canvasRect);
     this.fallVeil.follow(canvasRect, canvasRect.height / (2 * scaleForZoomFactor(this.session.zoom.factor)), portraitRects);
     this.hud.openLowHealthEdge(canvasRect, portraitRects);
+    this.speechHoles.open(portraitRects, canvasRect);
     this.scene?.setScreenOccluders(screenOccluders(canvasRect, covering));
     const layout = lap();
     this.tickEmotePlaces();
@@ -1615,7 +1619,10 @@ export class AppShell {
         this.hud.bodyTurn(performance.now()),
       );
       const portraits = lap();
-      paintBubbles(this.bubbleContext, this.bubbleScratchContext, this.scene.placedBubbles(), this.bubbleCanvas);
+      const placed = this.scene.placedBubbles();
+      // Hidden while it holds no bubble, so a frame without one pays nothing for its mask.
+      setHidden(this.bubbleCanvas, placed.bubbles.length === 0);
+      if (placed.bubbles.length > 0) paintBubbles(this.bubbleContext, this.bubbleScratchContext, placed, this.bubbleCanvas);
       const self = this.controller.selfId === undefined ? undefined : this.controller.entities.get(this.controller.selfId);
       this.sensedMarkers.render(this.controller.inWorld ? this.scene.placedMarkers() : undefined, canvasRect, self?.position);
       const overlays = lap();

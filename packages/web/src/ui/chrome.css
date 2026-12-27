@@ -127,12 +127,18 @@ button {
   -webkit-touch-callout: none;
 }
 
-/* Over the world and under the panels; the pointer goes through to the world. */
+/*
+ * Over the world and under the panels, and open over the portraits, whose holes `portraitHoles.ts`
+ * writes; the pointer goes through to the world.
+ */
 #somnio-bubbles {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  mask:
+    linear-gradient(#000 0 0) subtract,
+    var(--portrait-holes, none);
   pointer-events: none;
 }
 
