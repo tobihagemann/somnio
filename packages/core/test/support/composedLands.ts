@@ -1,5 +1,5 @@
-import { CORRIDOR, SPLASH_KEEP_OUTS } from '../../scripts/compose/rules.ts';
-import type { KeepOut } from '../../scripts/compose/rules.ts';
+import { CAMERA, CORRIDOR, SPLASH_KEEP_OUTS } from '../../scripts/compose/rules.ts';
+import type { KeepOut, TreeShape } from '../../scripts/compose/rules.ts';
 import { closestOnSegment, distance, distanceToRect } from '../../src/geometry.ts';
 import type { Point, Rect } from '../../src/geometry.ts';
 import { sectorPointInSpace } from '../../src/sector.ts';
@@ -26,6 +26,18 @@ export function routes(sectors: readonly Sector[]): (KeepOut & { id: string })[]
 /** Every route at its radius and the corridor, and every splash keep-out at its own. */
 export function corridors(sectors: readonly Sector[]): KeepOut[] {
   return [...routes(sectors).map((route) => ({ points: route.points, radius: route.radius + CORRIDOR })), ...SPLASH_KEEP_OUTS];
+}
+
+/** Whether any of the trees hides a point of the ground from the camera, by its measured shape. */
+export function hiddenBy(trees: readonly (Point & { shape: TreeShape })[]): (point: Point) => boolean {
+  const yaw = (CAMERA.yawDegrees * Math.PI) / 180;
+  const climb = Math.tan((CAMERA.pitchDegrees * Math.PI) / 180);
+  return (point) =>
+    trees.some(({ x, z, shape }) => {
+      const up = ((x - point.x) * Math.sin(yaw) + (z - point.z) * Math.cos(yaw)) * climb;
+      const aside = Math.abs((x - point.x) * Math.cos(yaw) - (z - point.z) * Math.sin(yaw));
+      return up >= 0 && up <= shape.height && aside <= (up < shape.crownStart ? 0.25 : shape.crownRadius);
+    });
 }
 
 const boundsOfLines = new WeakMap<readonly Point[], Rect>();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
+import { buildSpaceCollision, canStand, npcsInWalk } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
-import { distance } from '../src/geometry.ts';
+import { distance, outlineShape, rectOutline } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { heading, pointAhead } from '../src/heading.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
@@ -15,7 +15,7 @@ import { buildWorld } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
-const RADIUS = SOMNIO_CONSTANTS.playerRadius;
+const RADIUS = SOMNIO_CONSTANTS.playerSlimRadius;
 
 /** The length of the walk along the waypoints. */
 function walked(from: Point, waypoints: readonly Point[]): number {
@@ -24,7 +24,7 @@ function walked(from: Point, waypoints: readonly Point[]): number {
 
 describe('a target', () => {
   // A bench 4 m wide and 1 m deep, turned a quarter, so its long side runs along z.
-  const bench: ReachTarget = { transform: { x: 10, z: 10, yaw: 90 }, extent: [{ x: -2, z: -0.5, width: 4, depth: 1 }], reach: 0.7 };
+  const bench: ReachTarget = { transform: { x: 10, z: 10, yaw: 90 }, extent: [outlineShape(rectOutline({ x: -2, z: -0.5, width: 4, depth: 1 }))], reach: 0.7 };
 
   it('is reached from every side of the ground it takes up, turned as it stands', () => {
     for (const from of [
@@ -50,7 +50,12 @@ describe('a path beside a target', () => {
   const sector = outdoorSector('Field', { x: 0, z: 0 }, { blockers: [{ id: 'wall', x: 0, z: 9.8, width: 9, depth: 0.4, yaw: 0 }] });
   const collision = buildSpaceCollision({ id: 'outdoors', sectors: [sector] }, TEST_REGISTRY);
   const grid = { collision, rasters: [rasterizeWalkable(walkRasterInputs(collision, sector))] };
-  const inWall: ReachTarget = { transform: { x: 6, z: 10, yaw: 0 }, extent: [{ x: -0.5, z: -0.2, width: 1, depth: 0.4 }], reach: 0.7, stance: RADIUS + 0.05 };
+  const inWall: ReachTarget = {
+    transform: { x: 6, z: 10, yaw: 0 },
+    extent: [outlineShape(rectOutline({ x: -0.5, z: -0.2, width: 1, depth: 0.4 }))],
+    reach: 0.7,
+    stance: RADIUS + 0.05,
+  };
   const beside = (from: Point, target: ReachTarget, bodies = [] as { x: number; z: number; radius: number }[]) =>
     findPathBeside(grid, from, target, bodies, new Set());
 
@@ -101,18 +106,10 @@ describe('a path beside a target', () => {
 
 /** The directions round a target it is tried from. */
 const DIRECTIONS = Array.from({ length: 24 }, (_, index) => index * 15);
-/** How far past what it blocks a body still counts as standing round it. */
-const ROUND_METERS = 1.5;
+/** How far past what it blocks a body still counts as standing round it, short of the far side of a hedge beside it. */
+const ROUND_METERS = 1.4;
 /** The most a walk up to it may be from there. */
 const SHORT_WALK_METERS = 1.75;
-
-/**
- * What a dreamer comes to from one side alone, and why. The rest is come to from at least two sides,
- * two directions more than a quarter turn apart.
- */
-const ONE_SIDED: Record<string, string> = {
-  'WrecksHold sea-chest-1': 'stands in the corner of the hull and the bow, with a row of hammocks across its other side',
-};
 
 describe('everything a dreamer acts on in the committed world', () => {
   const registry = bundledModelRegistry();
@@ -135,7 +132,7 @@ describe('everything a dreamer acts on in the committed world', () => {
     'is acted on from wherever a body can stand round it, by a short walk, in %s',
     (_id, { space, named }) => {
       const collision = buildSpaceCollision(space, registry);
-      const npcs = npcBodies(space);
+      const npcs = npcsInWalk(space);
       const grid: PathGrid = { collision, rasters: space.sectors.map((sector) => rasterizeWalkable(walkRasterInputs(collision, sector))) };
       const failures: string[] = [];
       for (const { name, target } of named) {
@@ -155,7 +152,8 @@ describe('everything a dreamer acts on in the committed world', () => {
         if (stands.length === 0) failures.push(`${name}: no body can stand round it`);
         if (acts.length < stands.length * 0.75) failures.push(`${name}: from ${acts.length} of the ${stands.length} directions a body can stand in`);
         const apart = Math.max(0, ...acts.flatMap((one) => acts.map((other) => 180 - Math.abs(180 - Math.abs(one.direction - other.direction)))));
-        if (apart <= 90 !== name in ONE_SIDED) failures.push(`${name}: ${apart <= 90 ? 'from one side alone' : 'listed as one-sided, but is not'}`);
+        // Two directions more than a quarter turn apart.
+        if (apart <= 90) failures.push(`${name}: from one side alone`);
       }
       expect(failures).toEqual([]);
     },

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ABILITIES,
   OUTDOOR_SPACE_ID,
+  SOMNIO_CONSTANTS,
+  bodyInWalk,
   bundledModelRegistry,
   distance,
   gaitMetersPerSecond,
@@ -45,6 +47,8 @@ const UP_SCREEN = { x: -Math.sin(YAW), z: -Math.cos(YAW) };
 const DOWN_SCREEN = { x: Math.sin(YAW), z: Math.cos(YAW) };
 
 const START = { x: 10, z: 10 };
+/** How wide the player is to the world and to an NPC, and an NPC to them. */
+const SLIM = SOMNIO_CONSTANTS.playerSlimRadius;
 
 function along(direction: { x: number; z: number }, meters: number, from: Point = START): Point {
   return { x: from.x + direction.x * meters, z: from.z + direction.z * meters };
@@ -201,7 +205,7 @@ function expectAt(actual: Point, expected: Point): void {
 function expectLegalReports(rig: Rig, from: Point, npcs: { x: number; z: number; radius: number }[] = []): void {
   const reports = [from, ...rig.moves()];
   for (let index = 1; index < reports.length; index += 1) {
-    expect(isLegalMove(rig.world.collision, reports[index - 1]!, reports[index]!, 0.3, npcs), `report ${index}`).toBe(true);
+    expect(isLegalMove(rig.world.collision, reports[index - 1]!, reports[index]!, SLIM, npcs), `report ${index}`).toBe(true);
   }
 }
 
@@ -508,8 +512,8 @@ describe('a path through the committed square', () => {
   )!;
 
   it.each([
-    { name: 'from the Library door to the well', from: libraryDoor.arrival, to: { x: 20.5, z: 22.5 } },
-    { name: 'round the townhall', from: { x: 31.5, z: 2 }, to: { x: 38, z: 9.5 } },
+    { name: 'from the Library door to the well', from: libraryDoor.arrival, to: { x: 20.5, z: 23.2 } },
+    { name: 'round the townhall', from: { x: 31.6, z: 3 }, to: { x: 38, z: 9.5 } },
   ])('is walked $name with only moves the server accepts', ({ from, to }) => {
     const world = new ClientWorld('outdoors', registry);
     for (const sector of sent) world.addSector(sectorView(sector));
@@ -525,8 +529,8 @@ describe('a path through the committed square', () => {
 });
 
 describe('collision resolution', () => {
-  /** A wall whose east face is one body radius west of the player, so no step west is clear. */
-  const westWall = { id: 'west-wall', x: 8.7, z: 5, width: 1, depth: 10, yaw: 0 };
+  /** A wall whose east face the player stands against, so no step west is clear. */
+  const westWall = { id: 'west-wall', x: 8.8, z: 5, width: 1, depth: 10, yaw: 0 };
 
   it('slides a steer along a blocked axis instead of sticking', () => {
     const rig = makeRig({ sector: { blockers: [westWall] } });
@@ -604,11 +608,11 @@ describe('collision resolution', () => {
 
     // The distinction between the two monsters is the whole of "soft-solid": one is a body, the
     // other is dropped. An overlapping peer stays, and blocks only a step that closes on it.
-    expect(blockers.npcs).toEqual([{ x: 12, z: 10, radius: 0.3 }]);
-    expect(blockers.bodies.map((body) => body.radius)).toEqual([0.3, 0.4]);
+    expect(blockers.npcs).toEqual([{ x: 12, z: 10, radius: SLIM }]);
+    expect(blockers.bodies).toEqual([bodyInWalk({ x: 10.1, z: 10, radius: 0.3 }), bodyInWalk({ x: 14, z: 10, radius: 0.4 })]);
   });
 
-  it('keeps a fallen peer solid, and drops a nightmare lying driven off and a seated peer, whose seat blocks round them', () => {
+  it('keeps a fallen peer solid, and drops a nightmare lying driven off and a seated peer or NPC, whose seat blocks round them', () => {
     const player = self();
     const fallen = clientEntity({ id: 'peer', kind: 'peer', position: { x: 12, z: 10 }, condition: 'fallen' });
     const drivenOff = clientEntity({ id: 'monster:1', kind: 'monster', position: { x: 14, z: 10 }, condition: 'fallen' });
@@ -619,9 +623,11 @@ describe('collision resolution', () => {
       posture: { pose: 'seated', seat: { sector: 'Meadow', placementId: 'chair-1', place: 0 } },
     });
 
-    const blockers = entityBlockers([player, fallen, drivenOff, seated], player);
+    const guest = { ...seated, id: 'npc:Meadow/guest', kind: 'npc' as const };
 
-    expect(blockers.bodies).toEqual([{ x: 12, z: 10, radius: 0.3 }]);
+    const blockers = entityBlockers([player, fallen, drivenOff, seated, guest], player);
+
+    expect(blockers).toEqual({ npcs: [], bodies: [bodyInWalk({ x: 12, z: 10, radius: 0.3 })] });
   });
 
   it('stops at a peer where it is drawn, halfway through its glide', () => {
@@ -837,7 +843,7 @@ describe('triggers', () => {
   });
 
   it('stops at the NPC rather than walking through it', () => {
-    const npc = clientEntity({ id: 'npc:Meadow/wirt', kind: 'npc', name: 'Wirt', position: along(UP_SCREEN, 0.6) });
+    const npc = clientEntity({ id: 'npc:Meadow/wirt', kind: 'npc', name: 'Wirt', position: along(UP_SCREEN, 2 * SLIM) });
     const rig = makeRig({ entities: [self(), npc] });
     rig.steer(UP_SCREEN);
 
@@ -1253,7 +1259,7 @@ describe('waypoint reports', () => {
    * the player west under the box's south face and turns north once past the corner.
    */
   const box = { id: 'box', x: 9, z: 8, width: 3, depth: 1, yaw: 0 };
-  const start = { x: 9.4, z: 9.3 };
+  const start = { x: 9.4, z: 9.2 };
 
   function slideRoundCorner(frameMs: number): { rig: Rig; reports: Point[] } {
     const rig = makeRig({ sector: { blockers: [box] }, entities: [self({ position: start })] });
@@ -1283,7 +1289,7 @@ describe('waypoint reports', () => {
     const waypoints = rig.moveTimes.flatMap((time, index) => (rig.moveTimes[index + 1] === time ? [index + 1] : []));
     expect(waypoints.length).toBeGreaterThan(0);
     for (const index of waypoints) {
-      expect(isLegalMove(rig.world.collision, reports[index - 1]!, reports[index + 1]!, 0.3, []), `skipping report ${index}`).toBe(false);
+      expect(isLegalMove(rig.world.collision, reports[index - 1]!, reports[index + 1]!, SLIM, []), `skipping report ${index}`).toBe(false);
     }
   });
 
@@ -1293,7 +1299,7 @@ describe('waypoint reports', () => {
    * reports, and the server refuses a report whose line from the last one cuts through it.
    */
   it.each([16, 50, 99, 150])('reports a slide round an NPC so that every report is a legal move from the last, at %i ms frames', (frameMs) => {
-    const npc = clientEntity({ id: 'npc:Meadow/wirt', kind: 'npc', position: { x: START.x - 0.15, z: START.z - 0.8 } });
+    const npc = clientEntity({ id: 'npc:Meadow/wirt', kind: 'npc', position: { x: START.x - 0.1, z: START.z - 0.6 } });
     const rig = makeRig({ entities: [self(), npc] });
     rig.gait = 'run';
     rig.steer(UP_SCREEN);
@@ -1301,9 +1307,9 @@ describe('waypoint reports', () => {
     runTicks(rig, Math.ceil(1000 / frameMs), frameMs);
 
     // The player ran into the NPC and came out on its far side.
-    expect(rig.self().position.x).toBeLessThan(npc.position.x - 0.6);
+    expect(rig.self().position.x).toBeLessThan(npc.position.x - 2 * SLIM);
     expect(rig.self().position.z).toBeLessThan(npc.position.z);
-    expectLegalReports(rig, START, [{ x: npc.position.x, z: npc.position.z, radius: npc.radius }]);
+    expectLegalReports(rig, START, [{ x: npc.position.x, z: npc.position.z, radius: SLIM }]);
   });
 });
 

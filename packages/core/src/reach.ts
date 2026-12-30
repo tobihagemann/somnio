@@ -1,5 +1,5 @@
-import { closestOnRect, distance, modelToWorld, worldToModel } from './geometry.ts';
-import type { Point, Rect, Transform } from './geometry.ts';
+import { closestOnShape, distance, modelToWorld, worldToModel } from './geometry.ts';
+import type { Point, Shape, Transform } from './geometry.ts';
 
 /**
  * How a dreamer acts on something that stands still: from any side of it. What they may act from is
@@ -11,8 +11,8 @@ import type { Point, Rect, Transform } from './geometry.ts';
 export interface ReachTarget {
   /** Where it stands, and the way it is turned. */
   transform: Transform;
-  /** The ground it takes up, in its model's space. */
-  extent: readonly Rect[];
+  /** The ground it takes up, in its model's space: none for a target that is one point, where it stands. */
+  extent: readonly Shape[];
   /** How near that ground a dreamer's center has to come. */
   reach: number;
   /**
@@ -24,25 +24,25 @@ export interface ReachTarget {
 
 /** A target that is one point, as a drop, a fixture, and an NPC are. */
 export function pointTarget({ x, z }: Point, reach: number, stance?: number): ReachTarget {
-  return { transform: { x, z, yaw: 0 }, extent: [{ x: 0, z: 0, width: 0, depth: 0 }], reach, ...(stance === undefined ? {} : { stance }) };
+  return { transform: { x, z, yaw: 0 }, extent: [], reach, ...(stance === undefined ? {} : { stance }) };
 }
 
 /** The point of the target nearest the given one. */
-export function nearestOfTarget({ transform, extent }: ReachTarget, from: Point): Point {
-  const at = worldToModel(transform, from);
-  const points = extent.map((rect) => closestOnRect(at, rect));
-  return modelToWorld(
-    transform,
-    points.reduce((nearest, point) => (distance(at, point) < distance(at, nearest) ? point : nearest)),
-  );
+export function nearestOfTarget(target: ReachTarget, from: Point): Point {
+  return modelToWorld(target.transform, nearestInModel(target, worldToModel(target.transform, from)));
 }
 
 /** How far the point lies from the target: 0 on it. */
-export function metersFrom({ transform, extent }: ReachTarget, from: Point): number {
-  const at = worldToModel(transform, from);
-  let away = Number.POSITIVE_INFINITY;
-  for (const rect of extent) away = Math.min(away, distance(at, closestOnRect(at, rect)));
-  return away;
+export function metersFrom(target: ReachTarget, from: Point): number {
+  if (target.extent.length === 0) return distance(from, target.transform);
+  const at = worldToModel(target.transform, from);
+  return distance(at, nearestInModel(target, at));
+}
+
+function nearestInModel({ extent }: ReachTarget, at: Point): Point {
+  if (extent.length === 0) return { x: 0, z: 0 };
+  const points = extent.map((shape) => closestOnShape(at, shape));
+  return points.reduce((nearest, point) => (distance(at, point) < distance(at, nearest) ? point : nearest));
 }
 
 /** Whether a dreamer standing at the point reaches the target. */

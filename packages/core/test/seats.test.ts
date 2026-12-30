@@ -1,17 +1,29 @@
 import type { Placement } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import { buildSpaceCollision } from '../src/collision.ts';
-import { distance } from '../src/geometry.ts';
+import { centeredRect, distance, rectOutline } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { parseModelRegistry } from '../src/modelRegistry.ts';
 import { PEOPLES } from '../src/people.ts';
-import { SEAT_TOLERANCE, entryAt, floorSitTurns, looksAround, placedSeats, reachedFrom, seatExit, turnedFacing } from '../src/seats.ts';
+import { SEAT_TOLERANCE, entryAt, floorSitTurns, looksAround, placedSeats, reachedFrom, slidesTo, seatExit, turnedFacing } from '../src/seats.ts';
 import type { PlacedSeat } from '../src/seats.ts';
 import { interiorSector, outdoorSector } from './support/worldFixture.ts';
 
 const prop = (stem: string) => ({ stem, expectedClips: [] });
 
+/** A model's footprint and the collider that blocks the whole of it. */
+const standing = (width: number, depth: number) => ({ footprint: { width, depth }, colliders: [rectOutline(centeredRect({ width, depth }))] });
+
 const ALL_ROUND = ['front', 'back', 'left', 'right'];
+
+/** Four places round something, each looking its own way outward, their hips 0.5 m from its middle. */
+const ROUND = [0, 90, 180, 270].map((facing) => ({
+  x: 0.5 * Math.round(Math.sin((facing * Math.PI) / 180)),
+  z: 0.5 * Math.round(Math.cos((facing * Math.PI) / 180)),
+  y: 0.2,
+  facing,
+  open: ['front'],
+}));
 
 /**
  * Every seat model's footprint reaches 0.2 m from its center along the way its places look, and a
@@ -27,24 +39,24 @@ const REGISTRY = parseModelRegistry({
   characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: ['Idle'] } }],
   peoples: PEOPLES.map((people) => ({ people, model: 'hero', scale: [1, 1, 1] })),
   objectModels: [
-    { id: 'box', model: prop('Box'), footprint: { width: 1, depth: 1 } },
+    { id: 'box', model: prop('Box'), ...standing(1, 1) },
     {
       id: 'stool',
       model: prop('Stool'),
-      footprint: { width: 0.4, depth: 0.4 },
+      ...standing(0.4, 0.4),
       seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ALL_ROUND, turns: [1, 2, 3] }],
     },
     {
       id: 'chair',
       model: prop('Chair'),
-      footprint: { width: 0.4, depth: 0.4 },
+      ...standing(0.4, 0.4),
       seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ['front', 'left', 'right'] }],
     },
-    { id: 'armchair', model: prop('Armchair'), footprint: { width: 0.4, depth: 0.4 }, seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ['front'] }] },
+    { id: 'armchair', model: prop('Armchair'), ...standing(0.4, 0.4), seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ['front'] }] },
     {
       id: 'bench',
       model: prop('Bench'),
-      footprint: { width: 0.8, depth: 0.4 },
+      ...standing(0.8, 0.4),
       seats: [
         { x: -0.2, z: 0, y: 0.2, facing: 0, open: ALL_ROUND, turns: [2, 3] },
         { x: 0.2, z: 0, y: 0.2, facing: 0, open: ALL_ROUND, turns: [1, 2] },
@@ -53,12 +65,14 @@ const REGISTRY = parseModelRegistry({
     {
       id: 'settle',
       model: prop('Settle'),
-      footprint: { width: 0.4, depth: 1.2 },
+      ...standing(0.4, 1.2),
       seats: [
         { x: 0, z: -0.45, y: 0.25, facing: 90, open: ALL_ROUND },
         { x: 0, z: 0.45, y: 0.25, facing: 90, open: ALL_ROUND },
       ],
     },
+    { id: 'well', model: prop('Well'), ...standing(1.2, 1.2), seats: ROUND },
+    { id: 'stepped-well', model: prop('SteppedWell'), ...standing(1.46, 1.46), seats: ROUND },
   ],
 });
 
@@ -139,8 +153,8 @@ describe('placedSeats', () => {
   });
 
   it('comes to a chair tucked to a table from its sides, the one the table covers level with the seat moved back along it to the first clear point', () => {
-    // The table's near edge lies 0.08 m in front of the chair's footprint, so neither its front nor its front corners are clear, and its left only 0.1 m back from level with the seat.
-    const [tucked] = seatsIn(placement('chair', 5, 5), placement('box', 5.2, 5.78, 0, 'table-1'));
+    // The table's near edge lies 0.02 m over the front of the chair's footprint, so neither its front nor its front corners are clear, and its left only 0.1 m back from level with the seat.
+    const [tucked] = seatsIn(placement('chair', 5, 5), placement('box', 5.2, 5.68, 0, 'table-1'));
     expect(tucked!.entries).toHaveLength(2);
     expectNear(tucked!.entries[0]!.point, { x: 5.55, z: 4.95 });
     expectNear(tucked!.entries[1]!.point, { x: 4.45, z: 5.05 });
@@ -148,9 +162,9 @@ describe('placedSeats', () => {
 
   it("moves a side's entry back no further than level with the chair's back, which a sitter never slides over", () => {
     // A body at the chair's left meets the box until 0.02 m behind level with the chair's back, and with the box 0.04 m further south, until 0.02 m short of it.
-    const [walled] = seatsIn(placement('chair', 5, 5), placement('box', 5.55, 5.58, 0, 'box-1'));
+    const [walled] = seatsIn(placement('chair', 5, 5), placement('box', 5.55, 5.48, 0, 'box-1'));
     expect(walled!.entries.some(({ point }) => point.x > 5)).toBe(false);
-    const [clear] = seatsIn(placement('chair', 5, 5), placement('box', 5.55, 5.62, 0, 'box-1'));
+    const [clear] = seatsIn(placement('chair', 5, 5), placement('box', 5.55, 5.52, 0, 'box-1'));
     expectNear(clear!.entries[0]!.point, { x: 5.55, z: 4.8 });
   });
 
@@ -206,6 +220,34 @@ describe('placedSeats', () => {
       [90, 0.25],
       [90, 0.25],
     ]);
+  });
+
+  it('comes to each place of a seat that runs round something from in front of it, at the first clear point ahead', () => {
+    const places = seatsIn(placement('well', 5, 5));
+    expect(places.map(({ facing, entries }) => [facing, entries.length])).toEqual([
+      [0, 1],
+      [90, 1],
+      [180, 1],
+      [270, 1],
+    ]);
+    // The rim ends 0.1 m ahead of the hips, so the first point tried, 0.35 m from them, is clear of it.
+    expectNear(places[1]!.entries[0]!.point, { x: 5.85, z: 5 });
+  });
+
+  it('comes to a place whose seat reaches out under the sitter from further ahead, and to none that is blocked all the way out', () => {
+    // The step ends 0.23 m ahead of the hips, and a body stands 0.2 m off it, so of the points tried the first clear one lies 0.45 m from them.
+    const [, east] = seatsIn(placement('stepped-well', 5, 5));
+    expectNear(east!.entries[0]!.point, { x: 5.95, z: 5 });
+    const beside = seatsIn(placement('stepped-well', 5, 5), placement('box', 6.1, 5));
+    expect(beside.map(({ ref }) => ref.place)).toEqual([0, 2, 3]);
+  });
+
+  it('slides a sitter to the other place of a bench, and round a longer seat only to the places next to theirs', () => {
+    const [left, right] = seatsIn(placement('bench', 5, 5));
+    expect([slidesTo(left, right!), slidesTo(right, left!)]).toEqual([true, true]);
+    const well = seatsIn(placement('well', 5, 5));
+    expect(well.map((to) => slidesTo(well[0], to))).toEqual([false, true, false, true]);
+    expect([slidesTo(undefined, left!), slidesTo(left, well[1]!)]).toEqual([false, false]);
   });
 
   it("raises a place's sitting surface by its placement's elevation", () => {

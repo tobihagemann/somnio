@@ -36,6 +36,10 @@ describe('sectorView', () => {
     expect(view.brightness).toBe(75);
     expect('origin' in view).toBe(false);
   });
+
+  it('carries the open sky of an interior with no roof', () => {
+    expect(sectorView(interiorSector('Arena', { sky: true })).sky).toBe(true);
+  });
 });
 
 describe('placedFixtures', () => {

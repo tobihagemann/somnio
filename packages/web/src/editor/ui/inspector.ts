@@ -8,6 +8,7 @@ import {
   SPAWNED_KIND_IDS,
   clamp,
   heading,
+  isEggKindId,
   listenerRolesFor,
   namedElite,
   objectModel,
@@ -279,7 +280,9 @@ export class InspectorPanel {
       row('Sector name', sector.name),
       row('Kind', sector.kind),
       row('Size', `${sector.size.width} x ${sector.size.depth} m`),
-      sector.origin === undefined ? row('Light', String(sector.brightness)) : row('Origin', `${sector.origin.x}, ${sector.origin.z}`),
+      sector.origin === undefined
+        ? row('Light', sector.sky === true ? 'Open sky' : String(sector.brightness))
+        : row('Origin', `${sector.origin.x}, ${sector.origin.z}`),
       row('Ground material', sector.ground.backgroundMaterialId),
       ...issueMessages(this.callbacks.issues()).map(issueLine),
       settings,
@@ -514,7 +517,8 @@ export class InspectorPanel {
         (record, kind) => {
           setOptional(record, 'hatches', kind === undefined ? undefined : { ...record.hatches, kind });
           if (kind === undefined) return;
-          Object.assign(record, { kind: 'brood-egg', eliteChance: 0 });
+          if (!isEggKindId(record.kind)) record.kind = 'brood-egg';
+          record.eliteChance = 0;
           delete record.named;
         },
       ),

@@ -3,9 +3,9 @@ import { SPEECH_PACE } from '@somnio/core';
 import type { Budgets } from './attemptLimiter.ts';
 
 /**
- * The gameplay budgets of one account: a burst of frames, then one more per refill interval. Each
- * budgets the frames that fan out to other players. Every `refillMs` is whole, so a full budget
- * admits exactly its burst.
+ * The gameplay budgets of one account: a burst of frames, then one more per refill interval. They
+ * budget the frames that fan out to other players, and those the server answers with the account's
+ * characters. Every `refillMs` is whole, so a full budget admits exactly its burst.
  *
  * - `move` covers a walker's 7.5 s stall (75 reports at 10 Hz) plus a path's waypoints, and bounds
  *   what crossing a sector boundary back and forth sends everyone who sees it. A slower walk can
@@ -27,8 +27,10 @@ import type { Budgets } from './attemptLimiter.ts';
  *   path and a change of talents can both change the dreamer's maxima, and so the condition others
  *   see. Interleaving them buys nothing.
  * - `transfer` paces doors, and leaving the world for the character card, since coming back in from
- *   there shows everyone near the arrival as a door does. A leave past it waits rather than being
- *   dropped (`ConnectionActor.leaveInTurn`).
+ *   there shows everyone near the arrival as a door does. A leave asked again on the card, and a
+ *   character created or deleted there, spend it too, since the list each is answered with works out
+ *   anew where every character would join. All but a door wait past it rather than being dropped
+ *   (`ConnectionActor.admitInTurn`).
  * - `share` paces the quest offers a dreamer puts before everyone near them: four shares, then one
  *   every 5 s. It is a budget of its own, so sharing never spends what the speech budget holds for
  *   the client's own pace.
@@ -49,7 +51,8 @@ export const FRAME_BUDGETS: Budgets<FrameKind> = { limits: FRAME_LIMITS, keyFiel
 
 /**
  * The budget each client frame spends in the world, so a new tag has to say whether it fans out.
- * A tag mapped to `undefined` spends none. Either it answers only its sender, or it is refused once
+ * `leaveGame` spends its own in `ConnectionActor.admitInTurn`, as `createCharacter` and
+ * `deleteCharacter` do on the character card. A tag mapped to `undefined` spends none here. Either it answers only its sender, or it is refused once
  * the player is in the world, or something else already paces what it shows others: the global
  * cooldown paces `useAbility`, an NPC's reading time and its skip floor `interact`, the swing and touch timers
  * `engage`'s blows, having to fall first `wake`, and a quest turned in only once the gift a trial's

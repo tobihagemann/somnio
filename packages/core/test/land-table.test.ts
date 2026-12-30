@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CONTACT_TOLERANCE, buildSpaceCollision, collisionNear, isLegalMove, npcBodies } from '../src/collision.ts';
+import { CONTACT_TOLERANCE, buildSpaceCollision, collisionNear, isLegalMove, npcsInWalk } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { modelToWorld } from '../src/geometry.ts';
-import type { Point, Rect } from '../src/geometry.ts';
+import type { Point } from '../src/geometry.ts';
 import { LAND_CELL_METERS, LAND_TABLE, SEASONS, SEASON_CELLS, keeperOf, landCell, ringOf, seasonTier } from '../src/lands.ts';
 import type { Land, LandSeason, SeasonCells } from '../src/lands.ts';
 import { tierBand } from '../src/levels.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
 import type { ModelRegistry } from '../src/modelRegistry.ts';
-import { BOSS_MOVES, bossMoves, bossSummons, monsterKind } from '../src/monsterKinds.ts';
+import { BOSS_MOVES, bossMoves, bossSummons, isEggKindId, monsterKind } from '../src/monsterKinds.ts';
 import type { MonsterKindId } from '../src/monsterKinds.ts';
 import { QUESTS } from '../src/quests.ts';
 import type { Quest } from '../src/quests.ts';
@@ -67,9 +67,9 @@ function keptKinds(sector: Sector): Set<MonsterKindId> {
 
 const SUMMONED = new Set<MonsterKindId>(Object.values(BOSS_MOVES).flatMap((moves) => bossSummons(moves)));
 
-/** A kind neither a boss nor one a boss brings into its fight. */
+/** A kind neither a boss, nor one a boss brings into its fight, nor an egg, which strikes no one. */
 function ordinary(kind: MonsterKindId): boolean {
-  return bossMoves(kind) === undefined && !SUMMONED.has(kind);
+  return bossMoves(kind) === undefined && !SUMMONED.has(kind) && !isEggKindId(kind);
 }
 
 /** The first outdoor sector the sector's doors lead to, through as many rooms as it takes: the sector itself outdoors. */
@@ -295,16 +295,6 @@ function outlineRoots(corners: readonly FramePoint[], reach: number, across: num
   return [...corners.flatMap((corner) => circleRoots(corner, reach, across)), ...sides.flatMap(([p, q]) => lineRoots(p, q, reach, across))];
 }
 
-function rectCorners(rect: Rect): Point[] {
-  const [west, north, east, south] = [rect.x, rect.z, rect.x + rect.width, rect.z + rect.depth];
-  return [
-    { x: west, z: north },
-    { x: east, z: north },
-    { x: east, z: south },
-    { x: west, z: south },
-  ];
-}
-
 /**
  * An edge of an outdoor land is open where it leads into its own season or turn, into Edaria, or,
  * with both cells within the second ring, between a season and a turn of it. No step across any
@@ -343,8 +333,8 @@ function edgeIssues(lands: Lands, seasonCells: readonly SeasonCells[], sectors: 
   if (closed.length === 0) return [];
   const space = buildWorld(sectors, registry).spaces.get(OUTDOOR_SPACE_ID)!;
   const collision = buildSpaceCollision(space, registry);
-  const npcs = npcBodies(space);
-  const pathRadius = SOMNIO_CONSTANTS.playerRadius - SOMNIO_CONSTANTS.pathTolerance;
+  const npcs = npcsInWalk(space);
+  const pathRadius = SOMNIO_CONSTANTS.playerSlimRadius - SOMNIO_CONSTANTS.pathTolerance;
   return closed.flatMap(({ sector, side }) => {
     const rect = sectorRect(sector);
     const length = side.x === 0 ? rect.width : rect.depth;
@@ -363,9 +353,9 @@ function edgeIssues(lands: Lands, seasonCells: readonly SeasonCells[], sectors: 
     );
     const solids = [
       ...near.edges.map(({ a, b }) => [a, b]),
-      ...near.blockers.map(({ transform, rect }) => rectCorners(rect).map((corner) => modelToWorld(transform, corner))),
+      ...near.blockers.map(({ transform, shape }) => shape.map(({ a }) => modelToWorld(transform, a))),
       ...near.models.flatMap((model) => [
-        ...model.colliders.map((collider) => rectCorners(collider).map((corner) => modelToWorld(model.transform, corner))),
+        ...model.colliders.map((shape) => shape.map(({ a }) => modelToWorld(model.transform, a))),
         ...model.ledges.map(({ a, b }) => [modelToWorld(model.transform, a), modelToWorld(model.transform, b)]),
       ]),
     ].map((corners) => corners.map(frame));
@@ -645,21 +635,21 @@ describe('the land checks', () => {
       ...bloom,
       blockers: [wall('north-west', 0, 0, 10.5 - width / 2, 0.2), wall('north-east', 10.5 + width / 2, 0, LAND_CELL_METERS - 10.5 - width / 2, 0.2)],
     });
-    expect(edgeIssues(lands, cells, [opened(0.7), sealedBough, ...sectors], TEST_REGISTRY)).toEqual([
+    expect(edgeIssues(lands, cells, [opened(0.5), sealedBough, ...sectors], TEST_REGISTRY)).toEqual([
       'Bloom is left northward between (51.400, 0.000) and (51.520, 0.000)',
     ]);
-    expect(edgeIssues(lands, cells, [opened(0.56), sealedBough, ...sectors], TEST_REGISTRY)).toEqual([]);
+    expect(edgeIssues(lands, cells, [opened(0.36), sealedBough, ...sectors], TEST_REGISTRY)).toEqual([]);
 
     // A wall just behind the opening leaves no room to stand square to it, so the opening is only
     // walked through by a dreamer coming at it sideways along the narrow strip between the two.
-    const behind = { ...opened(0.7), blockers: [...opened(0.7).blockers, wall('behind', 10, 0.9, 1, 0.2)] };
+    const behind = { ...opened(0.5), blockers: [...opened(0.5).blockers, wall('behind', 10, 0.7, 1, 0.2)] };
     const world = [behind, sealedBough, ...sectors];
     const space = buildWorld(world, TEST_REGISTRY).spaces.get(OUTDOOR_SPACE_ID)!;
     const collision = buildSpaceCollision(space, TEST_REGISTRY);
-    const strip = { x: 51.46, z: 0.55 };
+    const strip = { x: 51.46, z: 0.45 };
     expect([
-      isLegalMove(collision, { x: 49, z: 0.55 }, strip, SOMNIO_CONSTANTS.playerRadius, []),
-      isLegalMove(collision, strip, { x: 51.46, z: -0.75 }, SOMNIO_CONSTANTS.playerRadius, []),
+      isLegalMove(collision, { x: 49, z: 0.45 }, strip, SOMNIO_CONSTANTS.playerSlimRadius, []),
+      isLegalMove(collision, strip, { x: 51.46, z: -0.75 }, SOMNIO_CONSTANTS.playerSlimRadius, []),
     ]).toEqual([true, true]);
     expect(edgeIssues(lands, cells, world, TEST_REGISTRY)).toEqual(['Bloom is left northward between (51.400, 0.000) and (51.520, 0.000)']);
   });

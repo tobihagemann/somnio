@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * The client holds the one the server sends to strict equality: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 46,
+  helloVersion: 47,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -68,8 +68,8 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxRaiseHealers: 32,
   /** The most items a dreamer's bag holds, which bounds the bag an `inventory` frame carries. */
   maxBagItems: 24,
-  /** The most places one seat offers, a bench's two, which bounds the place a seat names. */
-  maxSeatPlaces: 2,
+  /** The most places one seat offers, those of a seat that runs round something, as a well's step does, which bounds the place a seat names. */
+  maxSeatPlaces: 24,
   /** The most entries one place of a seat has, a one-place seat's ring of eight, which bounds the entry a `stand` names. */
   maxSeatEntries: 8,
   /** The quarter turns of a whole turn, which bounds the turn a sitter's body takes on the spot, counted from the way they sat. */

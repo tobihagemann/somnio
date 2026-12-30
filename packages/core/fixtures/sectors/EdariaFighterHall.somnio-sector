@@ -1,5 +1,206 @@
 {
-  "brightness": 85,
+  "blockers": [
+    {
+      "depth": 0.6,
+      "id": "wall-1",
+      "width": 0.532,
+      "x": -0.211,
+      "yaw": 97.5,
+      "z": 6.325
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-2",
+      "width": 0.532,
+      "x": -0.095,
+      "yaw": 112.5,
+      "z": 6.758
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-3",
+      "width": 0.532,
+      "x": 0.129,
+      "yaw": 127.5,
+      "z": 7.147
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-4",
+      "width": 0.532,
+      "x": 0.447,
+      "yaw": 142.5,
+      "z": 7.465
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-5",
+      "width": 0.532,
+      "x": 0.836,
+      "yaw": 157.5,
+      "z": 7.689
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-6",
+      "width": 0.532,
+      "x": 1.27,
+      "yaw": 172.5,
+      "z": 7.805
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-7",
+      "width": 0.532,
+      "x": 1.719,
+      "yaw": 7.5,
+      "z": 7.805
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-8",
+      "width": 0.532,
+      "x": 2.152,
+      "yaw": 22.5,
+      "z": 7.689
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-9",
+      "width": 0.532,
+      "x": 2.541,
+      "yaw": 37.5,
+      "z": 7.465
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-10",
+      "width": 0.532,
+      "x": 2.859,
+      "yaw": 52.5,
+      "z": 7.147
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-11",
+      "width": 0.532,
+      "x": 3.083,
+      "yaw": 67.5,
+      "z": 6.758
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-12",
+      "width": 0.532,
+      "x": 3.199,
+      "yaw": 82.5,
+      "z": 6.325
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-13",
+      "width": 0.532,
+      "x": 5.229,
+      "yaw": 97.5,
+      "z": 6.325
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-14",
+      "width": 0.532,
+      "x": 5.345,
+      "yaw": 112.5,
+      "z": 6.758
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-15",
+      "width": 0.532,
+      "x": 5.569,
+      "yaw": 127.5,
+      "z": 7.147
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-16",
+      "width": 0.532,
+      "x": 5.887,
+      "yaw": 142.5,
+      "z": 7.465
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-17",
+      "width": 0.532,
+      "x": 6.276,
+      "yaw": 157.5,
+      "z": 7.689
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-18",
+      "width": 0.532,
+      "x": 6.71,
+      "yaw": 172.5,
+      "z": 7.805
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-19",
+      "width": 0.532,
+      "x": 7.159,
+      "yaw": 7.5,
+      "z": 7.805
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-20",
+      "width": 0.532,
+      "x": 7.592,
+      "yaw": 22.5,
+      "z": 7.689
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-21",
+      "width": 0.532,
+      "x": 7.981,
+      "yaw": 37.5,
+      "z": 7.465
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-22",
+      "width": 0.532,
+      "x": 8.299,
+      "yaw": 52.5,
+      "z": 7.147
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-23",
+      "width": 0.532,
+      "x": 8.523,
+      "yaw": 67.5,
+      "z": 6.758
+    },
+    {
+      "depth": 0.6,
+      "id": "wall-24",
+      "width": 0.532,
+      "x": 8.639,
+      "yaw": 82.5,
+      "z": 6.325
+    },
+    {
+      "depth": 1.09,
+      "id": "wall-25",
+      "width": 1.96,
+      "x": 3.5,
+      "z": 6.75
+    }
+  ],
+  "brightness": 100,
   "doors": [
     {
       "anchor": "main",
@@ -12,20 +213,13 @@
     }
   ],
   "ground": {
-    "backgroundMaterialId": "stone-arena"
+    "backgroundMaterialId": "nave-paving"
   },
   "kind": "interior",
   "npcs": [
     {
       "characterModelId": "fighter-master",
       "dialog": [
-        {
-          "text": "Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.",
-          "when": {
-            "quest": "fighter-trial",
-            "state": "offered"
-          }
-        },
         {
           "text": "Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.",
           "when": {
@@ -46,13 +240,6 @@
           }
         },
         {
-          "text": "Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.",
-          "when": {
-            "quest": "word-for-memor-fighter",
-            "state": "offered"
-          }
-        },
-        {
           "text": "In the north the dream frays. Go and see for yourself, but do not go alone."
         }
       ],
@@ -61,386 +248,237 @@
       "id": "pugnax",
       "name": "Pugnax",
       "service": "fighterMaster",
-      "x": 3.84,
-      "z": 1.55
+      "x": 4.48,
+      "z": 1.05
+    },
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "My whole family mends. I wanted to know what they were mending."
+        },
+        {
+          "text": "I said sorry to the straw man. Pugnax made me run one lap for every sorry."
+        }
+      ],
+      "facing": 100,
+      "greeting": "Hit me, $name! No, wait. I wasn't ready.",
+      "id": "tiro",
+      "name": "Tiro",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 2
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 1
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 2
+        }
+      ],
+      "x": 6.4,
+      "z": 3.1
+    },
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "...Pugnax told me to dodge. I asked what for. He's still thinking."
+        },
+        {
+          "text": "...Tiro says sorry before she hits. That's how I know when."
+        }
+      ],
+      "facing": 270,
+      "greeting": "...You can hit me too, $name. Everyone does. It's all right.",
+      "id": "moles",
+      "name": "Moles",
+      "outfit": [
+        {
+          "baseId": "shoulders",
+          "slot": "shoulders",
+          "tier": 3
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 3
+        },
+        {
+          "baseId": "gloves",
+          "slot": "hands",
+          "tier": 4
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 3
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 3
+        }
+      ],
+      "pose": "seated",
+      "x": 8.55,
+      "z": 4.48
     }
   ],
   "placements": [
     {
-      "id": "floor-boards-1",
-      "modelId": "floor-boards",
-      "x": 2.56,
-      "z": 2.56
-    },
-    {
-      "id": "floor-boards-2",
-      "modelId": "floor-boards",
-      "x": 3.84,
-      "z": 2.56
-    },
-    {
-      "id": "floor-boards-3",
-      "modelId": "floor-boards",
-      "x": 5.12,
-      "z": 2.56
-    },
-    {
-      "id": "floor-boards-4",
-      "modelId": "floor-boards",
-      "x": 2.56,
-      "z": 3.84
-    },
-    {
-      "id": "floor-boards-5",
-      "modelId": "floor-boards",
-      "x": 3.84,
-      "z": 3.84
-    },
-    {
-      "id": "floor-boards-6",
-      "modelId": "floor-boards",
-      "x": 5.12,
-      "z": 3.84
-    },
-    {
-      "id": "floor-boards-7",
-      "modelId": "floor-boards",
-      "x": 2.56,
-      "z": 5.12
-    },
-    {
-      "id": "floor-boards-8",
-      "modelId": "floor-boards",
-      "x": 3.84,
-      "z": 5.12
-    },
-    {
-      "id": "floor-boards-9",
-      "modelId": "floor-boards",
-      "x": 5.12,
-      "z": 5.12
-    },
-    {
       "id": "door-1",
-      "modelId": "stone-room-threshold",
-      "x": 3.84,
-      "z": 7.896
+      "modelId": "fighters-front",
+      "x": 4.64,
+      "z": 4.076
     },
     {
-      "id": "wall-north-1",
-      "modelId": "stone-room-wall",
-      "x": 0.64,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-1",
-      "modelId": "stone-room-wall-low",
-      "x": 0.64,
-      "z": 7.896
-    },
-    {
-      "id": "wall-north-2",
-      "modelId": "stone-room-wall",
-      "x": 1.92,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-2",
-      "modelId": "stone-room-wall-low",
-      "x": 1.92,
-      "z": 7.896
-    },
-    {
-      "id": "wall-north-3",
-      "modelId": "stone-room-wall",
-      "x": 3.2,
-      "z": -0.216
-    },
-    {
-      "id": "wall-north-4",
-      "modelId": "stone-room-wall",
+      "id": "walls-1",
+      "modelId": "fighters-back",
       "x": 4.48,
-      "z": -0.216
-    },
-    {
-      "id": "wall-north-5",
-      "modelId": "stone-room-window-wall",
-      "x": 5.76,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-5",
-      "modelId": "stone-room-wall-low",
-      "x": 5.76,
-      "z": 7.896
-    },
-    {
-      "id": "wall-north-6",
-      "modelId": "stone-room-window-wall",
-      "x": 7.04,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-6",
-      "modelId": "stone-room-wall-low",
-      "x": 7.04,
-      "z": 7.896
-    },
-    {
-      "id": "wall-west-1",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-east-1",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-west-2",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-east-2",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-west-3",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
       "z": 3.2
     },
     {
-      "id": "wall-east-3",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 3.2
+      "id": "standing-torch-1",
+      "modelId": "standing-torch",
+      "x": 3.05,
+      "z": 6.2
     },
     {
-      "id": "wall-west-4",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 4.48
+      "id": "standing-torch-2",
+      "modelId": "standing-torch",
+      "x": 5.91,
+      "z": 6.2
     },
     {
-      "id": "wall-east-4",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "wall-west-5",
-      "modelId": "stone-room-window-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "wall-east-5",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "wall-west-6",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "wall-east-6",
-      "modelId": "stone-room-wall-low",
-      "x": 7.896,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "post-north-west",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": -0.324
-    },
-    {
-      "id": "post-north-east",
-      "modelId": "stone-room-pillar",
-      "x": 8.004,
-      "z": -0.324
-    },
-    {
-      "id": "post-south-west",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": 8.004
-    },
-    {
-      "id": "post-south-east",
-      "modelId": "stone-room-pillar-low",
-      "x": 8.004,
-      "z": 8.004
-    },
-    {
-      "id": "post-door-1",
-      "modelId": "stone-room-pillar-low",
-      "x": 2.56,
-      "z": 8.004
-    },
-    {
-      "id": "post-door-2",
-      "modelId": "stone-room-pillar-low",
-      "x": 5.12,
-      "z": 8.004
-    },
-    {
-      "elevation": 0.34,
-      "id": "shield-banner-1",
-      "modelId": "shield-banner",
-      "x": 3.84,
-      "z": 0.081
-    },
-    {
-      "elevation": 1.235,
+      "elevation": 1.3,
       "id": "wall-torch-1",
       "modelId": "wall-torch",
-      "x": 2.88,
+      "x": 3.62,
       "z": 0.134
     },
     {
-      "elevation": 1.235,
+      "elevation": 1.3,
       "id": "wall-torch-2",
       "modelId": "wall-torch",
-      "x": 4.8,
+      "x": 5.34,
       "z": 0.134
     },
     {
-      "elevation": 0.34,
-      "id": "pattern-banner-1",
-      "modelId": "pattern-banner",
-      "x": 1.6,
-      "z": 0.068
-    },
-    {
-      "id": "barrel-1",
-      "modelId": "barrel",
-      "x": 0.45,
-      "z": 0.45
-    },
-    {
-      "id": "chest-1",
-      "modelId": "chest",
-      "x": 0.33,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "elevation": 1,
-      "id": "sword-shield-display-1",
-      "modelId": "sword-shield-display",
-      "x": 0.073,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "elevation": 1,
-      "id": "sword-shield-display-2",
-      "modelId": "sword-shield-display",
-      "x": 0.073,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "elevation": 1.235,
+      "elevation": 1.3,
       "id": "wall-torch-3",
       "modelId": "wall-torch",
       "x": 0.134,
       "yaw": 90,
-      "z": 4.48
+      "z": 4.5
     },
     {
-      "id": "archery-target-1",
-      "modelId": "archery-target",
-      "x": 6,
-      "yaw": 326,
-      "z": 1.1
-    },
-    {
-      "id": "archery-target-2",
-      "modelId": "archery-target",
-      "x": 7.05,
-      "yaw": 290,
-      "z": 1.9
+      "id": "practice-rack-1",
+      "modelId": "practice-rack",
+      "x": 1,
+      "z": 0.26
     },
     {
       "id": "bench-1",
       "modelId": "bench",
       "x": 0.3,
       "yaw": 90,
-      "z": 3.2
+      "z": 2.75
     },
     {
       "id": "bench-2",
       "modelId": "bench",
       "x": 0.3,
       "yaw": 90,
-      "z": 5.76
+      "z": 3.65
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 8.5,
+      "yaw": 270,
+      "z": 5.6
+    },
+    {
+      "id": "archery-target-1",
+      "modelId": "archery-target",
+      "x": 7.25,
+      "yaw": 326,
+      "z": 1.05
+    },
+    {
+      "id": "archery-target-2",
+      "modelId": "archery-target",
+      "x": 8.3,
+      "yaw": 290,
+      "z": 2
     },
     {
       "id": "bench-3",
       "modelId": "bench",
-      "x": 7.3,
-      "yaw": 258,
-      "z": 3.45
+      "x": 8.55,
+      "yaw": 270,
+      "z": 3.42
     },
     {
       "id": "bench-4",
       "modelId": "bench",
-      "x": 7.38,
+      "x": 8.55,
       "yaw": 270,
-      "z": 5.875
+      "z": 4.3
     },
     {
-      "id": "standing-torch-1",
-      "modelId": "standing-torch",
-      "x": 2,
-      "z": 7.15
+      "id": "straw-man-1",
+      "modelId": "straw-man",
+      "x": 7.2,
+      "yaw": 270,
+      "z": 2.95
     },
     {
-      "id": "standing-torch-2",
-      "modelId": "standing-torch",
-      "x": 5.7,
-      "z": 7.15
+      "id": "bunk-bed-1",
+      "modelId": "bunk-bed",
+      "x": 0.58,
+      "yaw": 90,
+      "z": 5.05
     },
     {
       "id": "barrel-stack-1",
       "modelId": "barrel-stack",
-      "x": 6.38,
-      "z": 7.4
+      "x": 7.2,
+      "yaw": 180,
+      "z": 7.35
     },
     {
-      "id": "chest-2",
-      "modelId": "chest",
-      "x": 7.3,
-      "yaw": 180,
-      "z": 7.25
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 8.48,
+      "z": 0.55
+    },
+    {
+      "id": "lifting-stones-1",
+      "modelId": "lifting-stones",
+      "x": 1.45,
+      "z": 7.01
     }
   ],
   "size": {
-    "depth": 7.68,
-    "width": 7.68
+    "depth": 7.84,
+    "width": 8.96
   }
 }

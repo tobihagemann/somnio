@@ -40,6 +40,35 @@ export function skinnedGLB(): ArrayBuffer {
     bufferViews,
     buffers: [{ byteLength: binary.byteLength }],
   };
+  return packedGLB(document, binary);
+}
+
+/** What the asset pack's gaits with full hands are: one part, `spine_0`, turned from rest to a quarter turn about Y over a run of half a second, for a mace alone. */
+export function carryGaitsGLB(): ArrayBuffer {
+  const binary = new Uint8Array(24);
+  binary.set(new Uint8Array(new Float32Array([0, 0.5]).buffer));
+  const half = Math.round(Math.SQRT1_2 * 32767);
+  binary.set(new Uint8Array(new Int16Array([0, 0, 0, 32767, 0, half, 0, half]).buffer), 8);
+  const document = {
+    asset: { version: '2.0' },
+    scene: 0,
+    scenes: [{ nodes: [0], extras: { carries: { 'heavy+': ['spine_0'] } } }],
+    nodes: [{ name: 'spine_0' }],
+    animations: [{ name: 'Running_A', samplers: [{ input: 0, output: 1 }], channels: [{ sampler: 0, target: { node: 0, path: 'rotation' } }] }],
+    accessors: [
+      { bufferView: 0, componentType: 5126, count: 2, type: 'SCALAR', min: [0], max: [0.5] },
+      { bufferView: 1, componentType: 5122, normalized: true, count: 2, type: 'VEC4' },
+    ],
+    bufferViews: [
+      { buffer: 0, byteOffset: 0, byteLength: 8 },
+      { buffer: 0, byteOffset: 8, byteLength: 16 },
+    ],
+    buffers: [{ byteLength: 24 }],
+  };
+  return packedGLB(document, binary);
+}
+
+function packedGLB(document: object, binary: Uint8Array): ArrayBuffer {
   // A chunk's length is a multiple of 4 bytes, the JSON padded with spaces.
   const text = JSON.stringify(document);
   const json = new TextEncoder().encode(text.padEnd(Math.ceil(text.length / 4) * 4, ' '));

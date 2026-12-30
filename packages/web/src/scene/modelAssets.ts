@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { CarryGaits } from './carryGaits';
 import { drawWater } from './modelWater';
+import { drawWindows } from './modelWindows';
 import { joinParts } from './movements';
 import { SharedImages } from './sharedImages';
 import { yieldsBy } from './yielding';
@@ -57,6 +59,8 @@ export interface ModelAssets {
   /** What the trophy of `monsterKind` draws, lying on the ground as a drop of an item does. */
   trophy(monsterKind: string): THREE.Object3D | undefined;
   object(id: string): THREE.Object3D | undefined;
+  /** How a dreamer's body goes with what the hands hold (`ModelRegistry.carryGaits`), or `undefined` until it is here. */
+  carryGaits(): CarryGaits | undefined;
   /** The movement of `stem`, whose one clip `clipsFor` gives. */
   movement(stem: string): THREE.Object3D | undefined;
   /**
@@ -159,6 +163,7 @@ export class HttpModelAssets implements ModelAssets {
   /** What the models are parsed with, whose images they share. A worn piece's are its own, since they are closed once copied (`WardrobeTextures.adopt`). */
   private readonly sharing = new GLTFLoader().register(new SharedImages().plugin);
   private readonly prototypes = new Map<string, Prototype>();
+  private carried: CarryGaits | undefined;
   /** How often in a row each model has failed. */
   private readonly failures = new Map<string, number>();
   private readonly clipsByRoot = new WeakMap<THREE.Object3D, THREE.AnimationClip[]>();
@@ -273,6 +278,10 @@ export class HttpModelAssets implements ModelAssets {
   object(id: string): THREE.Object3D | undefined {
     const entry = modelForObjectId(this.registry, id);
     return entry === undefined ? undefined : this.instantiate(entry.stem);
+  }
+
+  carryGaits(): CarryGaits | undefined {
+    return this.carried;
   }
 
   movement(stem: string): THREE.Object3D | undefined {
@@ -453,18 +462,20 @@ export class HttpModelAssets implements ModelAssets {
     this.into?.settled(stem, false);
   }
 
-  /** What the cache keeps of a parsed model: set up to give way where it yields, its water drawn as water, and a movement's parts joined. */
+  /** What the cache keeps of a parsed model: set up to give way where it yields, its water drawn as water and its panes as windows, and a movement's parts joined. */
   private prototypeFor(entry: ModelEntry, gltf: GLTF): Prototype {
     const prototype = prototypeOf(entry, gltf);
     const yields = this.registry.objectModels.find(({ model }) => model.stem === entry.stem)?.yields;
     if (yields !== undefined) yieldsBy(prototype.scene, yields);
     drawWater(prototype.scene);
+    drawWindows(prototype.scene);
     return this.registry.movements.some(({ stem }) => stem === entry.stem) ? { ...prototype, scene: joinParts(prototype.scene) } : prototype;
   }
 
   private admit(stem: string, prototype: Prototype): void {
     this.prototypes.set(stem, prototype);
     this.missing.delete(stem);
+    if (stem === this.registry.carryGaits?.stem) this.carried = { clips: prototype.clips, pairs: prototype.scene.userData['carries'] as CarryGaits['pairs'] };
   }
 
   private parseModel(stem: string, bytes: ArrayBuffer): Promise<GLTF> {

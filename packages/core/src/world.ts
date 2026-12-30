@@ -1,5 +1,5 @@
 import type { Door, SectorView } from '@somnio/protocol';
-import { buildSpaceCollision, canStand, npcBodies, straightLegClear } from './collision.ts';
+import { buildSpaceCollision, canStand, npcBodies, npcsInWalk, straightLegClear } from './collision.ts';
 import { reachDistance } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import { EDGE_TOLERANCE, distance, distanceToRect, modelToWorld, rectContains, rectDistance, rectsOverlap, worldToModel } from './geometry.ts';
@@ -10,6 +10,8 @@ import type { Heading } from './heading.ts';
 import { bodyPeople, handModelStem, hangsOnHand, objectModel, wornLook } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
 import { bossMoves, monsterKind } from './monsterKinds.ts';
+import { placedSeats, seatAt } from './seats.ts';
+import type { PlacedSeat } from './seats.ts';
 import { sectorPointInSpace, sectorRect, spawnArea, spawnRouteLegs } from './sector.ts';
 import type { Sector, SectorNPC } from './sector.ts';
 import { hourOfDay, sunIsUp } from './worldClock.ts';
@@ -72,9 +74,10 @@ export class WorldError extends Error {
  * within a nightmare's notice of a monster spawn's area in its space is reported and kept: its
  * aggro radius, or a boss's reach, since a boss notices only inside its area. Each leg of a monster
  * spawn's route that its kind's body cannot walk straight is reported, its last point back to its
- * first included, since a roamer searches for no way round. The collision issues of each space are
+ * first included, since a roamer would leave its drawn route there. The collision issues of each space are
  * reported too. So is every pair of outdoor sectors that stand too close to blend their grounds
- * evenly without touching, and every NPC outfit the registry does not draw. Standing means clear of
+ * evenly without touching, every NPC outfit the registry does not draw, and every seated NPC with no
+ * seat of its own. Standing means clear of
  * colliders, blockers, ledges, and the space's NPCs.
  */
 export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry): World {
@@ -95,6 +98,7 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
     for (const npc of sector.npcs) {
       for (const message of outfitIssues(npc, registry)) issues.push({ sector: sector.name, record: 'npc', id: npc.id, message });
     }
+    issues.push(...seatIssues(sector, registry));
   }
 
   const groups: Space<Sector>[] = [
@@ -107,7 +111,8 @@ export function buildWorld(sectors: readonly Sector[], registry: ModelRegistry):
     // Not a spread: a space's issues can outnumber the arguments one call may take.
     for (const issue of collision.issues) issues.push(issue);
     const npcs = npcBodies(space);
-    const stands = (point: Point): boolean => canStand(collision, point, npcs);
+    const dreamersNpcs = npcsInWalk(space);
+    const stands = (point: Point): boolean => canStand(collision, point, dreamersNpcs);
     for (const sector of space.sectors) standsIn.set(sector.name, stands);
     for (const sector of space.sectors) {
       for (const spawn of sector.monsterSpawns) {
@@ -204,6 +209,23 @@ function outfitIssues(npc: SectorNPC, registry: ModelRegistry): string[] {
   return npc.outfit.flatMap((piece) => {
     const drawn = hangsOnHand(piece) ? handModelStem(registry, piece.baseId) !== undefined : wornLook(registry, piece, people) !== undefined;
     return drawn ? [] : [`the registry draws nothing of its ${piece.wearId ?? piece.baseId} in ${piece.slot} on the ${people}`];
+  });
+}
+
+/** The sector's seated NPCs with no seat of their own: each on no seat's place, and each on one another NPC sits on already. */
+function seatIssues(sector: Sector, registry: ModelRegistry): WorldIssue[] {
+  const seated = sector.npcs.filter((npc) => npc.pose === 'seated');
+  if (seated.length === 0) return [];
+  const seats = placedSeats(sector, registry);
+  const sitters = new Map<PlacedSeat, string>();
+  return seated.flatMap(({ id, x, z }): WorldIssue[] => {
+    const issue = (message: string): WorldIssue[] => [{ sector: sector.name, record: 'npc', id, message }];
+    const seat = seatAt(seats, sectorPointInSpace(sector, { x, z }));
+    if (seat === undefined) return issue(`is seated at (${x}, ${z}), on no seat's place`);
+    const other = sitters.get(seat);
+    if (other !== undefined) return issue(`is seated on "${seat.ref.placementId}", where "${other}" sits already`);
+    sitters.set(seat, id);
+    return [];
   });
 }
 

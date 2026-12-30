@@ -34,9 +34,31 @@ import type { BountyId, QuestOrBountyId } from '@somnio/core';
 const BRITISH_SPELLING =
   /\w*(?:colour|centre|metre|armour|neighbour|jewellery|(?<!Ale)grey|behaviour|honour|humour|favour|vigour|defence|offence|licence|travell|cancell|labell|channell|modell|sabre|whilst|amongst)\w*/gi;
 
+/** A word used the British way, as in "turn round" or "afterwards". A round that somebody walks stays. */
+const BRITISH_USE = /\b(?:after|back|down|for|to|up)wards\b|(?<!\b(?:a|her|his|its|my|the|their|your) )\bround\b/g;
+
 /** Placeholders in a template, normalized so `%@` and `%1$@` compare as the same requirement. */
 function placeholders(template: string): string[] {
   return [...template.matchAll(/%(\d+)\$@|%@/g)].map((match) => (match[1] === undefined ? '@' : `${match[1]}$@`));
+}
+
+/** Every committed file of texts in both languages. */
+const TEXT_FILES = [
+  'packages/core/data/catalog.json',
+  'packages/core/data/dialog.json',
+  'packages/web/src/i18n/catalog.json',
+  'packages/web/src/i18n/stories.json',
+  'packages/cli/src/catalog.json',
+];
+
+/** Every English text of a file, however deep its entries lie. */
+function englishTexts(path: string): string[] {
+  const texts: string[] = [];
+  JSON.parse(readFileSync(resolve(REPO_ROOT, path), 'utf8'), (key, value: unknown) => {
+    if (key === 'en' && typeof value === 'string') texts.push(value);
+    return value;
+  });
+  return texts;
 }
 
 describe('catalog coverage', () => {
@@ -85,28 +107,28 @@ describe('catalog coverage', () => {
    * A catalog writes each soft hyphen as the escape, since a raw one is invisible in a diff or an
    * editor. A rewrite through `JSON.stringify` writes it raw, which this catches.
    */
-  it.each(['packages/core/data/catalog.json', 'packages/core/data/dialog.json', 'packages/web/src/i18n/catalog.json', 'packages/cli/src/catalog.json'])(
-    'writes no raw soft hyphen in %s',
-    (path) => {
-      const lines = readFileSync(resolve(REPO_ROOT, path), 'utf8').split('\n');
-      const raw = lines.flatMap((line, index) => (line.includes('\u00AD') ? [index + 1] : []));
-      expect(raw, 'write each soft hyphen on these lines as the escape \\u00AD').toEqual([]);
-    },
-  );
+  it.each(TEXT_FILES)('writes no raw soft hyphen in %s', (path) => {
+    const lines = readFileSync(resolve(REPO_ROOT, path), 'utf8').split('\n');
+    const raw = lines.flatMap((line, index) => (line.includes('\u00AD') ? [index + 1] : []));
+    expect(raw, 'write each soft hyphen on these lines as the escape \\u00AD').toEqual([]);
+  });
 
-  it.each(['packages/core/data/catalog.json', 'packages/core/data/dialog.json', 'packages/web/src/i18n/catalog.json', 'packages/cli/src/catalog.json'])(
-    'spells the English of %s the American way',
-    (path) => {
-      const entries = Object.values(JSON.parse(readFileSync(resolve(REPO_ROOT, path), 'utf8')) as Record<string, { en: string }>);
-      expect(entries.flatMap(({ en }) => en.match(BRITISH_SPELLING) ?? [])).toEqual([]);
-    },
-  );
+  it.each(TEXT_FILES)('writes the English of %s the American way', (path) => {
+    const english = englishTexts(path);
+    expect(english.length).toBeGreaterThan(0);
+    expect(english.flatMap((text) => [BRITISH_SPELLING, BRITISH_USE].flatMap((british) => text.match(british) ?? []))).toEqual([]);
+  });
 
   it('takes a British spelling for one and leaves its American twin alone', () => {
     const british = 'Colour, centre, Armour, neighbours, jewellery, greyed, travelled, channelling, Defence, Offence, Vigour, a sabre';
     expect(british.match(BRITISH_SPELLING)).toHaveLength(12);
     const american = 'Color, center, Armor, neighbors, jewelry, grayed, traveled, channeling, Defense, Offense, Vigor, a saber, ours, sentence';
     expect(american.match(BRITISH_SPELLING)).toBeNull();
+  });
+
+  it('takes a British use for one and leaves the American one and a round that is walked alone', () => {
+    expect('Turn round. Pots round the oak, and afterwards the whole way round.'.match(BRITISH_USE)).toEqual(['round', 'round', 'afterwards', 'round']);
+    expect('Turn around. Pots around the oak, and afterward he walks his round, two rounds in all.'.match(BRITISH_USE)).toBeNull();
   });
 
   it('has no key defined by more than one catalog', () => {

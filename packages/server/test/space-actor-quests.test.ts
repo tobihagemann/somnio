@@ -597,7 +597,7 @@ describe('a quest', () => {
     const { arrival } = resolveDoor(square, door, parseModelRegistry(registryJSON))!;
     const noon = 12 * 60 * 60;
     const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID);
-    const alice = attachPlayer(space, { x: arrival.x, z: arrival.z + 4 }, 'alice', {
+    const alice = attachPlayer(space, { x: arrival.x + 3, z: arrival.z + 1.7 }, 'alice', {
       worldSeconds: noon,
       character: { quests: holding('newcomer-errand', [1, 1, 1, 1, 0]) },
     });

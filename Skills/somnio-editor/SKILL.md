@@ -80,7 +80,8 @@ agent-browser eval 'window.somnioEditor.placeholderObjectCount()'   # 0 = real m
 | `undoDepth()` | committed undo steps |
 | `placeholderObjectCount()` | placements still rendering placeholders |
 | `cameraScale()` | orthographic vertical half-height |
-| `takeMapPictures(names?)` | the one call that does something: takes the maps' pictures of the committed sectors named, or of all, and resolves once they are written, or rejects naming the sector it stopped at. See [Take the maps' pictures](references/take-the-maps-pictures.md) |
+| `takeMapPictures(names?)` | the one call that writes something: takes the maps' pictures of the committed sectors named, or of all, and resolves once they are written, or rejects naming the sector it stopped at. See [Take the maps' pictures](references/take-the-maps-pictures.md) |
+| `findFlicker(tell, names?)` | looks for what flickers in the committed sectors named, or in all, by drawing each view again and again with the camera and the sun moved by little, calls `tell` with each find, and writes nothing. See [Find what flickers](references/find-what-flickers.md) |
 
 **Canvas input.** The WebGL canvas has no AX elements; drive it with synthetic events on
 `#somnio-editor-canvas` — `PointerEvent` down/move/up for select/place/drag/marquee (Shift for
@@ -102,6 +103,8 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
 - Before furnishing a room, placing an outdoor prop with a front, or building town walls, read
   [Furnish a room](references/furnish-a-room.md).
 - After a change to what a committed sector shows, [take its picture for the maps again](references/take-the-maps-pictures.md).
+- After a change to a shader, to the light or its shadows, or to what a committed sector shows,
+  [find what flickers](references/find-what-flickers.md).
 - To change sectors from a script, go through the codec (`readSectorFile`, edit, `writeSectorFile`
   in `packages/core/src/sectorFile.ts`), and assert that an unedited file comes back identical
   before changing any. Where a change renames a vocabulary the reader checks (an NPC's `service`, a
@@ -121,8 +124,9 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   axes.
 - Collision comes from the registry: a placement blocks through its model's colliders, and the
   overlay shows them along with walk surfaces, ledges, door triggers, and arrival points. Add a
-  blocker only for ground no model covers, and turn it to follow what is drawn there: outdoors a
-  dreamer may be stopped at most 0.4 m short of a collider or water (`unseen-walls.test.ts`).
+  blocker only for ground no model covers, and turn it to follow what is drawn there: a
+  dreamer may be stopped at most 0.1 m short of a collider or of the line across a narrow opening
+  (at most 0.8 m) between two, or 0.3 m short of painted water (`unseen-walls.test.ts`, "Blockers" in `packages/core/docs/sector-format.md`).
 - The ground tool paints marks with the brush its palette entry carries: a material, and a
   stroke's radius, capped at the widest the sector takes. A drag paints one stroke. Taps lay a
   polygon's vertices, and Enter or a double-click closes them into one mark (the double-click's
@@ -135,7 +139,7 @@ Service at None and Greeting blank, a dialog step's For at Everyone, a door's ni
   something solid (an NPC included). A door that arrives within a nightmare's notice of a monster
   spawn's area is reported too, though it stays live. So are walk surfaces of two placements that
   overlap, an `elevation` on a model with walk surfaces or a mound, an unmapped model, an NPC outfit
-  no client would draw, and a leg of a monster spawn's route that a body of its kind cannot walk straight.
+  no client would draw, a seated NPC with no seat of its own, and a leg of a monster spawn's route that a body of its kind cannot walk straight.
   What the server logs at boot about the rules' named sectors is not among them. That is an
   `EdariaInn` without a spawn, a quest a quest needs that does not exist, and anything a quest in
   `packages/core/data/quests.json` names that is not loaded. That covers a

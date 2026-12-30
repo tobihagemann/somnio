@@ -183,6 +183,8 @@ export interface WorldRenderSurface {
    * target's own copy says landed, which floats over the target as the swing lands.
    */
   showBlow(attackerId: string, targetId: string, hit: boolean, evaded?: boolean, hand?: 'offHand', edgeMends?: number, told?: BlowTold): void;
+  /** A boss flung its blow at a target beyond its reach: it flies there in `seconds`, and the `showBlow` that then comes lands it. */
+  showBlowFlung(attackerId: string, targetId: string, seconds: number): void;
   /**
    * An ability used: its user plays it, and it shows where it lands. `targetId` is whom it landed
    * on, `undefined` for its user or an ability that lands round them. A channeled one comes once
@@ -293,6 +295,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   prepareJoin: () => {},
   joinPrepared: () => true,
   showBlow: () => {},
+  showBlowFlung: () => {},
   showAbility: () => {},
   showOwnLeap: () => {},
   showEffects: () => {},

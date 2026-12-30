@@ -727,6 +727,26 @@ describe('a seat', () => {
     ]);
   });
 
+  it("shows an NPC seated on the place it stands on, facing its seat's way, and seats no dreamer there or past it, but one on an empty chair", () => {
+    const npcs = [
+      { ...makeNPC('cook', CHAIR.point, {}), pose: 'seated' as const },
+      { ...makeNPC('maid', BENCH_WEST.point, {}), pose: 'seated' as const },
+    ];
+    const { space } = makeClockedSpace(makeWorld([{ ...HALL, npcs }], SEATED_REGISTRY));
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, CHAIR_NORTH, 'alice', { outbox });
+    const bob = attachPlayer(space, WEST_END, 'bob', { outbox });
+    const carol = attachPlayer(space, STOOL.entries[0]!.point, 'carol', { outbox });
+    const seen = entities(sent).filter(({ kind, id }) => kind === 'npc' && id === 'npc:Hall/cook');
+    expect(seen[0]).toMatchObject({ ...CHAIR.point, facing: 90, posture: { pose: 'seated', seat: CHAIR.ref } });
+    space.handleTakeSeat(CHAIR.ref, alice.entityId);
+    space.handleTakeSeat(BENCH_EAST.ref, bob.entityId);
+    space.handleTakeSeat(STOOL.ref, carol.entityId);
+    expect(payloads(sent, 'posture').map(({ entityId, posture }) => [entityId, posture.seat])).toEqual(
+      Array.from({ length: 3 }, () => [carol.entityId, STOOL.ref]),
+    );
+  });
+
   it("seats a dreamer on a bench's place from its far end while the place between is free, and refuses them once it is held", () => {
     const { space, alice, sent } = seatedHall(EAST_END);
     space.handleTakeSeat(BENCH_WEST.ref, alice);

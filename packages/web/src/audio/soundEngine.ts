@@ -174,9 +174,9 @@ export class SoundEngine {
     if (!live) this.silenceEffects();
   }
 
-  /** Starts decoding what the buttons sound, which is asked for before the engine first goes live. */
-  prewarmButtons(): void {
-    for (const cueId of BUTTON_CUES) for (const clipId of this.registry.cues[cueId]?.clips ?? []) this.clips?.buffer(clipId);
+  /** Starts decoding every take of cues that will be asked for, ahead of the rest of the prewarming. */
+  prewarm(cues: readonly CueId[]): void {
+    for (const cueId of cues) for (const clipId of this.registry.cues[cueId]?.clips ?? []) this.clips?.buffer(clipId);
   }
 
   /** Hiding stops every effect but a button's and fades the whole mix out; showing fades it back and resumes the context. */

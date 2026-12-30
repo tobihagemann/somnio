@@ -3,7 +3,7 @@ import type { Bounty } from './bounties.ts';
 import { NO_STATS } from './items.ts';
 import type { Stats, Tier } from './items.ts';
 import { SEASONS, landOf, seasonTier } from './lands.ts';
-import type { Season } from './lands.ts';
+import type { LandSeason, Season } from './lands.ts';
 import type { DropRank } from './loot.ts';
 import { isBossKindId, monsterKind } from './monsterKinds.ts';
 import type { MonsterKindId } from './monsterKinds.ts';
@@ -112,32 +112,34 @@ interface QuestPay {
 }
 
 /**
- * What the quests of each season's lands give. A season whose lands ask much gives less for each errand and
- * task, or its quests would carry a dreamer past the next season's first level. The Sleeper's dungeon and a
- * quest given in Edaria give as spring's do.
+ * What the quests of a season's lands give, for each season that has a pay of its own. A season whose lands
+ * ask much gives less for each errand and task, or its quests would carry a dreamer past the next season's
+ * first level.
  */
-export const QUEST_PAY: Record<Season, QuestPay> = {
-  spring: { errand: 1.5, task: 3, boss: 6 },
+const QUEST_PAY = {
+  spring: { errand: 0.25, task: 0.5, boss: 6 },
   summer: { errand: 0.5, task: 1, boss: 6 },
-  autumn: { errand: 1.5, task: 3, boss: 6 },
-  winter: { errand: 1.5, task: 3, boss: 6 },
-};
+} satisfies Partial<Record<Season, QuestPay>>;
 
-/** The pay of the land a quest is given in. A turn's lands pay as the later of their two seasons does. */
-function questPay(giver: string): QuestPay {
-  const sector = carrierSector(giver);
-  const season = sector === undefined ? undefined : landOf(sector)?.season;
-  if (season === undefined || season === 'sleeper') return QUEST_PAY.spring;
-  return QUEST_PAY[typeof season === 'string' ? season : season.turn[1]];
+/**
+ * What a quest given in a land of the season gives. A turn's lands pay as the later of their two seasons does.
+ * Every season without a pay of its own yet pays as spring's do, and so do the Sleeper's dungeon and a quest
+ * given outside every land, as in Edaria.
+ */
+export function questPay(season: LandSeason | undefined): QuestPay {
+  const pays: Partial<Record<Season | 'sleeper', QuestPay>> = QUEST_PAY;
+  const paidAs = typeof season === 'object' ? season.turn[1] : season;
+  return (paidAs === undefined ? undefined : pays[paidAs]) ?? QUEST_PAY.spring;
 }
 
 /**
  * The experience turning in a quest gives, worked out from what it asks, so no number is stored to
- * go stale as kinds are retuned: what the land it is given in pays (`QUEST_PAY`), times a kill of its
+ * go stale as kinds are retuned: what the land it is given in pays (`questPay`), times a kill of its
  * level (`questLevel`).
  */
 export function questExperience({ objectives, giver, turnIn }: Pick<Quest, 'objectives' | 'giver' | 'turnIn'>): number {
-  const pay = questPay(giver);
+  const sector = carrierSector(giver);
+  const pay = questPay(sector === undefined ? undefined : landOf(sector)?.season);
   const errand = objectives.every((objective) => objective.kind === 'visit' || objective.kind === 'reach');
   const times = askedKinds(objectives).some(isBossKindId) ? pay.boss : errand ? pay.errand : pay.task;
   return times * killExperience(questLevel({ objectives, giver, turnIn }));

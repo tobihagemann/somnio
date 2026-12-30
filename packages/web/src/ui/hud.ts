@@ -31,6 +31,7 @@ import { AbilitySlot, BalanceMeter, GazeLockButton, LevelBar, PoolGlobe, SlotOne
 import { ChatPane } from './chatPane';
 import { EmoteGrid } from './emoteWheel';
 import type { EmoteChoice, EmotePlace } from './emoteWheel';
+import { GiveUpCard } from './giveUpCard';
 import { PortraitHoles } from './portraitHoles';
 import type { PortraitPlace } from './portraitHoles';
 import { element, iconButton, isHidden, prefersReducedMotion, setHidden } from './dom';
@@ -115,7 +116,7 @@ export interface HUDCallbacks {
   onClearTarget: () => void;
   /** A press on Share under a quest in the Quest log. */
   onShareQuest: (questId: QuestOrBountyId) => void;
-  /** A press on Give up beside a quest in the Quest log. */
+  /** A quest given up, on the card the Quest log's Give up opens. */
   onAbandonQuest: (questId: QuestOrBountyId) => void;
   /** The menu's Settings, which is the game menu. */
   onOpenSettings: () => void;
@@ -221,6 +222,9 @@ const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, cha
 
 /** How wide a carrier's panel stands on a mouse, in px, by the carrier's service. */
 const PANEL_WIDTHS: Readonly<Record<Service, number>> = { fighterMaster: 560, healerMaster: 560, mysticMaster: 560, shopkeeper: 416, bountyBoard: 462 };
+
+/** Under this much room, in px, a mouse's carrier's panel leaves out their portrait and takes a finger's closer rows (`hud--panel-low`), so a quest's story still shows over what it asks. */
+const LOW_PANEL_ROOM = 440;
 
 /** What a panel's width is told from. */
 type PanelCarrier = Pick<ServiceCarrier, 'service'>;
@@ -453,6 +457,8 @@ export class GameHUD {
   private shownTalentPoints = 0;
   private readonly reducedMotion = prefersReducedMotion();
   private readonly quests: QuestLogList;
+  /** What a press on Give up in the Quest log asks, over the windows. */
+  private readonly giveUpCard: GiveUpCard;
   private readonly emotes: EmoteGrid;
   private readonly tracker: QuestTracker;
   private readonly questFeedback = new QuestFeedback();
@@ -461,6 +467,8 @@ export class GameHUD {
   /** What the quest line and the banner give way to: a shared quest's prompt, and the fallen notice. */
   private prompt: HTMLElement | undefined;
   private fallenNotice: HTMLElement | undefined;
+  /** Whether the player lay fallen as last said. */
+  private fallen = false;
   /** The menu's buttons that open each window, lit while it is open. */
   private readonly windowToggles = new Map<HUDWindowId, HTMLButtonElement>();
   /** The open windows, the newest last. */
@@ -480,12 +488,17 @@ export class GameHUD {
   private readonly underWindows: HTMLElement[];
   /** The carrier's panel the HUD holds (`standCarrierPanel`). */
   private carrierPanel: HTMLElement | undefined;
+  /** As tall as a mouse's carrier's panel may stand, whatever holds it lower (`hud.css`), and drawn as nothing. */
+  private readonly panelRoom = element('div', { className: 'hud-panel-room', attributes: { 'aria-hidden': 'true' } });
   /**
    * Places the tracker again as a window or a carrier's panel takes another height, whatever gave it
    * one: another tab, what it holds, or the frames over it that cap it. They stand at the screen's foot,
-   * so the taller one stands, the higher it reaches.
+   * so the taller one stands, the higher it reaches. As the panel's room changes, it says anew whether that is low.
    */
-  private readonly heightWatch = new ResizeObserver(() => this.placeTracker());
+  private readonly heightWatch = new ResizeObserver(() => {
+    this.root.classList.toggle('hud--panel-low', !this.coarse && this.panelRoom.offsetHeight < LOW_PANEL_ROOM);
+    this.placeTracker();
+  });
   /** The clip each part under a portrait of the windows and the panel has, cut round it (`openHoles`). */
   private readonly holeClips = new Map<HTMLElement, string>();
   private readonly hovered = new Set<HTMLElement>();
@@ -588,7 +601,17 @@ export class GameHUD {
     );
     this.quests = new QuestLogList(
       (questId) => callbacks.onShareQuest(questId),
+      // The root's listener has taken the keyboard from a button a pointer pressed, so one still holding it was pressed by a key.
+      (held) => this.giveUpCard.ask(held, this.windows.quests.root.contains(document.activeElement)),
+      (carrierId) => callbacks.carrierName(carrierId),
+      () => this.windows.quests.close.focus(),
+    );
+    this.giveUpCard = new GiveUpCard(
       (questId) => callbacks.onAbandonQuest(questId),
+      (questId, focused) => {
+        this.forgetHover(this.giveUpCard.root);
+        if (focused && this.isWindowOpen('quests')) this.quests.focusGiveUp(questId);
+      },
       (carrierId) => callbacks.carrierName(carrierId),
     );
     this.tracker = new QuestTracker(
@@ -777,6 +800,7 @@ export class GameHUD {
       this.windows.emotes.root,
       this.character.card.root,
       this.talents.card.root,
+      this.giveUpCard.root,
       this.shadeFrame.root,
       this.nearby.root,
       this.smallMap.root,
@@ -799,6 +823,7 @@ export class GameHUD {
         this.windows.emotes.root,
         this.character.card.root,
         this.talents.card.root,
+        this.giveUpCard.root,
         this.character.notice,
         this.character.ghost,
         this.placer.notice,
@@ -806,6 +831,10 @@ export class GameHUD {
       ],
     });
     this.tooltip = new HUDTooltip(this.root, now, options.signal, (pointerId) => this.placer.carries(pointerId));
+    if (!this.coarse) {
+      this.root.append(this.panelRoom);
+      this.heightWatch.observe(this.panelRoom);
+    }
     for (const { root } of Object.values(this.windows)) this.heightWatch.observe(root);
     options.signal.addEventListener('abort', () => this.heightWatch.disconnect());
     this.root.append(this.tooltip.root, ...this.tooltip.besideRoots);
@@ -842,7 +871,7 @@ export class GameHUD {
     );
   }
 
-  /** What covers the play field now: the frames, the dreamers near, the small map, the belt or a finger's stick and slots, the quest tracker, and whatever window, item card, sheet, or chat is open. */
+  /** What covers the play field now: the frames, the dreamers near, the small map, the belt or a finger's stick and slots, the quest tracker, and whatever window, card, sheet, or chat is open. */
   get occluders(): HTMLElement[] {
     return [
       ...this.fixedOccluders,
@@ -859,6 +888,7 @@ export class GameHUD {
       this.windows.emotes.root,
       this.character.card.root,
       this.talents.card.root,
+      this.giveUpCard.root,
       this.shadeFrame.root,
       this.nearby.root,
       ...(this.sheet === undefined ? [] : [this.sheet]),
@@ -885,7 +915,7 @@ export class GameHUD {
    */
   private get roomToSay(): number {
     const shows = (part: HTMLElement | undefined): boolean => part !== undefined && !isHidden(part);
-    if (shows(this.fallenNotice) || (this.coarse && (this.covered || shows(this.prompt)))) return 0;
+    if (shows(this.fallenNotice) || (this.coarse && (this.covered || shows(this.sheet) || shows(this.prompt)))) return 0;
     if (this.prompt === undefined || isHidden(this.prompt)) return Infinity;
     const asks = this.prompt.querySelector('.fantasy-scroll');
     const cut = asks === null ? 0 : asks.scrollHeight - asks.clientHeight;
@@ -1101,7 +1131,7 @@ export class GameHUD {
    * and the small map and the tracker while they show. Where that leaves it no room under the target frame,
    * it stands in the middle of what they leave free. Where that is too narrow as well, the line and the
    * banners stand at its foot, over the windows, clear of every window's heading. A finger's wait until
-   * no window and no panel is open (`roomToSay`), and take the tracker's place while they show (`hud.css`).
+   * neither a window, a panel, nor the menu is open (`roomToSay`), and take the tracker's place while they show (`hud.css`).
    *
    * The fallen notice moves between the panel and the windows by the same rule.
    */
@@ -1325,6 +1355,12 @@ export class GameHUD {
     this.ownCast.render(state.channel === undefined ? undefined : channelTiming(state.channel), this.now());
   }
 
+  /** Closes the give-up card as the player falls, or its Give up would stand beside the fallen notice's own, which gives up something else. */
+  renderFallen(fallen: boolean): void {
+    if (fallen && !this.fallen) this.giveUpCard.close();
+    this.fallen = fallen;
+  }
+
   /** The red screen edge, pulsing while the player stands with their Health at `LOW_HEALTH_EDGE_SHARE` or below. */
   renderLowHealth(healthShare: number | undefined, fallen: boolean): void {
     setHidden(this.lowHealthEdge, fallen || healthShare === undefined || healthShare > LOW_HEALTH_EDGE_SHARE);
@@ -1410,13 +1446,14 @@ export class GameHUD {
   renderQuests(quests: QuestLog, level: number, role: Role | undefined): void {
     const wallMs = this.wallNow();
     this.quests.render(quests, level, role, wallMs);
+    this.giveUpCard.render(quests);
     if (this.tracker.render(quests, wallMs)) this.placeTracker();
   }
 
   /**
    * Says over the world what a quest taken on asks for, a line's count, that a quest held is done, or what
    * one turned in paid. The tracker puts a quest that moved at its top while it is held. For `freeFacing`
-   * it says how to turn round and run.
+   * it says how to turn around and run.
    */
   showQuestNews(news: QuestNews): void {
     switch (news.kind) {
@@ -1525,7 +1562,7 @@ export class GameHUD {
    * bounty held has left. The maps follow the player and what they mark (`map`, `undefined` while the player is
    * placed nowhere). The tip shown also follows its part. The line and the banner wait while the
    * fallen notice stands in their place, while a quest shared with the player leaves them no room, and on
-   * a finger while that, a window, or a carrier's panel is open (`roomToSay`).
+   * a finger while that, the menu, a window, or a carrier's panel is open (`roomToSay`).
    */
   tick(nowMs: number, clock: HUDClock, map?: MapState): void {
     const wallMs = this.wallNow();
@@ -1583,10 +1620,14 @@ export class GameHUD {
   }
 
   /**
-   * Escape closes what the HUD has open, one thing at a time: the menu sheet, an item carried, an
-   * item's card, then the newest window. Reports whether it closed anything. The chat is the shell's to close.
+   * Escape closes what the HUD has open, one thing at a time: the question before a quest is given up, the
+   * menu sheet, an item carried, an item's card, then the newest window. Reports whether it closed anything. The chat is the shell's to close.
    */
   escape(): boolean {
+    if (this.giveUpCard.isOpen) {
+      this.giveUpCard.close();
+      return true;
+    }
     if (this.sheet !== undefined && !isHidden(this.sheet)) {
       this.setSheetOpen(false);
       return true;
@@ -1649,13 +1690,14 @@ export class GameHUD {
       if (order < 0) this.forgetHover(window.root);
     }
     this.placeWindows();
-    // What the Character window, the big map, and Talents have under way goes with them.
+    // What the Character window, the big map, Talents, and the Quest log have under way goes with them.
     if (!this.openWindows.includes('character')) this.character.closed();
     if (!this.openWindows.includes('map')) this.map.closed();
     if (!this.openWindows.includes('talents')) {
       this.talents.closed();
       this.placer.closed();
     }
+    if (!this.openWindows.includes('quests')) this.giveUpCard.close();
   }
 
   private openSettings(): void {

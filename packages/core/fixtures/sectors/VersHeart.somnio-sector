@@ -1,32 +1,283 @@
 {
   "blockers": [
     {
+      "depth": 0.1,
+      "id": "rim-gap-1",
+      "width": 0.98,
+      "x": 4.329,
+      "yaw": 28,
+      "z": 5.934
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-2",
+      "width": 0.98,
+      "x": 5.798,
+      "yaw": 171,
+      "z": 6.052
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-3",
+      "width": 0.96,
+      "x": 7.528,
+      "yaw": 171,
+      "z": 6.267
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-4",
+      "width": 0.675,
+      "x": 12.29,
+      "yaw": 31,
+      "z": 5.857
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-5",
+      "width": 0.837,
+      "x": 14.209,
+      "yaw": 162,
+      "z": 5.954
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-6",
+      "width": 0.921,
+      "x": 15.656,
+      "yaw": 11,
+      "z": 5.658
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-7",
+      "width": 0.962,
+      "x": 22.697,
+      "yaw": 2,
+      "z": 5.423
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-8",
+      "width": 0.918,
+      "x": 24.292,
+      "yaw": 178,
+      "z": 5.313
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-9",
+      "width": 0.98,
+      "x": 25.747,
+      "yaw": 157,
+      "z": 5.592
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-10",
+      "width": 0.98,
+      "x": 26.959,
+      "yaw": 144,
+      "z": 6.733
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-11",
+      "width": 0.937,
+      "x": 27.807,
+      "yaw": 123,
+      "z": 8.024
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-12",
+      "width": 0.628,
+      "x": 29.116,
+      "yaw": 97,
+      "z": 9.725
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-13",
+      "width": 0.893,
+      "x": 29.381,
+      "yaw": 65,
+      "z": 11.904
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-14",
+      "width": 0.855,
+      "x": 28.777,
+      "yaw": 34,
+      "z": 13.431
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-15",
+      "width": 0.846,
+      "x": 28.133,
+      "yaw": 122,
+      "z": 16.311
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-16",
+      "width": 0.929,
+      "x": 29.235,
+      "yaw": 128,
+      "z": 17.456
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-17",
+      "width": 0.98,
+      "x": 29.562,
+      "yaw": 53,
+      "z": 18.785
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-18",
+      "width": 0.614,
+      "x": 28.26,
+      "yaw": 49,
+      "z": 24.317
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-19",
+      "width": 0.784,
+      "x": 28.111,
+      "yaw": 75,
+      "z": 26.467
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-20",
+      "width": 0.685,
+      "x": 28.91,
+      "yaw": 152,
+      "z": 29.486
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-21",
+      "width": 0.676,
+      "x": 29.367,
+      "yaw": 52,
+      "z": 33.023
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-22",
+      "width": 0.716,
+      "x": 29.73,
+      "yaw": 103,
+      "z": 35.115
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-23",
+      "width": 0.669,
+      "x": 28.726,
+      "yaw": 96,
+      "z": 39.066
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-24",
+      "width": 0.8,
+      "x": 28.08,
+      "yaw": 71,
+      "z": 40.366
+    },
+    {
       "depth": 40.96,
-      "id": "ravine",
-      "width": 5.12,
+      "id": "rim-back-1",
+      "width": 10.4,
+      "x": 30.4,
+      "z": 0
+    },
+    {
+      "depth": 5.2,
+      "id": "rim-back-2",
+      "width": 30.4,
       "x": 0,
       "z": 0
     },
     {
-      "depth": 40.96,
-      "id": "bloom-wall",
-      "width": 10.86,
-      "x": 30.1,
+      "depth": 9.1,
+      "id": "rim-back-3",
+      "width": 12.16,
+      "x": 28.8,
+      "z": 20
+    },
+    {
+      "depth": 8,
+      "id": "rim-back-4",
+      "width": 1.9,
+      "x": 28.5,
       "z": 0
     },
     {
-      "depth": 5.3,
-      "id": "north-band",
-      "width": 24.88,
-      "x": 5.12,
+      "depth": 3.2,
+      "id": "rim-back-5",
+      "width": 11.96,
+      "x": 29,
+      "z": 13.8
+    },
+    {
+      "depth": 5.6,
+      "id": "rim-back-6",
+      "width": 17,
+      "x": 5.7,
       "z": 0
     },
     {
-      "depth": 0.55,
-      "id": "rim-back",
-      "width": 0.7,
-      "x": 27.4,
-      "z": 6.05
+      "depth": 3.26,
+      "id": "rim-back-7",
+      "width": 11.76,
+      "x": 29.2,
+      "z": 37.7
+    },
+    {
+      "depth": 6.4,
+      "id": "rim-back-8",
+      "width": 1.8,
+      "x": 26.7,
+      "z": 0
+    },
+    {
+      "depth": 17.4,
+      "id": "rim-back-9",
+      "width": 0.4,
+      "x": 30,
+      "z": 0
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-25",
+      "width": 0.76,
+      "x": 17.16,
+      "yaw": 164,
+      "z": 5.915
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-26",
+      "width": 0.705,
+      "x": 18.468,
+      "yaw": 8,
+      "z": 5.695
+    },
+    {
+      "depth": 0.1,
+      "id": "rim-gap-27",
+      "width": 0.651,
+      "x": 29.764,
+      "yaw": 77,
+      "z": 31.66
     }
   ],
   "ground": {
@@ -34,6 +285,441 @@
     "marks": [
       {
         "id": "gen-road-east",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16.49,
+              "z": 40.184
+            },
+            {
+              "x": 16.4,
+              "z": 40.184
+            },
+            {
+              "x": 16.19,
+              "z": 40.065
+            },
+            {
+              "x": 15.98,
+              "z": 39.17
+            },
+            {
+              "x": 15.84,
+              "z": 38.265
+            },
+            {
+              "x": 15.7,
+              "z": 37.36
+            },
+            {
+              "x": 15.755,
+              "z": 36.5
+            },
+            {
+              "x": 15.81,
+              "z": 35.64
+            },
+            {
+              "x": 16.005,
+              "z": 34.8
+            },
+            {
+              "x": 16.2,
+              "z": 33.96
+            },
+            {
+              "x": 16.605,
+              "z": 33.175
+            },
+            {
+              "x": 17.01,
+              "z": 32.39
+            },
+            {
+              "x": 17.405,
+              "z": 31.575
+            },
+            {
+              "x": 17.8,
+              "z": 30.76
+            },
+            {
+              "x": 17.93,
+              "z": 30.075
+            },
+            {
+              "x": 18.06,
+              "z": 29.39
+            },
+            {
+              "x": 18.105,
+              "z": 28.66
+            },
+            {
+              "x": 18.15,
+              "z": 27.93
+            },
+            {
+              "x": 18.125,
+              "z": 27.195
+            },
+            {
+              "x": 18.1,
+              "z": 26.46
+            },
+            {
+              "x": 17.975,
+              "z": 25.71
+            },
+            {
+              "x": 17.85,
+              "z": 24.96
+            },
+            {
+              "x": 17.645,
+              "z": 24.205
+            },
+            {
+              "x": 17.44,
+              "z": 23.45
+            },
+            {
+              "x": 17.27,
+              "z": 22.705
+            },
+            {
+              "x": 17.1,
+              "z": 21.96
+            },
+            {
+              "x": 17.005,
+              "z": 21.255
+            },
+            {
+              "x": 16.91,
+              "z": 20.55
+            },
+            {
+              "x": 16.84,
+              "z": 19.85
+            },
+            {
+              "x": 16.77,
+              "z": 19.15
+            },
+            {
+              "x": 16.705,
+              "z": 18.535
+            },
+            {
+              "x": 16.64,
+              "z": 17.92
+            }
+          ],
+          "radius": 1.6
+        }
+      },
+      {
+        "id": "heart-floor",
+        "materialId": "heart-moss",
+        "shape": {
+          "kind": "polygon",
+          "points": [
+            {
+              "x": 6.2,
+              "z": -0.8
+            },
+            {
+              "x": 8.424,
+              "z": -0.8
+            },
+            {
+              "x": 10.647,
+              "z": -0.8
+            },
+            {
+              "x": 12.871,
+              "z": -0.8
+            },
+            {
+              "x": 15.094,
+              "z": -0.8
+            },
+            {
+              "x": 17.318,
+              "z": -0.8
+            },
+            {
+              "x": 19.541,
+              "z": -0.8
+            },
+            {
+              "x": 21.765,
+              "z": -0.8
+            },
+            {
+              "x": 23.988,
+              "z": -0.8
+            },
+            {
+              "x": 26.212,
+              "z": -0.8
+            },
+            {
+              "x": 28.435,
+              "z": -0.8
+            },
+            {
+              "x": 30.659,
+              "z": -0.8
+            },
+            {
+              "x": 32.882,
+              "z": -0.8
+            },
+            {
+              "x": 35.106,
+              "z": -0.8
+            },
+            {
+              "x": 37.329,
+              "z": -0.8
+            },
+            {
+              "x": 39.553,
+              "z": -0.8
+            },
+            {
+              "x": 41.7,
+              "z": -0.8
+            },
+            {
+              "x": 41.7,
+              "z": -0.8
+            },
+            {
+              "x": 41.7,
+              "z": -0.8
+            },
+            {
+              "x": 41.7,
+              "z": 0.916
+            },
+            {
+              "x": 41.7,
+              "z": 3.074
+            },
+            {
+              "x": 41.7,
+              "z": 5.232
+            },
+            {
+              "x": 41.7,
+              "z": 7.389
+            },
+            {
+              "x": 41.7,
+              "z": 9.547
+            },
+            {
+              "x": 41.7,
+              "z": 11.705
+            },
+            {
+              "x": 41.7,
+              "z": 13.863
+            },
+            {
+              "x": 41.7,
+              "z": 16.021
+            },
+            {
+              "x": 41.7,
+              "z": 18.179
+            },
+            {
+              "x": 41.7,
+              "z": 20.337
+            },
+            {
+              "x": 41.686,
+              "z": 22.495
+            },
+            {
+              "x": 41.7,
+              "z": 24.653
+            },
+            {
+              "x": 41.7,
+              "z": 26.811
+            },
+            {
+              "x": 41.7,
+              "z": 28.968
+            },
+            {
+              "x": 41.67,
+              "z": 31.126
+            },
+            {
+              "x": 41.7,
+              "z": 33.284
+            },
+            {
+              "x": 41.7,
+              "z": 35.442
+            },
+            {
+              "x": 41.7,
+              "z": 35.566
+            },
+            {
+              "x": 41.7,
+              "z": 36.817
+            },
+            {
+              "x": 39.553,
+              "z": 37.022
+            },
+            {
+              "x": 37.329,
+              "z": 35.496
+            },
+            {
+              "x": 35.106,
+              "z": 35.976
+            },
+            {
+              "x": 32.882,
+              "z": 36.289
+            },
+            {
+              "x": 30.659,
+              "z": 37.194
+            },
+            {
+              "x": 28.435,
+              "z": 35.503
+            },
+            {
+              "x": 26.212,
+              "z": 36.154
+            },
+            {
+              "x": 23.988,
+              "z": 36.263
+            },
+            {
+              "x": 21.765,
+              "z": 36.822
+            },
+            {
+              "x": 19.541,
+              "z": 35.833
+            },
+            {
+              "x": 17.318,
+              "z": 35.985
+            },
+            {
+              "x": 15.094,
+              "z": 36.705
+            },
+            {
+              "x": 12.871,
+              "z": 36.212
+            },
+            {
+              "x": 10.647,
+              "z": 36.144
+            },
+            {
+              "x": 8.424,
+              "z": 35.771
+            },
+            {
+              "x": 8.696,
+              "z": 37.6
+            },
+            {
+              "x": 7.623,
+              "z": 35.442
+            },
+            {
+              "x": 7.132,
+              "z": 33.284
+            },
+            {
+              "x": 6.654,
+              "z": 31.126
+            },
+            {
+              "x": 8.665,
+              "z": 28.968
+            },
+            {
+              "x": 7.742,
+              "z": 26.811
+            },
+            {
+              "x": 7.185,
+              "z": 24.653
+            },
+            {
+              "x": 6.842,
+              "z": 22.495
+            },
+            {
+              "x": 8.148,
+              "z": 20.337
+            },
+            {
+              "x": 8.1,
+              "z": 18.179
+            },
+            {
+              "x": 6.949,
+              "z": 16.021
+            },
+            {
+              "x": 7.361,
+              "z": 13.863
+            },
+            {
+              "x": 7.605,
+              "z": 11.705
+            },
+            {
+              "x": 8.284,
+              "z": 9.547
+            },
+            {
+              "x": 6.794,
+              "z": 7.389
+            },
+            {
+              "x": 7.691,
+              "z": 5.232
+            },
+            {
+              "x": 7.548,
+              "z": 3.074
+            },
+            {
+              "x": 8.002,
+              "z": 0.916
+            },
+            {
+              "x": 6.948,
+              "z": -0.8
+            }
+          ]
+        }
+      },
+      {
+        "id": "way-road-east",
         "materialId": "dirt-path",
         "shape": {
           "kind": "stroke",
@@ -149,6 +835,97 @@
           ],
           "radius": 1.6
         }
+      },
+      {
+        "id": "swept-ring",
+        "materialId": "heart-moss",
+        "opacity": 0.7,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 21.3,
+              "z": 28.4
+            },
+            {
+              "x": 21.6,
+              "z": 28.4
+            },
+            {
+              "x": 24,
+              "z": 27.2
+            },
+            {
+              "x": 25.6,
+              "z": 24.8
+            },
+            {
+              "x": 26.2,
+              "z": 21
+            },
+            {
+              "x": 26.2,
+              "z": 15.5
+            },
+            {
+              "x": 25.6,
+              "z": 11.6
+            },
+            {
+              "x": 23.6,
+              "z": 9
+            },
+            {
+              "x": 20,
+              "z": 7.8
+            },
+            {
+              "x": 15,
+              "z": 7.7
+            },
+            {
+              "x": 11,
+              "z": 8
+            },
+            {
+              "x": 8.4,
+              "z": 9.6
+            },
+            {
+              "x": 7.2,
+              "z": 12.5
+            },
+            {
+              "x": 6.9,
+              "z": 17
+            },
+            {
+              "x": 7,
+              "z": 22
+            },
+            {
+              "x": 7.7,
+              "z": 25.8
+            },
+            {
+              "x": 9.4,
+              "z": 28.2
+            },
+            {
+              "x": 11.4,
+              "z": 28.4
+            },
+            {
+              "x": 13.4,
+              "z": 28
+            },
+            {
+              "x": 15.5,
+              "z": 28.1
+            }
+          ],
+          "radius": 1.05
+        }
       }
     ]
   },
@@ -165,23 +942,23 @@
     },
     {
       "depth": 3.4,
-      "eliteChance": 0.15,
-      "id": "bloom-thralls-path",
-      "kind": "bloom-thrall",
-      "maxAlive": 3,
-      "width": 2.3,
-      "x": 19.4,
-      "z": 30.6
-    },
-    {
-      "depth": 4.4,
-      "eliteChance": 0.15,
+      "eliteChance": 0.05,
       "id": "bloom-thralls-east",
       "kind": "bloom-thrall",
       "maxAlive": 3,
       "width": 2.2,
-      "x": 25.8,
+      "x": 25.6,
       "z": 30.6
+    },
+    {
+      "depth": 1.8,
+      "eliteChance": 0.05,
+      "id": "bloom-thralls-ravine",
+      "kind": "bloom-thrall",
+      "maxAlive": 2,
+      "width": 1.8,
+      "x": 5.6,
+      "z": 34.5
     }
   ],
   "npcs": [
@@ -198,21 +975,7 @@
           }
         },
         {
-          "text": "She cannot be beaten, only soothed. Will you help me quiet her?",
-          "when": {
-            "quest": "soothing-ver",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "She flings her buds. Stand in one as it opens, and it soothes her. Leave it, and thorns rise.",
-          "when": {
-            "quest": "soothing-ver",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Tend her buds, $name, and step out of her choke and her bloom. Bring friends.",
+          "text": "Tend her buds, $name, step out of her choke, and when she blooms, run to her. Bring friends.",
           "when": {
             "quest": "soothing-ver",
             "state": "held"
@@ -223,13 +986,6 @@
           "when": {
             "quest": "soothing-ver",
             "state": "done"
-          }
-        },
-        {
-          "text": "When she rests, a bloom falls from her. We keep one, so next spring knows how to begin.",
-          "when": {
-            "quest": "soothing-ver",
-            "state": "offered"
           }
         },
         {
@@ -247,16 +1003,23 @@
           }
         },
         {
-          "text": "The warmth she held back is moving on, to the south. Unda at Edaria's south gate should know.",
-          "when": {
-            "quest": "the-warmth-goes-south",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Unda, $name, by the south gate in Edaria. The warmth will be there before you.",
           "when": {
             "quest": "the-warmth-goes-south",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Two stand behind me by the ravine, $name, the others east of the road, in the flowers.",
+          "when": {
+            "quest": "those-who-only-came-to-look",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Three bare stones around her clearing, $name. One thing on each. And softly.",
+          "when": {
+            "quest": "three-first-things",
             "state": "held"
           }
         }
@@ -280,62 +1043,6 @@
     "z": -40.96
   },
   "placements": [
-    {
-      "id": "p0",
-      "modelId": "ravine-a",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 2.56
-    },
-    {
-      "id": "p1",
-      "modelId": "ravine-b",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 7.68
-    },
-    {
-      "id": "p2",
-      "modelId": "ravine-c",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 12.8
-    },
-    {
-      "id": "p3",
-      "modelId": "ravine-b",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 17.92
-    },
-    {
-      "id": "p4",
-      "modelId": "ravine-a",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 23.04
-    },
-    {
-      "id": "p5",
-      "modelId": "ravine-c",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 28.16
-    },
-    {
-      "id": "p6",
-      "modelId": "ravine-a",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 33.28
-    },
-    {
-      "id": "p7",
-      "modelId": "ravine-b",
-      "x": 2.56,
-      "yaw": 90,
-      "z": 38.4
-    },
     {
       "id": "heart",
       "modelId": "heart-bloom",
@@ -506,9 +1213,9 @@
     {
       "id": "p32",
       "modelId": "rim-rose-b",
-      "x": 30.4336,
+      "x": 30.427,
       "yaw": 38,
-      "z": 17.962
+      "z": 17.971
     },
     {
       "id": "p33",
@@ -919,9 +1626,9 @@
     {
       "id": "p91",
       "modelId": "rim-rose-a",
-      "x": 25.6547,
+      "x": 25.744,
       "yaw": 49,
-      "z": 5.2912
+      "z": 5.329
     },
     {
       "id": "p92",
@@ -1049,34 +1756,6 @@
       "z": 35.6597
     },
     {
-      "id": "p110",
-      "modelId": "rim-spire-a",
-      "x": 21.8043,
-      "yaw": 90,
-      "z": 38.4778
-    },
-    {
-      "id": "p111",
-      "modelId": "rim-rose-a",
-      "x": 11.7973,
-      "yaw": 90,
-      "z": 30.0999
-    },
-    {
-      "id": "p112",
-      "modelId": "rim-spire-a",
-      "x": 22.8001,
-      "yaw": -8,
-      "z": 29.5868
-    },
-    {
-      "id": "p113",
-      "modelId": "rim-spire-c",
-      "x": 22.7053,
-      "yaw": -8,
-      "z": 32.4041
-    },
-    {
       "id": "p114",
       "modelId": "rim-spire-c",
       "x": 24.779,
@@ -1104,12 +1783,6 @@
       "z": 11.6034
     },
     {
-      "id": "p118",
-      "modelId": "rim-rose-b",
-      "x": 25.5225,
-      "z": 31.7487
-    },
-    {
       "id": "p119",
       "modelId": "rim-spire-b",
       "x": 7.3766,
@@ -1122,27 +1795,6 @@
       "x": 6.9091,
       "yaw": 10,
       "z": 28.9387
-    },
-    {
-      "id": "p121",
-      "modelId": "rim-rose-c",
-      "x": 10.241,
-      "yaw": -8,
-      "z": 27.2398
-    },
-    {
-      "id": "p122",
-      "modelId": "rim-spire-b",
-      "x": 18.8164,
-      "yaw": 10,
-      "z": 37.5947
-    },
-    {
-      "id": "p123",
-      "modelId": "rim-spire-a",
-      "x": 14.9627,
-      "yaw": -8,
-      "z": 29.6617
     },
     {
       "id": "p124",
@@ -1159,24 +1811,11 @@
       "z": 8.5883
     },
     {
-      "id": "p126",
-      "modelId": "rim-rose-b",
-      "x": 21.2256,
-      "z": 35.6374
-    },
-    {
       "id": "p127",
       "modelId": "heart-sprig-b",
       "x": 26.8844,
       "yaw": -17,
       "z": 18.5971
-    },
-    {
-      "id": "p128",
-      "modelId": "heart-sprig-c",
-      "x": 26.1932,
-      "yaw": 20,
-      "z": 29.3368
     },
     {
       "id": "p129",
@@ -1186,32 +1825,11 @@
       "z": 37.3218
     },
     {
-      "id": "p130",
-      "modelId": "heart-sprig-b",
-      "x": 18.7686,
-      "yaw": 13,
-      "z": 39.7041
-    },
-    {
-      "id": "p131",
-      "modelId": "heart-sprig-a",
-      "x": 13.7515,
-      "yaw": -36,
-      "z": 28.3493
-    },
-    {
       "id": "p132",
       "modelId": "heart-sprig-a",
       "x": 27.3992,
       "yaw": -38,
       "z": 34.1147
-    },
-    {
-      "id": "p133",
-      "modelId": "heart-sprig-a",
-      "x": 10.0805,
-      "yaw": -28,
-      "z": 34.7048
     },
     {
       "id": "p134",
@@ -1326,46 +1944,11 @@
       "z": 31.5663
     },
     {
-      "id": "p150",
-      "modelId": "heart-sprig-b",
-      "x": 15.3045,
-      "yaw": 23,
-      "z": 32.1559
-    },
-    {
-      "id": "p151",
-      "modelId": "heart-sprig-b",
-      "x": 16.7924,
-      "yaw": 6,
-      "z": 28.5252
-    },
-    {
-      "id": "p152",
-      "modelId": "heart-sprig-b",
-      "x": 9.4003,
-      "yaw": 32,
-      "z": 29.6591
-    },
-    {
       "id": "p153",
       "modelId": "heart-sprig-a",
       "x": 27.0725,
       "yaw": -48,
       "z": 23.7696
-    },
-    {
-      "id": "p154",
-      "modelId": "heart-sprig-a",
-      "x": 20.6723,
-      "yaw": -45,
-      "z": 30.3315
-    },
-    {
-      "id": "p155",
-      "modelId": "heart-sprig-a",
-      "x": 9.9958,
-      "yaw": -42,
-      "z": 31.6753
     },
     {
       "id": "p156",
@@ -1377,16 +1960,16 @@
     {
       "id": "rim-1",
       "modelId": "rim-rose-a",
-      "x": 6.257,
+      "x": 5.746,
       "yaw": 28,
-      "z": 5.838
+      "z": 5.938
     },
     {
       "id": "rim-2",
       "modelId": "rim-rose-b",
-      "x": 7.344,
+      "x": 7.112,
       "yaw": 118,
-      "z": 6.066
+      "z": 6.026
     },
     {
       "id": "rim-3",
@@ -1433,16 +2016,16 @@
     {
       "id": "rim-9",
       "modelId": "rim-rose-b",
-      "x": 27.065,
+      "x": 26.953,
       "yaw": 349,
-      "z": 6.3
+      "z": 6.319
     },
     {
       "id": "rim-10",
       "modelId": "rim-rose-a",
-      "x": 28.22,
+      "x": 28.142,
       "yaw": 54,
-      "z": 7.315
+      "z": 7.259
     },
     {
       "id": "rim-11",
@@ -1468,9 +2051,9 @@
     {
       "id": "rim-14",
       "modelId": "rim-rose-a",
-      "x": 29.252,
+      "x": 29.259,
       "yaw": 254,
-      "z": 19.463
+      "z": 19.454
     },
     {
       "id": "rim-15",
@@ -1527,10 +2110,104 @@
       "x": 28.64,
       "yaw": 341,
       "z": 41.264
+    },
+    {
+      "id": "cold-supper-1",
+      "modelId": "cold-supper",
+      "x": 13.797,
+      "yaw": 8,
+      "z": 32.62
+    },
+    {
+      "id": "shoe-row-1",
+      "modelId": "shoe-row",
+      "x": 21.001,
+      "yaw": 14,
+      "z": 35.003
+    },
+    {
+      "id": "first-stone-1",
+      "modelId": "first-stone",
+      "x": 9.6,
+      "z": 28.6
+    },
+    {
+      "id": "first-stone-2",
+      "modelId": "first-stone",
+      "x": 13.4,
+      "z": 28
+    },
+    {
+      "id": "first-stone-3",
+      "modelId": "first-stone",
+      "x": 21.6,
+      "yaw": 20,
+      "z": 28.6
+    },
+    {
+      "id": "chasm-1",
+      "modelId": "chasm-a",
+      "x": 1.989,
+      "z": 7.748
+    },
+    {
+      "id": "chasm-2",
+      "modelId": "chasm-b",
+      "x": 2.132,
+      "z": 16.316
+    },
+    {
+      "id": "chasm-3",
+      "modelId": "chasm-c",
+      "x": 2.163,
+      "z": 25.598
+    },
+    {
+      "id": "chasm-4",
+      "modelId": "chasm-d",
+      "x": 1.913,
+      "z": 34.273
+    }
+  ],
+  "sights": [
+    {
+      "id": "cold-supper",
+      "line": "Long since cold. A snail has started without him.",
+      "placement": "cold-supper-1",
+      "title": "A plate of supper"
+    },
+    {
+      "id": "shoe-row",
+      "line": "All the toes point toward her.",
+      "placement": "shoe-row-1",
+      "title": "A row of shoes"
     }
   ],
   "size": {
     "depth": 40.96,
     "width": 40.96
-  }
+  },
+  "things": [
+    {
+      "doneModelId": "first-stone-crocus",
+      "group": "first-things",
+      "id": "first-stone-1",
+      "placement": "first-stone-1",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "first-stone-nest",
+      "group": "first-things",
+      "id": "first-stone-2",
+      "placement": "first-stone-2",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "first-stone-warm",
+      "group": "first-things",
+      "id": "first-stone-3",
+      "placement": "first-stone-3",
+      "verb": "set"
+    }
+  ]
 }

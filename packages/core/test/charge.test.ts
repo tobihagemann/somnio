@@ -1,20 +1,21 @@
+import { isDeepStrictEqual } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import type { Placement } from '@somnio/protocol';
 import { chargeRun, fallenRock, laidArea, rockStands, runReaches } from '../src/charge.ts';
-import { buildSpaceCollision, modelsTouched } from '../src/collision.ts';
+import { MOVE_SUBSTEP, buildSpaceCollision, modelsTouched } from '../src/collision.ts';
 import { distance, modelToWorld } from '../src/geometry.ts';
 import { pointAhead } from '../src/heading.ts';
-import { parseModelRegistry } from '../src/modelRegistry.ts';
-import { BOSS_MOVES, TELEGRAPHS } from '../src/monsterKinds.ts';
+import { objectModel, parseModelRegistry } from '../src/modelRegistry.ts';
+import { BOSS_MOVES, MONSTER_KIND_IDS, TELEGRAPHS, rotationMoves } from '../src/monsterKinds.ts';
 import { interiorSector } from './support/worldFixture.ts';
 
 const REGISTRY = parseModelRegistry(registryJSON);
 const { rocks } = BOSS_MOVES.sunmane.charge;
 const { frontMeters } = TELEGRAPHS.charge.runs;
 const RADIUS = 0.5;
-/** Half the width of a pillar's collider. */
-const FACE = 0.55;
+/** How far a pillar's outline reaches out from its middle. */
+const FACE = 0.6;
 const SIDE = 20;
 const FROM = { x: 5, z: 10 };
 
@@ -35,7 +36,8 @@ describe('chargeRun', () => {
     for (const modelId of [rocks.whole, rocks.cracked]) {
       const { run } = eastward([rock(12, 10, modelId)]);
       expect(run.rock?.placement).toBe('rock-12-10');
-      expect(run.reach).toBeCloseTo(12 - FACE - FROM.x, 1);
+      // It stops a step short, or right at it.
+      expect(run.reach).toBeCloseTo(12 - FACE - MOVE_SUBSTEP / 2 - FROM.x, 1);
       expect(run.meters).toBeCloseTo(run.reach - frontMeters, 9);
     }
   });
@@ -85,6 +87,20 @@ describe('runReaches', () => {
 
   it('spares one who steps in behind it', () => {
     expect(met((seconds) => (seconds < 0.5 ? 20 : seconds * metersPerSecond - RADIUS - 0.4), 0.05)).toEqual([]);
+  });
+});
+
+describe("a boss's rocks", () => {
+  /** Whoever stands beside one as it changes would else stand in it, and every move out of an outline is refused. */
+  it('block no more cracked than whole, and nothing once down', () => {
+    const charges = MONSTER_KIND_IDS.flatMap((kind) => rotationMoves(kind)?.charge ?? []);
+    expect(charges).not.toEqual([]);
+    for (const { rocks } of charges) {
+      const colliders = (modelId: string) => objectModel(REGISTRY, modelId)!.colliders;
+      const whole = colliders(rocks.whole);
+      expect(colliders(rocks.cracked).filter((outline) => !whole.some((each) => isDeepStrictEqual(each, outline)))).toEqual([]);
+      expect(colliders(rocks.down)).toEqual([]);
+    }
   });
 });
 

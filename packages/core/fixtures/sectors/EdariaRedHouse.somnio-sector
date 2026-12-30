@@ -1,0 +1,153 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "door-1",
+      "target": {
+        "door": "to-edariaredhouse",
+        "sector": "EdariaSquare"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "door-1",
+      "modelId": "red-house-room",
+      "x": 3.2,
+      "z": 2.56
+    },
+    {
+      "id": "stone-hearth-1",
+      "modelId": "stone-hearth",
+      "x": 5.16,
+      "z": 0.535
+    },
+    {
+      "id": "rug-hearth-1",
+      "modelId": "rug-hearth",
+      "x": 5.16,
+      "z": 1.37
+    },
+    {
+      "id": "apple-crate-1",
+      "modelId": "apple-crate",
+      "x": 3.9,
+      "z": 0.32
+    },
+    {
+      "id": "round-table-1",
+      "modelId": "round-table",
+      "x": 2.85,
+      "z": 1.95
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 2.85,
+      "z": 1.95
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 2.63,
+      "yaw": 40,
+      "z": 2.08
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-2",
+      "modelId": "mug",
+      "x": 3.08,
+      "yaw": 200,
+      "z": 1.8
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 2.16,
+      "yaw": 90,
+      "z": 1.95
+    },
+    {
+      "id": "chair-2",
+      "modelId": "chair",
+      "x": 3.54,
+      "yaw": 270,
+      "z": 1.95
+    },
+    {
+      "id": "bed-1",
+      "modelId": "bed",
+      "x": 0.72,
+      "z": 0.55
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 1.78,
+      "z": 0.42
+    },
+    {
+      "id": "bed-2",
+      "modelId": "bed",
+      "x": 5.9,
+      "yaw": 90,
+      "z": 2.75
+    },
+    {
+      "id": "packed-bag-1",
+      "modelId": "packed-bag",
+      "x": 5.98,
+      "yaw": 250,
+      "z": 3.62
+    },
+    {
+      "id": "potted-plant-1",
+      "modelId": "potted-plant",
+      "x": 0.32,
+      "z": 1.9
+    },
+    {
+      "id": "potted-plant-2",
+      "modelId": "potted-plant",
+      "x": 0.32,
+      "z": 2.75
+    },
+    {
+      "id": "potted-plant-3",
+      "modelId": "potted-plant",
+      "x": 0.36,
+      "z": 4.72
+    },
+    {
+      "id": "potted-plant-4",
+      "modelId": "potted-plant",
+      "x": 4.72,
+      "z": 4.76
+    },
+    {
+      "id": "potted-plant-5",
+      "modelId": "potted-plant",
+      "x": 6.06,
+      "z": 4.72
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 2.08,
+      "z": 4.6
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 6.4
+  }
+}

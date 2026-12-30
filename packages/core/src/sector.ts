@@ -36,14 +36,14 @@ export interface SectorNPC {
   service?: Service;
   /** What an NPC drawn in a people's body wears and holds: items, and pieces of the model registry's `npcWear`. */
   outfit?: Outfit;
-  /** How its body lies or sits in place of standing. */
+  /** How its body lies or sits in place of standing. One `seated` faces its seat's way, whatever its `facing`. */
   pose?: NPCPose;
   /** For one lying: the sector's thing, by its record id, whose handling wakes it. For each dreamer who did that, it sits up. */
   wokenBy?: string;
 }
 
-/** The poses an NPC may hold in place of standing. */
-export const NPC_POSES = ['lying', 'sitting'] as const;
+/** The poses an NPC may hold in place of standing. One `seated` stands on the point of a seat's place, which is its seat (`seatAt`). */
+export const NPC_POSES = ['lying', 'sitting', 'seated'] as const;
 export type NPCPose = (typeof NPC_POSES)[number];
 
 /** A greeting an NPC says to a dreamer of one people in place of its own. */
@@ -121,6 +121,7 @@ export function sectorView(sector: Sector): SectorView {
     kind: sector.kind,
     ...(sector.origin === undefined ? {} : { origin: sector.origin }),
     ...(sector.brightness === undefined ? {} : { brightness: sector.brightness }),
+    ...(sector.sky === undefined ? {} : { sky: sector.sky }),
     size: sector.size,
     ground: sector.ground,
     placements: sector.placements,
@@ -130,6 +131,11 @@ export function sectorView(sector: Sector): SectorView {
     things: sector.things,
     sights: sector.sights,
   };
+}
+
+/** Whether the sector lies under the open sky, lit by the world clock: every outdoor one, and an interior with no roof. */
+export function underSky({ kind, sky }: Pick<SectorView, 'kind' | 'sky'>): boolean {
+  return kind === 'outdoor' || sky === true;
 }
 
 /** Where the sector's north-west corner sits in its space: the `origin` outdoors, the space's own origin for an interior. */

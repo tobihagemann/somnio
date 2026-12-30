@@ -194,8 +194,8 @@ it('writes an NPC lying down and the thing that wakes it, a named elite, and wha
 });
 
 describe('reader validation', () => {
-  /** The x and z of the Arena's first placement, the refuge's north-west floor tile. No other record stands at this point. */
-  const FIRST_PLACEMENT_X = '"x": 8.32,\n      "z": 0.64';
+  /** The x and z of the Arena's first placement, the front of its walls. No other record stands at this point. */
+  const FIRST_PLACEMENT_X = '"x": 6.305,\n      "z": 8.471';
 
   it('rejects invalid JSON', () => {
     expect(() => readSectorFile('not json', 'X')).toThrow(SectorFileError);
@@ -207,20 +207,20 @@ describe('reader validation', () => {
 
   it.each([
     ['a missing required field', '"backgroundMaterialId"', '"background"', /sector\.ground\.backgroundMaterialId/],
-    ['a non-numeric coordinate', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('8.32', '"8.32"'), /sector\.placements\[0\]\.x/],
-    ['a coordinate out of range', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('8.32', '1e9'), /exceeds 10000 meters/],
-    ['a size beyond the extent cap', '"width": 10.24', '"width": 600', /exceeds 512 meters/],
+    ['a non-numeric coordinate', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('6.305', '"6.305"'), /sector\.placements\[0\]\.x/],
+    ['a coordinate out of range', FIRST_PLACEMENT_X, FIRST_PLACEMENT_X.replace('6.305', '1e9'), /exceeds 10000 meters/],
+    ['a size beyond the extent cap', '"width": 11.2', '"width": 600', /exceeds 512 meters/],
     ['an unknown kind', '"kind": "interior"', '"kind": "indoor"', /sector\.kind/],
     ['an origin on an interior', '"kind": "interior"', '"kind": "interior", "origin": { "x": 0, "z": 0 }', /origin: not allowed on an interior sector/],
-    ['an interior without brightness', '"brightness": 75,', '', /sector\.brightness/],
-    ['a duplicate record id', '"id": "floor-boards-2"', '"id": "floor-boards-1"', /duplicate id "floor-boards-1"/],
+    ['an interior without brightness', '"sky": true', '"sky": false', /sector\.brightness/],
+    ['a duplicate record id', '"id": "bench-2"', '"id": "bench-1"', /duplicate id "bench-1"/],
     ['an id outside the id alphabet', '"id": "bench-1"', '"id": "Bench 1"', /lowercase letters, digits, and hyphens/],
     ['a door on a placement the sector lacks', '"placement": "door-1"', '"placement": "door-9"', /no placement "door-9"/],
     ['an unknown monster kind', '"kind": "ghost"', '"kind": "drache"', /monsterSpawns\[0\]\.kind/],
     ['a spawn of a kind only a boss brings into its fight', '"kind": "ghost"', '"kind": "thornling"', /monsterSpawns\[0\]\.kind: unknown value "thornling"/],
     ['a spawn that keeps nothing alive', '"maxAlive": 3', '"maxAlive": 0', /maxAlive: expected 1 to 16/],
-    ['a spawn area without extent', '"width": 2.84', '"width": 0', /expected a positive length/],
-    ['a spawn area reaching past the sector', '"width": 2.84', '"width": 9.84', /monsterSpawns\[0\]: its area reaches past the sector/],
+    ['a spawn area without extent', '"width": 2.6', '"width": 0', /expected a positive length/],
+    ['a spawn area reaching past the sector', '"width": 2.6', '"width": 10.6', /monsterSpawns\[0\]: its area reaches past the sector/],
     ['an elite chance above 1', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": 1.5', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
     ['an elite chance below 0', '"maxAlive": 3', '"maxAlive": 3, "eliteChance": -0.1', /monsterSpawns\[0\]\.eliteChance: expected a number from 0 to 1/],
     ['a route of one point', '"maxAlive": 3', '"maxAlive": 3, "route": [{ "x": 1, "z": 1 }]', /monsterSpawns\[0\]\.route: needs two points or more/],

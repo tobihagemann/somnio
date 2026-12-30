@@ -24,6 +24,7 @@ import {
   NO_STATS,
   PICKUP_REACH,
   PUSH_COOLDOWN_SECONDS,
+  QUEST_IDS,
   QUEST_OFFER_SECONDS,
   SEAT_TOLERANCE,
   SOMNIO_CONSTANTS,
@@ -41,6 +42,7 @@ import {
   inReach,
   metersFrom,
   pointAhead,
+  quest,
   reachDistance,
   samePlacement,
   sameSeat,
@@ -156,6 +158,7 @@ function makeRig({
         pickupHeadMarks.push(headMarked);
       },
       showBlow: (...blow) => shown.push(['showBlow', ...blow]),
+      showBlowFlung: (...flung) => shown.push(['showBlowFlung', ...flung]),
       showRaising: (...raising) => shown.push(['showRaising', ...raising]),
       showMend: (...mend) => shown.push(['showMend', ...mend]),
       showLanded: (...landed) => shown.push(['showLanded', ...landed]),
@@ -967,6 +970,7 @@ describe('a press on a door', () => {
   const committed = loadSectorFixtures();
   const SHOP = 'to-edariashop';
   const LIBRARY = 'to-edarialibrary';
+  const BARN = 'to-threshingbarn';
 
   /** The player standing `meters` out from a door of a committed sector, `doorId` in `sectorName`, with full pools. */
   function outFromDoor(sectorName: string, doorId: string, meters: number): { rig: Rig; door: ClientDoor; asked: () => SomnioMessage[] } {
@@ -1059,17 +1063,18 @@ describe('a press on a door', () => {
   });
 
   it.each([
-    { x: 34.1, z: 6.5 },
-    { x: 34.4, z: 6.35 },
-  ])("walks into the library's trigger on the side nearer the player from %o while a body stands in its middle, and asks for the door", (from) => {
-    const { rig, door, asked } = outFromDoor('EdariaSquare', LIBRARY, 3);
-    rig.controller.dispatch(entityFrame(from));
+    { x: -1.8, z: 0.6 },
+    { x: -1.5, z: 0.75 },
+  ])("walks into the barn's trigger on the side nearer the player from %o off its doorway while a body stands in its middle, and asks for the door", (off) => {
+    const { rig, door, asked } = outFromDoor('WheatFields', BARN, 3);
+    const { doorway } = door.resolved;
+    rig.controller.dispatch(entityFrame({ x: doorway.x + off.x, z: doorway.z + off.z }));
     rig.controller.dispatch(entityFrame({ id: 'bren', kind: 'player', name: 'Bren', ...outFrom(door, 0.45) }));
 
-    rig.session.pressDoor('EdariaSquare', LIBRARY);
+    rig.session.pressDoor('WheatFields', BARN);
     tickUntil(rig, 0, 4000, () => asked().length > 0);
 
-    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'EdariaSquare', doorId: LIBRARY } }]);
+    expect(asked()).toEqual([{ tag: 'useDoor', payload: { sector: 'WheatFields', doorId: BARN } }]);
   });
 
   it("walks to the clear ground at the edge of the Arena's exit while two bodies stand across its middle, and asks for the door", () => {
@@ -1099,8 +1104,8 @@ describe('a press on a door', () => {
 
   it("walks into the library's trigger clear of an NPC standing beside its middle, and asks for the door", () => {
     const { rig, asked } = outFromDoor('EdariaSquare', LIBRARY, 3);
-    rig.controller.dispatch(entityFrame({ x: 35.9, z: 7.2 }));
-    rig.controller.dispatch(entityFrame({ id: 'npc:EdariaSquare/crier', kind: 'npc', name: 'Crier', x: 36.02, z: 6.35 }));
+    rig.controller.dispatch(entityFrame({ x: 36.55, z: 7.6 }));
+    rig.controller.dispatch(entityFrame({ id: 'npc:EdariaSquare/crier', kind: 'npc', name: 'Crier', x: 36.24, z: 6.6 }));
 
     rig.session.pressDoor('EdariaSquare', LIBRARY);
     tickUntil(rig, 0, 4000, () => asked().length > 0);
@@ -2270,6 +2275,14 @@ describe('chat lines from what changed', () => {
     rig.controller.dispatch(enterSpaceFrame('Hall'));
     rig.controller.dispatch(holding('mystic-trial', [1, 1, 1]));
     expect(rig.controller.chatHistory).toHaveLength(2);
+
+    // The hives of the Bee Fields are no hidden places, though they are reached one by one too.
+    const news: string[] = [];
+    rig.session.onQuestNews = ({ kind }) => news.push(kind);
+    rig.controller.dispatch(holding('tell-the-bees', [0, 0, 0]));
+    rig.controller.dispatch(holding('tell-the-bees', [0, 1, 0]));
+    expect(news).toEqual(['accepted', 'progress']);
+    expect(rig.controller.chatHistory).toHaveLength(2);
   });
 
   it("tells the HUD of each line that came further and each quest done, but not of a join's first frame, nor of a count set back", () => {
@@ -2952,7 +2965,7 @@ describe('the service panel', () => {
     rig.controller.dispatch(entityFrame());
     // Verna, her own quests turned in, takes in the word Libus sends east, her last quest for the player.
     const verna = 'npc:BlossomMeadow/verna';
-    const vernas = ['the-first-green', 'a-word-to-the-orchards', 'hares-on-the-road'];
+    const vernas = QUEST_IDS.filter((questId) => quest(questId).giver === verna);
     rig.controller.dispatch({
       tag: 'quests',
       payload: { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand', ...vernas], bounties: [] },
@@ -4132,7 +4145,7 @@ describe('a left press on a body', () => {
     rig.controller.dispatch(enterSpaceFrame());
     // The walk's nearest cell to the NPC, short of the counter, lies under 1.9 m from it.
     rig.controller.dispatch(
-      sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers: [{ id: 'counter', x: 0, z: 14.55, width: 20, depth: 0.85, yaw: 0 }] })),
+      sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { blockers: [{ id: 'counter', x: 0, z: 14.45, width: 20, depth: 0.95, yaw: 0 }] })),
     );
     rig.controller.dispatch(entityFrame());
     rig.controller.dispatch(entityFrame({ id: GUARD, kind: 'npc', name: 'Guard', x: 10, z: 16 }));
@@ -5946,6 +5959,16 @@ describe("a boss fight's moments", () => {
     expect(xAt(4200)).toBeCloseTo(14.8);
   });
 
+  it("shows a boss's blow flung at a dreamer, and the blow it lands by", () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ver', x: 14, z: 10 }));
+    rig.controller.dispatch({ tag: 'blowFlung', payload: { attackerId: 'monster:1', targetId: 'self', seconds: 0.9 } });
+    expect(rig.shown).toEqual([['showBlowFlung', 'monster:1', 'self', 0.9]]);
+  });
+
   it("shows a bud's outcome, which ends its area among the telegraphs under way, and a boss's moment", () => {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
@@ -6143,7 +6166,7 @@ describe('emotes, sheathing, and seats', () => {
             placements: [
               { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 },
               { id: 'bench-1', modelId: 'bench', x: 10.1, z: 14, yaw: 0, elevation: 0 },
-              { id: 'bench-2', modelId: 'bench', x: 0.4, z: 3, yaw: 0, elevation: 0 },
+              { id: 'bench-2', modelId: 'bench', x: 0.35, z: 3, yaw: 0, elevation: 0 },
             ],
           },
         ),
@@ -6157,15 +6180,27 @@ describe('emotes, sheathing, and seats', () => {
     return { rig, chair: placed('chair-1')[0]!, bench: placed('bench-1'), edgeBench: placed('bench-2'), cues };
   }
 
-  /** The player with full pools in the committed Inn, by its east wall, and the first place of its seat `placementId`. */
+  /** The player with full pools in the committed Inn, on its floor before the bar, and the first place of its seat `placementId`. */
   function innSeat(placementId: string): { rig: Rig; seat: PlacedSeat } {
     const rig = makeRig({ registry: bundledModelRegistry() });
     const inn = loadSectorFixtures().find(({ name }) => name === 'EdariaInn')!;
     rig.controller.dispatch(enterSpaceFrame('EdariaInn'));
     rig.controller.dispatch(sectorFrame(inn));
-    rig.controller.dispatch(entityFrame({ x: 6.4, z: 2 }));
+    rig.controller.dispatch(entityFrame({ x: 6.4, z: 3.4 }));
     rig.controller.dispatch({ tag: 'energy', payload: FULL });
     return { rig, seat: rig.controller.world!.seats.find(({ ref }) => ref.placementId === placementId)! };
+  }
+
+  /** The player with full pools in a meadow with two stools a meter apart, whose entries between them meet. */
+  function twoStools(): { rig: Rig; seat: PlacedSeat; next: PlacedSeat } {
+    const rig = makeRig({ registry: bundledModelRegistry() });
+    const stool = (id: string, x: number) => ({ id, modelId: 'stool', x, z: 10, yaw: 0, elevation: 0 });
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, { placements: [stool('stool-1', 12), stool('stool-2', 13)] })));
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch({ tag: 'energy', payload: FULL });
+    const [seat, next] = rig.controller.world!.seats;
+    return { rig, seat: seat!, next: next! };
   }
 
   /** The player seated on `seat` from its entry at `from`, its first unless said, as the server sat them. */
@@ -6933,8 +6968,8 @@ describe('emotes, sheathing, and seats', () => {
 
     it('comes to a chair tucked to a table from behind it into the strip between it and the next, never over its back', () => {
       // The side toward the next chair is clear back from level with the seat, in a strip too narrow for any clear cell center.
-      const { rig, seat } = innSeat('chair-2');
-      rig.controller.dispatch(entityFrame({ x: 5.25, z: 4.7 }));
+      const { rig, seat } = innSeat('chair-4');
+      rig.controller.dispatch(entityFrame({ x: 9, z: 3.6 }));
       rig.session.pressSeat(seat.ref);
       ticks(rig, 0, 3000);
       expect(seatTaken(rig)).toEqual([]);
@@ -6943,25 +6978,25 @@ describe('emotes, sheathing, and seats', () => {
       expect(side.point.x).toBeLessThan(seat.point.x - 0.3);
     });
 
-    it.each(['chair-1', 'chair-2'])(
+    it.each(['chair-3', 'chair-4'])(
       'steps from the strip between two chairs tucked to the table onto the side of %s toward the other, and sits there',
       (placementId) => {
         const { rig, seat } = innSeat(placementId);
-        const from = { x: 5.25, z: 5.01 };
+        const from = { x: 9, z: 3.91 };
         rig.controller.dispatch(entityFrame(from));
         rig.session.pressSeat(seat.ref);
         ticks(rig, 0, 1000);
         expect(seatTaken(rig)).toEqual([]);
         expect(rig.sent.slice(-2)).toEqual([{ tag: 'takeSeat', payload: { seat: seat.ref } }, stopReport(rig)]);
         const side = seat.entries.find(({ point }) => distance(at(rig), point) <= SEAT_TOLERANCE)!;
-        expect(distance(side.point, from)).toBeLessThan(0.1);
+        expect(distance(side.point, from)).toBeLessThan(0.15);
       },
     );
 
     it("walks out from between two chairs tucked to the Inn's long table to its hearth bench, and sits there with no plate", () => {
       // No clear cell center lies within a cell of where the player stands, between the south chairs.
       const { rig, seat } = innSeat('bench-1');
-      rig.controller.dispatch(entityFrame({ x: 5.25, z: 6.49 }));
+      rig.controller.dispatch(entityFrame({ x: 9, z: 5.39 }));
       rig.session.pressSeat(seat.ref);
       ticks(rig, 0, 8000);
       expect(seatTaken(rig)).toEqual([]);
@@ -6983,8 +7018,7 @@ describe('emotes, sheathing, and seats', () => {
     });
 
     it("stands a player up off a bar stool and holds the next stool's `takeSeat` until the scene has drawn them standing on its entry", () => {
-      const { rig, seat } = innSeat('stool-4');
-      const next = rig.controller.world!.seats.find(({ ref }) => ref.placementId === 'stool-1')!;
+      const { rig, seat, next } = twoStools();
       seatedOn(rig, seat, seat.entries[0]!.point);
       rig.drawnPosed = true;
       rig.sent.length = 0;
@@ -7005,8 +7039,7 @@ describe('emotes, sheathing, and seats', () => {
     });
 
     it("holds the next stool's `takeSeat`, pressed during the stand-up onto its entry, until the scene has drawn the player standing", () => {
-      const { rig, seat } = innSeat('stool-4');
-      const next = rig.controller.world!.seats.find(({ ref }) => ref.placementId === 'stool-1')!;
+      const { rig, seat, next } = twoStools();
       const shared = seat.entries.findIndex(({ point }) => next.entries.some((entry) => distance(entry.point, point) <= SEAT_TOLERANCE));
       seatedOn(rig, seat, seat.entries[shared]!.point);
       rig.drawnPosed = true;
@@ -7549,7 +7582,7 @@ describe('moving another dreamer', () => {
 
   it('shows "No room here" over a dreamer a push has no room to move, and sends nothing, where open ground takes the push', () => {
     const cues: CueId[] = [];
-    const walled = besideMira({ x: 10.6, z: 10 }, { blockers: [{ id: 'wall', x: 10.92, z: 8, width: 0.5, depth: 4, yaw: 0 }] });
+    const walled = besideMira({ x: 10.6, z: 10 }, { blockers: [{ id: 'wall', x: 10.82, z: 8, width: 0.5, depth: 4, yaw: 0 }] });
     walled.session.onInterfaceSound = (cue) => cues.push(cue);
     const open = besideMira({ x: 10.6, z: 10 });
     for (const rig of [walled, open]) {

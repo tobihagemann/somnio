@@ -24,6 +24,7 @@ export function stubModelAssets(overrides: Partial<ModelAssets> = {}): ModelAsse
     ground: () => undefined,
     trophy: () => undefined,
     object: () => undefined,
+    carryGaits: () => undefined,
     movement: () => undefined,
     wear: () => Promise.resolve(undefined),
     retry: () => {},

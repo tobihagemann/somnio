@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { bundledModelRegistry, dialogLine, peopleBody, rectContains, sectorRect, speechReadSeconds } from '@somnio/core';
+import { bundledModelRegistry, dialogLine, peopleBody, rectContains, seatAt, sectorRect, speechReadSeconds } from '@somnio/core';
 import { setLocale } from '@/i18n';
-import type { Point } from '@somnio/core';
+import type { PlacedSeat, Point } from '@somnio/core';
 import type { Outfit, SectorView } from '@somnio/protocol';
 import type { ClientEntity, RaiseProgress, SpeechBubbleRequest } from '@/client';
 import { SplashDirector } from '@/splash/director';
 import type { SplashSurface } from '@/splash/director';
-import { shotFocus } from '@/splash/reel';
+import { SPLASH_REEL, shotFocus } from '@/splash/reel';
 import type { SplashShot, Viewport } from '@/splash/reel';
 import { WorldScene } from '@/scene/worldScene';
 import type { ViewSweep } from '@/scene/worldScene';
@@ -58,6 +58,7 @@ function recordingSurface(): {
     'placeEntity',
     'removeEntity',
     'updatePosition',
+    'updateGait',
     'updateCondition',
     'showBlow',
     'showRaising',
@@ -136,7 +137,7 @@ const REEL: SplashShot[] = [
     space: 'outdoors',
     seconds: 6,
     hour: 12,
-    camera: { kind: 'area', from: { point: { x: 20, z: 20 }, scale: 7 }, to: { point: { x: 21, z: 20 }, scale: 7 } },
+    camera: { kind: 'area', from: { point: { x: 20, z: 20 }, scale: 7 }, to: { point: { x: 21, z: 20 }, scale: 7 }, across: 30 },
     actors: [
       { kind: 'carried', id: WALKER, path: WALKER_PATH.slice(1) },
       { kind: 'peer', id: NEWCOMER, name: 'Newcomer', people: 'vigils', outfit: TUNIC, at: { x: 19, z: 24 }, facing: 0, gait: 'walk', path: [] },
@@ -148,8 +149,8 @@ const REEL: SplashShot[] = [
     space: 'EdariaInn',
     seconds: 6,
     hour: 12,
-    camera: { kind: 'area', from: { point: { x: 2.5, z: 2.5 }, scale: 5 }, to: { point: { x: 2.5, z: 2.5 }, scale: 5 } },
-    actors: [{ kind: 'npc', sector: 'EdariaInn', npc: 'quieta' }],
+    camera: { kind: 'area', from: { point: { x: 2.5, z: 2.5 }, scale: 5 }, to: { point: { x: 2.5, z: 2.5 }, scale: 5 }, across: 30 },
+    actors: [{ kind: 'npcs', sector: 'EdariaInn' }],
     beats: [],
   },
 ];
@@ -344,6 +345,25 @@ describe('the splash director', () => {
     expect(d.director.dipOpacity).toBe(0);
   });
 
+  it('has a figure carried over go at the gait it goes on at', () => {
+    const d = directing(SPLASH_REEL.filter((shot) => shot.id === 'follow-nightmare' || shot.id === 'combat'));
+    while (d.director.currentShotId !== 'combat') d.director.update(FRAME);
+    const wolves = d.named('placeEntity').flatMap((call) => ((call.args[0] as ClientEntity).kind === 'monster' ? [(call.args[0] as ClientEntity).id] : []));
+    expect(wolves).toHaveLength(3);
+    expect(d.named('updateGait').map((call) => call.args)).toEqual(wolves.map((id) => [id, 'run']));
+  });
+
+  it('places the people of a room on their seats, which the scene has as it empties for them', () => {
+    const d = directing(REEL);
+    while (d.director.currentShotId !== 'indoors') d.director.update(FRAME);
+    const casus = d
+      .named('placeEntity')
+      .map((call) => call.args[0] as ClientEntity)
+      .find((entity) => entity.id === 'npc:EdariaInn/casus')!;
+    const seats = d.named('showSplash').at(-1)!.args[0] as PlacedSeat[];
+    expect(casus.posture).toEqual({ pose: 'seated', seat: seatAt(seats, casus.position)!.ref });
+  });
+
   it('stages a room with the doors of it that open to the outdoors', () => {
     const d = directing(REEL);
     while (d.director.currentShotId !== 'indoors') d.director.update(FRAME);
@@ -383,6 +403,37 @@ describe('the splash director', () => {
       if (seen.at(-1) !== d.director.currentShotId) seen.push(d.director.currentShotId);
     }
     expect(seen).toEqual(['first', 'second', 'indoors', 'first']);
+  });
+
+  it('dips between every two shots of the committed reel but runs from its last into its first, at the same hour and framing, whoever stands there staying', () => {
+    const d = directing(SPLASH_REEL);
+    d.director.update(FRAME);
+    const last = (name: keyof SplashSurface): unknown[] => d.named(name).at(-1)!.args;
+    const cuts: { into: string | undefined; dip: number }[] = [];
+    let shot = d.director.currentShotId;
+    let before = { clock: 0, framing: last('frameShot'), dip: 0 };
+    while (cuts.length < SPLASH_REEL.length) {
+      before = { clock: last('setClock')[0] as number, framing: last('frameShot'), dip: d.director.dipOpacity };
+      d.calls.length = 0;
+      d.director.update(FRAME);
+      if (d.director.currentShotId === shot) continue;
+      shot = d.director.currentShotId;
+      cuts.push({ into: shot, dip: Math.max(d.director.dipOpacity, before.dip) });
+      if (cuts.length < SPLASH_REEL.length) expect(d.director.dipOpacity, `the cut into ${shot} is dark`).toBe(1);
+    }
+    expect(cuts.at(-1)).toEqual({ into: SPLASH_REEL[0]!.id, dip: 0 });
+    expect(d.named('showSplash')).toEqual([]);
+    const placed = d.named('placeEntity').map((call) => (call.args[0] as ClientEntity).kind);
+    expect(placed).toEqual(['peer', 'peer', 'peer']);
+    expect(d.named('removeEntity')).toEqual([]);
+
+    const hourOfDay = (worldSeconds: number): number => (worldSeconds % 86_400) / 3600;
+    const [focus, scale] = before.framing as [Point, number];
+    const [openingFocus, openingScale] = last('frameShot') as [Point, number];
+    expect(hourOfDay(last('setClock')[0] as number)).toBeCloseTo(hourOfDay(before.clock), 1);
+    expect([openingFocus.x, openingFocus.z, openingScale].map((each) => each.toFixed(2))).toEqual([focus.x, focus.z, scale].map((each) => each.toFixed(2)));
+    d.step(1);
+    expect(d.director.dipOpacity).toBe(0);
   });
 
   it('holds the first shot with a still camera under reduced motion, its figures walking to the end of their paths', () => {
@@ -452,7 +503,7 @@ describe('the splash director', () => {
         seconds: 6,
         hour: 12,
         camera: { kind: 'subject', subject: 'npc:EdariaFighterHall/pugnax', side: 'right', drop: 0.5, scale: { from: 5.5, to: 5.5 }, span: 0 },
-        actors: [{ kind: 'npc', sector: 'EdariaFighterHall', npc: 'pugnax' }],
+        actors: [{ kind: 'npcs', sector: 'EdariaFighterHall' }],
         beats: [{ at: 1, kind: 'greeting', npc: 'npc:EdariaFighterHall/pugnax', listener: 'Mira' }],
       },
     ]);
@@ -571,7 +622,7 @@ describe('the splash director', () => {
 
 /** A shot of `seconds` held still on `point` of `space` at noon, with nobody in it. */
 function stillShot(id: string, space: string, point: Point): SplashShot {
-  return { id, space, seconds: 6, hour: 12, camera: { kind: 'area', from: { point, scale: 5 }, to: { point, scale: 5 } }, actors: [], beats: [] };
+  return { id, space, seconds: 6, hour: 12, camera: { kind: 'area', from: { point, scale: 5 }, to: { point, scale: 5 }, across: 30 }, actors: [], beats: [] };
 }
 
 /** Two shots in the square and the North Wood, one in a room, then one in the West Meadow, whose space runs on round the reel's end into the first two. */

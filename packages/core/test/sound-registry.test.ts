@@ -29,6 +29,18 @@ describe('the committed sound registry', () => {
     expect(steps.filter(([, cue]) => cue.vary !== 'level')).toEqual([]);
   });
 
+  /** Most falls hold the moments their body comes down, which a change of pitch would move off the drawn ones. */
+  it('varies in pitch only the falls that hold no landing', () => {
+    const falls = Object.entries(registry.cues).filter(([id]) => id.startsWith('creature-') && id.endsWith('-death'));
+    const loose = ['bogey', 'brood-egg', 'brood-grub', 'necromancer', 'newt-egg', 'skeleton-minion', 'skeleton-warrior'];
+    expect(
+      falls
+        .filter(([, cue]) => cue.vary !== 'level')
+        .map(([id]) => id)
+        .sort(),
+    ).toEqual(loose.map((kind) => `creature-${kind}-death`));
+  });
+
   it('lands a blade and an axe as blades, and a club, a mace, and an empty hand as blunt', () => {
     expect(hitClassOf(registry.equip.sword)).toBe('blade');
     expect(hitClassOf(registry.equip['war-axe'])).toBe('blade');
@@ -98,15 +110,6 @@ describe('structural invariants the JSON shape cannot express', () => {
     ],
     ['wings whose travel loop is blank', (registry: Raw) => ((registry['flights']!['field-bee'] as Raw)['travel'] = '' as never), /flights\.field-bee\.travel/],
     [
-      'a fall cue whose gain is no number of dB',
-      (registry: Raw) =>
-        (registry['falls']!['thorn-warden'] = [
-          { cue: 'creature-thorn-warden-death', at: 0.5, gain: 'loud' },
-          { cue: 'drop-thorn-spear', at: 0.3 },
-        ]),
-      /falls\.thorn-warden\[0\]\.gain: expected dB/,
-    ],
-    [
       'a fall of an unbound cue',
       (registry: Raw) =>
         (registry['falls']!['wolf'] = [
@@ -119,15 +122,6 @@ describe('structural invariants the JSON shape cannot express', () => {
       'a fall without its death cry',
       (registry: Raw) => (registry['falls']!['thorn-warden'] = [{ cue: 'drop-thorn-spear', at: 0.3 }]),
       /falls\.thorn-warden: no "creature-thorn-warden-death"/,
-    ],
-    [
-      'a fall cut before its cue lands',
-      (registry: Raw) =>
-        (registry['falls']!['thorn-warden'] = [
-          { cue: 'creature-thorn-warden-death', at: 0.5, until: 0.5 },
-          { cue: 'drop-thorn-spear', at: 0.3 },
-        ]),
-      /falls\.thorn-warden\[0\]\.until: expected a cut after the cue lands/,
     ],
     ['a fall cue no fall plays', (registry: Raw) => delete registry['falls']!['troll-raider'], /registry\.falls: no fall plays "drop-raider-club"/],
     [
@@ -146,6 +140,11 @@ describe('structural invariants the JSON shape cannot express', () => {
       /movements\.MoveSheaf\[0\]\.own: expected true/,
     ],
     [
+      'a movement sound north of anywhere but the thing',
+      (registry: Raw) => (registry['movements']!['MoveSheaf'] = [{ cue: 'handle-sheaf', at: 1, north: 12 }]),
+      /movements\.MoveSheaf\[0\]\.north: expected a sound at the thing/,
+    ],
+    [
       'a handling cue no movement plays',
       (registry: Raw) => delete registry['movements']!['MoveSheaf'],
       /registry\.movements: no movement plays "handle-sheaf"/,
@@ -154,7 +153,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     [
       'an unknown footstep model',
       (registry: Raw) => (registry['footsteps']!['models'] as string[]).push('giant'),
-      /footsteps\.models\[15\]: no character model "giant"/,
+      /footsteps\.models\[16\]: no character model "giant"/,
     ],
     [
       'a contact clip no stepping model plays',

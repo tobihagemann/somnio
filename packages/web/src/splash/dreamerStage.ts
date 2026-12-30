@@ -57,15 +57,15 @@ interface StageSet extends StageFraming {
 
 const STAGE: StageSet = {
   pitchDegrees: 8,
-  focus: { x: 2.74, y: 0.5, z: 5.16 },
+  focus: { x: 2.54, y: 0.5, z: 4.88 },
   halfHeight: 0.63,
   near: 48.6,
   lights: [
-    { x: 3.5, y: 1.9, z: 6.4, color: 0xffe0b4, intensity: 8, reach: 4.2 },
-    { x: 1.4, y: 1.2, z: 6.3, color: 0xffc890, intensity: 2.2, reach: 3.4 },
-    { x: 2.0, y: 1.7, z: 4.2, color: 0xffd9a0, intensity: 4, reach: 3 },
+    { x: 3.3, y: 1.9, z: 6.12, color: 0xffe0b4, intensity: 8, reach: 4.2 },
+    { x: 1.2, y: 1.2, z: 6.02, color: 0xffc890, intensity: 2.2, reach: 3.4 },
+    { x: 1.8, y: 1.7, z: 3.92, color: 0xffd9a0, intensity: 4, reach: 3 },
   ],
-  middle: { x: 2.6, z: 5.25 },
+  middle: { x: 2.4, z: 4.97 },
   width: 0.95,
   tall: 0.9,
   nearest: 48.05,

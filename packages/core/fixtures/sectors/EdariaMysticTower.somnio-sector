@@ -1,5 +1,263 @@
 {
-  "brightness": 70,
+  "blockers": [
+    {
+      "depth": 1.7,
+      "id": "wall-1",
+      "width": 1.262,
+      "x": 3.971,
+      "yaw": 21.07,
+      "z": 5.989
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-2",
+      "width": 1.262,
+      "x": 4.873,
+      "yaw": 36.2,
+      "z": 5.497
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-3",
+      "width": 1.262,
+      "x": 5.614,
+      "yaw": 51.34,
+      "z": 4.786
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-4",
+      "width": 1.262,
+      "x": 6.145,
+      "yaw": 66.48,
+      "z": 3.907
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-5",
+      "width": 1.262,
+      "x": 6.427,
+      "yaw": 81.61,
+      "z": 2.919
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-6",
+      "width": 1.262,
+      "x": 6.442,
+      "yaw": 96.75,
+      "z": 1.892
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-7",
+      "width": 1.262,
+      "x": 6.188,
+      "yaw": 111.89,
+      "z": 0.896
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-8",
+      "width": 1.262,
+      "x": 5.683,
+      "yaw": 127.02,
+      "z": 0.002
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-9",
+      "width": 1.262,
+      "x": 4.961,
+      "yaw": 142.16,
+      "z": -0.73
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-10",
+      "width": 1.262,
+      "x": 4.074,
+      "yaw": 157.3,
+      "z": -1.248
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-11",
+      "width": 1.262,
+      "x": 3.083,
+      "yaw": 172.43,
+      "z": -1.516
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-12",
+      "width": 1.262,
+      "x": 2.055,
+      "yaw": 7.569999999999993,
+      "z": -1.516
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-13",
+      "width": 1.262,
+      "x": 1.064,
+      "yaw": 22.69999999999999,
+      "z": -1.248
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-14",
+      "width": 1.262,
+      "x": 0.176,
+      "yaw": 37.84,
+      "z": -0.73
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-15",
+      "width": 1.262,
+      "x": -0.545,
+      "yaw": 52.97999999999999,
+      "z": 0.002
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-16",
+      "width": 1.262,
+      "x": -1.05,
+      "yaw": 68.11000000000001,
+      "z": 0.896
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-17",
+      "width": 1.262,
+      "x": -1.304,
+      "yaw": 83.25,
+      "z": 1.892
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-18",
+      "width": 1.262,
+      "x": -1.289,
+      "yaw": 98.39,
+      "z": 2.919
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-19",
+      "width": 1.262,
+      "x": -1.007,
+      "yaw": 113.52,
+      "z": 3.907
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-20",
+      "width": 1.262,
+      "x": -0.477,
+      "yaw": 128.66,
+      "z": 4.786
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-21",
+      "width": 1.262,
+      "x": 0.265,
+      "yaw": 143.8,
+      "z": 5.497
+    },
+    {
+      "depth": 1.7,
+      "id": "wall-22",
+      "width": 1.262,
+      "x": 1.167,
+      "yaw": 158.93,
+      "z": 5.989
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-23",
+      "width": 0.686,
+      "x": 1.045,
+      "yaw": 39.99000000000001,
+      "z": 0.59
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-24",
+      "width": 0.686,
+      "x": 0.6,
+      "yaw": 53.81,
+      "z": 1.1
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-25",
+      "width": 0.686,
+      "x": 0.379,
+      "yaw": 67.63,
+      "z": 1.73
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-26",
+      "width": 0.686,
+      "x": 0.207,
+      "yaw": 81.44999999999999,
+      "z": 2.351
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-27",
+      "width": 0.686,
+      "x": 0.188,
+      "yaw": 95.27,
+      "z": 2.996
+    },
+    {
+      "depth": 0.9,
+      "id": "wall-28",
+      "width": 0.686,
+      "x": 0.324,
+      "yaw": 109.09,
+      "z": 3.626
+    },
+    {
+      "depth": 0.5,
+      "id": "wall-29",
+      "width": 0.739,
+      "x": 3.79,
+      "yaw": 160.95,
+      "z": 0.171
+    },
+    {
+      "depth": 0.5,
+      "id": "wall-30",
+      "width": 0.739,
+      "x": 3.044,
+      "yaw": 175.84,
+      "z": 0.018
+    },
+    {
+      "depth": 0.5,
+      "id": "wall-31",
+      "width": 0.739,
+      "x": 2.283,
+      "yaw": 10.740000000000009,
+      "z": 0.061
+    },
+    {
+      "depth": 0.5,
+      "id": "wall-32",
+      "width": 0.739,
+      "x": 1.559,
+      "yaw": 25.629999999999995,
+      "z": 0.299
+    }
+  ],
+  "brightness": 100,
   "doors": [
     {
       "anchor": "main",
@@ -20,45 +278,31 @@
       "characterModelId": "mystic-master",
       "dialog": [
         {
-          "text": "Whoever would learn from me first finds three places the dream keeps to itself.",
-          "when": {
-            "quest": "mystic-trial",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Take my trial, and I will tell you where they lie.",
-          "when": {
-            "quest": "mystic-trial",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Where the sun rises, the Blossom Meadow keeps fallen petals by its hedge, far south of the road.",
           "when": {
             "quest": "mystic-trial",
-            "state": "held"
+            "state": "unfinished"
           }
         },
         {
           "text": "Beyond it, the Bee Fields keep a corner of tall clover far to the south-east, where nothing hums.",
           "when": {
             "quest": "mystic-trial",
-            "state": "held"
+            "state": "unfinished"
           }
         },
         {
           "text": "South of the fields, the Blossom Wood hides old stumps where its trees close in, far to the east.",
           "when": {
             "quest": "mystic-trial",
-            "state": "held"
+            "state": "unfinished"
           }
         },
         {
           "text": "Stand in all three, then come back to me.",
           "when": {
             "quest": "mystic-trial",
-            "state": "held"
+            "state": "unfinished"
           }
         },
         {
@@ -74,13 +318,6 @@
           }
         },
         {
-          "text": "Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.",
-          "when": {
-            "quest": "word-for-memor-mystic",
-            "state": "offered"
-          }
-        },
-        {
           "text": "The dream keeps its secrets from those who hurry."
         }
       ],
@@ -89,272 +326,144 @@
       "id": "tacita",
       "name": "Tacita",
       "service": "mysticMaster",
-      "x": 3.55,
-      "z": 1.45
+      "x": 3.75,
+      "z": 2.05
     }
   ],
   "placements": [
     {
       "id": "door-1",
-      "modelId": "stone-room-threshold",
-      "x": 2.56,
-      "z": 5.336
+      "modelId": "tower-front",
+      "x": 3.29,
+      "z": 3.28
     },
     {
-      "id": "wall-north-1",
-      "modelId": "stone-room-wall",
-      "x": 0.64,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-1",
-      "modelId": "stone-room-wall-low",
-      "x": 0.64,
-      "z": 5.336
-    },
-    {
-      "id": "wall-north-2",
-      "modelId": "stone-room-wall",
-      "x": 1.92,
-      "z": -0.216
-    },
-    {
-      "id": "wall-north-3",
-      "modelId": "stone-room-wall",
-      "x": 3.2,
-      "z": -0.216
-    },
-    {
-      "id": "wall-north-4",
-      "modelId": "stone-room-window-wall",
-      "x": 4.48,
-      "z": -0.216
-    },
-    {
-      "id": "wall-south-4",
-      "modelId": "stone-room-wall-low",
-      "x": 4.48,
-      "z": 5.336
-    },
-    {
-      "id": "wall-west-1",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-east-1",
-      "modelId": "stone-room-wall-low",
-      "x": 5.336,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-west-2",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-east-2",
-      "modelId": "stone-room-wall-low",
-      "x": 5.336,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-west-3",
-      "modelId": "stone-room-window-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "wall-east-3",
-      "modelId": "stone-room-wall-low",
-      "x": 5.336,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "wall-west-4",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "wall-east-4",
-      "modelId": "stone-room-wall-low",
-      "x": 5.336,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "post-north-west",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": -0.324
-    },
-    {
-      "id": "post-north-east",
-      "modelId": "stone-room-pillar",
-      "x": 5.444,
-      "z": -0.324
-    },
-    {
-      "id": "post-south-west",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": 5.444
-    },
-    {
-      "id": "post-south-east",
-      "modelId": "stone-room-pillar-low",
-      "x": 5.444,
-      "z": 5.444
-    },
-    {
-      "id": "post-door-1",
-      "modelId": "stone-room-pillar-low",
-      "x": 1.28,
-      "z": 5.444
-    },
-    {
-      "id": "post-door-2",
-      "modelId": "stone-room-pillar-low",
-      "x": 3.84,
-      "z": 5.444
-    },
-    {
-      "id": "grand-bookcase-1",
-      "modelId": "grand-bookcase",
-      "x": 1.29,
-      "z": 0.19
-    },
-    {
-      "id": "bookshelf-1",
-      "modelId": "bookshelf",
-      "x": 0.19,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "jar-shelf-1",
-      "modelId": "jar-shelf",
-      "x": 3.2,
-      "z": 0.11
-    },
-    {
-      "elevation": 0.84251,
-      "id": "bottles-1",
-      "modelId": "bottles",
-      "x": 2.97,
-      "z": 0.11
-    },
-    {
-      "elevation": 0.84251,
-      "id": "bottles-2",
-      "modelId": "bottles",
-      "x": 3.18,
-      "z": 0.1
-    },
-    {
-      "elevation": 0.19443,
-      "id": "open-book-2",
-      "modelId": "open-book",
-      "x": 3.3,
-      "z": 0.1
-    },
-    {
-      "id": "desk-1",
-      "modelId": "desk",
-      "x": 4.48,
-      "z": 0.482
-    },
-    {
-      "elevation": 0.43206,
-      "id": "open-book-1",
-      "modelId": "open-book",
-      "x": 4.3,
-      "z": 0.374
-    },
-    {
-      "elevation": 0.43206,
-      "id": "candle-1",
-      "modelId": "candle",
-      "x": 4.78,
-      "z": 0.158
-    },
-    {
-      "elevation": 0.43206,
-      "id": "bottles-3",
-      "modelId": "bottles",
-      "x": 4.62,
-      "z": 0.59
+      "id": "walls-1",
+      "modelId": "tower-back",
+      "x": 2.902,
+      "z": 2.833
     },
     {
       "id": "round-table-1",
       "modelId": "round-table",
-      "x": 2.315,
-      "z": 2.9
+      "x": 2.35,
+      "z": 3.75
     },
     {
       "elevation": 0.43206,
       "id": "star-cloth-1",
       "modelId": "star-cloth",
-      "x": 2.315,
+      "x": 2.35,
       "yaw": 17,
-      "z": 2.9
+      "z": 3.75
     },
     {
       "elevation": 0.44007,
       "id": "lantern-1",
       "modelId": "lantern",
-      "x": 2.315,
-      "z": 2.9
+      "x": 2.35,
+      "z": 3.75
     },
     {
       "id": "stool-1",
       "modelId": "stool",
-      "x": 1.645,
+      "x": 1.68,
       "yaw": 90,
-      "z": 2.9
+      "z": 3.75
     },
     {
       "id": "stool-2",
       "modelId": "stool",
-      "x": 2.985,
+      "x": 3.02,
       "yaw": 270,
-      "z": 2.9
+      "z": 3.75
     },
     {
-      "id": "chest-1",
-      "modelId": "chest",
-      "x": 0.33,
-      "yaw": 90,
-      "z": 3.2
+      "id": "desk-1",
+      "modelId": "desk",
+      "x": 5.577,
+      "yaw": 256,
+      "z": 3.793
     },
     {
-      "elevation": 1.235,
-      "id": "wall-torch-2",
-      "modelId": "wall-torch",
-      "x": 0.134,
-      "yaw": 90,
-      "z": 4.48
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 5.548,
+      "yaw": 76,
+      "z": 3.785
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 5.564,
+      "yaw": 248,
+      "z": 4.155
+    },
+    {
+      "elevation": 0.43206,
+      "id": "flasks-1",
+      "modelId": "flasks",
+      "x": 5.69,
+      "yaw": 265,
+      "z": 3.418
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 4.966,
+      "yaw": 76,
+      "z": 3.64
     },
     {
       "id": "candle-shrine-1",
       "modelId": "candle-shrine",
-      "x": 4.75,
-      "yaw": 270,
-      "z": 3.3
+      "x": 5.455,
+      "yaw": 304,
+      "z": 1.679
+    },
+    {
+      "id": "star-globe-1",
+      "modelId": "star-globe",
+      "x": 1.438,
+      "yaw": 134,
+      "z": 4.902
+    },
+    {
+      "elevation": 0.012,
+      "id": "chart-basket-1",
+      "modelId": "chart-basket",
+      "x": 4.739,
+      "yaw": 218,
+      "z": 5.17
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 5.78,
+      "yaw": 280,
+      "z": 2.745
+    },
+    {
+      "elevation": 0.7,
+      "id": "star-chart-1",
+      "modelId": "star-chart",
+      "x": 0.344,
+      "yaw": 100,
+      "z": 3.704
+    },
+    {
+      "elevation": 1.45,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 0.715,
+      "yaw": 58,
+      "z": 1.647
     }
   ],
   "size": {
-    "depth": 5.12,
-    "width": 5.12
+    "depth": 6.4,
+    "width": 6.4
   }
 }

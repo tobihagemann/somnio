@@ -1,7 +1,9 @@
 import {
   COMBAT,
   MOVE_SUBSTEP,
+  SOMNIO_CONSTANTS,
   angularDistance,
+  bodyInWalk,
   clamp,
   distance,
   doorContains,
@@ -147,9 +149,9 @@ function doorKeyOf(door: ClientDoor): string {
 }
 
 export interface EntityBlockers {
-  /** Block at contact, on the server too. */
+  /** Block at contact, on the server too (`npcsInWalk`). */
   npcs: Body[];
-  /** Other players and monsters, which only this client stops at. */
+  /** Other players and monsters as the walk meets them (`bodyInWalk`), which only this client stops at. */
   bodies: Body[];
 }
 
@@ -160,22 +162,21 @@ export interface EntityBlockers {
  * blocks the step, but one already overlapping the player is dropped so the player can always
  * walk free. Monsters chase on the server's tick and can lag onto the player, and a block there
  * would hold them in place. A fallen player still blocks; a nightmare driven off lies inert and
- * blocks nothing, and neither does a seated dreamer, whose seat blocks round them.
+ * blocks nothing, and neither does a seated dreamer or NPC, whose seat blocks round them.
  */
 export function entityBlockers(entities: Iterable<ClientEntity>, self: ClientEntity): EntityBlockers {
   const blockers: EntityBlockers = { npcs: [], bodies: [] };
   for (const entity of entities) {
     if (entity.id === self.id) continue;
+    // A summon blocks no one.
+    if (entity.kind === 'summon' || entity.posture?.seat !== undefined) continue;
     const body = { x: entity.position.x, z: entity.position.z, radius: entity.radius };
     if (entity.kind === 'npc') {
-      blockers.npcs.push(body);
+      blockers.npcs.push({ ...body, radius: SOMNIO_CONSTANTS.playerSlimRadius });
       continue;
     }
-    // A summon blocks no one.
-    if (entity.kind === 'summon') continue;
-    if (drivenOff(entity) || entity.posture?.seat !== undefined || (entity.kind === 'monster' && distance(self.position, body) < self.radius + body.radius))
-      continue;
-    blockers.bodies.push(body);
+    if (drivenOff(entity) || (entity.kind === 'monster' && distance(self.position, body) < self.radius + body.radius)) continue;
+    blockers.bodies.push(bodyInWalk(body));
   }
   return blockers;
 }
@@ -663,7 +664,7 @@ export class GameplayPredictor {
     const length = meters / substeps;
     for (let index = 0; index < substeps; index += 1) {
       const target = { x: position.x + direction.dx * length, z: position.z + direction.dz * length };
-      const step = resolveMove(world.collision, position, target, self.radius, npcs, bodies);
+      const step = resolveMove(world.collision, position, target, SOMNIO_CONSTANTS.playerSlimRadius, npcs, bodies);
       const door = world.doors.find((candidate) => doorContains(candidate.resolved, step.position, 0));
       const doorKey = door === undefined ? undefined : doorKeyOf(door);
       if (door === undefined) this.touchedDoor = undefined;
@@ -672,7 +673,7 @@ export class GameplayPredictor {
         break;
       }
       if (step.position.x === position.x && step.position.z === position.z) break;
-      if (!isLegalMove(world.collision, this.lastReport?.position ?? self.position, step.position, self.radius, npcs)) {
+      if (!isLegalMove(world.collision, this.lastReport?.position ?? self.position, step.position, SOMNIO_CONSTANTS.playerSlimRadius, npcs)) {
         this.report(position, self.facing, self.gait);
       }
       position = step.position;

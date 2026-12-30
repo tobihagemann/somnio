@@ -1219,7 +1219,7 @@
       "elevation": 0.018,
       "id": "p173",
       "modelId": "wax-lamp",
-      "x": 0.54,
+      "x": 1.42,
       "z": 9.63
     },
     {
@@ -1343,10 +1343,52 @@
       "modelId": "wax-lamp",
       "x": 0.51,
       "z": 6.65
+    },
+    {
+      "id": "warm-wax-1",
+      "modelId": "warm-wax",
+      "x": 2.6,
+      "z": 0.5
+    },
+    {
+      "id": "warm-wax-2",
+      "modelId": "warm-wax",
+      "x": 0.5,
+      "yaw": 90,
+      "z": 9.05
+    },
+    {
+      "id": "warm-wax-3",
+      "modelId": "warm-wax",
+      "x": 12.16,
+      "z": 0.5
     }
   ],
   "size": {
     "depth": 10.24,
     "width": 15.36
-  }
+  },
+  "things": [
+    {
+      "doneModelId": "warm-wax-taken",
+      "group": "warm-wax",
+      "id": "warm-wax-1",
+      "placement": "warm-wax-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "warm-wax-taken",
+      "group": "warm-wax",
+      "id": "warm-wax-2",
+      "placement": "warm-wax-2",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "warm-wax-taken",
+      "group": "warm-wax",
+      "id": "warm-wax-3",
+      "placement": "warm-wax-3",
+      "verb": "pick"
+    }
+  ]
 }

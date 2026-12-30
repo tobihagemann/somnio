@@ -2,9 +2,9 @@ import { EQUIP_SLOTS, HANDS, ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/pr
 import type { Hand, ItemPiece, OutfitPiece, Placement, Role } from '@somnio/protocol';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { SOMNIO_CONSTANTS } from './constants.ts';
-import { rectContains, rectsOverlap } from './geometry.ts';
-import type { Point, Rect, Size } from './geometry.ts';
-import { cardinalStep, heading } from './heading.ts';
+import { centeredRect, rectContains, rectOutline, rectsOverlap } from './geometry.ts';
+import type { Corner, Outline, Point, Rect, Size } from './geometry.ts';
+import { cardinalStep, heading, headingVector } from './heading.ts';
 import type { Heading } from './heading.ts';
 import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
 import type { BaseItemId, BraceletSlot, EquipSlot, Tier } from './items.ts';
@@ -84,6 +84,12 @@ export function moundHeightAt({ x, z, cell, rows }: Mound, at: Point): number {
   return (north + (next - north) * south) / 100;
 }
 
+/** The outlines a model blocks with at about one `elevation`. */
+export interface ColliderLevel {
+  elevation: number;
+  colliders: Outline[];
+}
+
 /** Where a door sits on a model's wall: the point at the middle of the opening, the heading it opens toward, and the opening's width. */
 export interface DoorAnchor {
   id: string;
@@ -107,9 +113,9 @@ export interface SeatAnchor {
   x: number;
   z: number;
   y: number;
-  /** 0, 90, 180, or 270, the same for every place of the model. */
+  /** On a seat of one or two places 0, 90, 180, or 270, the same for both. On a seat of more, which runs round something, each place's own way outward. */
   facing: number;
-  /** The sides a sitter comes in over and goes out over, the same for every place of the model. */
+  /** The sides a sitter comes in over and goes out over, the same for every place of the model. On a seat of more than two places the front alone. */
   open: SeatSide[];
   /**
    * The quarter turns a sitter's body may take on the place, counted from `facing` toward the
@@ -158,20 +164,32 @@ export interface Daylight extends LightPoint {
 
 export type PropLight = Daylight | (LightPoint & { kind: Exclude<LightKind, 'daylight'> });
 
+/**
+ * What a model is to a body. A `solid` one stands in its way. A `soft` one is a plant or cloth it walks through,
+ * and a `flat` one lies underfoot. An `aloft` one is hung or built where no body reaches it, over the head or
+ * outside the room. A `ground` one carries it, whatever solid parts stand on it.
+ */
+export const SOLIDITIES = ['solid', 'soft', 'flat', 'aloft', 'ground'] as const;
+export type Solidity = (typeof SOLIDITIES)[number];
+
 export interface ObjectModelRule {
   id: string;
   model: ModelEntry;
   /** The measured ground bounds, centered on the model origin. */
   footprint: Size;
-  /** The rects that block movement. The registry file may leave them out, which reads as the footprint; an empty list never blocks. */
-  colliders: Rect[];
+  /** The registry file leaves it out for a `solid` one. */
+  solidity: Solidity;
+  /** The ground its solid parts take up at a body's height, which blocks movement: at least one for a `solid` model, any number for a `ground` one, and none for any other. */
+  colliders: Outline[];
+  /** What blocks where a placement of a solid model is set into the ground or raised out of it, as cliffs are. Absent for one that blocks alike at any height. */
+  levels?: ColliderLevel[];
   walkSurfaces: WalkSurface[];
   /** The rise of a model that is soft ground. Colliders beside it stop a body where it stands too high to climb. */
   mound?: Mound;
-  /** How far a plant a body walks through leans away from it, as a share of what turf does. Absent for a model that stands as it is. */
+  /** How far a plant a body walks through leans away from it, as a share of what turf does. Absent for a model that stands as it is, and for every one that is not `soft`. */
   yields?: number;
   doors: DoorAnchor[];
-  /** The places a dreamer sits on, side by side across their one facing; every placement of the model carries them. */
+  /** The places a dreamer sits on, which every placement of the model carries: one, two side by side across their one facing, or more in order round something. */
   seats?: SeatAnchor[];
   /** The way a signpost's board points, from the model's own front. */
   points?: Heading;
@@ -229,6 +247,17 @@ export interface ItemModelRule {
   stem: string;
 }
 
+/**
+ * How a dreamer on the move holds a thing, which says how much its weight calms their arms and breast: a knife or a
+ * focus, a club or an axe, a blade, a staff, a shield.
+ */
+export const CARRIES = ['light', 'heavy', 'blade', 'staff', 'shield'] as const;
+export type Carry = (typeof CARRIES)[number];
+
+export interface HandModelRule extends ItemModelRule {
+  carry: Carry;
+}
+
 /** The static model the trophy of the nightmare kind `id` lies on the ground as. */
 export interface TrophyModelRule {
   id: MonsterKindId;
@@ -283,7 +312,9 @@ export interface ModelRegistry {
   /** The body each people's dreamers are drawn in, one per people. */
   peoples: PeopleRule[];
   /** What a hand holding an item draws: a model in the frame of the hand's `handslot` bone, its grip at the origin, hung there at identity. */
-  handModels: ItemModelRule[];
+  handModels: HandModelRule[];
+  /** How the peoples' bodies go above the hips with what the hands hold: parts of clips under the gaits' names, which the client joins with a body's own. Without it they go as with empty hands. */
+  carryGaits?: ModelEntry;
   /** What a drop of an item draws: a model lying on the ground, its ground bounds centered on the origin, at the size a dreamer holds or wears it. */
   groundModels: ItemModelRule[];
   /** What a trophy draws, lying on the ground as a drop of an item does. */
@@ -317,12 +348,14 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
  * is absent, empty, or whole, whose every piece resolves and whose tier-1 drops are the ground models, NPC-only
  * pieces of unique ids that resolve for every people, a tool held in a hand among them covering nothing and
  * tucking no hair, idle gestures of a model expecting `Idle` between two whole frames in order, positive sizes,
- * cardinal door facings, walk surfaces of one model that do not overlap, valid seats, and lights of a known
- * kind not below the ground. A model's seats are one or two places, each inside the footprint, not below the
- * ground, open on at least one side, and turning only by quarters from 1 to 3. Two places share one cardinal
- * facing and their open sides, stand side by side across that facing, and never turn toward each other. A
- * movement leads from one known object model to another, no two from the same one to the same other. Its
- * contacts lie in order within it, and its light starts and ends as the flames of the two models burn.
+ * cardinal door facings, convex colliders, walk surfaces of one model that do not overlap, no geometry a
+ * model's solidity rules out, valid seats, and lights of a known kind not below the ground. A model's seats
+ * have from 1 to `maxSeatPlaces` places, each inside the footprint, not below the ground, open on at least one side,
+ * and turning only by quarters from 1 to 3. One place or two look a cardinal way. Two share their facing and their
+ * open sides, stand side by side across that facing, and never turn toward each other. More than two run round
+ * something: each looks its own way outward, is open in front alone, and never turns. A movement leads from one known
+ * object model to another, no two from the same one to the same other. Its contacts lie in order within it, and its
+ * light starts and ends as the flames of the two models burn.
  */
 export function parseModelRegistry(raw: unknown): ModelRegistry {
   const root = requireRecord(raw, 'registry');
@@ -346,7 +379,8 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
   );
 
   const peoples = parsePeoples(root['peoples'], characterModels);
-  const handModels = parseStemRules(root['handModels'], 'registry.handModels', isBaseItemId, 'item');
+  const handModels = parseHandModels(root['handModels']);
+  const carryGaits = root['carryGaits'] === undefined ? undefined : parseModelEntry(root['carryGaits'], 'registry.carryGaits', true);
   const groundModels = parseStemRules(root['groundModels'], 'registry.groundModels', isBaseItemId, 'item');
   const trophyModels = parseStemRules(root['trophyModels'], 'registry.trophyModels', isMonsterKindId, 'nightmare kind');
   const wardrobe = parseWardrobe(root['wardrobe'], groundModels);
@@ -360,18 +394,12 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
       id: requireNonEmptyString(record['id'], `${path}.id`),
       model: parseModelEntry(record['model'], `${path}.model`, false),
       footprint,
-      colliders:
-        record['colliders'] === undefined
-          ? [{ x: -footprint.width / 2, z: -footprint.depth / 2, width: footprint.width, depth: footprint.depth }]
-          : requireArray(record['colliders'], `${path}.colliders`).map((rect, rectIndex) => parseRect(rect, `${path}.colliders[${rectIndex}]`)),
-      walkSurfaces: parseWalkSurfaces(record['walkSurfaces'], `${path}.walkSurfaces`),
-      ...(record['mound'] === undefined ? {} : { mound: parseMound(record, path) }),
+      ...parseSolidity(record, path),
       doors: parseDoorAnchors(record['doors'], `${path}.doors`),
       ...(record['seats'] === undefined ? {} : { seats: parseSeatAnchors(record['seats'], `${path}.seats`, footprint) }),
       ...(record['points'] === undefined ? {} : { points: heading(requireNumber(record['points'], `${path}.points`)) }),
       ...(record['light'] === undefined ? {} : { light: parsePropLight(record['light'], `${path}.light`) }),
       ...(requireByDay(record, path) ? { byDay: true as const } : {}),
-      ...(record['yields'] === undefined ? {} : { yields: parseYields(record, path) }),
     };
   });
   requireUniqueIds(
@@ -381,7 +409,18 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
 
   const movements = parseMovements(root['movements'], objectModels);
 
-  return { characterModels, peoples, handModels, groundModels, trophyModels, wardrobe, npcWear, objectModels, movements };
+  return {
+    characterModels,
+    peoples,
+    handModels,
+    ...(carryGaits === undefined ? {} : { carryGaits }),
+    groundModels,
+    trophyModels,
+    wardrobe,
+    npcWear,
+    objectModels,
+    movements,
+  };
 }
 
 export function modelForCharacter(registry: ModelRegistry, id: string): ModelEntry | undefined {
@@ -391,6 +430,11 @@ export function modelForCharacter(registry: ModelRegistry, id: string): ModelEnt
 /** The stem a hand holding an item of `baseId` draws, or `undefined` for an item no hand shows. */
 export function handModelStem(registry: ModelRegistry, baseId: string): string | undefined {
   return registry.handModels.find((rule) => rule.id === baseId)?.stem;
+}
+
+/** How a hand holds an item of `baseId`, or `undefined` for an item no hand shows. */
+export function carryOf(registry: ModelRegistry, baseId: string): Carry | undefined {
+  return registry.handModels.find((rule) => rule.id === baseId)?.carry;
 }
 
 /** The stem a drop of an item of `baseId` lies on the ground as, or `undefined` for an item with no ground model. */
@@ -480,14 +524,9 @@ export function trophyModelStem(registry: ModelRegistry, monsterKind: string): s
   return registry.trophyModels.find((rule) => rule.id === monsterKind)?.stem;
 }
 
-/** Whether a model stops a body or carries one, unlike leaves and litter it walks through. */
-export function isObstacle(rule: Pick<ObjectModelRule, 'colliders' | 'walkSurfaces' | 'mound'>): boolean {
-  return rule.colliders.length > 0 || carries(rule);
-}
-
-/** Whether a body stands higher on the model than on the floor beside it. */
-function carries(rule: Pick<ObjectModelRule, 'walkSurfaces' | 'mound'>): boolean {
-  return rule.walkSurfaces.length > 0 || rule.mound !== undefined;
+/** Whether a model stops a body or carries one, unlike what it walks through, over, or under. */
+export function isObstacle({ solidity }: Pick<ObjectModelRule, 'solidity'>): boolean {
+  return solidity === 'solid' || solidity === 'ground';
 }
 
 export function objectModel(registry: ModelRegistry, id: string): ObjectModelRule | undefined {
@@ -495,11 +534,27 @@ export function objectModel(registry: ModelRegistry, id: string): ObjectModelRul
 }
 
 /**
- * How high a placement stands. A model with walk surfaces or a mound stands on the ground whatever its
- * record says: bodies walk on it, and collision never lifts it.
+ * How high a placement stands. A `ground` model stands on the ground whatever its record says: bodies
+ * walk on it, and collision never lifts it.
  */
 export function placementElevation(placement: Placement, rule: ObjectModelRule | undefined): number {
-  return rule !== undefined && carries(rule) ? 0 : placement.elevation;
+  return rule?.solidity === 'ground' ? 0 : placement.elevation;
+}
+
+/** The outlines a placement blocks with: those of the level nearest to its elevation, the floor's own among them, and none where it hangs over a body's head. */
+export function placementColliders(placement: Placement, rule: ObjectModelRule): Outline[] {
+  const elevation = placementElevation(placement, rule);
+  if (elevation >= SOMNIO_CONSTANTS.bodyHeight) return [];
+  let nearest: ColliderLevel = { elevation: 0, colliders: rule.colliders };
+  for (const level of rule.levels ?? []) {
+    if (Math.abs(level.elevation - elevation) < Math.abs(nearest.elevation - elevation)) nearest = level;
+  }
+  return nearest.colliders;
+}
+
+/** The ground a model takes up: what of it blocks, or its footprint where nothing does. */
+export function groundOutlines({ colliders, footprint }: ObjectModelRule): Outline[] {
+  return colliders.length > 0 ? colliders : [rectOutline(centeredRect(footprint))];
 }
 
 export function modelForObjectId(registry: ModelRegistry, id: string): ModelEntry | undefined {
@@ -523,8 +578,8 @@ export function movementBetween(registry: ModelRegistry, from: string, to: strin
 }
 
 /**
- * Every entry, character models first, then object models, then movements, then hand, ground, wardrobe
- * ground, and trophy models, dropping duplicate stems. A hand, ground, or trophy model expects no clip. A worn
+ * Every entry, character models first, then object models, then movements, then the gaits with full hands, then
+ * hand, ground, wardrobe ground, and trophy models, dropping duplicate stems. A hand, ground, or trophy model expects no clip. A worn
  * piece is no entry: it loads when a dreamer first wears it.
  */
 export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
@@ -532,6 +587,7 @@ export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
     ...registry.characterModels.map((rule) => rule.model),
     ...registry.objectModels.map((rule) => rule.model),
     ...registry.movements.map(({ stem }) => ({ stem, expectedClips: [MOVEMENT_CLIP] })),
+    ...(registry.carryGaits === undefined ? [] : [registry.carryGaits]),
     ...[
       ...registry.handModels.map((rule) => rule.stem),
       ...registry.groundModels.map((rule) => rule.stem),
@@ -592,24 +648,90 @@ function parseWalkSurfaces(raw: unknown, path: string): WalkSurface[] {
   return surfaces;
 }
 
-/** Reads how far a plant leans from a body: more than nothing, at most as far as turf, and only for one no collider keeps a body out of. */
-function parseYields(record: Record<string, unknown>, modelPath: string): number {
-  const path = `${modelPath}.yields`;
-  const share = requirePositiveNumber(record['yields'], path);
-  if (share > 1) throw new ModelRegistryError(`${path}: must be at most 1`);
-  if (!Array.isArray(record['colliders']) || record['colliders'].length > 0) throw new ModelRegistryError(`${path}: its colliders keep a body out of it`);
-  return share;
+/** Reads what a model is to a body, with the geometry its `solidity` allows it and no other. */
+function parseSolidity(
+  record: Record<string, unknown>,
+  path: string,
+): Pick<ObjectModelRule, 'solidity' | 'colliders' | 'walkSurfaces'> & Partial<Pick<ObjectModelRule, 'levels' | 'mound' | 'yields'>> {
+  const solidity = record['solidity'] === undefined ? 'solid' : requireOneOf(record['solidity'], SOLIDITIES, `${path}.solidity`);
+  const colliders = parseColliders(record['colliders'], `${path}.colliders`);
+  const levels = record['levels'] === undefined ? undefined : parseLevels(record['levels'], `${path}.levels`);
+  const walkSurfaces = parseWalkSurfaces(record['walkSurfaces'], `${path}.walkSurfaces`);
+  const mound = record['mound'] === undefined ? undefined : parseMound(record['mound'], `${path}.mound`);
+  const yields = record['yields'] === undefined ? undefined : requirePositiveNumber(record['yields'], `${path}.yields`);
+  if (solidity === 'solid' && colliders.length === 0) throw new ModelRegistryError(`${path}.colliders: a solid model needs at least one`);
+  if (solidity !== 'solid' && solidity !== 'ground' && colliders.length > 0) throw new ModelRegistryError(`${path}.colliders: a ${solidity} model has none`);
+  if (levels !== undefined && solidity !== 'solid') throw new ModelRegistryError(`${path}.levels: only a solid model has them`);
+  const carries = walkSurfaces.length > 0 || mound !== undefined;
+  if (solidity === 'ground' && !carries) throw new ModelRegistryError(`${path}.solidity: a ground model has walk surfaces or a mound`);
+  if (solidity !== 'ground' && carries) throw new ModelRegistryError(`${path}.solidity: a model with walk surfaces or a mound is ground`);
+  if (mound !== undefined && walkSurfaces.length > 0) throw new ModelRegistryError(`${path}.mound: stands beside walk surfaces`);
+  if (yields !== undefined && solidity !== 'soft') throw new ModelRegistryError(`${path}.yields: only a soft model leans from a body`);
+  if (yields !== undefined && yields > 1) throw new ModelRegistryError(`${path}.yields: must be at most 1`);
+  return {
+    solidity,
+    colliders,
+    ...(levels === undefined ? {} : { levels }),
+    walkSurfaces,
+    ...(mound === undefined ? {} : { mound }),
+    ...(yields === undefined ? {} : { yields }),
+  };
+}
+
+function parseLevels(raw: unknown, path: string): ColliderLevel[] {
+  const levels = requireArray(raw, path).map((element, index) => {
+    const levelPath = `${path}[${index}]`;
+    const level = requireRecord(element, levelPath);
+    return { elevation: requireNumber(level['elevation'], `${levelPath}.elevation`), colliders: parseColliders(level['colliders'], `${levelPath}.colliders`) };
+  });
+  const elevations = [0, ...levels.map(({ elevation }) => elevation)];
+  const twice = elevations.findIndex((elevation, index) => elevations.indexOf(elevation) !== index);
+  if (twice !== -1) throw new ModelRegistryError(`${path}[${twice - 1}].elevation: ${elevations[twice]!} is said already, 0 by the model's own colliders`);
+  return levels;
+}
+
+/** The most corners an outline has, which draws a circle of 1 m across to within 2 cm. */
+const MAX_OUTLINE_CORNERS = 12;
+
+function parseColliders(raw: unknown, path: string): Outline[] {
+  if (raw === undefined) return [];
+  return requireArray(raw, path).map((element, index) => {
+    const outlinePath = `${path}[${index}]`;
+    return { corners: parseCorners(requireRecord(element, outlinePath)['corners'], `${outlinePath}.corners`) };
+  });
+}
+
+/** Reads an outline's corners: convex, so it turns left at every one of them, seen from above with north up, and goes round once. */
+function parseCorners(raw: unknown, path: string): Corner[] {
+  const corners = requireArray(raw, path).map((corner, index): Corner => {
+    const values = requireArray(corner, `${path}[${index}]`);
+    if (values.length !== 2) throw new ModelRegistryError(`${path}[${index}]: expected [x, z]`);
+    return [requireNumber(values[0], `${path}[${index}][0]`), requireNumber(values[1], `${path}[${index}][1]`)];
+  });
+  if (corners.length < 3 || corners.length > MAX_OUTLINE_CORNERS)
+    throw new ModelRegistryError(`${path}: expected from 3 to ${MAX_OUTLINE_CORNERS} corners, got ${corners.length}`);
+  const at = (index: number): Corner => corners[index % corners.length]!;
+  const turns = corners.map((_, index) => leftOf(at(index + corners.length - 1), at(index), at(index + 1)));
+  if (turns.every((turn) => turn < 0)) throw new ModelRegistryError(`${path}: must run counterclockwise, seen from above with north up`);
+  const straight = turns.findIndex((turn) => turn <= 0);
+  if (straight !== -1) throw new ModelRegistryError(`${path}[${straight}]: must turn left there, as every corner of a convex outline does`);
+  const outside = corners.findIndex((_, side) => corners.some((corner) => leftOf(at(side), at(side + 1), corner) < 0));
+  if (outside !== -1) throw new ModelRegistryError(`${path}: must go round once, without crossing itself`);
+  return corners;
+}
+
+/** How far to the left of the line from `a` to `b` the corner lies, seen from above with north up, times the length of the line. */
+function leftOf(a: Corner, b: Corner, corner: Corner): number {
+  return (corner[0] - b[0]) * (b[1] - a[1]) - (corner[1] - b[1]) * (b[0] - a[0]);
 }
 
 /**
  * Reads a model's `mound`. A mound is no staircase, so it stands alone, its rim lies on the floor, and no two
  * corners side by side stand further apart in height than a body steps.
  */
-function parseMound(record: Record<string, unknown>, modelPath: string): Mound {
-  const path = `${modelPath}.mound`;
-  const raw = requireRecord(record['mound'], path);
-  if (Array.isArray(record['walkSurfaces']) && record['walkSurfaces'].length > 0) throw new ModelRegistryError(`${path}: stands beside walk surfaces`);
-  const rows = requireArray(raw['rows'], `${path}.rows`).map((row, index) => {
+function parseMound(raw: unknown, path: string): Mound {
+  const record = requireRecord(raw, path);
+  const rows = requireArray(record['rows'], `${path}.rows`).map((row, index) => {
     const heights = requireArray(row, `${path}.rows[${index}]`).map((height, column) => requireNumber(height, `${path}.rows[${index}][${column}]`));
     if (heights.some((height) => !Number.isInteger(height) || height < 0)) throw new ModelRegistryError(`${path}.rows[${index}]: must hold whole centimeters`);
     return heights;
@@ -627,9 +749,9 @@ function parseMound(record: Record<string, unknown>, modelPath: string): Mound {
     }),
   );
   return {
-    x: requireNumber(raw['x'], `${path}.x`),
-    z: requireNumber(raw['z'], `${path}.z`),
-    cell: requirePositiveNumber(raw['cell'], `${path}.cell`),
+    x: requireNumber(record['x'], `${path}.x`),
+    z: requireNumber(record['z'], `${path}.z`),
+    cell: requirePositiveNumber(record['cell'], `${path}.cell`),
     rows,
   };
 }
@@ -649,6 +771,14 @@ function parseStemRules<Id extends string>(raw: unknown, path: string, isKnown: 
     path,
   );
   return rules;
+}
+
+function parseHandModels(raw: unknown): HandModelRule[] {
+  const rules = parseStemRules(raw, 'registry.handModels', isBaseItemId, 'item');
+  return rules.map((rule, index) => ({
+    ...rule,
+    carry: requireOneOf((raw as { carry?: unknown }[])[index]!.carry, CARRIES, `registry.handModels[${index}].carry`),
+  }));
 }
 
 function parsePeoples(raw: unknown, characterModels: readonly CharacterModelRule[]): PeopleRule[] {
@@ -823,13 +953,17 @@ function parseDoorAnchors(raw: unknown, path: string): DoorAnchor[] {
   return doors;
 }
 
-/** The places must share a facing and their open sides, and stand apart across the facing, so each has an end of the model of its own to stand at. */
+/**
+ * Two places must share a facing and their open sides, and stand apart across the facing, so each has an end of the model of its own to stand at.
+ * More than two run round something, a well or a tree, in order: each looks its own way outward and is come to from in front.
+ */
 function parseSeatAnchors(raw: unknown, path: string, footprint: Size): SeatAnchor[] {
   const elements = requireArray(raw, path);
   if (elements.length === 0 || elements.length > SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces) {
     throw new ModelRegistryError(`${path}: expected from 1 to ${SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces} places`);
   }
-  const bounds = { x: -footprint.width / 2, z: -footprint.depth / 2, ...footprint };
+  const ring = elements.length > 2;
+  const bounds = centeredRect(footprint);
   const seats = elements.map((element, index) => {
     const seatPath = `${path}[${index}]`;
     const record = requireRecord(element, seatPath);
@@ -837,7 +971,7 @@ function parseSeatAnchors(raw: unknown, path: string, footprint: Size): SeatAnch
       x: requireNumber(record['x'], `${seatPath}.x`),
       z: requireNumber(record['z'], `${seatPath}.z`),
       y: requireNumber(record['y'], `${seatPath}.y`),
-      facing: requireCardinal(record['facing'], `${seatPath}.facing`),
+      facing: ring ? requireHeading(record['facing'], `${seatPath}.facing`) : requireCardinal(record['facing'], `${seatPath}.facing`),
       open: parseSeatSides(record['open'], `${seatPath}.open`),
       turns: record['turns'] === undefined ? [] : parseSeatTurns(record['turns'], `${seatPath}.turns`),
     };
@@ -845,6 +979,16 @@ function parseSeatAnchors(raw: unknown, path: string, footprint: Size): SeatAnch
     if (!rectContains(bounds, seat)) throw new ModelRegistryError(`${seatPath}: expected a point inside the footprint`);
     return seat;
   });
+  if (ring) {
+    seats.forEach((seat, index) => {
+      if (seat.open.length !== 1 || seat.open[0] !== 'front')
+        throw new ModelRegistryError(`${path}[${index}].open: expected the front alone on a seat of more than two places`);
+      if (seat.turns.length > 0) throw new ModelRegistryError(`${path}[${index}].turns: expected no turn on a seat of more than two places`);
+      const outward = headingVector(heading(seat.facing));
+      if (seat.x * outward.x + seat.z * outward.z <= 0) throw new ModelRegistryError(`${path}[${index}].facing: expected a way outward`);
+    });
+    return seats;
+  }
   const [first, second] = seats;
   if (first !== undefined && second !== undefined) {
     if (second.facing !== first.facing) throw new ModelRegistryError(`${path}[1].facing: expected the facing of ${path}[0]`);
@@ -1037,6 +1181,12 @@ function requirePositiveNumber(value: unknown, path: string): number {
   const number = requireNumber(value, path);
   if (number <= 0) throw new ModelRegistryError(`${path}: expected a positive number`);
   return number;
+}
+
+function requireHeading(value: unknown, path: string): number {
+  const facing = requireNumber(value, path);
+  if (facing < 0 || facing >= 360) throw new ModelRegistryError(`${path}: expected a heading from 0 to below 360`);
+  return facing;
 }
 
 function requireCardinal(value: unknown, path: string): number {

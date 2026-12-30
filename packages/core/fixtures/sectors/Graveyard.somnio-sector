@@ -415,20 +415,13 @@
   ],
   "npcs": [
     {
-      "characterModelId": "libus",
+      "characterModelId": "memor",
       "dialog": [
         {
           "text": "I am Memor. I keep the names of all who lie here, so the dream does not forget them."
         },
         {
           "text": "This is a thin place. The dream wears through here, and what was buried climbs back out."
-        },
-        {
-          "text": "See what stirs among the graves.",
-          "when": {
-            "quest": "restless-graves",
-            "state": "offered"
-          }
         },
         {
           "text": "The graves south of the church are restless. Drive back what climbs out.",
@@ -438,45 +431,10 @@
           }
         },
         {
-          "text": "The warriors among them carry skulls cracked by something older than this church.",
-          "when": {
-            "quest": "cracked-skulls",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Bring me some, and I will learn what wakes them.",
-          "when": {
-            "quest": "cracked-skulls",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Below the tomb lies the crypt, and past it the chamber of the Necromancer.",
-          "when": {
-            "quest": "into-the-crypt",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "He keeps the dead from rest. Do not go down alone.",
-          "when": {
-            "quest": "into-the-crypt",
-            "state": "offered"
-          }
-        },
-        {
           "text": "The Necromancer is gone, for now. The names here sleep easier, $name.",
           "when": {
             "quest": "into-the-crypt",
             "state": "done"
-          }
-        },
-        {
-          "text": "His sigil holds the names he stole. Bring it to me, and I will write them back.",
-          "when": {
-            "quest": "into-the-crypt",
-            "state": "offered"
           }
         },
         {

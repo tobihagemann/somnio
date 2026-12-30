@@ -134,10 +134,12 @@ export interface Growth {
   beside?: { models: string[]; reach: number };
   /** It grows in drifts about `meters` across that cover this share of its ground; evenly where unset. */
   drifts?: { meters: number; share: number };
+  /** It is trees, each with a row in `TREE_SHAPES`, and none stands where it would hide the land's ways from the camera, as in a wood. */
+  trees?: true;
 }
 
 /**
- * A land of low growth, a meadow or a field, with no tree the composer plants. Its ways are every road and path
+ * A land of low growth, a meadow or a field, with few trees or none. Its ways are every road and path
  * with its corridor, every spawn area, every clearing, doorway, and NPC. Each growth in turn is strewn over
  * what they leave, clear of everything that stands there. Only one whose `offWay` is below 0 reaches into a
  * way.
@@ -163,12 +165,19 @@ export interface TreeShape {
   crownStart: number;
 }
 
-/** Every tree a wood is planted with. */
+/** Every tree a wood or a meadow is planted with. */
 export const TREE_SHAPES: Readonly<Record<string, TreeShape>> = {
   'autumn-pine-orange-large': { height: 3.25, crownRadius: 1.05, crownStart: 0.75 },
   'autumn-pine-orange-medium': { height: 2.55, crownRadius: 0.8, crownStart: 0.6 },
   'autumn-pine-yellow-large': { height: 3.25, crownRadius: 1.05, crownStart: 0.75 },
   'autumn-pine-yellow-medium': { height: 2.55, crownRadius: 0.8, crownStart: 0.6 },
+  'bloom-tree-a': { height: 2.6, crownRadius: 1.5, crownStart: 0 },
+  'bloom-tree-b': { height: 2.15, crownRadius: 1.65, crownStart: 0 },
+  'bloom-tree-c': { height: 3.25, crownRadius: 1.65, crownStart: 0 },
+  'bloom-tree-d': { height: 2.6, crownRadius: 1.15, crownStart: 0.8 },
+  'liana-tree-a': { height: 3.9, crownRadius: 1.9, crownStart: 0 },
+  'liana-tree-b': { height: 4.5, crownRadius: 2, crownStart: 0 },
+  'liana-tree-c': { height: 5.05, crownRadius: 1.95, crownStart: 0 },
   'pine-tree': { height: 3, crownRadius: 0.65, crownStart: 0.8 },
   'tree-1-c': { height: 3.4, crownRadius: 1.55, crownStart: 0 },
   'tree-2-b': { height: 2.65, crownRadius: 0.9, crownStart: 1.25 },
@@ -220,7 +229,7 @@ export const ROADS: Road[] = [
     radius: 1.15,
     opacity: 1,
     points: [
-      { x: 20.48, z: 40.96 },
+      { x: 20.6, z: 42.4 },
       { x: 20.9, z: 46 },
       { x: 20.3, z: 51 },
       { x: 18.5, z: 56.2 },
@@ -245,7 +254,7 @@ export const ROADS: Road[] = [
   },
   {
     // From the sign in the Poppy Meadow into Early Summer, below the hollow oak, round the mown hay, and up to
-    // Faenia at the hedge's gap. The trail through the gap to Blossom Meadow's road is painted by hand.
+    // Faenia at the hedge's gap. Its last stretch through the gap is painted by hand.
     id: 'gen-trail-early-summer',
     materialId: 'dirt-path',
     radius: 0.7,
@@ -264,6 +273,22 @@ export const ROADS: Road[] = [
       { x: 76.4, z: 49 },
       { x: 77.4, z: 46.2 },
       { x: 79.1, z: 43.2 },
+    ],
+  },
+  {
+    // From the Blossom Meadow's road down to the gap in Early Summer's hedge.
+    id: 'gen-trail-early-summer-north',
+    materialId: 'dirt-path',
+    radius: 0.7,
+    opacity: 0.95,
+    points: [
+      { x: 78.56, z: 21.4 },
+      { x: 78.36, z: 25.2 },
+      { x: 79.36, z: 28.8 },
+      { x: 80.96, z: 31.6 },
+      { x: 81.06, z: 35.4 },
+      { x: 80.46, z: 38.6 },
+      { x: 79.96, z: 40.9 },
     ],
   },
   {
@@ -564,17 +589,47 @@ export const ROADS: Road[] = [
       { x: 163.84, z: 20.48 },
       // Down the Overgrown Ruin's old street to the Jungle's edge.
       { x: 204.8, z: 20.48 },
-      // Winding through the Jungle between its roots and giant leaves, then north out of it.
-      { x: 210.9, z: 20.48 },
-      { x: 215.6, z: 23.8 },
-      { x: 222.16, z: 20.36 },
-      { x: 221.08, z: 14.61 },
-      { x: 225.6, z: 9.3 },
-      { x: 221.44, z: 5.5 },
-      { x: 221.44, z: 0 },
+      // Swinging through the Jungle between its roots and giant leaves, then north out of it.
+      { x: 206.08, z: 20.44 },
+      { x: 207.4, z: 20.48 },
+      { x: 209.31, z: 20.78 },
+      { x: 211.3, z: 21.3 },
+      { x: 212.61, z: 21.93 },
+      { x: 213.9, z: 22.67 },
+      { x: 215.2, z: 23.1 },
+      { x: 216.53, z: 23.06 },
+      { x: 217.87, z: 22.73 },
+      { x: 219.1, z: 22.2 },
+      { x: 220.75, z: 21.09 },
+      { x: 221.9, z: 19.6 },
+      { x: 222.01, z: 18.35 },
+      { x: 221.77, z: 16.95 },
+      { x: 221.7, z: 15.6 },
+      { x: 222.17, z: 13.85 },
+      { x: 222.9, z: 12.2 },
+      { x: 223.95, z: 10.73 },
+      { x: 224.7, z: 9.3 },
+      { x: 224.36, z: 7.86 },
+      { x: 223.6, z: 6.4 },
+      { x: 222.61, z: 4.82 },
+      { x: 221.7, z: 3.2 },
+      { x: 221.38, z: 1.62 },
+      { x: 221.2, z: 0 },
       // Up through Ver's Heart to the great bloom she rests on.
-      { x: 220.12, z: -5.36 },
-      { x: 223.62, z: -10.71 },
+      { x: 220.78, z: -1.79 },
+      { x: 220.5, z: -3.6 },
+      { x: 220.61, z: -5.32 },
+      { x: 221, z: -7 },
+      { x: 221.81, z: -8.57 },
+      { x: 222.6, z: -10.2 },
+      { x: 222.86, z: -11.57 },
+      { x: 222.95, z: -13.03 },
+      { x: 222.9, z: -14.5 },
+      { x: 222.65, z: -16 },
+      { x: 222.24, z: -17.51 },
+      { x: 221.9, z: -19 },
+      { x: 221.71, z: -20.41 },
+      { x: 221.57, z: -21.81 },
       { x: 221.44, z: -23.04 },
     ],
   },
@@ -622,17 +677,6 @@ export const ROADS: Road[] = [
     ],
   },
   {
-    // From the south-bank trail down to the old ford.
-    id: 'gen-trail-thaw-ford',
-    materialId: 'dirt-path',
-    radius: 0.8,
-    opacity: 0.9,
-    points: [
-      { x: 147.2, z: -14.36 },
-      { x: 147.2, z: -16.56 },
-    ],
-  },
-  {
     // From the south-bank trail east across into Troll Village, between the net menders' and the rush weavers' huts, to the village road.
     id: 'gen-trail-troll-village',
     materialId: 'dirt-path',
@@ -647,76 +691,149 @@ export const ROADS: Road[] = [
     ],
   },
   {
-    // From the south edge of Bee Fields into Blossom Wood, to the woodcutter's clearing.
+    // From the road beside Mellita north between the clover, past Lentus to the door of the Hive's mound.
+    id: 'gen-trail-hive',
+    materialId: 'dirt-path',
+    radius: 0.7,
+    opacity: 0.95,
+    points: [
+      { x: 107.92, z: 20.4 },
+      { x: 107.92, z: 14 },
+      { x: 107.32, z: 7 },
+      { x: 106.32, z: 0 },
+      { x: 104.52, z: -5.96 },
+      { x: 103.92, z: -11.96 },
+      { x: 104.72, z: -16.96 },
+      { x: 105.12, z: -21.56 },
+    ],
+  },
+  {
+    // From Bee Fields' road south through the loose clover into Blossom Wood, to the woodcutter's clearing.
     id: 'gen-trail-blossom-wood',
     materialId: 'dirt-path',
     radius: 0.6,
     opacity: 0.85,
     points: [
-      { x: 100.9, z: 40 },
+      { x: 104.12, z: 20.4 },
+      { x: 105.12, z: 26 },
+      { x: 104.52, z: 31 },
+      { x: 102.72, z: 36 },
+      { x: 100.9, z: 40.96 },
       { x: 100.3, z: 45 },
       { x: 98.9, z: 49.6 },
       { x: 98, z: 53.2 },
     ],
   },
   {
-    id: 'gen-street-north-south',
+    // The town's walks that run out into a street, from three homes and the Healers' Hall.
+    id: 'gen-walk-turf-house',
+    materialId: 'dirt-path',
+    radius: 0.7,
+    opacity: 0.9,
+    points: [
+      { x: 24.4, z: 6.0 },
+      { x: 22.8, z: 7.0 },
+      { x: 20.5, z: 7.4 },
+    ],
+  },
+  {
+    id: 'gen-walk-red-house',
+    materialId: 'dirt-path',
+    radius: 0.65,
+    opacity: 0.9,
+    points: [
+      { x: 36.2, z: 17.6 },
+      { x: 36.0, z: 19.4 },
+    ],
+  },
+  {
+    id: 'gen-walk-domed-house',
+    materialId: 'dirt-path',
+    radius: 0.7,
+    opacity: 0.9,
+    points: [
+      { x: 14.9, z: 37.8 },
+      { x: 16.6, z: 37.7 },
+      { x: 19.4, z: 36.6 },
+    ],
+  },
+  {
+    id: 'gen-walk-healer-hall',
+    materialId: 'sun-paving',
+    radius: 0.6,
+    opacity: 1,
+    points: [
+      { x: 12, z: 7.7 },
+      { x: 15, z: 8 },
+      { x: 19.4, z: 8.1 },
+    ],
+  },
+  {
+    // The town's streets, each from its gate and round the well to the signpost, where they meet under the paving of the square.
+    id: 'gen-street-north',
     materialId: 'cobble-town',
     radius: 1.6,
     opacity: 1,
     points: [
       { x: 20.48, z: 0 },
+      { x: 20.9, z: 5 },
+      { x: 20.2, z: 10.5 },
+      { x: 20.48, z: 16 },
+      { x: 23.6, z: 18.6 },
+      { x: 23.6, z: 21.6 },
+    ],
+  },
+  {
+    id: 'gen-street-south',
+    materialId: 'cobble-town',
+    radius: 1.6,
+    opacity: 1,
+    points: [
+      { x: 23.6, z: 21.6 },
+      { x: 20.6, z: 24.1 },
+      { x: 20, z: 29.5 },
+      { x: 20.8, z: 35 },
       { x: 20.48, z: 40.96 },
     ],
   },
   {
-    id: 'gen-street-west-east',
+    id: 'gen-street-west',
     materialId: 'cobble-town',
     radius: 1.6,
     opacity: 1,
     points: [
       { x: 0, z: 20.48 },
+      { x: 5, z: 20.7 },
+      { x: 11, z: 20.1 },
+      { x: 16, z: 20.48 },
+      { x: 18.5, z: 23.3 },
+      { x: 22.5, z: 23.5 },
+      { x: 23.6, z: 21.6 },
+    ],
+  },
+  {
+    id: 'gen-street-east',
+    materialId: 'cobble-town',
+    radius: 1.6,
+    opacity: 1,
+    points: [
+      { x: 23.6, z: 21.6 },
+      { x: 24, z: 20.48 },
+      { x: 29, z: 20 },
+      { x: 35, z: 20.8 },
       { x: 40.96, z: 20.48 },
     ],
   },
 ];
 
-/** The town's cobbled streets. */
-export const STREETS = ROADS.filter((road) => road.materialId === 'cobble-town');
-
 /** How far past its own width every route keeps the crowns of generated placements, or in a wood their bodies. */
 export const CORRIDOR = 1.5;
 
-/** How a door path, an opening path, and a link are painted; their points are routed. */
+/** How a door path is painted; its points are routed. */
 export const DOOR_PATH = { materialId: 'dirt-path', radius: 0.8, opacity: 0.9 } as const;
 
-export interface Opening {
-  id: string;
-  inside: Point;
-}
-
-/** The town's compound openings no door path runs through, each with a point just inside its yard. */
-export const OPENINGS: Opening[] = [
-  { id: 'gen-opening-nw-south', inside: { x: 9.28, z: 13.4 } },
-  { id: 'gen-opening-sw-north', inside: { x: 9.28, z: 27.6 } },
-];
-
-export interface Link {
-  id: string;
-  /** The door whose arrival point the path starts at. */
-  from: string;
-  /** The door whose path it ends on. */
-  to: string;
-}
-
-/** The town's compounds whose two door paths do not meet. */
-export const LINKS: Link[] = [
-  { id: 'gen-link-ne', from: 'to-edariashop', to: 'to-edarialibrary' },
-  { id: 'gen-link-se', from: 'to-edariaarena', to: 'to-edariafighterhall' },
-];
-
-/** The square round the well, paved. */
-export const PLAZA = { id: 'gen-plaza', materialId: 'cobble-town', center: { x: 20.48, z: 20.48 }, radius: 3.6 } as const;
+/** The town. Its floors, gardens, and walks are laid by hand, so no path is routed from its doors and nothing is strewn in it. */
+export const TOWN = 'EdariaSquare';
 
 /** A street lamp of the town: where its post stands, and the spot it lights, which the composer turns its arm toward. */
 export interface Lamp {
@@ -729,29 +846,23 @@ export interface Lamp {
 export const LAMP_MODEL = 'town-lamp';
 
 /**
- * Edaria's street lamps, two to a street: one where the street leaves the square, one where the
- * paths to the doors branch off it. Each post stands on the grass just off the paving and lights the
- * middle of its street straight across from it, so its arm hangs square over the street, in line with
- * the town's walls. No arm points north-west, where the camera would see the post before the lantern.
+ * Edaria's street lamps: one at each turn a dreamer has to find in the dark. Each post stands just off
+ * the paving, its arm over the street or walk it lights. No arm points north-west, where the camera
+ * would see the post before the lantern.
  */
 export const LAMPS: Lamp[] = [
-  // The north street's mouth, from its west side: the way out of the square behind the bounty board. A splash dreamer jogs up the east side.
-  { id: 'gen-lamp-north-square', post: { x: 18.5, z: 16.2 }, lights: { x: 20.48, z: 16.2 } },
-  // The fork to the Shop, the Inn, and the Healers' Hall, from the corner past the Shop's path, facing whoever comes up from the square.
-  { id: 'gen-lamp-north-doors', post: { x: 22.46, z: 7.6 }, lights: { x: 20.48, z: 7.6 } },
-  // The east street's mouth, from its north side, tucked into the corner the square's paving leaves, short of a splash dreamer's way.
-  { id: 'gen-lamp-east-square', post: { x: 23.9, z: 18.5 }, lights: { x: 23.9, z: 20.48 } },
-  // The fork to the Library and the Fighters' Hall, from the corner of the hall's path.
-  { id: 'gen-lamp-east-doors', post: { x: 30.8, z: 22.46 }, lights: { x: 30.8, z: 20.48 } },
-  // The south street's mouth, from its east side, across from where a splash dreamer jogs, and far enough down that the post
-  // stands clear of the three splash dreamers talking by the well.
-  { id: 'gen-lamp-south-square', post: { x: 22.46, z: 25.6 }, lights: { x: 20.48, z: 25.6 } },
-  // The fork to the Arena and the Mystics' Tower, from the corner of the tower's path.
-  { id: 'gen-lamp-south-doors', post: { x: 18.5, z: 30.8 }, lights: { x: 20.48, z: 30.8 } },
-  // The west street's mouth, from its north side: with the north street's it frames the corner where Nuntius stands by the bounty board.
-  { id: 'gen-lamp-west-square', post: { x: 16.2, z: 18.5 }, lights: { x: 16.2, z: 20.48 } },
-  // The fork to the two west yards, from the corner of the south yard's path.
-  { id: 'gen-lamp-west-doors', post: { x: 10.9, z: 22.46 }, lights: { x: 10.9, z: 20.48 } },
+  // The north street halfway between the bounty board and the walk to the Healers' Hall, across from the tailor's.
+  { id: 'gen-lamp-north', post: { x: 22.3, z: 11.1 }, lights: { x: 20.45, z: 11.1 } },
+  // The old stone and the way to the inn, inside the west gate.
+  { id: 'gen-lamp-west', post: { x: 5.6, z: 18.5 }, lights: { x: 5.6, z: 20.5 } },
+  // Where the first walk leaves the square for the south-west, narrower.
+  { id: 'gen-lamp-plaza', post: { x: 15.1, z: 22.55 }, lights: { x: 16.98, z: 21.87 } },
+  // The south street between the four beds and the Fighters' yard.
+  { id: 'gen-lamp-south', post: { x: 22.4, z: 29.6 }, lights: { x: 20.4, z: 29.6 } },
+  // Where the lane to the Fighters' Hall and the Arena leaves the east street, past the long table.
+  { id: 'gen-lamp-east', post: { x: 30, z: 22.7 }, lights: { x: 30, z: 20.7 } },
+  // The last lamp of the first walk, at the turn to Tacita's tower.
+  { id: 'gen-lamp-last', post: { x: 11.9, z: 30.3 }, lights: { x: 13.9, z: 30.3 } },
 ];
 
 /**
@@ -763,59 +874,90 @@ export const SPLASH_KEEP_OUTS: KeepOut[] = [
   {
     radius: 1,
     points: [
-      { x: 9, z: 20.5 },
-      { x: 16, z: 20.5 },
-      { x: 17.6, z: 23 },
-      { x: 17.6, z: 27 },
+      { x: 20, z: 1.6 },
+      { x: 20.2, z: 8 },
+      { x: 20, z: 13 },
+      { x: 20.9, z: 15.6 },
     ],
   },
   {
     radius: 1,
     points: [
-      { x: 23.5, z: 14 },
-      { x: 23.5, z: 17 },
-      { x: 26, z: 18.5 },
-      { x: 31, z: 18.5 },
+      { x: 41.5, z: 20.8 },
+      { x: 36, z: 20.4 },
+      { x: 30.5, z: 19.6 },
+      { x: 27.4, z: 18.6 },
+      { x: 25.6, z: 21.4 },
+      { x: 24, z: 21.8 },
     ],
   },
   {
     radius: 1,
     points: [
-      { x: 29.5, z: 22.6 },
-      { x: 23, z: 22.6 },
-      { x: 18, z: 22.6 },
-      { x: 13, z: 21 },
+      { x: 20.4, z: 36.2 },
+      { x: 20.6, z: 27 },
+      { x: 24, z: 22.6 },
+      { x: 24.4, z: 19.6 },
+      { x: 23.3, z: 17.2 },
     ],
   },
   {
     radius: 1,
     points: [
-      { x: 22.5, z: 19 },
-      { x: 22.5, z: 9.3 },
-      { x: 30, z: 9.3 },
+      { x: 20.2, z: 2.6 },
+      { x: 19.5, z: 6 },
+      { x: 17.4, z: 8.22 },
+      { x: 12.9, z: 8.22 },
     ],
   },
-  { radius: 1.5, points: [{ x: 21.8, z: 22.8 }] },
+  { radius: 1.5, points: [{ x: 22.6, z: 24.4 }] },
   {
     radius: 1,
     points: [
-      { x: 24, z: -52.5 },
-      { x: 26.5, z: -51 },
-      { x: 24.5, z: -49.5 },
-      { x: 25.77, z: -47.79 },
-      { x: 23.5, z: -50 },
+      { x: 25.8, z: -51.3 },
+      { x: 24.7, z: -50.2 },
+      { x: 24.9, z: -48.8 },
+      { x: 25.69, z: -47.63 },
+      { x: 22.82, z: -49.45 },
     ],
   },
-  { radius: 1.2, points: [{ x: 25, z: -48.1 }] },
   {
     radius: 1,
     points: [
-      { x: 22.5, z: -45 },
-      { x: 25.65, z: -48.13 },
+      { x: 24.3, z: -51.6 },
+      { x: 26.5, z: -49.47 },
+      { x: 22.72, z: -50.15 },
+    ],
+  },
+  {
+    radius: 1,
+    points: [
+      { x: 23, z: -49.4 },
+      { x: 23.4, z: -47.4 },
+      { x: 24.55, z: -45.92 },
+      { x: 22.33, z: -48.95 },
+    ],
+  },
+  {
+    radius: 1.2,
+    points: [
+      { x: 21.1, z: -51.9 },
+      { x: 22.1, z: -49.7 },
+    ],
+  },
+  {
+    radius: 1,
+    points: [
+      { x: 20.6, z: -34.5 },
+      { x: 18.6, z: -41.5 },
+      { x: 19.4, z: -45 },
+      { x: 20.6, z: -48.6 },
+      { x: 21.59, z: -50.26 },
     ],
   },
 ];
 
+const BLOOM_TREES = ['bloom-tree-a', 'bloom-tree-b', 'bloom-tree-c', 'bloom-tree-d'];
 const ROSE_HEDGE = ['rose-hedge-a', 'rose-hedge-b', 'rose-hedge-c'];
 const THORN_SCRUB = ['thorn-scrub-a', 'thorn-scrub-b', 'thorn-scrub-c'];
 const STANDING_WHEAT = ['standing-wheat-a', 'standing-wheat-b', 'standing-wheat-c'];
@@ -833,45 +975,169 @@ const MEADOW = {
 export const LANDS: LandRules[] = [
   {
     sector: 'BlossomMeadow',
-    seed: 1801,
+    seed: 1864,
     laterLands: ['EarlySummer', 'PoppyMeadow'],
-    // Open ground round the dry well, round Verna by the road, and where the trail leaves for Early Summer.
     clearings: [
-      { x: 59.96, z: 30.5, radius: 2.6 },
-      { x: 45.6, z: 17, radius: 2.6 },
-      { x: 80.4, z: 39, radius: 1.3 },
+      // Verna by the road, with her barrow.
+      { x: 46.6, z: 16.6, radius: 2.4 },
+      // Her heaps along both sides of it.
+      { x: 49.56, z: 15.6, radius: 1.3 },
+      { x: 57.36, z: 15.4, radius: 1.3 },
+      { x: 65.16, z: 15.6, radius: 1.3 },
+      { x: 50.76, z: 24.2, radius: 1.3 },
+      { x: 72.76, z: 23.8, radius: 1.3 },
+      // The ribbon pole and the ground of the dance.
+      { x: 55.76, z: 24.9, radius: 2.9 },
+      // The hares' hollows.
+      { x: 60.36, z: 14.2, radius: 0.8 },
+      { x: 75.56, z: 13.4, radius: 0.8 },
+      { x: 64.36, z: 29.8, radius: 0.8 },
+      { x: 75.4, z: 25.6, radius: 1.5 },
+      { x: 56.16, z: 35.6, radius: 0.8 },
+      // The way the petals drift: the swing, the flower cart, where they turn below the well, and the well.
+      { x: 74.36, z: 16.4, radius: 2 },
+      { x: 61.56, z: 24.6, radius: 1.6 },
+      { x: 58.36, z: 34.4, radius: 1.6 },
+      { x: 53.8, z: 36.9, radius: 1.6 },
+      { x: 60, z: 30.4, radius: 2.4 },
     ],
     worn: [
       { x: 46.2, z: 18.4, radius: 1 },
       { x: 60.3, z: 29.1, radius: 0.9 },
     ],
-    clustersPerWindow: 1.6,
-    clusterTrees: [1, 3],
-    clusterRadius: 2.4,
-    propsPerWindow: 6,
-    trees: ['bloom-tree-a', 'bloom-tree-b', 'bloom-tree-c', 'bloom-tree-d'],
-    bushes: ['hawthorn-c'],
-    rocks: ['petal-drift-a', 'petal-drift-b', 'petal-drift-c'],
+    sown: [
+      // As many as leave every way in sight.
+      { models: BLOOM_TREES, perWindow: 14, spacing: 5, offWay: 0, trees: true },
+      // Some of them in twos.
+      { models: BLOOM_TREES, perWindow: 6, spacing: 10, offWay: 0, beside: { models: BLOOM_TREES, reach: 0.9 }, trees: true },
+    ],
   },
   {
     sector: 'BlossomWood',
-    seed: 17739,
+    seed: 34,
     laterLands: ['EarlySummer', 'PoppyMeadow', 'LionDen'],
-    // Open ground round Lupinus's chopping block, where the trail ends.
-    clearings: [{ x: 97.12, z: 56.36, radius: 3.6 }],
-    worn: [
-      { x: 96.7, z: 57.2, radius: 1.2 },
-      { x: 98.2, z: 55.4, radius: 0.8 },
+    clearings: [
+      // Lupinus's clearing, where the trail ends: his chopping block and the stacked wood.
+      { x: 96.92, z: 56.36, radius: 3.5 },
+      // His bed under the lean-to.
+      { x: 102.02, z: 56.46, radius: 2.1 },
+      // The way the tracks go, from the bed to where the shirt hangs.
+      { x: 100.52, z: 58.96, radius: 0.9 },
+      { x: 97.12, z: 61.46, radius: 0.9 },
+      { x: 93.12, z: 62.76, radius: 0.9 },
+      { x: 91.72, z: 65.56, radius: 0.9 },
+      // The cherry that lies down, and room before each of its shoots.
+      { x: 87.72, z: 55.76, radius: 1.9 },
+      { x: 89.92, z: 55.66, radius: 1.9 },
+      { x: 91.92, z: 55.56, radius: 1.7 },
+      // The traps, and the ground before each, so that no crown leans over one.
+      { x: 93.12, z: 60.36, radius: 2 },
+      { x: 105.92, z: 60.76, radius: 2 },
+      { x: 97.12, z: 70.66, radius: 2 },
+      // The Burr's hollow in its ring of nettles.
+      { x: 109.52, z: 57.96, radius: 2.3 },
     ],
-    wood: { trees: 34, groups: 24, reach: 6, glades: true, within: { x: 81.92, z: 40.96, width: 34.5, depth: 40.96 } },
-    propsPerWindow: 5,
-    trees: ['wood-cherry-a', 'wood-cherry-b', 'wood-cherry-c', 'wood-apple-a', 'wood-apple-b', 'wood-apple-c'],
+    worn: [
+      { x: 96.72, z: 57.46, radius: 1.2 },
+      { x: 98.52, z: 56.16, radius: 0.9 },
+      { x: 101.42, z: 57.26, radius: 0.8 },
+    ],
+    // Its moss and its glades are laid by hand, over the meadow's grass at its edge, and so are the trees in its middle,
+    // where the stag walks and hardly any spot hides none of his ground.
+    wood: { trees: 26, groups: 24, reach: 6, glades: false, within: { x: 81.92, z: 40.96, width: 34.5, depth: 40.96 } },
+    propsPerWindow: 3.5,
+    trees: ['wood-cherry-a', 'wood-cherry-b', 'wood-cherry-c', 'wood-apple-a', 'wood-apple-b', 'wood-apple-c', 'bloom-tree-b', 'bloom-tree-c'],
     bushes: ['wood-fern-a', 'wood-fern-b'],
     rocks: ['wood-stump-a', 'wood-stump-b', 'wood-stump-c', 'wood-fern-a', 'wood-fern-b'],
   },
   {
+    sector: 'Jungle',
+    seed: 505,
+    clearings: [
+      // Semita, with her camp under the lianas.
+      { x: 208.4, z: 16.5, radius: 2.3 },
+      // The waymarks, and the ground before each, so that no crown leans over one.
+      { x: 210.7, z: 23.9, radius: 1.4 },
+      { x: 219.7, z: 24.7, radius: 1.6 },
+      { x: 224.5, z: 13.9, radius: 1.4 },
+      { x: 219.3, z: 7.9, radius: 1.4 },
+      // Her old waymarks, deep in their own trunks.
+      { x: 212.9, z: 26.7, radius: 1.7 },
+      { x: 218.4, z: 10.9, radius: 1.7 },
+      { x: 213.3, z: 14.4, radius: 1.7 },
+      // The great bud, and room to stand back from it as it opens.
+      { x: 217.4, z: 17.2, radius: 2.7 },
+      { x: 218.2, z: 19, radius: 2.2 },
+      // The full cups.
+      { x: 208.3, z: 13.7, radius: 1.4 },
+      { x: 226.9, z: 18.1, radius: 1.5 },
+      { x: 221.5, z: 26.5, radius: 1.5 },
+      // The bower.
+      { x: 229.7, z: 5.1, radius: 2 },
+      { x: 227.9, z: 5.8, radius: 1.5 },
+    ],
+    worn: [],
+    // Its rims in the east and the south are laid by hand.
+    wood: { trees: 15, groups: 22, reach: 6, glades: true, within: { x: 204.8, z: 0, width: 27.2, depth: 33.2 } },
+    propsPerWindow: 5,
+    trees: ['liana-tree-a', 'liana-tree-b', 'liana-tree-c'],
+    bushes: ['jungle-spray-a', 'jungle-spray-b', 'jungle-fan-b'],
+    rocks: ['jungle-cup-a', 'jungle-cup-b', 'jungle-cup-c', 'jungle-fan-a', 'jungle-fan-c'],
+  },
+  {
+    sector: 'BeeFields',
+    seed: 1912,
+    clearings: [
+      // Mellita's table, and the bath behind it.
+      { x: 112.7, z: 16.6, radius: 1.8 },
+      { x: 115.73, z: 16.6, radius: 1.1 },
+      // Her father's four hives along the road.
+      { x: 94.3, z: 24.2, radius: 1.3 },
+      { x: 97.2, z: 24, radius: 1.5 },
+      { x: 100.2, z: 24.1, radius: 1.3 },
+      // The baths south of the road.
+      { x: 90.13, z: 23.4, radius: 1.1 },
+      { x: 107.3, z: 24.2, radius: 1.1 },
+      // The coat, and room to stand beside it.
+      { x: 91.42, z: 16.6, radius: 1.8 },
+      // The three hives that listen.
+      { x: 87.92, z: 15.2, radius: 1.8 },
+      { x: 113.12, z: 24, radius: 1.8 },
+      { x: 118.72, z: 15.6, radius: 1.8 },
+      // The old mantis's patch, in its ring of tall clover.
+      { x: 108.42, z: 33.6, radius: 3.4 },
+      // The corner of tall clover.
+      { x: 119.4, z: 37.4, radius: 3 },
+    ],
+    worn: [
+      { x: 110.6, z: 18.2, radius: 1 },
+      { x: 108.42, z: 33.6, radius: 0.9 },
+    ],
+    plots: [
+      // Clover as it was drilled, in lines from west to east as far as the road leaves room.
+      {
+        outline: [
+          { x: 83.4, z: 1.4 },
+          { x: 121.4, z: 1.4 },
+          { x: 121.4, z: 16.2 },
+          { x: 83.4, z: 16.2 },
+        ],
+        models: ['clover-bed-a', 'clover-bed-b'],
+        yaw: 0,
+        step: 3.45,
+        apart: 2.2,
+        stray: { across: 0.12, turn: 4 },
+      },
+    ],
+    sown: [
+      // South of the road it seeded itself.
+      { models: ['clover-bed-c', 'clover-bed-d'], perWindow: 12, spacing: 2.6, offWay: -1.3, drifts: { meters: 9, share: 0.75 } },
+      { models: ['clover-bed-e'], perWindow: 4, spacing: 2.6, offWay: -0.4, drifts: { meters: 9, share: 0.75 } },
+    ],
+  },
+  {
     sector: 'AutumnWood',
-    seed: 48615,
+    seed: 48617,
     clearings: [
       { x: -72.88, z: -32.96, radius: 4 },
       { x: -66.88, z: -7.96, radius: 3.5 },
@@ -893,23 +1159,6 @@ export const LANDS: LandRules[] = [
     ],
     bushes: ['bush-2-d'],
     rocks: ['rock-1-d', 'rock-3-a'],
-  },
-  {
-    sector: 'EdariaSquare',
-    seed: 1201,
-    clearings: [],
-    worn: [
-      { x: 18.2, z: 8, radius: 1.2 },
-      { x: 23, z: 32.5, radius: 1.3 },
-      { x: 8, z: 22.5, radius: 1 },
-    ],
-    clustersPerWindow: 2,
-    clusterTrees: [1, 2],
-    clusterRadius: 1.6,
-    propsPerWindow: 6,
-    trees: ['tree-1-a', 'tree-3-a', 'tree-5-a'],
-    bushes: ['bush-2-b', 'bush-3-a'],
-    rocks: ['rock-1-a'],
   },
   {
     sector: 'Graveyard',
@@ -1539,9 +1788,9 @@ export const LANDS: LandRules[] = [
           { x: 76.56, z: 127.88 },
         ],
         models: ['palm-thicket-a', 'palm-thicket-b'],
-        overlap: 0.12,
+        overlap: 0.35,
         lines: 2,
-        apart: -2.2,
+        apart: -1.9,
         stray: { across: 0.4, turn: 22 },
       },
       // And on along the edge itself, up to the red cliffs of the Lion Den.

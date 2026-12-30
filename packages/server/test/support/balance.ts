@@ -51,6 +51,7 @@ import {
   namedElite,
   npcBodies,
   parseModelRegistry,
+  pointAhead,
   poolShare,
   raises,
   reachDistance,
@@ -471,7 +472,7 @@ function groundOf(world: LoadedWorld, sector: Sector, chamber: Rect | undefined,
   const space = world.spaces.get(spaceId)!;
   const collision = buildSpaceCollision(space, world.registry);
   const npcs = npcBodies(space);
-  return { world, spaceId, collision, npcs, chamber, starts: starts((point) => canStand(collision, point, npcs)) };
+  return { world, spaceId, collision, npcs, chamber, starts: starts((point) => canStand(collision, point, npcs, KEEPS_OFF_THINGS)) };
 }
 
 /** An empty square of ground holding the spawns given, the party starting side by side at `start`. */
@@ -962,8 +963,10 @@ const BREAK_SECONDS = 7;
 const BESIDE_METERS = 0.1;
 /** How far from the way to their foe a dreamer may face before they turn to it. */
 const FACING_DEGREES = 30;
-/** How far within Dream-Bolt's range a Shadecaller who stands back walks up to their foe. */
+/** How far within Dream-Bolt's range a Mystic who stands back walks up to their foe. */
 const STANDS_BACK_METERS = 1;
+/** How many meters nearer to their foe one who fights from afar would rather stand than walk another. */
+const STANDS_NEARER_PER_METER = 0.4;
 /** How far a Mystic keeps from a nightmare they have bound. */
 const KEEPS_OFF_METERS = 2.5;
 
@@ -977,18 +980,24 @@ const NOW_AND_THEN_SECONDS = 10;
 
 /**
  * What a party does of a boss's moves: `heeds` them, stepping out of each and luring a charge into
- * rock; `ignores` them, fighting on where they stand and leaving its nurses and buds be; or keeps `lockedOn` it, stepping out of each
- * where it can but never turning from it, so it backs away at half pace and leads it nowhere.
+ * rock; `ignores` them, fighting on where they stand and leaving its nurses and buds be; keeps `lockedOn` it, stepping out of each
+ * where it can but never turning from it, so it backs away at half pace and leads it nowhere; or heeds them from `afar`, each
+ * who fights at range as far off as the chamber and their range let them.
  */
-export type Conduct = 'heeds' | 'ignores' | 'lockedOn';
+export type Conduct = 'heeds' | 'ignores' | 'lockedOn' | 'afar';
 /** How long a dreamer takes to see a warning for what it is before they set out. */
 const REACTION_SECONDS = 0.7;
+/**
+ * How far a dreamer in a fight keeps their center from what stands still. The game lets them come as near as
+ * `playerSlimRadius`, but one with a foe on them does not press through the crack behind a pillar.
+ */
+const KEEPS_OFF_THINGS = SOMNIO_CONSTANTS.playerRadius;
 /** How far past the edge of a strike's area a dreamer steps. */
 const REFUGE_CLEAR_METERS = 0.15;
 /** How long before a charge is cast one who lures it means to stand at the rock, so a boss after them has followed. */
 const LURES_AHEAD_SECONDS = 2.5;
-/** How far from a rock's middle one who lures a charge stands. */
-const LURE_METERS = 1.35;
+/** How far from a rock's middle one who lures a charge stands, 0.8 m off its face. */
+const LURE_METERS = 1.4;
 /** How far from its boss a rock lies at least for one to stand between them. */
 const LURE_ROOM_METERS = 3;
 
@@ -1010,6 +1019,7 @@ class ScriptedDreamer {
   energy: Energy;
   foe: SeenNightmare | undefined;
   healthGained = 0;
+  healthLost = 0;
   experience = 0;
   /** The seconds of the fight they had a foe in it, which the measures below are shares of. */
   measuredSeconds = 0;
@@ -1089,6 +1099,7 @@ class ScriptedDreamer {
   readonly readers: FrameReaders = {
     energy: (energy) => {
       this.healthGained += Math.max(0, energy.healthCurrent - this.energy.healthCurrent);
+      this.healthLost += Math.max(0, this.energy.healthCurrent - energy.healthCurrent);
       const stood = !this.fallen;
       this.energy = energy;
       if (!stood || !this.fallen) return;
@@ -1376,16 +1387,22 @@ class ScriptedDreamer {
     return { to, gait: 'run' };
   }
 
-  /** The nearest point they can stand on, clear of every nightmare's body and of the sea, that no strike under way covers, within a boss's chamber. */
+  /** The nearest point they can run straight to, clear of every nightmare's body and of the sea, that no strike under way covers. In a boss's fight it lies in its chamber, but for one who fights from `afar`, whom the edge may be nearer to. */
   private nearestRefuge(harming: readonly SeenCast[]): Point | undefined {
     const { npcs, chamber } = this.battle.ground;
     const { collision } = this.battle;
+    const within = this.battle.conduct === 'afar' ? undefined : chamber;
     for (let away = 0.25; away <= 12; away += 0.25) {
       for (let turn = 0; turn < 24; turn += 1) {
         const radians = (turn * Math.PI) / 12;
         const point = { x: this.at.x + Math.sin(radians) * away, z: this.at.z + Math.cos(radians) * away };
-        if ((chamber !== undefined && !rectContains(chamber, point)) || this.battle.inSea(point)) continue;
-        if (harming.some((cast) => around(point, REFUGE_CLEAR_METERS).some((near) => covers(cast, near))) || !canStand(collision, point, npcs)) continue;
+        if ((within !== undefined && !rectContains(within, point)) || this.battle.inSea(point)) continue;
+        if (
+          harming.some((cast) => around(point, REFUGE_CLEAR_METERS).some((near) => covers(cast, near))) ||
+          !canStand(collision, point, npcs, KEEPS_OFF_THINGS)
+        )
+          continue;
+        if (!straightLegClear(collision, this.at, point, npcs, KEEPS_OFF_THINGS)) continue;
         if (this.battle.standingNightmares().every((body) => distance(body, point) >= body.radius + SOMNIO_CONSTANTS.playerRadius)) return point;
       }
     }
@@ -1438,8 +1455,9 @@ class ScriptedDreamer {
   private besideFoe(): Walk | undefined {
     const foe = this.foe;
     if (foe === undefined) return undefined;
+    const bolts = SOMNIO_CONSTANTS.playerRadius + foe.radius + ABILITIES['dream-bolt'].range;
+    if (this.battle.conduct === 'afar' && this.build.role === 'mystic') return this.farFrom(foe, bolts);
     if (this.keepsBack()) {
-      const bolts = SOMNIO_CONSTANTS.playerRadius + foe.radius + ABILITIES['dream-bolt'].range;
       return this.towards(foe, bolts - STANDS_BACK_METERS, bolts);
     }
     if (this.build.role === 'mystic' && this.alone && this.foeHolds('bound')) {
@@ -1448,6 +1466,29 @@ class ScriptedDreamer {
       return { to: pointToward(foe, this.at, KEEPS_OFF_METERS), gait: 'run' };
     }
     return this.towards(foe, reachDistance(foe.radius) - COMBAT.reachSlack + BESIDE_METERS, reachDistance(foe.radius));
+  }
+
+  /**
+   * The walk to where they fight their foe from as far off as they can, within `bolts` of it and inside a
+   * boss's chamber, whose boss evades what comes from outside. A summon they bolt from where they stand.
+   */
+  private farFrom(foe: SeenNightmare, bolts: number): Walk | undefined {
+    if (foe.summoned) return this.towards(foe, bolts - STANDS_BACK_METERS, bolts);
+    const { npcs, chamber } = this.battle.ground;
+    const keeps = bolts - STANDS_BACK_METERS;
+    const stands = (point: Point): boolean =>
+      (chamber === undefined || rectContains(chamber, point)) && !this.battle.inSea(point) && canStand(this.battle.collision, point, npcs, KEEPS_OFF_THINGS);
+    const worth = (point: Point): number => distance(point, foe) - STANDS_NEARER_PER_METER * distance(point, this.at);
+    const away = distance(this.at, foe);
+    if (away >= keeps - BESIDE_METERS && away <= bolts && stands(this.at)) return undefined;
+    let best = away <= bolts && stands(this.at) ? this.at : undefined;
+    for (let meters = keeps; meters >= reachDistance(foe.radius); meters -= 0.5) {
+      for (let turn = 0; turn < 360; turn += 11.25) {
+        const point = pointAhead(foe, turn, meters);
+        if (stands(point) && (best === undefined || worth(point) > worth(best) + BESIDE_METERS)) best = point;
+      }
+    }
+    return best === undefined || best === this.at ? undefined : { to: best, gait: 'run' };
   }
 
   /** The walk toward the body to `stops` meters from its center, or `undefined` while they stand within `reach` of it. */
@@ -1508,9 +1549,9 @@ class ScriptedDreamer {
       // A glide round a corner is legal step by step but not straight, so it is reported in shorter parts.
       do {
         const aim = { x: this.at.x + Math.sin(heading + turn) * length, z: this.at.z + Math.cos(heading + turn) * length };
-        position = resolveMove(collision, this.at, aim, SOMNIO_CONSTANTS.playerRadius, npcs, bodies).position;
+        position = resolveMove(collision, this.at, aim, KEEPS_OFF_THINGS, npcs, bodies).position;
         length /= 2;
-      } while (!isLegalMove(collision, this.at, position, SOMNIO_CONSTANTS.playerRadius, npcs));
+      } while (!isLegalMove(collision, this.at, position, KEEPS_OFF_THINGS, npcs));
       if (distance(position, this.at) >= meters / 2) return position;
       if (distance(position, this.at) > distance(best, this.at)) best = position;
     }
@@ -1607,7 +1648,7 @@ const atFoe = (called: (dreamer: ScriptedDreamer, foe: SeenNightmare) => boolean
 const KEPT_SPIRIT = ABILITIES.weaken.cost + ABILITIES.ward.cost;
 /** The health from which a nightmare is worth weakening. */
 const WEAKEN_FROM_HEALTH = 100;
-/** How near a nightmare comes before a Mystic wards whoever it is after. */
+/** How near a nightmare that flings no blow comes before a Mystic wards whoever it is after. */
 const WARDS_WITHIN_METERS = 4;
 
 const ROTATIONS: Record<Role, readonly RotationRule[]> = {
@@ -1645,14 +1686,16 @@ const ROTATIONS: Record<Role, readonly RotationRule[]> = {
 
 /**
  * Whom a Mystic wards: the dreamer their foe struck at last, or the nearest to it while it has struck at no one, once within
- * `WARDS_WITHIN_METERS` of it and not already warded. A boss's summons are passed over.
+ * `WARDS_WITHIN_METERS` of it, or wherever it struck them where it flings its blows, and not already warded. A boss's summons are passed over.
  */
 function wardedBy(dreamer: ScriptedDreamer): ScriptedDreamer | undefined {
   const { foe } = dreamer;
   if (foe === undefined || isSummonedKindId(foe.kindId)) return undefined;
   const party = dreamer.hurtFirst();
-  const after = party.find((ally) => ally.id === foe.struck) ?? party.sort((one, other) => distance(one.at, foe) - distance(other.at, foe))[0]!;
-  return distance(after.at, foe) <= WARDS_WITHIN_METERS && !after.holds('warded') ? after : undefined;
+  const struck = party.find((ally) => ally.id === foe.struck);
+  const after = struck ?? party.sort((one, other) => distance(one.at, foe) - distance(other.at, foe))[0]!;
+  const comesToThem = distance(after.at, foe) <= WARDS_WITHIN_METERS || (struck !== undefined && rotationMoves(foe.kindId)?.flings !== undefined);
+  return comesToThem && !after.holds('warded') ? after : undefined;
 }
 
 /** The share of its Health below which a Shadecaller recalls a Shade a nightmare strikes at. */
@@ -1710,6 +1753,8 @@ interface FightResult {
   seconds: number;
   /** The health the party gained together, mended or recovered. */
   healthGained: number;
+  /** The health the party lost together. */
+  healthLost: number;
   /** The experience the party gathered together. */
   experience: number;
   /**
@@ -1809,12 +1854,13 @@ export function simulateBossFights(
   });
 }
 
-type PartyTotal = 'healthGained' | 'experience' | 'measuredSeconds' | 'idleSeconds' | 'gapSeconds' | 'offBalanceSeconds';
+type PartyTotal = 'healthGained' | 'healthLost' | 'experience' | 'measuredSeconds' | 'idleSeconds' | 'gapSeconds' | 'offBalanceSeconds';
 
 function partyTotals({ dreamers }: Battle): Pick<FightResult, PartyTotal> {
   const total = (of: PartyTotal): number => dreamers.reduce((sum, dreamer) => sum + dreamer[of], 0);
   return {
     healthGained: total('healthGained'),
+    healthLost: total('healthLost'),
     experience: total('experience'),
     measuredSeconds: total('measuredSeconds'),
     idleSeconds: total('idleSeconds'),
@@ -1945,13 +1991,13 @@ const PROGRESSION: Readonly<
   Record<string, { kinds: readonly MonsterKindId[]; elites?: readonly MonsterKindId[]; named?: NamedEliteId; boss?: MonsterKindId }>
 > = {
   BlossomMeadow: { kinds: ['petal-wisp', 'meadow-hare'] },
-  BeeFields: { kinds: ['field-bee', 'bloom-mantis'] },
-  BlossomWood: { kinds: ['nettle-sprite', 'blossom-stag', 'werewolf'] },
-  Hive: { kinds: ['hive-guard', 'wax-golem', 'comb-drone'], boss: 'hive-queen' },
-  Orchards: { kinds: ['orchard-crow'], elites: ['orchard-crow'] },
-  ThawRivers: { kinds: ['melt-newt', 'mud-toad'], elites: ['melt-newt', 'mud-toad'] },
-  TrollVillage: { kinds: ['troll-raider', 'moss-troll'], elites: ['troll-raider', 'moss-troll'] },
-  OvergrownRuin: { kinds: ['thorn-warden', 'bud-shaman', 'lantern-moth'], elites: ['thorn-warden', 'bud-shaman', 'lantern-moth'] },
+  BeeFields: { kinds: ['field-bee', 'bloom-mantis'], named: 'touch-me-not' },
+  BlossomWood: { kinds: ['nettle-sprite', 'blossom-stag', 'werewolf'], named: 'the-burr' },
+  Hive: { kinds: ['hive-guard', 'wax-golem', 'comb-drone'], named: 'the-sculptor', boss: 'hive-queen' },
+  Orchards: { kinds: ['orchard-crow'], named: 'silverbeak' },
+  ThawRivers: { kinds: ['melt-newt', 'mud-toad'], named: 'toll-taker' },
+  TrollVillage: { kinds: ['troll-raider', 'moss-troll'], elites: ['troll-raider'], named: 'chieftain' },
+  OvergrownRuin: { kinds: ['thorn-warden', 'bud-shaman', 'lantern-moth'], elites: ['thorn-warden', 'lantern-moth'] },
   Jungle: { kinds: ['plume-warden', 'strangler-vine'], elites: ['plume-warden', 'strangler-vine'] },
   VersHeart: { kinds: ['bloom-thrall'], elites: ['bloom-thrall'], boss: 'ver' },
   EarlySummer: { kinds: ['swarm-scout', 'briar-fox', 'dusk-chafer', 'brood-grub'] },

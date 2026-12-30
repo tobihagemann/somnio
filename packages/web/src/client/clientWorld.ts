@@ -9,6 +9,7 @@ import {
   placedThings,
   resolveDoor,
   sectorAt,
+  underSky,
   walkRasterInputs,
 } from '@somnio/core';
 import type {
@@ -130,6 +131,11 @@ export class ClientWorld {
     this.registry = registry;
     this.walkRasterizer = walkRasterizer;
     this.collision = buildSpaceCollision({ id: spaceId, sectors: this.sectors }, registry);
+  }
+
+  /** Whether the space lies under the open sky: the outdoors, and a room with no roof. */
+  get underSky(): boolean {
+    return this.sectors.some(underSky);
   }
 
   addSector(sector: SectorView, outdoorDoorIds: readonly string[] = [], landLevels: readonly LandLevels[] = []): void {

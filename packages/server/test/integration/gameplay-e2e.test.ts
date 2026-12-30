@@ -12,7 +12,7 @@ import {
   doorContains,
   headingFromCardinal,
   isLegalMove,
-  npcBodies,
+  npcsInWalk,
   resolveDoor,
   worldSecondsAtWallTime,
 } from '@somnio/core';
@@ -170,10 +170,10 @@ describe('gameplay end to end', () => {
   it('a move further than the allowance and a door used from afar are both refused', async () => {
     const outdoors = server.server.worldRouter.space(OUTDOOR_SPACE_ID)!;
     const space = world.spaces.get(OUTDOOR_SPACE_ID)!;
-    const start = standableNear(outdoors, { x: 22.5, z: 19 }, 1);
-    const target = standableNear(outdoors, { x: 22.5, z: 9.3 }, 1);
+    const start = standableNear(outdoors, { x: 20.5, z: 26 }, 1);
+    const target = standableNear(outdoors, { x: 20.5, z: 35 }, 1);
     expect(distance(start, target)).toBeGreaterThan(7.5);
-    expect(isLegalMove(buildSpaceCollision(space, world.registry), start, target, SOMNIO_CONSTANTS.playerRadius, npcBodies(space))).toBe(true);
+    expect(isLegalMove(buildSpaceCollision(space, world.registry), start, target, SOMNIO_CONSTANTS.playerSlimRadius, npcsInWalk(space))).toBe(true);
     expect(doorContains(townhallDoor, start, SOMNIO_CONSTANTS.doorUseSlack)).toBe(false);
     const cheat = await joinFreshPlayerAt(server, 'cheat', { space: OUTDOOR_SPACE_ID, position: start });
     expect(selfPosition(cheat)).toEqual(start);

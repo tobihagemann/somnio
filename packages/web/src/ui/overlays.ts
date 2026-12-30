@@ -67,8 +67,6 @@ function nameKeys(control: HTMLElement, place: HTMLElement, ...keys: readonly st
 function credits(): HTMLElement {
   const lines: readonly (readonly [work: string, ...by: string[]])[] = [
     [t('Some of the characters and props'), 'KayKit'],
-    [t('The Ghost, and how the Wolf moves'), 'Quaternius'],
-    [t('The model behind the Boar'), 'Teh_Bucket'],
     [t('Sound effects'), 'Imphenzia'],
     [t("The music's instruments"), 'Versilian Studios'],
     [t('Fonts'), 'Omnibus-Type', 'Huerta Tipográfica'],

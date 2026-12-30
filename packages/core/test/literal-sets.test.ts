@@ -15,6 +15,7 @@ import { FIRST_TALENT, TALENT_IDS, talent } from '../src/talents.ts';
 import {
   BOSS_MOVES,
   BROOD_KINDS,
+  EGG_KINDS,
   ELITE_TRAITS,
   HATCHING,
   HIDING_PLACES,
@@ -25,12 +26,13 @@ import {
   TELEGRAPHS,
   bossMoves,
   bossSummons,
+  isEggKindId,
   isEliteTraitId,
   isSummonedKindId,
   monsterKind,
 } from '../src/monsterKinds.ts';
 import type { MonsterKindId } from '../src/monsterKinds.ts';
-import { MOVEMENT_TURNS } from '../src/modelRegistry.ts';
+import { CARRIES, MOVEMENT_TURNS, SOLIDITIES } from '../src/modelRegistry.ts';
 import { MOVE_KINDS, isMoveKind } from '../src/moves.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS } from '../src/npcDialog.ts';
 import { PEOPLES } from '../src/people.ts';
@@ -72,6 +74,11 @@ describe('literal sets', () => {
 
   it("pins the seasons in the year's order", () => {
     expect(SEASONS).toEqual(['spring', 'summer', 'autumn', 'winter']);
+  });
+
+  it('pins what a model is to a body', () => {
+    expect(SOLIDITIES).toEqual(['solid', 'soft', 'flat', 'aloft', 'ground']);
+    expect(CARRIES).toEqual(['light', 'heavy', 'blade', 'staff', 'shield']);
   });
 
   it('pins the colors a level reads in, from far below to far above', () => {
@@ -293,6 +300,7 @@ describe('literal sets', () => {
       'nurse-bee',
       'hive-queen',
       'orchard-crow',
+      'newt-egg',
       'melt-newt',
       'mud-toad',
       'bud-shaman',
@@ -594,6 +602,24 @@ describe('literal sets', () => {
         balanceDamage: 4,
         bounty: 19,
       },
+      'newt-egg': {
+        name: 'Newt Egg',
+        tier: 1,
+        level: 4,
+        characterModelId: 'newt-egg',
+        radius: 0.25,
+        chaseMetersPerSecond: 0,
+        strollMetersPerSecond: 0,
+        aggroRadius: 0,
+        leashMeters: 0,
+        respawnSeconds: 90,
+        health: 45,
+        strikeSeconds: 1,
+        hitChance: 0,
+        damage: 0,
+        balanceDamage: 0,
+        bounty: 0,
+      },
       'melt-newt': {
         name: 'Melt Newt',
         tier: 1,
@@ -804,7 +830,7 @@ describe('literal sets', () => {
         aggroRadius: 7,
         leashMeters: 0,
         respawnSeconds: 900,
-        health: 6500,
+        health: 6000,
         strikeSeconds: 2.2,
         hitChance: 0.7,
         damage: 12,
@@ -1330,7 +1356,7 @@ describe('literal sets', () => {
         aggroRadius: 7,
         leashMeters: 0,
         respawnSeconds: 900,
-        health: 15_000,
+        health: 15_500,
         strikeSeconds: 2.2,
         hitChance: 0.7,
         damage: 14,
@@ -1472,7 +1498,7 @@ describe('literal sets', () => {
     for (const id of MONSTER_KIND_IDS) {
       const { chaseMetersPerSecond, strollMetersPerSecond } = monsterKind(id);
       // An egg lies where it stands.
-      if (id === 'brood-egg') continue;
+      if (isEggKindId(id)) continue;
       if (quick.includes(id)) expect(chaseMetersPerSecond, id).toBeGreaterThan(gaitMetersPerSecond('run'));
       else expect(chaseMetersPerSecond, id).toBeLessThan(gaitMetersPerSecond('run'));
       expect(strollMetersPerSecond, id).toBeGreaterThan(0);
@@ -1621,9 +1647,9 @@ describe('literal sets', () => {
       wail: { area: { shape: 'circle', radius: 4 }, seconds: 2.5, damage: 45, balanceDamage: 15 },
       sting: { area: { shape: 'line', length: 7, halfWidth: 0.9 }, seconds: 2, damage: 28, balanceDamage: 12 },
       'wing-gust': { area: { shape: 'circle', radius: 3 }, seconds: 4, damage: 22, balanceDamage: 15 },
-      choke: { area: { shape: 'circle', radius: 3.5 }, seconds: 4, damage: 40, balanceDamage: 15 },
-      bloom: { area: { shape: 'ring', innerRadius: 2.5, radius: 8 }, seconds: 3.5, damage: 45, balanceDamage: 15 },
-      bud: { area: { shape: 'circle', radius: 1.5 }, seconds: 11, damage: 0, balanceDamage: 0 },
+      choke: { area: { shape: 'circle', radius: 3.5 }, seconds: 4, damage: 55, balanceDamage: 15 },
+      bloom: { area: { shape: 'ring', innerRadius: 2.5, radius: 12 }, seconds: 3.5, damage: 70, balanceDamage: 15 },
+      bud: { area: { shape: 'circle', radius: 1.5 }, seconds: 9, damage: 0, balanceDamage: 0 },
       charge: {
         area: { shape: 'line', length: 10, halfWidth: 1.2 },
         seconds: 2.5,
@@ -1648,12 +1674,13 @@ describe('literal sets', () => {
   });
 
   it('pins the poses an NPC may hold', () => {
-    expect(NPC_POSES).toEqual(['lying', 'sitting']);
+    expect(NPC_POSES).toEqual(['lying', 'sitting', 'seated']);
   });
 
-  /** A kind of a comb's brood pays and drops nothing, so a kind dropped from this list would pay out each time an egg hatches it. */
-  it("pins a comb's brood, and how it hatches", () => {
-    expect(BROOD_KINDS).toEqual(['brood-egg', 'brood-grub']);
+  /** An egg and a comb's brood pay and drop nothing, so a kind dropped from these lists would pay out each time one is broken or hatched. */
+  it("pins the eggs and a comb's brood, and how an egg hatches", () => {
+    expect(EGG_KINDS).toEqual(['newt-egg', 'brood-egg']);
+    expect(BROOD_KINDS).toEqual(['newt-egg', 'brood-egg', 'brood-grub']);
     expect(HATCHING).toEqual({ withinMeters: 5, seconds: 12, maxStanding: 3 });
   });
 
@@ -1962,29 +1989,87 @@ describe('literal sets', () => {
       'word-for-memor-healer': ['visit'],
       'word-for-memor-mystic': ['visit'],
       'the-first-green': ['driveOff'],
-      'a-word-to-the-orchards': ['visit'],
-      'the-swollen-comb': ['driveOff', 'collect'],
-      'the-queen-in-the-comb': ['driveOff', 'collect'],
-      'what-the-thaw-carries': ['driveOff'],
-      'the-strangled-town': ['driveOff', 'driveOff'],
-      'into-the-bloom': ['collect'],
-      'soothing-ver': ['driveOff', 'collect'],
-      'half-remembered': ['reach', 'reach', 'reach'],
+      'undo-my-sweeping': ['handle'],
       'hares-on-the-road': ['collect'],
+      'a-word-to-the-orchards': ['visit'],
+      'ribbons-for-the-pole': ['handle', 'driveOff'],
+      'where-the-petals-go': ['reach', 'stay', 'reach', 'reach', 'reach'],
+      'dress-the-pole': ['handle'],
+      'what-the-well-breathes': ['stay'],
+      'petals-for-the-pillows': ['visit'],
       'the-mantis-in-the-clover': ['driveOff'],
-      'what-walks-at-night': ['driveOff'],
+      'stones-for-their-feet': ['handle'],
+      'tell-the-bees': ['reach', 'reach', 'reach'],
+      'touch-me-not': ['driveOff'],
+      'room-for-whoever-comes': ['handle'],
+      'last-years-honey': ['visit', 'visit'],
+      'let-them-land': ['stay'],
+      'a-stronger-rope': ['collect'],
+      'where-the-boots-stop': ['reach', 'reach', 'reach'],
       'the-stag-in-bloom': ['driveOff'],
+      'spring-the-traps': ['handle'],
+      'the-burr': ['driveOff'],
+      'felled-three-springs-ago': ['handle'],
+      'what-walks-at-night': ['driveOff'],
+      'somebody-to-keep-watch': ['stay'],
       'comb-by-comb': ['driveOff'],
+      'moss-for-the-pipes': ['handle'],
+      'the-queen-in-the-comb': ['driveOff', 'collect'],
+      'the-one-who-sleeps': ['reach'],
+      'the-sculptor': ['driveOff'],
+      'wax-for-my-ears': ['handle'],
+      'she-was-mellitas': ['visit'],
+      'the-third-pillow': ['handle'],
       'crows-in-the-rows': ['driveOff'],
+      'the-one-with-your-name': ['handle'],
+      'the-swollen-comb': ['driveOff', 'collect'],
+      'a-hat-they-respect': ['collect'],
+      'twelve-at-table': ['handle'],
+      silverbeak: ['driveOff'],
+      'the-empty-chair': ['stay'],
+      'what-the-thaw-carries': ['driveOff'],
+      'half-remembered': ['reach', 'reach', 'reach'],
       'toads-at-the-ford': ['driveOff'],
+      'shirts-that-stand': ['handle'],
+      'before-the-ice-lets-go': ['driveOff'],
+      'what-winter-forgot': ['reach', 'reach', 'reach'],
+      'break-the-ferry-free': ['handle'],
+      'the-toll-taker': ['driveOff'],
+      'somebody-rings-back': ['handle', 'stay'],
+      'a-snowball-for-lentus': ['visit', 'visit'],
       'woken-too-early': ['driveOff'],
+      'no-more-soup': ['handle'],
       'tusks-for-the-bridge': ['collect'],
+      'rushes-for-quiet-feet': ['handle'],
+      'bring-him-to-bed': ['lead'],
+      'the-one-who-never-woke': ['stay', 'driveOff'],
+      'a-bear-in-three-pieces': ['handle', 'handle', 'handle'],
+      'the-chieftain': ['driveOff'],
+      'the-winter-song': ['visit'],
+      'the-strangled-town': ['driveOff', 'driveOff'],
+      'names-on-the-doors': ['handle'],
+      'the-watch-goes-round': ['reach', 'reach', 'reach'],
+      'the-lamplighters-round': ['handle'],
       'moths-at-the-lamps': ['driveOff'],
+      'supper-for-four': ['stay'],
+      'pages-for-the-town-book': ['handle'],
+      'the-green-mayor': ['driveOff'],
       'strangled-paths': ['driveOff'],
+      'turn-them-back': ['handle'],
+      'into-the-bloom': ['collect'],
+      'yesterdays-path': ['reach', 'reach', 'reach'],
+      'a-drink-for-the-bud': ['collect'],
+      'up-to-the-elbow': ['handle'],
+      'the-long-embrace': ['driveOff'],
+      'it-opens-once': ['handle'],
+      'supper-for-custos': ['visit', 'visit'],
+      'those-who-only-came-to-look': ['driveOff'],
+      'three-first-things': ['handle'],
+      'soothing-ver': ['driveOff', 'collect'],
+      'the-warmth-goes-south': ['visit'],
       'restless-graves': ['driveOff'],
       'cracked-skulls': ['collect'],
       'into-the-crypt': ['driveOff', 'collect'],
-      'the-warmth-goes-south': ['visit'],
       'south-of-the-gate': ['visit'],
       'the-hay-that-hums': ['reach'],
       'thin-the-swarm': ['driveOff'],
@@ -2089,7 +2174,7 @@ describe('literal sets', () => {
 
   it('pins whom a dialog step can be for', () => {
     expect(LISTENER_ROLES).toEqual(['none', 'own', 'other']);
-    expect(QUEST_STANDINGS).toEqual(['offered', 'held', 'done']);
+    expect(QUEST_STANDINGS).toEqual(['offered', 'held', 'unfinished', 'done']);
   });
 
   /** The sound registry names each cue's variation, each fixed cue, and each fall cue by these, so a renamed member would orphan its binding. */
@@ -2123,7 +2208,7 @@ describe('literal sets', () => {
       'ui-learn',
       'ui-rank-up',
     ]);
-    expect(FALL_CUES).toEqual(['drop-thorn-spear', 'drop-plume-sword', 'drop-raider-club', 'wing-hive-guard-death']);
+    expect(FALL_CUES).toEqual(['drop-thorn-spear', 'drop-thorn-shield', 'drop-plume-sword', 'drop-raider-club']);
     expect(HANDLE_CUES).toEqual([
       'handle-light',
       'handle-sun-lamp',
@@ -2145,6 +2230,33 @@ describe('literal sets', () => {
       'handle-poppy',
       'handle-bale',
       'handle-pen-gate',
+      'handle-petals',
+      'handle-ribbon',
+      'handle-ribbon-fall',
+      'handle-stone-water',
+      'handle-cobweb',
+      'handle-hive-door',
+      'handle-trap',
+      'handle-moss',
+      'handle-pipe-hum',
+      'handle-wax',
+      'handle-pillow',
+      'handle-sapling',
+      'handle-shirt',
+      'handle-ice',
+      'handle-ferry-bell',
+      'handle-bell-answer',
+      'handle-kettle',
+      'handle-rushes',
+      'handle-wood',
+      'handle-curtain',
+      'handle-ivy',
+      'handle-cupboard',
+      'handle-post',
+      'handle-cup',
+      'handle-pour',
+      'handle-great-bud',
+      'handle-set-down',
     ]);
   });
 
@@ -2185,7 +2297,9 @@ describe('constants', () => {
   it('are pinned to their literal values', () => {
     expect(SOMNIO_CONSTANTS).toEqual({
       playerRadius: 0.3,
+      playerSlimRadius: 0.2,
       npcRadius: 0.3,
+      bodyHeight: 0.87,
       pathTolerance: 0.01,
       maxStepHeight: 0.3,
       doorTriggerDepth: 0.58,

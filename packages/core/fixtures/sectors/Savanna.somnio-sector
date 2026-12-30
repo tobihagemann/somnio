@@ -2208,13 +2208,6 @@
           }
         },
         {
-          "text": "That rhino runs down whoever stands before it. I have a pen for it. What I need now is legs.",
-          "when": {
-            "quest": "show-it-your-back",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Backing away, you are too slow for it, $name. Show it your back and run.",
           "when": {
             "quest": "show-it-your-back",
@@ -2222,17 +2215,10 @@
           }
         },
         {
-          "text": "The pen lies south-east, its gate to the south. In, round, and out again before it turns.",
+          "text": "The pen lies south-east, its gate to the south. In, around, and out again before it turns.",
           "when": {
             "quest": "show-it-your-back",
             "state": "held"
-          }
-        },
-        {
-          "text": "Three waterholes. I know what you'll find there. I'd still like someone else to have looked.",
-          "when": {
-            "quest": "where-the-water-was",
-            "state": "offered"
           }
         },
         {
@@ -2243,13 +2229,6 @@
           }
         },
         {
-          "text": "The fence stands. Three more stamp about by the road, and no cart gets through. You know how to run.",
-          "when": {
-            "quest": "dust-on-the-road",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Three rhinos, $name. Don't stand in front. Nothing has stood in front for long.",
           "when": {
             "quest": "dust-on-the-road",
@@ -2257,24 +2236,10 @@
           }
         },
         {
-          "text": "It leaned on my fence. That was the fence. I need thorn to mend it, four good branches.",
-          "when": {
-            "quest": "thorn-for-the-fence",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four branches from the thorn bushes, $name. Cut low and swear softly. Sound carries here.",
           "when": {
             "quest": "thorn-for-the-fence",
             "state": "held"
-          }
-        },
-        {
-          "text": "Dry, all three. But the baobab still holds water, $name. Lean on it and you can hear it.",
-          "when": {
-            "quest": "still-as-the-tree",
-            "state": "offered"
           }
         },
         {
@@ -2292,24 +2257,10 @@
           }
         },
         {
-          "text": "Those were hyenas going past you. They wait for my herd. Five teeth, and they'll wait farther off.",
-          "when": {
-            "quest": "teeth-in-the-grass",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Five teeth, $name. They lie east and west of the road, three to a patch.",
           "when": {
             "quest": "teeth-in-the-grass",
             "state": "held"
-          }
-        },
-        {
-          "text": "The hyenas follow an old one, the Matriarch. While she stays, they all stay. Drive her off.",
-          "when": {
-            "quest": "the-matriarch",
-            "state": "offered"
           }
         },
         {

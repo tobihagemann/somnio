@@ -1,7 +1,159 @@
 {
+  "blockers": [
+    {
+      "depth": 3.4,
+      "id": "hawthorn-back-1",
+      "width": 38.4,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 8.7,
+      "id": "hawthorn-back-2",
+      "width": 9.6,
+      "x": 28.3,
+      "z": 0
+    },
+    {
+      "depth": 5.6,
+      "id": "hawthorn-back-3",
+      "width": 17.8,
+      "x": 10.5,
+      "z": 0
+    },
+    {
+      "depth": 4.9,
+      "id": "hawthorn-back-4",
+      "width": 4,
+      "x": 0,
+      "z": 0
+    },
+    {
+      "depth": 2,
+      "id": "hawthorn-back-5",
+      "width": 11.4,
+      "x": 28.8,
+      "z": 7
+    },
+    {
+      "depth": 0.1,
+      "id": "hawthorn-gap-1",
+      "width": 0.637,
+      "x": 38.507,
+      "yaw": 160,
+      "z": 6.635
+    }
+  ],
   "ground": {
     "backgroundMaterialId": "petal-meadow",
     "marks": [
+      {
+        "id": "gen-trail-early-summer-north",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.6,
+              "z": 21.4
+            },
+            {
+              "x": 37.55,
+              "z": 22.35
+            },
+            {
+              "x": 37.5,
+              "z": 23.3
+            },
+            {
+              "x": 37.45,
+              "z": 24.25
+            },
+            {
+              "x": 37.4,
+              "z": 25.2
+            },
+            {
+              "x": 37.65,
+              "z": 26.1
+            },
+            {
+              "x": 37.9,
+              "z": 27
+            },
+            {
+              "x": 38.15,
+              "z": 27.9
+            },
+            {
+              "x": 38.4,
+              "z": 28.8
+            },
+            {
+              "x": 38.8,
+              "z": 29.5
+            },
+            {
+              "x": 39.2,
+              "z": 30.2
+            },
+            {
+              "x": 39.6,
+              "z": 30.9
+            },
+            {
+              "x": 40,
+              "z": 31.6
+            },
+            {
+              "x": 40.025,
+              "z": 32.55
+            },
+            {
+              "x": 40.05,
+              "z": 33.5
+            },
+            {
+              "x": 40.075,
+              "z": 34.45
+            },
+            {
+              "x": 40.1,
+              "z": 35.4
+            },
+            {
+              "x": 39.95,
+              "z": 36.2
+            },
+            {
+              "x": 39.8,
+              "z": 37
+            },
+            {
+              "x": 39.65,
+              "z": 37.8
+            },
+            {
+              "x": 39.5,
+              "z": 38.6
+            },
+            {
+              "x": 39.333,
+              "z": 39.367
+            },
+            {
+              "x": 39.167,
+              "z": 40.133
+            },
+            {
+              "x": 39,
+              "z": 40.9
+            }
+          ],
+          "radius": 0.7
+        }
+      },
       {
         "id": "gen-road-east",
         "materialId": "dirt-path",
@@ -197,11 +349,15 @@
         }
       },
       {
-        "id": "gen-street-west-east",
+        "id": "gen-street-east",
         "materialId": "cobble-town",
         "shape": {
           "kind": "stroke",
           "points": [
+            {
+              "x": 0.776,
+              "z": 20.533
+            },
             {
               "x": 0.776,
               "z": 20.48
@@ -241,42 +397,326 @@
         }
       },
       {
-        "id": "trail-early-summer",
-        "materialId": "dirt-path",
-        "opacity": 0.95,
+        "id": "fallen-1",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
         "shape": {
           "kind": "stroke",
           "points": [
             {
-              "x": 37.6,
-              "z": 21.4
+              "x": 32.9,
+              "z": 15.633
             },
             {
-              "x": 37.4,
-              "z": 25.2
-            },
-            {
-              "x": 38.4,
-              "z": 28.8
-            },
-            {
-              "x": 40,
-              "z": 31.6
-            },
-            {
-              "x": 40.1,
-              "z": 35.4
-            },
-            {
-              "x": 39.5,
-              "z": 38.6
-            },
-            {
-              "x": 39,
-              "z": 40.96
+              "x": 33.95,
+              "z": 15.353
             }
           ],
-          "radius": 0.7
+          "radius": 0.936
+        }
+      },
+      {
+        "id": "fallen-2",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 11.7,
+              "z": 17.1
+            },
+            {
+              "x": 12.75,
+              "z": 16.82
+            }
+          ],
+          "radius": 0.972
+        }
+      },
+      {
+        "id": "fallen-3",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.9,
+              "z": 17.2
+            },
+            {
+              "x": 19.95,
+              "z": 16.92
+            }
+          ],
+          "radius": 0.951
+        }
+      },
+      {
+        "id": "fallen-4",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 26.6,
+              "z": 16.6
+            },
+            {
+              "x": 27.65,
+              "z": 16.32
+            }
+          ],
+          "radius": 0.845
+        }
+      },
+      {
+        "id": "fallen-5",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 30.329,
+              "z": 13.925
+            },
+            {
+              "x": 31.379,
+              "z": 13.645
+            }
+          ],
+          "radius": 0.612
+        }
+      },
+      {
+        "id": "fallen-6",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.398,
+              "z": 37.271
+            },
+            {
+              "x": 21.448,
+              "z": 36.991
+            }
+          ],
+          "radius": 0.853
+        }
+      },
+      {
+        "id": "fallen-7",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 34.729,
+              "z": 36.213
+            },
+            {
+              "x": 35.779,
+              "z": 35.933
+            }
+          ],
+          "radius": 0.842
+        }
+      },
+      {
+        "id": "fallen-8",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 6.163,
+              "z": 12.252
+            },
+            {
+              "x": 7.213,
+              "z": 11.972
+            }
+          ],
+          "radius": 1.005
+        }
+      },
+      {
+        "id": "fallen-9",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14.197,
+              "z": 31.31
+            },
+            {
+              "x": 15.247,
+              "z": 31.03
+            }
+          ],
+          "radius": 0.951
+        }
+      },
+      {
+        "id": "fallen-10",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 38.133,
+              "z": 14.141
+            },
+            {
+              "x": 39.183,
+              "z": 13.861
+            }
+          ],
+          "radius": 0.82
+        }
+      },
+      {
+        "id": "fallen-11",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 4.309,
+              "z": 37.623
+            },
+            {
+              "x": 5.359,
+              "z": 37.343
+            }
+          ],
+          "radius": 1.08
+        }
+      },
+      {
+        "id": "fallen-12",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.067,
+              "z": 13.137
+            },
+            {
+              "x": 2.117,
+              "z": 12.857
+            }
+          ],
+          "radius": 0.561
+        }
+      },
+      {
+        "id": "fallen-13",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 34.037,
+              "z": 3.555
+            },
+            {
+              "x": 35.087,
+              "z": 3.275
+            }
+          ],
+          "radius": 0.711
+        }
+      },
+      {
+        "id": "fallen-14",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 18.061,
+              "z": 10.768
+            },
+            {
+              "x": 19.111,
+              "z": 10.488
+            }
+          ],
+          "radius": 0.652
+        }
+      },
+      {
+        "id": "fallen-15",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.566,
+              "z": 26.823
+            },
+            {
+              "x": 2.616,
+              "z": 26.543
+            }
+          ],
+          "radius": 0.826
+        }
+      },
+      {
+        "id": "fallen-16",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 33.156,
+              "z": 31.302
+            },
+            {
+              "x": 34.206,
+              "z": 31.022
+            }
+          ],
+          "radius": 0.707
+        }
+      },
+      {
+        "id": "fallen-17",
+        "materialId": "fallen-petals",
+        "opacity": 0.46,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 26.277,
+              "z": 31.53
+            },
+            {
+              "x": 27.327,
+              "z": 31.25
+            }
+          ],
+          "radius": 0.553
         }
       }
     ]
@@ -284,73 +724,80 @@
   "kind": "outdoor",
   "monsterSpawns": [
     {
-      "depth": 6,
+      "depth": 5,
       "id": "wisps-north",
       "kind": "petal-wisp",
-      "maxAlive": 3,
-      "width": 7.5,
-      "x": 9,
-      "z": 9.2
+      "maxAlive": 2,
+      "width": 7.4,
+      "x": 8.6,
+      "z": 8.4
     },
     {
-      "depth": 5.4,
+      "depth": 5,
       "id": "hares-north",
       "kind": "meadow-hare",
       "maxAlive": 3,
-      "width": 8,
-      "x": 22,
-      "z": 10.2
+      "width": 7.4,
+      "x": 20.6,
+      "z": 8.4
     },
     {
-      "depth": 7,
+      "depth": 6.6,
       "id": "wisps-southwest",
       "kind": "petal-wisp",
       "maxAlive": 3,
-      "width": 9,
-      "x": 4,
-      "z": 27
+      "width": 8.2,
+      "x": 3.6,
+      "z": 27.2
     },
     {
-      "depth": 6.4,
+      "depth": 4.6,
       "id": "wisps-southeast",
       "kind": "petal-wisp",
-      "maxAlive": 3,
-      "width": 7,
-      "x": 27,
-      "z": 31
+      "maxAlive": 2,
+      "width": 6.8,
+      "x": 24.6,
+      "z": 32.8
     },
     {
-      "depth": 3.6,
+      "depth": 2.2,
       "id": "hares-road",
       "kind": "meadow-hare",
       "maxAlive": 2,
       "route": [
         {
-          "x": 1,
-          "z": 0.7
+          "x": 0.3,
+          "z": 0.3
         },
         {
-          "x": 13,
-          "z": 0.6
+          "x": 7.3,
+          "z": 0.3
         },
         {
-          "x": 12.6,
-          "z": 2.9
+          "x": 7.3,
+          "z": 1.9
         },
         {
-          "x": 1.4,
-          "z": 3
+          "x": 0.3,
+          "z": 1.9
         }
       ],
-      "width": 14,
-      "x": 23,
-      "z": 25
+      "width": 7.6,
+      "x": 25.4,
+      "z": 26.4
     }
   ],
   "npcs": [
     {
       "characterModelId": "dreamer-vigils",
       "dialog": [
+        {
+          "text": "I kept getting up last night to look at the petals, $name. They didn't get up once.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        },
         {
           "text": "So Libus sent you. Good. Spring begins here, and here it is still gentle.",
           "when": {
@@ -389,13 +836,6 @@
           }
         },
         {
-          "text": "The wisps grow from petals I can't sweep fast enough. Drive a few back for me?",
-          "when": {
-            "quest": "the-first-green",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Five wisps, $name. They drift north and south of the road.",
           "when": {
             "quest": "the-first-green",
@@ -403,23 +843,51 @@
           }
         },
         {
-          "text": "Pomaria keeps the Orchards past the Bee Fields. Go and tell her I sent you.",
+          "text": "Five heaps, $name, on both sides of the road. The neatest one last. It hurts the most.",
           "when": {
-            "quest": "a-word-to-the-orchards",
-            "state": "offered"
+            "quest": "undo-my-sweeping",
+            "state": "held"
           }
         },
         {
-          "text": "The wisps give me some peace. The hares don't. They nip at ankles and bolt down the road.",
+          "text": "Three Hare's Feet, $name. The hares lie in the grass on both sides of the road.",
           "when": {
             "quest": "hares-on-the-road",
-            "state": "offered"
+            "state": "held"
           }
         },
         {
-          "text": "Three Hare's Feet, $name. The hares keep to the road and the grass north of it.",
+          "text": "Two hollows lie north of the road, $name, three south of it. The hares are never far.",
           "when": {
-            "quest": "hares-on-the-road",
+            "quest": "ribbons-for-the-pole",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The swing hangs far down the road, $name, on its north side. From there, just follow them.",
+          "when": {
+            "quest": "where-the-petals-go",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The pole stands just south of the road, $name. Look for the leaf crown.",
+          "when": {
+            "quest": "dress-the-pole",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The dry well, $name, a little way past the pole. Twenty breaths, and not a word.",
+          "when": {
+            "quest": "what-the-well-breathes",
+            "state": "held"
+          }
+        },
+        {
+          "text": "To the inn in Edaria, $name. And carry the basket level. They like that.",
+          "when": {
+            "quest": "petals-for-the-pillows",
             "state": "held"
           }
         }
@@ -704,7 +1172,7 @@
     {
       "id": "hawthorn-north-35",
       "modelId": "hawthorn-a",
-      "x": 2.019,
+      "x": 1.579,
       "yaw": 31,
       "z": 5.571
     },
@@ -741,7 +1209,7 @@
       "modelId": "hawthorn-b",
       "x": 40.22,
       "yaw": 159,
-      "z": 3.409
+      "z": 3.349
     },
     {
       "id": "hawthorn-north-41",
@@ -982,83 +1450,6 @@
       "z": 39.254
     },
     {
-      "id": "bloom-tree-road-1",
-      "modelId": "bloom-tree-d",
-      "x": 10.832,
-      "yaw": 227,
-      "z": 15.897
-    },
-    {
-      "id": "bloom-tree-road-2",
-      "modelId": "bloom-tree-a",
-      "x": 19.207,
-      "yaw": 76,
-      "z": 16.618
-    },
-    {
-      "id": "bloom-tree-road-3",
-      "modelId": "bloom-tree-d",
-      "x": 26.201,
-      "yaw": 174,
-      "z": 16.595
-    },
-    {
-      "id": "bloom-tree-road-4",
-      "modelId": "bloom-tree-d",
-      "x": 32.466,
-      "yaw": 160,
-      "z": 16.52
-    },
-    {
-      "id": "bloom-tree-road-5",
-      "modelId": "bloom-tree-c",
-      "x": 6.679,
-      "yaw": 162,
-      "z": 24.156
-    },
-    {
-      "id": "bloom-tree-road-6",
-      "modelId": "bloom-tree-d",
-      "x": 14.033,
-      "yaw": 354,
-      "z": 24.426
-    },
-    {
-      "id": "bloom-tree-road-7",
-      "modelId": "bloom-tree-a",
-      "x": 22.262,
-      "yaw": 329,
-      "z": 25.199
-    },
-    {
-      "id": "bloom-tree-road-8",
-      "modelId": "bloom-tree-b",
-      "x": 29.055,
-      "yaw": 280,
-      "z": 24.809
-    },
-    {
-      "id": "bloom-tree-road-9",
-      "modelId": "bloom-tree-a",
-      "x": 35.617,
-      "yaw": 259,
-      "z": 24.168
-    },
-    {
-      "id": "dry-well-1",
-      "modelId": "dry-well",
-      "x": 19,
-      "yaw": 20,
-      "z": 30.5
-    },
-    {
-      "id": "petal-sweeper-1",
-      "modelId": "petal-sweeper",
-      "x": 6.2,
-      "yaw": 28,
-      "z": 16.4
-    },
-    {
       "id": "way-post-1",
       "modelId": "way-post",
       "x": 37.9,
@@ -1089,578 +1480,396 @@
       "z": 18.326
     },
     {
-      "id": "gen-bloom-tree-c-1",
-      "modelId": "bloom-tree-c",
-      "x": 11.798,
-      "yaw": 345,
-      "z": 26.22
+      "id": "petal-sweeper-1",
+      "modelId": "petal-sweeper",
+      "x": 6.195,
+      "yaw": 20,
+      "z": 15.702
     },
     {
-      "id": "gen-bloom-tree-c-2",
-      "modelId": "bloom-tree-c",
-      "x": 11.408,
-      "yaw": 123,
-      "z": 28.411
+      "id": "petal-basket-1",
+      "modelId": "petal-basket",
+      "x": 7.021,
+      "z": 15.989
     },
     {
-      "id": "gen-bloom-tree-b-1",
+      "id": "petal-heap-1",
+      "modelId": "petal-heap",
+      "x": 8.6,
+      "z": 15.6
+    },
+    {
+      "id": "petal-heap-2",
+      "modelId": "petal-heap",
+      "x": 16.4,
+      "yaw": 60,
+      "z": 15.4
+    },
+    {
+      "id": "petal-heap-3",
+      "modelId": "petal-heap",
+      "x": 24.2,
+      "yaw": 130,
+      "z": 15.6
+    },
+    {
+      "id": "petal-heap-4",
+      "modelId": "petal-heap",
+      "x": 9.8,
+      "yaw": 200,
+      "z": 24.2
+    },
+    {
+      "id": "petal-heap-5",
+      "modelId": "petal-heap",
+      "x": 31.8,
+      "yaw": 290,
+      "z": 23.8
+    },
+    {
+      "id": "ribbon-pole-1",
+      "modelId": "ribbon-pole",
+      "x": 14.8,
+      "z": 24.6
+    },
+    {
+      "id": "dance-bench-a-1",
+      "modelId": "dance-bench-a",
+      "x": 17.071,
+      "yaw": 65,
+      "z": 25.608
+    },
+    {
+      "id": "dance-bench-b-1",
+      "modelId": "dance-bench-b",
+      "x": 14.94,
+      "yaw": 350,
+      "z": 27.129
+    },
+    {
+      "id": "dance-bench-a-2",
+      "modelId": "dance-bench-a",
+      "x": 12.653,
+      "yaw": 300,
+      "z": 25.954
+    },
+    {
+      "id": "hare-hollow-1",
+      "modelId": "hare-hollow",
+      "x": 35.423,
+      "yaw": 30,
+      "z": 25.013
+    },
+    {
+      "id": "blown-ribbon-a-1",
+      "modelId": "blown-ribbon-a",
+      "x": 34.383,
+      "z": 25.399
+    },
+    {
+      "id": "hare-hollow-2",
+      "modelId": "hare-hollow",
+      "x": 33.596,
+      "yaw": 160,
+      "z": 26.374
+    },
+    {
+      "id": "blown-ribbon-b-1",
+      "modelId": "blown-ribbon-b",
+      "x": 19.386,
+      "yaw": 40,
+      "z": 14.21
+    },
+    {
+      "id": "blown-ribbon-c-1",
+      "modelId": "blown-ribbon-c",
+      "x": 34.599,
+      "yaw": 90,
+      "z": 13.417
+    },
+    {
+      "id": "blown-ribbon-a-2",
+      "modelId": "blown-ribbon-a",
+      "x": 23.416,
+      "yaw": 200,
+      "z": 29.795
+    },
+    {
+      "id": "blown-ribbon-b-2",
+      "modelId": "blown-ribbon-b",
+      "x": 15.192,
+      "yaw": 300,
+      "z": 35.585
+    },
+    {
+      "id": "bloom-tree-swing-1",
+      "modelId": "bloom-tree-swing",
+      "x": 33.4,
+      "z": 15.433
+    },
+    {
+      "id": "flower-cart-1",
+      "modelId": "flower-cart",
+      "x": 20.589,
+      "yaw": 15,
+      "z": 25.317
+    },
+    {
+      "id": "dry-well-1",
+      "modelId": "dry-well",
+      "x": 19.063,
+      "z": 30.49
+    },
+    {
+      "id": "petal-ring-1",
+      "modelId": "petal-ring",
+      "x": 19.006,
+      "z": 30.661
+    },
+    {
+      "id": "petal-drift-c-1",
+      "modelId": "petal-drift-c",
+      "x": 31.957,
+      "yaw": 196,
+      "z": 16.83
+    },
+    {
+      "id": "petal-drift-b-1",
+      "modelId": "petal-drift-b",
+      "x": 30.018,
+      "yaw": 194,
+      "z": 17.139
+    },
+    {
+      "id": "petal-drift-a-1",
+      "modelId": "petal-drift-a",
+      "x": 28.532,
+      "yaw": 204,
+      "z": 17.907
+    },
+    {
+      "id": "petal-drift-c-2",
+      "modelId": "petal-drift-c",
+      "x": 24.691,
+      "yaw": 230,
+      "z": 23.529
+    },
+    {
+      "id": "petal-drift-b-2",
+      "modelId": "petal-drift-b",
+      "x": 23.485,
+      "yaw": 241,
+      "z": 24.622
+    },
+    {
+      "id": "petal-drift-c-3",
+      "modelId": "petal-drift-c",
+      "x": 22.753,
+      "yaw": 233,
+      "z": 25.964
+    },
+    {
+      "id": "petal-drift-b-3",
+      "modelId": "petal-drift-b",
+      "x": 22.033,
+      "yaw": 244,
+      "z": 27.584
+    },
+    {
+      "id": "petal-drift-a-2",
+      "modelId": "petal-drift-a",
+      "x": 18.77,
+      "yaw": 244,
+      "z": 24.252
+    },
+    {
+      "id": "petal-drift-c-4",
+      "modelId": "petal-drift-c",
+      "x": 18.464,
+      "yaw": 265,
+      "z": 25.639
+    },
+    {
+      "id": "petal-drift-b-4",
+      "modelId": "petal-drift-b",
+      "x": 18.482,
+      "yaw": 270,
+      "z": 27.406
+    },
+    {
+      "id": "petal-drift-c-5",
+      "modelId": "petal-drift-c",
+      "x": 10.452,
+      "yaw": 15,
+      "z": 37.379
+    },
+    {
+      "id": "petal-drift-b-5",
+      "modelId": "petal-drift-b",
+      "x": 12.447,
+      "yaw": 2,
+      "z": 36.964
+    },
+    {
+      "id": "petal-drift-a-3",
+      "modelId": "petal-drift-a",
+      "x": 14.407,
+      "yaw": 17,
+      "z": 36.518
+    },
+    {
+      "id": "petal-drift-c-6",
+      "modelId": "petal-drift-c",
+      "x": 15.863,
+      "yaw": 30,
+      "z": 36.09
+    },
+    {
+      "id": "petal-drift-b-6",
+      "modelId": "petal-drift-b",
+      "x": 17.315,
+      "yaw": 59,
+      "z": 34.876
+    },
+    {
+      "id": "petal-drift-c-7",
+      "modelId": "petal-drift-c",
+      "x": 18.315,
+      "yaw": 61,
+      "z": 33.02
+    },
+    {
+      "id": "petal-drift-c-8",
+      "modelId": "petal-drift-c",
+      "x": 16.35,
+      "yaw": 8,
+      "z": 39.2
+    },
+    {
+      "id": "petal-drift-b-7",
+      "modelId": "petal-drift-b",
+      "x": 17.9,
+      "yaw": 340,
+      "z": 38.05
+    },
+    {
+      "id": "petal-drift-a-4",
+      "modelId": "petal-drift-a",
+      "x": 15.3,
+      "yaw": 25,
+      "z": 38.1
+    },
+    {
+      "id": "verge-tree-1",
       "modelId": "bloom-tree-b",
-      "x": 12.482,
-      "yaw": 329,
-      "z": 29.206
+      "x": 12.2,
+      "yaw": 20,
+      "z": 16.9
+    },
+    {
+      "id": "verge-tree-2",
+      "modelId": "bloom-tree-c",
+      "x": 19.4,
+      "yaw": 75,
+      "z": 17
+    },
+    {
+      "id": "verge-tree-3",
+      "modelId": "bloom-tree-a",
+      "x": 27.1,
+      "yaw": 200,
+      "z": 16.4
     },
     {
       "id": "gen-bloom-tree-d-1",
       "modelId": "bloom-tree-d",
-      "x": 18.158,
-      "yaw": 356,
-      "z": 7.421
+      "x": 30.829,
+      "yaw": 117,
+      "z": 13.725
     },
     {
-      "id": "gen-bloom-tree-b-2",
+      "id": "gen-bloom-tree-b-1",
       "modelId": "bloom-tree-b",
-      "x": 20.486,
-      "yaw": 5,
-      "z": 7.171
-    },
-    {
-      "id": "gen-bloom-tree-b-3",
-      "modelId": "bloom-tree-b",
-      "x": 34.545,
-      "yaw": 100,
-      "z": 3.933
-    },
-    {
-      "id": "gen-bloom-tree-d-2",
-      "modelId": "bloom-tree-d",
-      "x": 21.496,
-      "yaw": 264,
-      "z": 12.552
+      "x": 20.898,
+      "yaw": 151,
+      "z": 37.071
     },
     {
       "id": "gen-bloom-tree-a-1",
       "modelId": "bloom-tree-a",
-      "x": 17.644,
-      "yaw": 309,
-      "z": 13.03
-    },
-    {
-      "id": "gen-hawthorn-c-1",
-      "modelId": "hawthorn-c",
-      "x": 19.93,
-      "yaw": 111,
-      "z": 10.096
-    },
-    {
-      "id": "gen-bloom-tree-c-3",
-      "modelId": "bloom-tree-c",
-      "x": 1.574,
-      "yaw": 153,
-      "z": 36.586
+      "x": 35.229,
+      "yaw": 148,
+      "z": 36.013
     },
     {
       "id": "gen-bloom-tree-a-2",
       "modelId": "bloom-tree-a",
-      "x": 10.327,
-      "yaw": 72,
-      "z": 12.885
+      "x": 6.663,
+      "yaw": 36,
+      "z": 12.052
     },
     {
-      "id": "gen-bloom-tree-b-4",
+      "id": "gen-bloom-tree-b-2",
       "modelId": "bloom-tree-b",
-      "x": 30.745,
-      "yaw": 124,
-      "z": 37.642
+      "x": 14.697,
+      "yaw": 311,
+      "z": 31.11
     },
     {
-      "id": "gen-bloom-tree-d-3",
-      "modelId": "bloom-tree-d",
-      "x": 36.824,
-      "yaw": 230,
-      "z": 36.409
-    },
-    {
-      "id": "gen-bloom-tree-c-4",
-      "modelId": "bloom-tree-c",
-      "x": 35.675,
-      "yaw": 236,
-      "z": 37.902
-    },
-    {
-      "id": "gen-bloom-tree-b-5",
+      "id": "gen-bloom-tree-b-3",
       "modelId": "bloom-tree-b",
-      "x": 38.771,
-      "yaw": 291,
-      "z": 35.066
-    },
-    {
-      "id": "gen-hawthorn-c-2",
-      "modelId": "hawthorn-c",
-      "x": 35.374,
-      "yaw": 337,
-      "z": 35.149
-    },
-    {
-      "id": "gen-hawthorn-c-3",
-      "modelId": "hawthorn-c",
-      "x": 36.172,
-      "yaw": 326,
-      "z": 34.516
+      "x": 38.633,
+      "yaw": 114,
+      "z": 13.941
     },
     {
       "id": "gen-bloom-tree-a-3",
       "modelId": "bloom-tree-a",
-      "x": 39.121,
-      "yaw": 129,
-      "z": 26.606
+      "x": 4.809,
+      "yaw": 166,
+      "z": 37.423
     },
     {
-      "id": "gen-bloom-tree-a-4",
-      "modelId": "bloom-tree-a",
-      "x": 37.625,
-      "yaw": 243,
-      "z": 12.157
+      "id": "gen-bloom-tree-d-2",
+      "modelId": "bloom-tree-d",
+      "x": 1.567,
+      "yaw": 269,
+      "z": 12.937
     },
     {
-      "id": "gen-bloom-tree-b-6",
-      "modelId": "bloom-tree-b",
-      "x": 8.232,
-      "yaw": 341,
-      "z": 26.457
-    },
-    {
-      "id": "gen-bloom-tree-b-7",
-      "modelId": "bloom-tree-b",
-      "x": 9.668,
-      "yaw": 17,
-      "z": 27.053
-    },
-    {
-      "id": "gen-bloom-tree-b-8",
-      "modelId": "bloom-tree-b",
-      "x": 28.733,
-      "yaw": 295,
-      "z": 10.269
-    },
-    {
-      "id": "gen-bloom-tree-b-9",
-      "modelId": "bloom-tree-b",
-      "x": 29.638,
-      "yaw": 142,
-      "z": 12.197
-    },
-    {
-      "id": "gen-bloom-tree-a-5",
-      "modelId": "bloom-tree-a",
-      "x": 34.762,
-      "yaw": 112,
-      "z": 32.218
-    },
-    {
-      "id": "gen-bloom-tree-c-5",
-      "modelId": "bloom-tree-c",
-      "x": 38.465,
-      "yaw": 20,
-      "z": 32.05
-    },
-    {
-      "id": "gen-bloom-tree-c-6",
-      "modelId": "bloom-tree-c",
-      "x": 36.502,
-      "yaw": 317,
-      "z": 32.301
-    },
-    {
-      "id": "gen-bloom-tree-c-7",
-      "modelId": "bloom-tree-c",
-      "x": 7.638,
-      "yaw": 210,
-      "z": 37.417
-    },
-    {
-      "id": "gen-bloom-tree-c-8",
-      "modelId": "bloom-tree-c",
-      "x": 4.6,
-      "yaw": 33,
-      "z": 38.061
-    },
-    {
-      "id": "gen-bloom-tree-c-9",
-      "modelId": "bloom-tree-c",
-      "x": 6.652,
-      "yaw": 60,
-      "z": 36.523
-    },
-    {
-      "id": "gen-hawthorn-c-4",
-      "modelId": "hawthorn-c",
-      "x": 5.429,
-      "yaw": 16,
-      "z": 34.531
-    },
-    {
-      "id": "gen-bloom-tree-c-10",
-      "modelId": "bloom-tree-c",
-      "x": 40.149,
-      "yaw": 167,
-      "z": 11.451
+      "id": "gen-bloom-tree-d-3",
+      "modelId": "bloom-tree-d",
+      "x": 34.537,
+      "yaw": 137,
+      "z": 3.355
     },
     {
       "id": "gen-bloom-tree-d-4",
       "modelId": "bloom-tree-d",
-      "x": 5.677,
-      "yaw": 184,
-      "z": 12.41
-    },
-    {
-      "id": "gen-bloom-tree-a-6",
-      "modelId": "bloom-tree-a",
-      "x": 7.21,
-      "yaw": 236,
-      "z": 12.529
-    },
-    {
-      "id": "gen-bloom-tree-a-7",
-      "modelId": "bloom-tree-a",
-      "x": 1.418,
-      "yaw": 109,
-      "z": 11.629
-    },
-    {
-      "id": "gen-bloom-tree-b-10",
-      "modelId": "bloom-tree-b",
-      "x": 13.561,
-      "yaw": 327,
-      "z": 33.174
-    },
-    {
-      "id": "gen-bloom-tree-c-11",
-      "modelId": "bloom-tree-c",
-      "x": 15.022,
-      "yaw": 317,
-      "z": 34.668
+      "x": 18.561,
+      "yaw": 173,
+      "z": 10.568
     },
     {
       "id": "gen-bloom-tree-d-5",
       "modelId": "bloom-tree-d",
-      "x": 34.212,
-      "yaw": 352,
-      "z": 39.9
-    },
-    {
-      "id": "gen-bloom-tree-c-12",
-      "modelId": "bloom-tree-c",
-      "x": 34.319,
-      "yaw": 103,
-      "z": 38.037
-    },
-    {
-      "id": "gen-bloom-tree-b-11",
-      "modelId": "bloom-tree-b",
-      "x": 39.166,
-      "yaw": 232,
-      "z": 13.002
-    },
-    {
-      "id": "gen-bloom-tree-a-8",
-      "modelId": "bloom-tree-a",
-      "x": 16.588,
-      "yaw": 164,
-      "z": 7.93
-    },
-    {
-      "id": "gen-bloom-tree-a-9",
-      "modelId": "bloom-tree-a",
-      "x": 9.963,
-      "yaw": 90,
-      "z": 36.036
-    },
-    {
-      "id": "gen-bloom-tree-b-12",
-      "modelId": "bloom-tree-b",
-      "x": 6.948,
-      "yaw": 10,
-      "z": 33.591
-    },
-    {
-      "id": "gen-hawthorn-c-5",
-      "modelId": "hawthorn-c",
-      "x": 8.534,
-      "yaw": 263,
-      "z": 32.535
-    },
-    {
-      "id": "gen-bloom-tree-a-10",
-      "modelId": "bloom-tree-a",
-      "x": 14.583,
-      "yaw": 131,
-      "z": 30.753
-    },
-    {
-      "id": "gen-bloom-tree-a-11",
-      "modelId": "bloom-tree-a",
-      "x": 14.766,
-      "yaw": 167,
-      "z": 28.98
+      "x": 2.066,
+      "yaw": 146,
+      "z": 26.623
     },
     {
       "id": "gen-bloom-tree-d-6",
       "modelId": "bloom-tree-d",
-      "x": 14.54,
-      "yaw": 19,
-      "z": 32.277
-    },
-    {
-      "id": "gen-bloom-tree-b-13",
-      "modelId": "bloom-tree-b",
-      "x": 9.118,
-      "yaw": 256,
-      "z": 30.827
-    },
-    {
-      "id": "gen-bloom-tree-b-14",
-      "modelId": "bloom-tree-b",
-      "x": 5.457,
-      "yaw": 181,
-      "z": 30.262
+      "x": 33.656,
+      "yaw": 236,
+      "z": 31.102
     },
     {
       "id": "gen-bloom-tree-d-7",
       "modelId": "bloom-tree-d",
-      "x": 22.732,
-      "yaw": 54,
-      "z": 35.952
-    },
-    {
-      "id": "gen-bloom-tree-d-8",
-      "modelId": "bloom-tree-d",
-      "x": 24.104,
-      "yaw": 253,
-      "z": 35.4
-    },
-    {
-      "id": "gen-bloom-tree-d-9",
-      "modelId": "bloom-tree-d",
-      "x": 25.573,
-      "yaw": 211,
-      "z": 37.442
-    },
-    {
-      "id": "gen-hawthorn-c-6",
-      "modelId": "hawthorn-c",
-      "x": 25.093,
-      "yaw": 219,
-      "z": 34.461
-    },
-    {
-      "id": "gen-petal-drift-b-1",
-      "modelId": "petal-drift-b",
-      "x": 12.293,
-      "yaw": 157,
-      "z": 38.283
-    },
-    {
-      "id": "gen-petal-drift-c-1",
-      "modelId": "petal-drift-c",
-      "x": 22.726,
-      "yaw": 3,
-      "z": 14.635
-    },
-    {
-      "id": "gen-petal-drift-a-1",
-      "modelId": "petal-drift-a",
-      "x": 36.726,
-      "yaw": 72,
-      "z": 8.388
-    },
-    {
-      "id": "gen-petal-drift-c-2",
-      "modelId": "petal-drift-c",
-      "x": 9.555,
-      "yaw": 19,
-      "z": 0.809
-    },
-    {
-      "id": "gen-petal-drift-c-3",
-      "modelId": "petal-drift-c",
-      "x": 24.704,
-      "yaw": 160,
-      "z": 29.281
-    },
-    {
-      "id": "gen-petal-drift-a-2",
-      "modelId": "petal-drift-a",
-      "x": 0.25,
-      "yaw": 171,
-      "z": 15.959
-    },
-    {
-      "id": "gen-hawthorn-c-7",
-      "modelId": "hawthorn-c",
-      "x": 1.646,
-      "yaw": 298,
-      "z": 30.348
-    },
-    {
-      "id": "gen-petal-drift-b-2",
-      "modelId": "petal-drift-b",
-      "x": 0.158,
-      "yaw": 277,
-      "z": 5.84
-    },
-    {
-      "id": "gen-hawthorn-c-8",
-      "modelId": "hawthorn-c",
-      "x": 6.47,
-      "yaw": 77,
-      "z": 29.369
-    },
-    {
-      "id": "gen-petal-drift-b-3",
-      "modelId": "petal-drift-b",
-      "x": 15.128,
-      "yaw": 112,
-      "z": 36.498
-    },
-    {
-      "id": "gen-petal-drift-a-3",
-      "modelId": "petal-drift-a",
-      "x": 0.785,
-      "yaw": 79,
-      "z": 13.654
-    },
-    {
-      "id": "gen-petal-drift-a-4",
-      "modelId": "petal-drift-a",
-      "x": 37.914,
-      "yaw": 192,
-      "z": 24.589
-    },
-    {
-      "id": "gen-petal-drift-b-4",
-      "modelId": "petal-drift-b",
-      "x": 40.79,
-      "yaw": 162,
-      "z": 40.682
-    },
-    {
-      "id": "gen-petal-drift-a-5",
-      "modelId": "petal-drift-a",
-      "x": 0.676,
-      "yaw": 315,
-      "z": 1.455
-    },
-    {
-      "id": "gen-petal-drift-a-6",
-      "modelId": "petal-drift-a",
-      "x": 29.632,
-      "yaw": 29,
-      "z": 15.049
-    },
-    {
-      "id": "gen-petal-drift-a-7",
-      "modelId": "petal-drift-a",
-      "x": 32.53,
-      "yaw": 3,
-      "z": 37.849
-    },
-    {
-      "id": "gen-petal-drift-b-5",
-      "modelId": "petal-drift-b",
-      "x": 17.558,
-      "yaw": 89,
-      "z": 40.58
-    },
-    {
-      "id": "gen-hawthorn-c-9",
-      "modelId": "hawthorn-c",
-      "x": 23.794,
-      "yaw": 283,
-      "z": 33.99
-    },
-    {
-      "id": "gen-petal-drift-b-6",
-      "modelId": "petal-drift-b",
-      "x": 32.079,
-      "yaw": 170,
-      "z": 5.975
-    },
-    {
-      "id": "gen-petal-drift-a-8",
-      "modelId": "petal-drift-a",
-      "x": 14.981,
-      "yaw": 93,
-      "z": 38.951
-    },
-    {
-      "id": "gen-hawthorn-c-10",
-      "modelId": "hawthorn-c",
-      "x": 35.912,
-      "yaw": 175,
-      "z": 30.633
-    },
-    {
-      "id": "gen-hawthorn-c-11",
-      "modelId": "hawthorn-c",
-      "x": 5.137,
-      "yaw": 182,
-      "z": 32.178
-    },
-    {
-      "id": "gen-petal-drift-c-4",
-      "modelId": "petal-drift-c",
-      "x": 11.616,
-      "yaw": 350,
-      "z": 36.454
-    },
-    {
-      "id": "gen-petal-drift-a-9",
-      "modelId": "petal-drift-a",
-      "x": 39.532,
-      "yaw": 294,
-      "z": 36.182
-    },
-    {
-      "id": "gen-petal-drift-c-5",
-      "modelId": "petal-drift-c",
-      "x": 23.262,
-      "yaw": 322,
-      "z": 0.634
-    },
-    {
-      "id": "gen-hawthorn-c-12",
-      "modelId": "hawthorn-c",
-      "x": 1.331,
-      "yaw": 210,
-      "z": 14.567
-    },
-    {
-      "id": "gen-hawthorn-c-13",
-      "modelId": "hawthorn-c",
-      "x": 15.882,
-      "yaw": 212,
-      "z": 10.04
-    },
-    {
-      "id": "gen-petal-drift-b-7",
-      "modelId": "petal-drift-b",
-      "x": 21.303,
-      "yaw": 20,
-      "z": 14.987
-    },
-    {
-      "id": "gen-petal-drift-b-8",
-      "modelId": "petal-drift-b",
-      "x": 12.616,
-      "yaw": 47,
-      "z": 3.578
-    },
-    {
-      "id": "gen-petal-drift-b-9",
-      "modelId": "petal-drift-b",
-      "x": 11.152,
-      "yaw": 92,
-      "z": 34.567
+      "x": 26.777,
+      "yaw": 319,
+      "z": 31.33
     }
   ],
   "sights": [
@@ -1688,10 +1897,107 @@
       "line": "There was never any water in it. It smells of rain all the same.",
       "placement": "dry-well-1",
       "title": "The dry well"
+    },
+    {
+      "id": "ribbon-pole",
+      "line": "Somebody counted out the steps on the ground. Nobody has walked them yet.",
+      "placement": "ribbon-pole-1",
+      "title": "The ribbon pole"
+    },
+    {
+      "id": "swing",
+      "line": "It hangs to one side, as if somebody had just let go. There is no wind.",
+      "placement": "bloom-tree-swing-1",
+      "title": "The swing"
+    },
+    {
+      "id": "flower-cart",
+      "line": "Whoever pulled it let go and ran. The pansies have done well out of it.",
+      "placement": "flower-cart-1",
+      "title": "A flower cart"
     }
   ],
   "size": {
     "depth": 40.96,
     "width": 40.96
-  }
+  },
+  "things": [
+    {
+      "doneModelId": "petal-heap-scattered",
+      "group": "petal-heaps",
+      "id": "petal-heap-1",
+      "placement": "petal-heap-1",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "petal-heap-scattered",
+      "group": "petal-heaps",
+      "id": "petal-heap-2",
+      "placement": "petal-heap-2",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "petal-heap-scattered",
+      "group": "petal-heaps",
+      "id": "petal-heap-3",
+      "placement": "petal-heap-3",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "petal-heap-scattered",
+      "group": "petal-heaps",
+      "id": "petal-heap-4",
+      "placement": "petal-heap-4",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "petal-heap-scattered",
+      "group": "petal-heaps",
+      "id": "petal-heap-5",
+      "placement": "petal-heap-5",
+      "verb": "brush"
+    },
+    {
+      "doneModelId": "ribbon-pole-dressed",
+      "group": "ribbon-pole",
+      "id": "ribbon-pole-1",
+      "placement": "ribbon-pole-1",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "blown-ribbon-a-taken",
+      "group": "blown-ribbons",
+      "id": "blown-ribbon-a-1",
+      "placement": "blown-ribbon-a-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "blown-ribbon-b-taken",
+      "group": "blown-ribbons",
+      "id": "blown-ribbon-b-1",
+      "placement": "blown-ribbon-b-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "blown-ribbon-c-taken",
+      "group": "blown-ribbons",
+      "id": "blown-ribbon-c-1",
+      "placement": "blown-ribbon-c-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "blown-ribbon-a-taken",
+      "group": "blown-ribbons",
+      "id": "blown-ribbon-a-2",
+      "placement": "blown-ribbon-a-2",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "blown-ribbon-b-taken",
+      "group": "blown-ribbons",
+      "id": "blown-ribbon-b-2",
+      "placement": "blown-ribbon-b-2",
+      "verb": "pick"
+    }
+  ]
 }

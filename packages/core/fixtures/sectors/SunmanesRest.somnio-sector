@@ -174,7 +174,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 0.64
+      "z": 0.642
     },
     {
       "id": "cave-wall-low-b-7",
@@ -230,7 +230,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 5.76
+      "z": 5.762
     },
     {
       "id": "cave-wall-low-b-9",
@@ -244,7 +244,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 7.04
+      "z": 7.042
     },
     {
       "id": "cave-wall-low-a-7",
@@ -300,7 +300,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 12.16
+      "z": 12.162
     },
     {
       "id": "cave-wall-low-a-9",
@@ -314,7 +314,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 13.44
+      "z": 13.442
     },
     {
       "id": "cave-wall-low-a-10",
@@ -420,7 +420,7 @@
     {
       "id": "spilt-sun-a-1",
       "modelId": "spilt-sun-a",
-      "x": 1,
+      "x": 0.8,
       "z": 6.8
     },
     {
@@ -453,7 +453,7 @@
     {
       "id": "roof-stones-a-1",
       "modelId": "roof-stones-a",
-      "x": 1.38,
+      "x": 1.1,
       "z": 7.6
     },
     {

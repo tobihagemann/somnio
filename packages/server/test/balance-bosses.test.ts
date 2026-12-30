@@ -10,8 +10,8 @@ import type { BuildLevel, Conduct, Member } from './support/balance.ts';
 /**
  * What every boss is held to against parties of its level beyond the time a party of three takes, which
  * the bands hold: that it grows with a larger party, that a party who ignores its warnings loses, and
- * that it does not fall at once to three in the whole set of its tier. And what its moves leave of a
- * healthy dreamer.
+ * that it does not fall at once to three in the whole set of its tier. It is also held to what its
+ * moves leave of a healthy dreamer, and to harming whoever stands far off.
  */
 
 type Party = readonly Member[];
@@ -59,6 +59,8 @@ const OF_PATHS: Parties = {
 const FIGHTS = 6;
 /** A party who has not won by then does not. */
 const LIMIT_SECONDS = 300;
+/** How long one from afar is fought: the Sunmane, who comes after them, has felled them by then. */
+const AFAR_LIMIT_SECONDS = 600;
 
 function partiesAgainst(kindId: BossKindId): Parties {
   return monsterKind(kindId).level < SPEC_LEVEL ? OF_ROLES : OF_PATHS;
@@ -79,6 +81,20 @@ const FELLING: Partial<Record<BossKindId, { move: TelegraphKind; from: number }>
   necromancer: { move: 'wail', from: 4 },
 };
 
+/** Who fights from afar alone: a Mystic, from `SPEC_LEVEL` on a Nightweaver, since a Shadecaller's Shade takes what would reach them. */
+function fighterFromAfar(kindId: BossKindId): Member {
+  return monsterKind(kindId).level < SPEC_LEVEL ? 'mystic' : 'mystic-shadow';
+}
+
+/** The share of their Health a boss takes at the least, over a whole fight, from one alone who heeds every warning from as far off as they can. */
+const HARMS_FROM_AFAR = 0.2;
+/**
+ * The bosses who do not reach one who stands far off, until the balance pass before autumn: the Hive Queen's strikes end at
+ * their reach, and every move of hers is stepped out of. She is never won against alone from there either. Each is held to it,
+ * so the test tells when it no longer holds.
+ */
+const HARMLESS_FROM_AFAR: ReadonlySet<BossKindId> = new Set(['hive-queen']);
+
 describe.each(BOSS_KIND_IDS)('%s', (kindId) => {
   const { two, three, larger } = partiesAgainst(kindId);
 
@@ -98,6 +114,15 @@ describe.each(BOSS_KIND_IDS)('%s', (kindId) => {
       expect(harm(move, 1), `${move} alone`).toBeLessThan(Math.min(...healths) / 2);
       if (move !== felling?.move) expect(harm(move, 4), `${move} in a large party`).toBeLessThanOrEqual(Math.min(...healths) * 0.8);
     }
+  });
+
+  const harmless = HARMLESS_FROM_AFAR.has(kindId);
+  it(`${harmless ? 'leaves unharmed, until it is reworked,' : 'harms'} one alone who fights from as far off as they can`, { timeout: 120_000 }, () => {
+    const build = buildOf(fighterFromAfar(kindId), monsterKind(kindId).level as BuildLevel);
+    const fights = simulateBossFights(kindId, [build], { fights: FIGHTS, conduct: 'afar', limitSeconds: AFAR_LIMIT_SECONDS });
+    const lost = fights.reduce((sum, { healthLost }) => sum + healthLost, 0) / FIGHTS / fullPoolsOf(build).healthMax;
+    if (harmless) expect(lost).toBeLessThan(HARMS_FROM_AFAR);
+    else expect(lost).toBeGreaterThanOrEqual(HARMS_FROM_AFAR);
   });
 
   it('is won against by two in the time of a party', { timeout: 120_000 }, () => {

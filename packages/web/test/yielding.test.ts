@@ -19,6 +19,7 @@ const FERN = {
   id: 'fern',
   model: { stem: 'Fern', expectedClips: [] },
   footprint: { width: 1, depth: 0.6 },
+  solidity: 'soft' as const,
   colliders: [],
   walkSurfaces: [],
   doors: [],

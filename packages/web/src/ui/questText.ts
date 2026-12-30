@@ -1,9 +1,9 @@
 import { boardTurnsAt, bountiesLeft, bountyKeeper, heldQuest, objectiveLines, quest, questLogFull, talent, turnInGrant } from '@somnio/core';
-import type { ActiveQuest, Bounty, ObjectiveLine, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
+import type { ActiveQuest, Bounty, ObjectiveLine, QuestId, QuestLog, QuestOrBountyId, QuestReward, QuestTerms } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
 import type { QuestTurnedIn } from '@/client';
-import { bountyTitleIn, itemName, t, wholeNumber } from '@/i18n';
+import { bountyTitleIn, currentLocale, itemName, questStory, t, wholeNumber } from '@/i18n';
 import { GAZE_LOCK_KEY } from './belt';
 import { element, picture } from './dom';
 import { placeName } from './placeNames';
@@ -16,8 +16,8 @@ export function questTitle(said: QuestTerms, bounty?: Bounty): string {
   return bounty === undefined ? t(said.labelKey) : bountyTitleIn(bounty.land, t);
 }
 
-/** What a quest goes by on its card (`questCard`): a bounty's own sentence without its stop, since its title names only its land, else the quest's title. */
-function questHeading(said: QuestTerms, bounty?: Bounty): string {
+/** What a quest goes by on its card (`questCard`) and where giving it up is asked: a bounty's own sentence without its stop, since its title names only its land, else the quest's title. */
+export function questHeading(said: QuestTerms, bounty?: Bounty): string {
   return bounty === undefined ? questTitle(said) : withoutStop(questAsks(said));
 }
 
@@ -49,6 +49,15 @@ export function questCard(
 }
 
 /**
+ * What a quest's giver tells the player, `dreamerName`, a paragraph each: the `story` before it is taken,
+ * or the `closing` words as it is turned in.
+ */
+export function questStoryText(questId: QuestId, which: 'story' | 'closing', dreamerName: string): HTMLElement {
+  const paragraphs = questStory(questId, which, currentLocale(), dreamerName).split('\n\n');
+  return element('div', { className: 'quest-story', children: paragraphs.map((text) => element('p', { text })) });
+}
+
+/**
  * What stands under a card's heading: a quest's lines (`questLines`), or for a bounty, whose heading
  * says what it asks, the land it is set in, and once held how far it has come.
  */
@@ -77,11 +86,16 @@ export function questLines(said: QuestTerms, held: ActiveQuest | undefined): HTM
   ];
 }
 
-/** A line of a quest held with how far it has come at its end, "2 of 6". */
-function countedLine(text: string, { done, goal }: ObjectiveLine, className = ''): HTMLElement {
-  const line = element('p', { className: `service-text quest-objective${className}`, children: [element('span', { text })] });
-  line.append(' ', element('span', { className: 'quest-objective__count', text: t('%1$@ of %2$@', String(done), String(goal)) }));
-  return line;
+/** How far a line of a quest held has come: "2 of 6". */
+export function countText({ done, goal }: ObjectiveLine): string {
+  return t('%1$@ of %2$@', String(done), String(goal));
+}
+
+/** A line of a quest held with how far it has come at its end. */
+function countedLine(text: string, line: ObjectiveLine, className = ''): HTMLElement {
+  const node = element('p', { className: `service-text quest-objective${className}`, children: [element('span', { text })] });
+  node.append(' ', element('span', { className: 'quest-objective__count', text: countText(line) }));
+  return node;
 }
 
 /** A line of a quest held and how far it has come, which the tracker and the line over the world say as "Visit Mercus in his shop: 0/1". */
@@ -94,10 +108,10 @@ function withoutStop(sentence: string): string {
   return sentence.replace(/\.$/, '');
 }
 
-/** How to turn round and run from a nightmare the facing is held on: by the lock's key, or its button for a finger. */
+/** How to turn around and run from a nightmare the facing is held on: by the lock's key, or its button for a finger. */
 export function freeFacingLine(coarse: boolean): string {
-  if (coarse) return t('You are too slow walking backward. Tap the lock to turn round, then run.');
-  return t('You are too slow walking backward. Press %@ to turn round, then run.', GAZE_LOCK_KEY.toUpperCase());
+  if (coarse) return t('You are too slow walking backward. Tap the lock to turn around, then run.');
+  return t('You are too slow walking backward. Press %@ to turn around, then run.', GAZE_LOCK_KEY.toUpperCase());
 }
 
 /** Whether a line of a quest held is met, which a run is only once every objective of it is. */

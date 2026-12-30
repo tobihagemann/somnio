@@ -1,0 +1,115 @@
+{
+  "brightness": 95,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "door-1",
+      "target": {
+        "door": "to-edariaturfhouse",
+        "sector": "EdariaSquare"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "door-1",
+      "modelId": "turf-house-room",
+      "x": 3.16,
+      "z": 2.516
+    },
+    {
+      "id": "great-hearth-1",
+      "modelId": "great-hearth",
+      "x": 4.95,
+      "z": 0.72
+    },
+    {
+      "id": "rug-1",
+      "modelId": "rug",
+      "x": 4.95,
+      "z": 1.75
+    },
+    {
+      "id": "long-bed-1",
+      "modelId": "long-bed",
+      "x": 0.52,
+      "yaw": 270,
+      "z": 1.3
+    },
+    {
+      "id": "long-bed-2",
+      "modelId": "long-bed",
+      "x": 0.57,
+      "yaw": 270,
+      "z": 3.62
+    },
+    {
+      "id": "long-table-1",
+      "modelId": "long-table",
+      "x": 4.95,
+      "z": 3.3
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 4.95,
+      "z": 2.63
+    },
+    {
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 4.95,
+      "yaw": 180,
+      "z": 3.97
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 4.55,
+      "z": 3.15
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-2",
+      "modelId": "mug",
+      "x": 5.37,
+      "yaw": 120,
+      "z": 3.45
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 4.97,
+      "z": 3.3
+    },
+    {
+      "id": "bark-stack-a-1",
+      "modelId": "bark-stack-a",
+      "x": 2.85,
+      "z": 0.7
+    },
+    {
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 1.52,
+      "z": 0.49
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 2.25,
+      "z": 4.6
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 6.4
+  }
+}

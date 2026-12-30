@@ -207,19 +207,24 @@ describe('sector settings', () => {
     const document = initializedDocument();
     const outdoor = { ...SETTINGS, originX: 5.12, originZ: -30.72, width: 30.72 };
     const interior = { ...SETTINGS, kind: 'interior' as const, brightness: 70 };
-    for (const settings of [outdoor, interior]) {
+    const courtyard = { ...SETTINGS, kind: 'interior' as const, sky: true };
+    for (const settings of [outdoor, interior, courtyard]) {
       document.mutate('Edit sector settings', (sector) => applySectorSettings(sector, settings));
       expect(sectorSettings(document.sector)).toEqual(settings);
     }
   });
 
-  it('never leaves an origin on an interior or a brightness on an outdoor sector', () => {
+  it('never leaves an origin on an interior, a brightness under the sky, or either of those lights on an outdoor sector', () => {
     const document = initializedDocument();
     document.mutate('To interior', (sector) => applySectorSettings(sector, { ...SETTINGS, kind: 'interior', brightness: 70 }));
     expect(document.sector.origin).toBeUndefined();
     expect(document.sector.brightness).toBe(70);
+    document.mutate('Open the sky', (sector) => applySectorSettings(sector, { ...SETTINGS, kind: 'interior', sky: true }));
+    expect(document.sector).toMatchObject({ sky: true });
+    expect(document.sector.brightness).toBeUndefined();
     document.mutate('To outdoor', (sector) => applySectorSettings(sector, { ...SETTINGS, originX: 3 }));
     expect(document.sector.origin).toEqual({ x: 3, z: 0 });
+    expect(document.sector.sky).toBeUndefined();
     expect(document.sector.brightness).toBeUndefined();
   });
 });
@@ -286,9 +291,9 @@ describe('file API round trips', () => {
         });
         return new Response(null, { status: 204 });
       }
-      return new Response(readSectorFixture('EdariaArena'), { status: 200 });
+      return new Response(readSectorFixture('EdariaInn'), { status: 200 });
     });
-    await document.load('EdariaArena');
+    await document.load('EdariaInn');
     await document.save();
     // The checkpoint is the snapshot that was PUT, not the mid-flight edit — so it reads dirty.
     expect(document.isDirty).toBe(true);

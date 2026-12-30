@@ -13,7 +13,7 @@ agent-browser open 'http://localhost:17669/'
 
 With a page still open, Leave Game is quicker: the character's row is written before the list of Your Dreamers arrives, so once a `.dreamer-row` shows, the `UPDATE` lands and the next Play joins there, with no close and no wait.
 
-A character that has never joined has no gameplay session and no checkpoint to race. Write its `space`, `position_x`, and `position_z` before its first Play, and that Play joins it there, with no close and no wait. `space='EdariaShop', position_x=2.56, position_z=3.3` stands in front of Mercus, at `(2.56, 1.96)`, within speaking distance.
+A character that has never joined has no gameplay session and no checkpoint to race. Write its `space`, `position_x`, and `position_z` before its first Play, and that Play joins it there, with no close and no wait. `space='EdariaShop', position_x=3.2, position_z=2.9` stands before the counter of Mercus, at `(3.2, 1.33)`, within speaking distance.
 
 To test a nightmare's leash or its walk home after giving up, use the North Wood's Wolves, whose spawn area runs over x 14.4 to 26.56 and z -52.96 to -45.6 in the outdoor space. Its Bogey keeps further north, over x 16.12 to 23.12 and z -60.84 to -57.64. A spawn fills one nightmare at a time, the first at its kind's respawn time or after 60 s, whichever comes first, and one more each respawn time after that. So the North Wood's first Wolf stands 50 s after the server starts and all four only after 200 s.
 

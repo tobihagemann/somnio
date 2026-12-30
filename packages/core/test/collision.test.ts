@@ -4,22 +4,25 @@ import {
   MOVE_SUBSTEP,
   bodiesBlock,
   bodiesBlockLine,
+  bodyInWalk,
   buildSpaceCollision,
   canStand,
   collisionNear,
   groundHeightAt,
+  hasWayOut,
   isClear,
   isLegalMove,
   isStripClear,
   npcBodies,
+  npcsInWalk,
   resolveMove,
   straightLegClear,
   walkSurfaceLedges,
 } from '../src/collision.ts';
 import type { Body, SpaceCollision } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
-import { distance, distanceToRect, modelToWorld, worldToModel } from '../src/geometry.ts';
-import type { Point, Rect, Segment } from '../src/geometry.ts';
+import { distance, distanceToRect, modelToWorld, rectOutline, worldToModel } from '../src/geometry.ts';
+import type { Outline, Point, Rect, Segment } from '../src/geometry.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
 import { sectorRect } from '../src/sector.ts';
@@ -84,8 +87,25 @@ describe('clear and blocked points', () => {
     expect(isClear(collision, { x: 11.3, z: 10 }, RADIUS)).toBe(true);
   });
 
-  it('never blocks on a model with an empty collider list', () => {
+  it('never blocks on a model that lies flat', () => {
     expect(isClear(field([placement('rug-1', 'rug', 10, 10)]), { x: 10, z: 10 }, RADIUS)).toBe(true);
+  });
+
+  it('lets a body under a model lifted over its head, and blocks on one lifted less', () => {
+    const lifted = (elevation: number) => isClear(field([placement('box-1', 'box', 10, 10, 0, elevation)]), { x: 10, z: 10 }, RADIUS);
+    expect([0, 0.86, SOMNIO_CONSTANTS.bodyHeight, 1.3].map(lifted)).toEqual([false, false, true, true]);
+  });
+
+  it('blocks a body by what stands out of the ground of a model set into it, the nearest level said', () => {
+    const wide = objectModel(TEST_REGISTRY, 'box')!;
+    const narrow = [rectOutline({ x: -0.1, z: -0.1, width: 0.2, depth: 0.2 })];
+    const cliff = { ...wide, id: 'cliff', colliders: [rectOutline({ x: -1, z: -1, width: 2, depth: 2 })], levels: [{ elevation: -0.6, colliders: narrow }] };
+    const registry = { ...TEST_REGISTRY, objectModels: [...TEST_REGISTRY.objectModels, cliff] };
+    const clear = (elevation: number): boolean => {
+      const sector = outdoorSector('Field', { x: 0, z: 0 }, { placements: [placement('cliff-1', 'cliff', 10, 10, 0, elevation)] });
+      return isClear(buildSpaceCollision({ id: 'outdoors', sectors: [sector] }, registry), { x: 11, z: 10 }, RADIUS);
+    };
+    expect([0, -0.29, -0.31, -0.6, -2].map(clear)).toEqual([false, false, true, true, true]);
   });
 
   it('reports an unmapped model and lets bodies through it', () => {
@@ -181,7 +201,7 @@ describe('the collision near a rect', () => {
     const box = objectModel(TEST_REGISTRY, 'box')!;
     const registry = {
       ...TEST_REGISTRY,
-      objectModels: [...TEST_REGISTRY.objectModels, { ...box, id: 'post', colliders: [{ x: 0, z: 0, width: 0.9999999999999998, depth: 1e-9 }] }],
+      objectModels: [...TEST_REGISTRY.objectModels, { ...box, id: 'post', colliders: [rectOutline({ x: 0, z: 0, width: 0.9999999999999998, depth: 1e-9 })] }],
     };
     const collision = buildSpaceCollision(
       { id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { placements: [placement('post-1', 'post', 1, 10)] })] },
@@ -209,35 +229,35 @@ describe('the slide', () => {
   });
 
   /**
-   * The barracks turned to face its door south, as it stands on the square. Its door posts and
-   * the side block stand proud of its front, so a body walking along the front clips them.
+   * The Fighters' Hall with its door to the south, as it stands on the square. The posts beside its door
+   * stand proud of its front, so a body walking along the front clips them.
    */
   describe('along the barracks front', () => {
-    const barracks = placement('barracks-1', 'building-barracks', 10, 10, 270);
+    const barracks = placement('barracks-1', 'building-barracks', 10, 10);
     const sector = outdoorSector('Field', { x: 0, z: 0 }, { placements: [barracks] });
     const collision = bundledField([barracks]);
     const door = resolveDoor(sector, { id: 'main', placement: barracks.id, anchor: 'main', target: { sector: 'Barracks', door: 'exit' } }, BUNDLED)!;
-    /** The model's +Z, along its front toward the door from its far side. */
-    const along = modelToWorld({ x: 0, z: 0, yaw: barracks.yaw }, { x: 0, z: 1 });
+    const east = { x: 1, z: 0 };
+    const west = { x: -1, z: 0 };
 
     it('rounds a door post and reaches the door', () => {
-      const path = walk(collision, modelToWorld(barracks, { x: 3, z: -2 }), along, 40);
+      const path = walk(collision, modelToWorld(barracks, { x: -2, z: 2.4 }), { x: Math.SQRT1_2, z: -Math.SQRT1_2 }, 60);
       expect(path.some((point) => doorContains(door, point, 0))).toBe(true);
     });
 
-    it('rounds the side block and passes the building, either way along it', () => {
-      const there = walk(collision, modelToWorld(barracks, { x: 3.25, z: -2 }), along, 120).at(-1)!;
-      expect(worldToModel(barracks, there).z).toBeGreaterThan(2.94 + RADIUS);
-      const back = walk(collision, modelToWorld(barracks, { x: 3.25, z: 4 }), { x: -along.x, z: -along.z }, 120).at(-1)!;
-      expect(worldToModel(barracks, back).z).toBeLessThan(-0.94 - RADIUS);
+    it('rounds its posts and passes the building, either way along it', () => {
+      const there = walk(collision, modelToWorld(barracks, { x: -2.9, z: 2.2 }), east, 120).at(-1)!;
+      expect(worldToModel(barracks, there).x).toBeGreaterThan(2.276 + RADIUS);
+      const back = walk(collision, modelToWorld(barracks, { x: 2.7, z: 2.2 }), west, 120).at(-1)!;
+      expect(worldToModel(barracks, back).x).toBeLessThan(-2.524 - RADIUS);
     });
   });
 
   it('glides round the convex end of a stair-side ledge', () => {
-    const townhall = placement('townhall-1', 'building-townhall', 10, 10, 270);
+    const hall = placement('hall-1', 'hall', 10, 10, 270);
     // On the porch, by the end of the ledge along the stair's +Z side.
-    const start = modelToWorld(townhall, { x: 2.15, z: 1.62 });
-    const end = walk(bundledField([townhall]), start, { x: -Math.SQRT1_2, z: Math.SQRT1_2 }, 20).at(-1)!;
+    const start = modelToWorld(hall, { x: 2.15, z: 1.62 });
+    const end = walk(field([hall]), start, { x: -Math.SQRT1_2, z: Math.SQRT1_2 }, 20).at(-1)!;
     expect(distance(start, end)).toBeGreaterThan(0.2);
   });
 
@@ -532,8 +552,8 @@ describe('the slide', () => {
     expect(distance(from, moved)).toBeGreaterThan(0.045);
   });
 
-  it("keeps the blocked x and takes the free z along the townhall's face", () => {
-    const collision = bundledField([placement('townhall-1', 'building-townhall', 10, 10, 270)]);
+  it("keeps the blocked x and takes the free z along a hall's face", () => {
+    const collision = field([placement('hall-1', 'hall', 10, 10, 270)]);
     const from = { x: 9.66, z: 12.7 };
     const step = { x: 0.0315138, z: 0.0055567 };
     const to = { x: from.x + step.x, z: from.z + step.z };
@@ -597,7 +617,7 @@ describe('the slide', () => {
       const sector = sectorRect(space.sectors[Math.floor(random() * space.sectors.length)]!);
       let position: Point;
       do position = { x: sector.x + random() * sector.width, z: sector.z + random() * sector.depth };
-      while (!canStand(collision, position, npcs) || isClear(collision, position, RADIUS + 0.5));
+      while (!canStand(collision, position, npcs, RADIUS) || isClear(collision, position, RADIUS + 0.5));
       const angle = random() * 2 * Math.PI;
       const direction = { x: Math.cos(angle), z: Math.sin(angle) };
       const bodies = random() < 1 / 3 ? [{ x: position.x + random() * 2 - 1, z: position.z + random() * 2 - 1, radius: RADIUS }] : [];
@@ -621,6 +641,57 @@ describe('the slide', () => {
         position = moved;
       }
     }
+  });
+});
+
+describe('a round thing', () => {
+  /** An outline of `count` corners on a circle of 1 m across, as a kettle's ring of stones has. */
+  const ring = (count: number): Outline => ({
+    corners: Array.from({ length: count }, (_, index) => {
+      const angle = (index * Math.PI * 2) / count;
+      return [Math.cos(angle) / 2, -Math.sin(angle) / 2] as const;
+    }),
+  });
+  const standing = (count: number, yaw = 0): SpaceCollision => {
+    const box = objectModel(TEST_REGISTRY, 'box')!;
+    const registry = { ...TEST_REGISTRY, objectModels: [...TEST_REGISTRY.objectModels, { ...box, id: 'ring', colliders: [ring(count)] }] };
+    return buildSpaceCollision(
+      { id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { placements: [placement('ring-1', 'ring', 10, 10, yaw)] })] },
+      registry,
+    );
+  };
+  const at = (degrees: number, meters: number): Point => ({
+    x: 10 + Math.cos((degrees * Math.PI) / 180) * meters,
+    z: 10 + Math.sin((degrees * Math.PI) / 180) * meters,
+  });
+
+  it("is come up to as near as a body's own radius from every side", () => {
+    const collision = standing(12, 7);
+    const wrong = Array.from({ length: 120 }, (_, index) => index * 3).filter(
+      // A side's middle lies 2 cm in from the circle its corners lie on.
+      (degrees) => !isClear(collision, at(degrees, 0.5 + RADIUS), RADIUS) || isClear(collision, at(degrees, 0.48 + RADIUS - 0.001), RADIUS),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('is slid past by a body that pushes on in one direction, which no corner of it stops', () => {
+    const caught: string[] = [];
+    for (const yaw of [0, 10, 22.5]) {
+      const collision = standing(8, yaw);
+      for (let degrees = 0; degrees < 360; degrees += 7) {
+        for (const aside of [-0.7, -0.3, 0.3, 0.7]) {
+          const angle = (degrees * Math.PI) / 180;
+          const along = { x: Math.cos(angle), z: Math.sin(angle) };
+          const from = { x: 10 - along.x * 2 - along.z * aside, z: 10 - along.z * 2 + along.x * aside };
+          const path = walk(collision, from, along, 120);
+          const end = path.at(-1)!;
+          // Where it meets a face nearly head on, it still goes on by an eighth of its step.
+          const stopped = path.slice(1).some((point, index) => distance(point, path[index]!) < MOVE_SUBSTEP / 8);
+          if (stopped || (end.x - 10) * along.x + (end.z - 10) * along.z < 1) caught.push(`${degrees} degrees, ${aside} m aside, turned ${yaw}`);
+        }
+      }
+    }
+    expect(caught).toEqual([]);
   });
 });
 
@@ -662,7 +733,7 @@ describe('a straight leg at the full radius', () => {
     const from = { x: nearest.x - 2 / Math.SQRT2, z: nearest.z + 2 / Math.SQRT2 };
     const to = { x: nearest.x + 2 / Math.SQRT2, z: nearest.z - 2 / Math.SQRT2 };
     expect(isLegalMove(collision, from, to, RADIUS, [])).toBe(true);
-    expect(straightLegClear(collision, from, to, [])).toBe(false);
+    expect(straightLegClear(collision, from, to, [], RADIUS)).toBe(false);
   });
 
   it('refuses a line passing an NPC within the path tolerance of contact, which a move passes', () => {
@@ -671,7 +742,7 @@ describe('a straight leg at the full radius', () => {
     const from = { x: 8, z: 10 - RADIUS - npc.radius + SOMNIO_CONSTANTS.pathTolerance / 2 };
     const to = { x: 12, z: from.z };
     expect(isLegalMove(collision, from, to, RADIUS, [npc])).toBe(true);
-    expect(straightLegClear(collision, from, to, [npc])).toBe(false);
+    expect(straightLegClear(collision, from, to, [npc], RADIUS)).toBe(false);
   });
 
   it('passes a line along open ground', () => {
@@ -757,10 +828,122 @@ describe('bodies', () => {
     expect(resolveMove(collision, { x: 9, z: 10 }, { x: 10, z: 10 }, RADIUS, [npc], []).blocked).toBe(true);
   });
 
-  it('of NPCs stand where their sector puts them in the space', () => {
+  it('of NPCs stand where their sector puts them in the space, but for a seated one, whose seat blocks round it', () => {
     const guide = { id: 'guide', name: 'Guide', characterModelId: 'hero', x: 3, z: 4, facing: 0, dialog: [] };
-    const sectors = [outdoorSector('West', { x: 0, z: 0 }), outdoorSector('East', { x: 20, z: -5 }, { npcs: [guide] })];
+    const sitter = { ...guide, id: 'sitter', x: 6, pose: 'seated' as const };
+    const sectors = [outdoorSector('West', { x: 0, z: 0 }), outdoorSector('East', { x: 20, z: -5 }, { npcs: [guide, sitter] })];
     expect(npcBodies({ id: 'outdoors', sectors })).toEqual([{ x: 23, z: -1, radius: SOMNIO_CONSTANTS.npcRadius }]);
+  });
+});
+
+describe('how wide a dreamer is', () => {
+  const { playerRadius, playerSlimRadius, npcRadius } = SOMNIO_CONSTANTS;
+  const guide = { id: 'guide', name: 'Guide', characterModelId: 'hero', x: 12, z: 10, facing: 0, dialog: [] };
+  const space = { id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { npcs: [guide] })] };
+
+  it('is slim to what stands still: a wall, and an NPC, who keeps their full width to a nightmare', () => {
+    const wall = field([], [blocker('wall', 10, 0, 1, 20)]);
+    expect(canStand(wall, { x: 10 - playerSlimRadius, z: 5 }, [])).toBe(true);
+    expect(canStand(wall, { x: 10 - playerSlimRadius + 0.01, z: 5 }, [])).toBe(false);
+    const beside = (gap: number): Point => ({ x: guide.x - gap, z: guide.z });
+    expect(canStand(field(), beside(2 * playerSlimRadius), npcsInWalk(space))).toBe(true);
+    expect(canStand(field(), beside(2 * playerSlimRadius - 0.01), npcsInWalk(space))).toBe(false);
+    const nightmare = 0.45;
+    expect(isLegalMove(field(), { x: 9, z: 10 }, beside(nightmare + npcRadius), nightmare, npcBodies(space))).toBe(true);
+    expect(isLegalMove(field(), { x: 9, z: 10 }, beside(nightmare + npcRadius - 0.01), nightmare, npcBodies(space))).toBe(false);
+  });
+
+  it('has a way out of a gap with centimeters to spare, whatever its slant, and none out of a closed ring', () => {
+    // Two walls 0.42 m apart, turned together about (10, 10), and boxes that shut the lane between them.
+    const lane = (degrees: number, shut: boolean): SpaceCollision => {
+      const turned = (id: string, x: number, z: number, width: number, depth: number): Blocker => {
+        const center = modelToWorld({ x: 10, z: 10, yaw: degrees }, { x, z });
+        return blocker(id, center.x - width / 2, center.z - depth / 2, width, depth, degrees);
+      };
+      const ends = shut ? [turned('north', 0, -1.2, 1, 0.2), turned('south', 0, 1.2, 1, 0.2)] : [];
+      return field([], [turned('west', -0.31, 0, 0.2, 3), turned('east', 0.31, 0, 0.2, 3), ...ends]);
+    };
+    for (const degrees of [0, 20, 37, 70]) {
+      expect(hasWayOut(lane(degrees, false), { x: 10, z: 10 }, []), `${degrees}`).toBe(true);
+      expect(hasWayOut(lane(degrees, true), { x: 10, z: 10 }, []), `${degrees}`).toBe(false);
+    }
+  });
+
+  it('has no way out of a corner shut by a wall and an NPC between them, and one where either is gone, and beside them', () => {
+    const nook = field([], [blocker('wall', 0, 0.9, 0.5, 0.2)]);
+    const at = { x: 0.3, z: 0.3 };
+    const npc = { x: 0.75, z: 0.45, radius: playerSlimRadius };
+    expect(hasWayOut(nook, at, [npc])).toBe(false);
+    expect([hasWayOut(field(), at, [npc]), hasWayOut(nook, at, []), hasWayOut(nook, { x: 1.5, z: 1 }, [npc])]).toEqual([true, true, true]);
+    expect(hasWayOut(nook, { x: 0.3, z: 0.1 }, [])).toBe(false);
+  });
+
+  it('has no way out of a lane along the edge that an NPC shuts, though they stand further off than the ring reaches', () => {
+    // The walls end where the NPC stands, too near them on both sides to pass.
+    const lane = (end: number): SpaceCollision => field([], [blocker('north', 0, 0.38, end, 0.2), blocker('south', 0, 1.42, end, 0.2)]);
+    const at = { x: 0.5, z: 1 };
+    const npc = (x: number) => ({ x, z: 1, radius: playerSlimRadius });
+    for (const x of [2.69, 2.71, 2.85]) expect(hasWayOut(lane(x), at, [npc(x)]), `${x}`).toBe(false);
+    expect([hasWayOut(lane(2.71), at, []), hasWayOut(lane(2.95), at, [npc(2.95)])]).toEqual([true, true]);
+  });
+
+  it('counts the walls of a room as a ring only where the room is too small to walk a few steps in, whatever stands outside', () => {
+    const room = (inside: number, outside: Blocker[] = []): SpaceCollision => {
+      const [from, to] = [10 - inside / 2, 10 + inside / 2];
+      const wall = inside + 0.4;
+      return field(
+        [],
+        [
+          ...outside,
+          blocker('north', from - 0.2, from - 0.2, wall, 0.2),
+          blocker('south', from - 0.2, to, wall, 0.2),
+          blocker('west', from - 0.2, from - 0.2, 0.2, wall),
+          blocker('east', to, from - 0.2, 0.2, wall),
+        ],
+      );
+    };
+    const middle = { x: 10, z: 10 };
+    expect(hasWayOut(room(4.2), middle, [])).toBe(true);
+    expect([hasWayOut(room(1.2), middle, []), hasWayOut(room(1.2, [blocker('stone', 8, 9.9, 0.2, 0.2)]), middle, [])]).toEqual([false, false]);
+  });
+
+  it('takes a handful of looks at what stands about to know it, in a nook with a way out in its corner and in one without', () => {
+    const nook = (door: number): SpaceCollision =>
+      field(
+        [],
+        [
+          blocker('north', 8.9, 8.9, 2.2, 0.2),
+          blocker('west', 8.9, 8.9, 0.2, 2.2),
+          blocker('east', 10.9, 8.9, 0.2, 2.2),
+          blocker('south', 8.9, 10.9, 2.2 - door, 0.2),
+          blocker('shelf', 9.1, 10.3, 1.2, 0.1),
+        ],
+      );
+    const looks = [0, 0.7].map((door) => {
+      const collision = nook(door);
+      let count = 0;
+      const counted = {
+        ...collision,
+        get edges() {
+          count += 1;
+          return collision.edges;
+        },
+      };
+      expect(hasWayOut(counted, { x: 9.5, z: 9.5 }, []), `a door ${door} m wide`).toBe(door > 0);
+      return count;
+    });
+    expect(Math.max(...looks)).toBeLessThan(10);
+  });
+
+  it.each([
+    ['another dreamer', playerRadius],
+    ['a nightmare', 0.45],
+  ])('is as wide as in a fight to %s they walk up to', (_whom, radius) => {
+    const body = bodyInWalk({ x: 12, z: 10, radius });
+    const { position, blocked } = resolveMove(field(), { x: 10, z: 10 }, { x: 13, z: 10 }, playerSlimRadius, [], [body]);
+    expect(blocked).toBe(true);
+    expect(distance(position, body)).toBeGreaterThanOrEqual(playerRadius + radius - 1e-6);
+    expect(distance(position, body)).toBeLessThan(playerRadius + radius + MOVE_SUBSTEP);
   });
 });
 

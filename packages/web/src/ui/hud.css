@@ -1775,7 +1775,8 @@
   display: flex;
   justify-content: center;
   width: var(--hud-column-width);
-  padding: 6px 0;
+  /* Clear of the frame at the ends too, so the first key and the last glyph stand in their places as the others do. */
+  padding: 6px;
 }
 
 .hud-menu__item {
@@ -1996,6 +1997,34 @@
   max-height: calc(100% - max(var(--hud-panel-top), var(--hud-under-target-top)) - var(--hud-panel-foot));
 }
 
+/* The room the panel's `max-height` leaves it, which `GameHUD` measures. */
+.hud > .hud-panel-room {
+  position: absolute;
+  top: max(var(--hud-panel-top), var(--hud-under-target-top));
+  bottom: var(--hud-panel-foot);
+  width: 0;
+  visibility: hidden;
+}
+
+/*
+ * What the Quest log's Give up asks (`GiveUpCard`), in the middle of the screen as an overlay's card stands,
+ * but with the world going on behind it. It stands over the windows, a carrier's panel, a mouse's open
+ * chat, and the column under the target frame, and under the tips.
+ */
+.hud > .give-up-card {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  height: fit-content;
+  margin: auto;
+  text-align: center;
+}
+
+.give-up-card .service-text {
+  margin-bottom: 16px;
+  text-wrap: balance;
+}
+
 /* Under the banner: an NPC's body in a ring, what they do, and a shop's purse. */
 .service-panel {
   --hud-ring: 78px;
@@ -2085,21 +2114,23 @@
   height: 30px;
 }
 
-/* A window half a laptop's screen high has no room for the portrait nor for what they say of themselves, and takes a finger's smaller banner. */
-@media (max-height: 599px) {
+/* A low panel has no room for the portrait nor for what they say of themselves (`LOW_PANEL_ROOM` in `hud.ts`). */
+.hud--panel-low .service-speaker > .hud-portrait,
+.hud--panel-low .service-speaker__text > :not(.service-subtitle),
+.hud--panel-low .service-panel--portrait-alone > .service-speaker {
+  display: none;
+}
+
+.hud--panel-low .service-panel--portrait::after {
+  mask-image: none;
+}
+
+/* A window little over half a laptop's screen high takes a finger's smaller banner. */
+@media (max-height: 639px) {
   .hud--fine {
     --somnio-text-title: 20px;
     --somnio-banner-height: 44px;
     --somnio-banner-rise: 16px;
-  }
-
-  .hud--fine .service-speaker > .hud-portrait,
-  .hud--fine .service-speaker__text > :not(.service-subtitle) {
-    display: none;
-  }
-
-  .hud--fine .service-panel--portrait::after {
-    mask-image: none;
   }
 }
 
@@ -2177,53 +2208,172 @@
   height: 18px;
 }
 
-/* A quest at the carrier that gives or takes it: its picture or its mark, what it asks and pays, and its button. */
-.quest-row {
+/* A quest at the carrier that gives or takes it (`questLine`): a button of its picture, its title over how far it has come, and its mark. */
+.quest-line {
+  --quest-line-face: 0.12;
+
   display: flex;
-  gap: 11px;
+  gap: 12px;
   align-items: center;
-  padding: 6px 4px;
-  box-shadow: inset 0 -1px 0 var(--somnio-rule);
+  width: 100%;
+  min-height: 60px;
+  padding: 7px 10px 10px 8px;
+  border: 0;
+  /* A raised plate, lit along its top and with an edge under it, so it reads as something to press beside the flat cards. */
+  background: rgb(255 240 210 / var(--quest-line-face));
+  box-shadow:
+    inset 0 1px 0 rgb(255 240 210 / 0.28),
+    inset 0 -3px 0 rgb(0 0 0 / 0.38),
+    0 2px 5px rgb(0 0 0 / 0.35);
+  color: inherit;
+  text-align: left;
 }
 
-.quest-row__lead {
-  display: grid;
+.quest-line + .quest-line {
+  margin-top: 8px;
+}
+
+.quest-line:hover {
+  --quest-line-face: 0.2;
+}
+
+.quest-line:active {
+  padding-block: 9px 8px;
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.4);
+}
+
+/* It opens the quest's page. */
+.quest-line::after {
   flex: none;
-  place-items: center;
-  width: 44px;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 -2px;
+  border: solid var(--somnio-ink-dim);
+  border-width: 2.5px 2.5px 0 0;
+  content: '';
+  transform: rotate(45deg);
 }
 
-.quest-row > .quest-row__lead > .quest-picture {
+.quest-line:hover::after {
+  border-color: var(--somnio-accent);
+}
+
+.quest-line:focus-visible {
+  outline: 2px solid var(--somnio-accent);
+  outline-offset: -2px;
+}
+
+.hud .quest-line > .quest-picture {
   --quest-picture: 44px;
 }
 
 .quest-mark {
-  width: 30px;
-  height: 30px;
+  flex: none;
+  width: 26px;
+  height: 26px;
 }
 
 .quest-mark--colorless {
   filter: grayscale(1);
 }
 
-.quest-row__text {
+.quest-line__text {
   flex: 1;
   min-width: 0;
 }
 
-.quest-row__title {
+.quest-line__title {
   display: block;
   color: var(--somnio-ink-bright);
   font: 600 var(--somnio-text-lead) / 1.1 var(--somnio-title-font);
 }
 
-.quest-row__text > p {
-  margin: 0;
-  line-height: 1.15;
+.quest-line__standing {
+  color: var(--somnio-ink-dim);
+  font-variant-numeric: var(--somnio-figures);
 }
 
-.quest-row__text > .quest-reward {
-  margin-top: 2px;
+.quest-line__standing--done {
+  color: var(--hud-quest-gold);
+}
+
+/* A quest's page, in the list's place: its picture and title over what its giver tells. */
+.quest-page__head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 2px 0 8px;
+}
+
+.hud .quest-page__head > .quest-picture {
+  --quest-picture: 48px;
+}
+
+.quest-page__title {
+  margin: 0;
+  color: var(--somnio-ink-bright);
+  font: 600 var(--somnio-text-heading) / 1.1 var(--somnio-title-font);
+  text-wrap: balance;
+}
+
+.quest-page__giver {
+  margin: 0;
+  color: var(--somnio-ink-dim);
+}
+
+.quest-story > p {
+  margin: 0 0 9px;
+  line-height: 1.32;
+}
+
+.quest-story > p:last-child {
+  margin-bottom: 0;
+}
+
+/* What a master says of a trial, under its story. */
+.quest-story + .service-text {
+  margin-top: 9px;
+}
+
+/* Under the body and out of its scroll: what a quest's page, or a trial, asks and pays, and its buttons. */
+.service-foot {
+  flex: none;
+  margin-top: 6px;
+  padding-top: 9px;
+  box-shadow: inset 0 1px 0 var(--somnio-rule);
+}
+
+.service-foot > p {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.service-foot > .quest-reward {
+  margin-top: 6px;
+}
+
+.service-foot > .quest-reward:first-child {
+  margin-top: 0;
+}
+
+/* The way back or away at the left, and what the foot is there for at the right. */
+.service-foot > .service-actions {
+  justify-content: flex-start;
+  margin-bottom: 0;
+}
+
+.service-foot > .service-actions > .fantasy-button--main {
+  margin-left: auto;
+}
+
+.service-foot > .service-actions > .fantasy-button {
+  min-width: 110px;
+}
+
+/* The foot takes the room the body scrolls on into. */
+.service-body:has(+ .service-foot:not(.hidden)) {
+  margin-bottom: 0;
+  padding-bottom: 6px;
 }
 
 /* A bounty at its carrier: its card with its buttons at the end. */
@@ -2533,13 +2683,13 @@
 
 /*
  * The quest a dreamer near the player shares, at the head of the column under the target frame.
- * Where the column is too short for it, what the quest asks scrolls, and who shares it, the seconds
- * left, and the answer stay in view.
+ * Where the column is too short for it, the quest's story scrolls, or what a bounty asks, and all else
+ * stays in view.
  */
 .quest-offer-prompt {
   display: flex;
   flex-direction: column;
-  width: min(380px, 100%);
+  width: min(440px, 100%);
   min-width: min-content;
   min-height: 0;
   margin-bottom: 8px;
@@ -2565,6 +2715,34 @@
 }
 
 .quest-offer-prompt :is(.form-actions, .quest-reward) {
+  justify-content: center;
+}
+
+.quest-offer-prompt .quest-story {
+  text-align: left;
+}
+
+.quest-offer-prompt .quest-story > p + p {
+  margin-top: 9px;
+}
+
+/* Under a story, a rule parts it from what the quest asks, as on a quest's page. */
+.quest-offer-prompt .quest-offer-prompt__body + .quest-offer-prompt__asks:not(:empty) {
+  margin-top: 8px;
+  padding-top: 4px;
+  box-shadow: inset 0 1px 0 var(--somnio-rule);
+}
+
+.quest-offer-prompt .quest-offer-prompt__asks p {
+  margin-top: 0;
+  line-height: 1.25;
+}
+
+.quest-offer-prompt__terms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  align-items: center;
   justify-content: center;
 }
 
@@ -3228,6 +3406,13 @@
   width: var(--hud-column-width);
   transform: scale(var(--hud-scale));
   transform-origin: 100% 0;
+}
+
+/* Under the small map it is as wide as the map's ring, and wider only for a place's name that needs it. */
+.hud--fine.hud--map-shown .hud-clock {
+  width: auto;
+  min-width: var(--hud-map-ring);
+  padding-inline: 8px;
 }
 
 .hud--fine .hud-belt {
@@ -4917,16 +5102,25 @@
   --fallen-right: calc(var(--somnio-edge-right) + 360px + 8px);
 }
 
-/* A quest a dreamer shares: between the stick and slots 2 to 6, and tight, so all it asks and pays shows over the answer on a phone's low screen. */
+/* A quest a dreamer shares: between the stick and slots 2 to 6, over Balance, and tight, so the story shows over what the quest asks and pays on a phone's low screen. */
 .hud--coarse .hud-under-target:has(> .quest-offer-prompt:not(.hidden)) {
   width: min(344px, 100% - 2 * (max(var(--somnio-edge-left), var(--somnio-edge-right)) + max(var(--hud-stick-zone), var(--hud-arc-across))));
+  height: calc(100% - 62px - var(--somnio-edge-bottom) - 34px);
+}
+
+/* Beside an open window or panel. It is never narrower than 280 px, so where less room than that lies between the stick and the panel, it overlaps the panel. */
+.hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--talents, .hud-window--map)):not(.hidden))
+  .hud-under-target:has(> .quest-offer-prompt:not(.hidden)) {
+  left: var(--hud-between-left);
+  width: clamp(280px, 100% - var(--hud-between-left) - var(--somnio-edge-right) - 360px - 8px, 344px);
+  transform: none;
 }
 
 .hud--coarse .quest-offer-prompt {
   width: 100%;
   min-width: 0;
   margin-bottom: 0;
-  padding: 0 10px 12px;
+  padding: 0 14px 12px;
   font-size: var(--somnio-text-small);
   line-height: 1.2;
 }
@@ -4939,24 +5133,50 @@
   margin-top: 1px;
 }
 
-.hud--coarse .quest-offer-prompt .form-actions {
-  margin-top: 2px;
+/* The seconds left stand beside the answer, on as many rows as they need: the German ones just fit beside the two buttons on the narrowest prompt. */
+.hud--coarse .quest-offer-prompt__answer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  margin: 4px -4px 0;
+  font-size: var(--somnio-text-tiny);
+}
+
+.hud--coarse .quest-offer-prompt__answer > .form-actions {
+  flex: none;
+}
+
+.hud.hud--coarse .quest-offer-prompt__answer > *,
+.hud--coarse .quest-offer-prompt__terms > * {
+  margin-top: 0;
+}
+
+.hud.hud--coarse .quest-offer-prompt__asks {
+  margin-top: 4px;
+  padding-top: 2px;
+  line-height: 1.2;
 }
 
 .hud--coarse .quest-offer-prompt .fantasy-button {
+  min-width: 0;
   min-height: 40px;
-  padding: 0 14px;
+  padding: 0 8px;
   font-size: var(--somnio-text-body);
 }
 
-/* The lowest screens run what it asks together, under a lower banner, and lay its frame's foot in the room kept clear under its buttons. */
+/* Little of a story shows at once on a phone, so less of it fades. */
+.hud--coarse :is(.quest-offer-prompt__body, .service-body) {
+  --somnio-scroll-fade-depth: 20px;
+}
+
+/* The lowest screens take a lower banner and closer rows. */
 @media (max-height: 380px) {
   .hud--coarse .quest-offer-prompt {
     --somnio-banner-height: 34px;
     --somnio-banner-rise: 10px;
 
-    margin-bottom: -6px;
-    padding-bottom: 6px;
+    padding-bottom: 10px;
     line-height: 1.15;
   }
 
@@ -4968,14 +5188,6 @@
   .hud--coarse .quest-offer-prompt__quest {
     font-size: var(--somnio-text-lead);
     line-height: 1.1;
-  }
-
-  .hud--coarse .quest-offer-prompt__body > .form-note {
-    display: inline;
-  }
-
-  .hud--coarse .quest-offer-prompt__body > .form-note + .form-note::before {
-    content: ' ';
   }
 
   .hud--coarse .quest-offer-prompt .quest-reward {
@@ -5433,17 +5645,30 @@
   justify-content: flex-end;
 }
 
-/* The same of a quest's button beside its text. */
-.hud--coarse .quest-row {
-  flex-wrap: wrap;
+.hud--coarse .quest-line {
+  min-height: 60px;
 }
 
-.hud--coarse .quest-row__text {
-  flex-basis: calc(100% - 44px - 11px);
+/* A mouse's low panel stands as close, so the story of a quest shows over what it asks. */
+:is(.hud--coarse, .hud--panel-low) .quest-page__head {
+  margin: 0 0 4px;
 }
 
-.hud--coarse .quest-row > .fantasy-button {
-  margin-left: auto;
+.hud:is(.hud--coarse, .hud--panel-low) .quest-page__head > .quest-picture {
+  --quest-picture: 40px;
+}
+
+:is(.hud--coarse, .hud--panel-low) .service-foot {
+  margin-top: 2px;
+  padding-top: 6px;
+}
+
+:is(.hud--coarse, .hud--panel-low) .service-foot > p {
+  font-size: var(--somnio-text-small);
+}
+
+:is(.hud--coarse, .hud--panel-low) .service-foot > .service-actions {
+  margin-top: 6px;
 }
 
 .hud--coarse .service-paths {

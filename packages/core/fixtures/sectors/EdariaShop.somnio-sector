@@ -31,175 +31,121 @@
       "id": "mercus",
       "name": "Mercus",
       "service": "shopkeeper",
-      "x": 2.56,
-      "z": 1.96
+      "x": 3.2,
+      "z": 1.33
     }
   ],
   "placements": [
     {
       "id": "door-1",
-      "modelId": "timber-room-threshold",
-      "x": 2.56,
-      "z": 5.24
-    },
-    {
-      "id": "wall-north-1",
-      "modelId": "timber-room-wall",
-      "x": 0.64,
-      "z": -0.1
-    },
-    {
-      "id": "wall-south-1",
-      "modelId": "timber-room-wall-low",
-      "x": 0.64,
-      "z": 5.24
-    },
-    {
-      "id": "wall-north-2",
-      "modelId": "timber-room-wall",
-      "x": 1.92,
-      "z": -0.1
-    },
-    {
-      "id": "wall-north-3",
-      "modelId": "timber-room-wall",
+      "modelId": "shop-front",
       "x": 3.2,
-      "z": -0.1
+      "z": 2.799
     },
     {
-      "id": "wall-north-4",
-      "modelId": "timber-room-wall",
-      "x": 4.48,
-      "z": -0.1
+      "id": "walls-1",
+      "modelId": "shop-back",
+      "x": 3.2,
+      "z": 2.675
     },
     {
-      "id": "wall-south-4",
-      "modelId": "timber-room-wall-low",
-      "x": 4.48,
-      "z": 5.24
+      "id": "counter-1",
+      "modelId": "counter",
+      "x": 2.34,
+      "z": 2.05
     },
     {
-      "id": "wall-west-1",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 0.64
+      "id": "counter-2",
+      "modelId": "counter",
+      "x": 3.2,
+      "z": 2.05
     },
     {
-      "id": "wall-east-1",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 0.64
+      "id": "counter-3",
+      "modelId": "counter",
+      "x": 4.06,
+      "z": 2.05
     },
     {
-      "id": "wall-west-2",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 1.92
+      "elevation": 0.43206,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 4.2,
+      "z": 2.05
     },
     {
-      "id": "wall-east-2",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 1.92
+      "elevation": 0.43206,
+      "id": "shop-scales-1",
+      "modelId": "shop-scales",
+      "x": 3.45,
+      "z": 2
     },
     {
-      "id": "wall-west-3",
-      "modelId": "timber-room-window-wall",
-      "x": -0.12,
-      "yaw": 90,
-      "z": 3.2
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 2.7,
+      "z": 2.02
     },
     {
-      "id": "wall-east-3",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 3.2
+      "elevation": 0.43206,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 2.1,
+      "z": 1.98
     },
     {
-      "id": "wall-west-4",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "wall-east-4",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "post-north-west",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": -0.14
-    },
-    {
-      "id": "post-north-east",
-      "modelId": "timber-room-post",
-      "x": 5.26,
-      "z": -0.14
-    },
-    {
-      "id": "post-south-west",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 5.26
-    },
-    {
-      "id": "post-south-east",
-      "modelId": "timber-room-post-low",
-      "x": 5.26,
-      "z": 5.26
-    },
-    {
-      "id": "post-door-1",
-      "modelId": "timber-room-post-low",
-      "x": 1.28,
-      "z": 5.26
-    },
-    {
-      "id": "post-door-2",
-      "modelId": "timber-room-post-low",
-      "x": 3.84,
-      "z": 5.26
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 2.98,
+      "yaw": 30,
+      "z": 1.95
     },
     {
       "id": "crate-stack-1",
       "modelId": "crate-stack",
-      "x": 0.52,
-      "z": 0.5
+      "x": 0.56,
+      "z": 0.72
     },
     {
-      "id": "goods-shelf-1",
-      "modelId": "goods-shelf",
-      "x": 1.55,
-      "z": 0.165
+      "id": "rug-rolls-1",
+      "modelId": "rug-rolls",
+      "x": 0.5,
+      "z": 4.01
     },
     {
-      "elevation": 0.34,
-      "id": "shield-banner-1",
-      "modelId": "shield-banner",
-      "x": 2.56,
-      "z": 0.081
-    },
-    {
-      "id": "goods-shelf-2",
-      "modelId": "goods-shelf",
-      "x": 3.57,
-      "z": 0.165
+      "id": "cloak-stand-1",
+      "modelId": "cloak-stand",
+      "x": 5.9,
+      "z": 1.4
     },
     {
       "id": "barrel-1",
       "modelId": "barrel",
-      "x": 4.62,
-      "z": 0.45
+      "x": 5.9,
+      "z": 0.5
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 6,
+      "yaw": 270,
+      "z": 2.6
+    },
+    {
+      "id": "crate-stack-2",
+      "modelId": "crate-stack",
+      "x": 5.8,
+      "yaw": 262,
+      "z": 4
+    },
+    {
+      "id": "small-stove-1",
+      "modelId": "small-stove",
+      "x": 0.34,
+      "yaw": 90,
+      "z": 1.68
     },
     {
       "elevation": 1.235,
@@ -207,108 +153,30 @@
       "modelId": "wall-torch",
       "x": 0.134,
       "yaw": 90,
-      "z": 1.6
+      "z": 0.7
     },
     {
-      "id": "counter-1",
-      "modelId": "counter",
-      "x": 1.68,
-      "z": 2.54
-    },
-    {
-      "id": "counter-2",
-      "modelId": "counter",
-      "x": 2.56,
-      "z": 2.54
-    },
-    {
-      "id": "counter-3",
-      "modelId": "counter",
-      "x": 3.44,
-      "z": 2.54
-    },
-    {
-      "elevation": 0.43206,
-      "id": "bottles-1",
-      "modelId": "bottles",
-      "x": 1.38,
-      "z": 2.47
-    },
-    {
-      "elevation": 0.43206,
-      "id": "bottles-2",
-      "modelId": "bottles",
-      "x": 1.56,
+      "id": "cloth-bolts-1",
+      "modelId": "cloth-bolts",
+      "x": 0.55,
+      "yaw": 90,
       "z": 2.62
     },
     {
-      "elevation": 0.43206,
-      "id": "open-book-1",
-      "modelId": "open-book",
-      "x": 2.08,
-      "z": 2.5
+      "id": "floor-lamp-1",
+      "modelId": "floor-lamp",
+      "x": 6,
+      "z": 4.98
     },
     {
-      "elevation": 0.43206,
-      "id": "lantern-1",
-      "modelId": "lantern",
-      "x": 3.55,
-      "z": 2.54
-    },
-    {
-      "elevation": 0.43206,
-      "id": "mug-1",
-      "modelId": "mug",
-      "x": 2.32,
-      "yaw": 30,
-      "z": 2.42
-    },
-    {
-      "id": "long-table-1",
-      "modelId": "long-table",
-      "x": 0.5,
-      "yaw": 90,
-      "z": 4.2
-    },
-    {
-      "elevation": 0.43206,
-      "id": "cloth-bolts-1",
-      "modelId": "cloth-bolts",
-      "x": 0.5,
-      "z": 4.55
-    },
-    {
-      "elevation": 0.43206,
-      "id": "candle-1",
-      "modelId": "candle",
-      "x": 0.5,
-      "z": 3.75
-    },
-    {
-      "elevation": 1,
-      "id": "sword-shield-display-1",
-      "modelId": "sword-shield-display",
-      "x": 0.073,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "chest-1",
-      "modelId": "chest",
-      "x": 4.8,
-      "yaw": 270,
-      "z": 3.55
-    },
-    {
-      "id": "crate-stack-2",
-      "modelId": "crate-stack",
-      "x": 4.52,
-      "yaw": 262,
-      "z": 4.58
+      "id": "potted-plant-1",
+      "modelId": "potted-plant",
+      "x": 0.24,
+      "z": 4.95
     }
   ],
   "size": {
-    "depth": 5.12,
-    "width": 5.12
+    "depth": 5.4,
+    "width": 6.4
   }
 }

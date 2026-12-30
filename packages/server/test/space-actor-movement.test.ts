@@ -251,7 +251,7 @@ describe('SpaceActor.handleMove', () => {
 
   it.each<[string, Partial<Sector>]>([
     ['an NPC', { npcs: [makeNPC('guard', { x: 10, z: 10 }, {})] }],
-    ['a gap narrower than the body', { blockers: [wall('north', 0, 9.75), wall('south', 10.25, 9.75)] }],
+    ['a gap narrower than the body', { blockers: [wall('north', 0, 9.85), wall('south', 10.15, 9.85)] }],
   ])('does not let a fully accrued allowance carry a move through %s', async (_label, overrides) => {
     const { space } = field(overrides);
     const mover = attachPlayer(space, { x: 9.2, z: 10 });
@@ -260,7 +260,7 @@ describe('SpaceActor.handleMove', () => {
   });
 
   it('accepts the same move through a gap the body fits', async () => {
-    const { space } = field({ blockers: [wall('north', 0, 9.65), wall('south', 10.35, 9.65)] });
+    const { space } = field({ blockers: [wall('north', 0, 9.79), wall('south', 10.21, 9.79)] });
     const mover = attachPlayer(space, { x: 9.2, z: 10 });
     space.handleMove(move(10.8, 10), mover.entityId);
     expect(await corrections(mover.outbox)).toEqual([]);
@@ -670,8 +670,15 @@ describe('a corner slide reported by an honest client', () => {
       clock.ms += frameMs;
       for (let remaining = (gaitMetersPerSecond(gait) * frameMs) / 1000; remaining > 1e-9; remaining -= MOVE_SUBSTEP) {
         const length = Math.min(MOVE_SUBSTEP, remaining);
-        const next = resolveMove(collision, position, { x: position.x + heading * length, z: position.z - heading * length }, RADIUS, [], []).position;
-        if (!isLegalMove(collision, lastReport, next, RADIUS, [])) report();
+        const next = resolveMove(
+          collision,
+          position,
+          { x: position.x + heading * length, z: position.z - heading * length },
+          SOMNIO_CONSTANTS.playerSlimRadius,
+          [],
+          [],
+        ).position;
+        if (!isLegalMove(collision, lastReport, next, SOMNIO_CONSTANTS.playerSlimRadius, [])) report();
         position = next;
       }
       sinceReport += frameMs;
@@ -683,6 +690,6 @@ describe('a corner slide reported by an honest client', () => {
     expect(await corrections(mover.outbox)).toEqual([]);
     expect(positionOf(space, mover.entityId)).toEqual(lastReport);
     expect(lastReport.x).toBeGreaterThan(8.3);
-    expect(lastReport.z).toBeLessThan(8 - RADIUS);
+    expect(lastReport.z).toBeLessThan(8 - SOMNIO_CONSTANTS.playerSlimRadius);
   });
 });

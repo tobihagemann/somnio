@@ -310,35 +310,35 @@
       "id": "crew-table-1",
       "modelId": "crew-table",
       "x": 4.69,
-      "z": 5.9
+      "z": 6
     },
     {
       "id": "crew-bench-1",
       "modelId": "crew-bench",
       "x": 4.12,
       "yaw": 90,
-      "z": 5.33
+      "z": 5.43
     },
     {
       "id": "crew-bench-2",
       "modelId": "crew-bench",
       "x": 4.12,
       "yaw": 90,
-      "z": 6.47
+      "z": 6.57
     },
     {
       "id": "crew-bench-3",
       "modelId": "crew-bench",
       "x": 5.38,
       "yaw": 270,
-      "z": 5.33
+      "z": 5.43
     },
     {
       "id": "crew-bench-4",
       "modelId": "crew-bench",
       "x": 5.38,
       "yaw": 270,
-      "z": 6.47
+      "z": 6.57
     },
     {
       "id": "hammock-row-a-1",
@@ -369,7 +369,7 @@
       "id": "lamp-post-2",
       "modelId": "lamp-post",
       "x": 6.187,
-      "z": 7.45
+      "z": 7.32
     },
     {
       "id": "ship-cage-1",

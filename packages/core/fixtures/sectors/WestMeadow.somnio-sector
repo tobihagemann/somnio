@@ -149,7 +149,7 @@
         }
       },
       {
-        "id": "gen-street-west-east",
+        "id": "gen-street-west",
         "materialId": "cobble-town",
         "shape": {
           "kind": "stroke",
@@ -157,6 +157,10 @@
             {
               "x": 29.945,
               "z": 15.36
+            },
+            {
+              "x": 29.945,
+              "z": 15.397
             }
           ],
           "radius": 1.6
@@ -392,175 +396,126 @@
       "z": 21.94
     },
     {
-      "id": "gen-tree-1-b-2",
-      "modelId": "tree-1-b",
-      "x": 30.006,
-      "yaw": 243,
-      "z": 1.752
-    },
-    {
-      "id": "gen-tree-bare-1-a-8",
-      "modelId": "tree-bare-1-a",
-      "x": 28.539,
-      "yaw": 334,
-      "z": 2.953
-    },
-    {
       "id": "gen-tree-3-b-4",
       "modelId": "tree-3-b",
-      "x": 29.902,
-      "yaw": 194,
-      "z": 3.559
+      "x": 30.392,
+      "yaw": 24,
+      "z": 2.16
     },
     {
-      "id": "gen-bush-2-b-3",
-      "modelId": "bush-2-b",
-      "x": 30.381,
-      "yaw": 288,
-      "z": 5.033
+      "id": "gen-tree-1-a-8",
+      "modelId": "tree-1-a",
+      "x": 29.695,
+      "yaw": 323,
+      "z": 0.695
+    },
+    {
+      "id": "gen-tree-1-a-9",
+      "modelId": "tree-1-a",
+      "x": 29.075,
+      "yaw": 317,
+      "z": 3.351
     },
     {
       "id": "gen-tree-3-a-4",
       "modelId": "tree-3-a",
-      "x": 4.569,
-      "yaw": 196,
-      "z": 29.395
+      "x": 14.224,
+      "yaw": 182,
+      "z": 29.684
     },
     {
-      "id": "gen-tree-bare-1-a-9",
-      "modelId": "tree-bare-1-a",
-      "x": 6.763,
-      "yaw": 242,
-      "z": 29.854
+      "id": "gen-tree-1-a-10",
+      "modelId": "tree-1-a",
+      "x": 13.575,
+      "yaw": 55,
+      "z": 28.235
     },
     {
       "id": "gen-tree-3-b-5",
       "modelId": "tree-3-b",
-      "x": 29.977,
-      "yaw": 241,
-      "z": 24.214
-    },
-    {
-      "id": "gen-tree-3-a-5",
-      "modelId": "tree-3-a",
-      "x": 27.108,
-      "yaw": 145,
-      "z": 25.935
-    },
-    {
-      "id": "gen-tree-1-b-3",
-      "modelId": "tree-1-b",
-      "x": 29.332,
-      "yaw": 321,
-      "z": 23.08
-    },
-    {
-      "id": "gen-tree-3-b-6",
-      "modelId": "tree-3-b",
-      "x": 18.231,
-      "yaw": 220,
-      "z": 25.113
-    },
-    {
-      "id": "gen-tree-3-a-6",
-      "modelId": "tree-3-a",
-      "x": 15.199,
-      "yaw": 99,
-      "z": 24.851
-    },
-    {
-      "id": "gen-bush-2-b-4",
-      "modelId": "bush-2-b",
-      "x": 17.312,
-      "yaw": 246,
-      "z": 23.503
+      "x": 12.26,
+      "yaw": 222,
+      "z": 28.509
     },
     {
       "id": "gen-tree-5-a-2",
       "modelId": "tree-5-a",
-      "x": 14.03,
-      "yaw": 95,
-      "z": 26.206
+      "x": 27.709,
+      "yaw": 71,
+      "z": 20.154
     },
     {
-      "id": "gen-tree-bare-1-a-10",
+      "id": "gen-tree-bare-1-a-8",
       "modelId": "tree-bare-1-a",
-      "x": 15.102,
-      "yaw": 127,
-      "z": 27.589
+      "x": 1.531,
+      "yaw": 148,
+      "z": 20.651
     },
     {
-      "id": "gen-bush-2-b-5",
-      "modelId": "bush-2-b",
-      "x": 10.967,
-      "yaw": 113,
-      "z": 27.305
+      "id": "gen-tree-1-a-11",
+      "modelId": "tree-1-a",
+      "x": 1.312,
+      "yaw": 150,
+      "z": 23.046
     },
     {
-      "id": "gen-bush-4-a-2",
-      "modelId": "bush-4-a",
-      "x": 12.554,
-      "yaw": 236,
-      "z": 26.581
-    },
-    {
-      "id": "gen-tree-3-a-7",
-      "modelId": "tree-3-a",
-      "x": 26.175,
-      "yaw": 233,
-      "z": 5.649
-    },
-    {
-      "id": "gen-tree-1-b-4",
-      "modelId": "tree-1-b",
-      "x": 13.532,
-      "yaw": 114,
-      "z": 22.226
-    },
-    {
-      "id": "gen-tree-bare-1-a-11",
+      "id": "gen-tree-bare-1-a-9",
       "modelId": "tree-bare-1-a",
-      "x": 11.407,
-      "yaw": 317,
-      "z": 19.544
+      "x": 27.124,
+      "yaw": 116,
+      "z": 26.239
     },
     {
-      "id": "gen-tree-3-a-8",
+      "id": "gen-tree-3-b-6",
+      "modelId": "tree-3-b",
+      "x": 25.918,
+      "yaw": 52,
+      "z": 28.988
+    },
+    {
+      "id": "gen-tree-3-b-7",
+      "modelId": "tree-3-b",
+      "x": 27.223,
+      "yaw": 292,
+      "z": 27.751
+    },
+    {
+      "id": "gen-tree-3-a-5",
       "modelId": "tree-3-a",
       "x": 1.906,
       "yaw": 281,
       "z": 3.508
     },
     {
-      "id": "gen-tree-1-a-8",
+      "id": "gen-tree-1-a-12",
       "modelId": "tree-1-a",
       "x": 0.524,
       "yaw": 330,
       "z": 5.92
     },
     {
-      "id": "gen-rock-3-a-1",
-      "modelId": "rock-3-a",
-      "x": 3.872,
-      "yaw": 25,
-      "z": 8.524
+      "id": "gen-tree-5-a-3",
+      "modelId": "tree-5-a",
+      "x": 30.535,
+      "yaw": 211,
+      "z": 6.312
     },
     {
-      "id": "gen-rock-1-a-1",
-      "modelId": "rock-1-a",
-      "x": 22.294,
-      "yaw": 114,
-      "z": 3.846
+      "id": "gen-tree-5-a-4",
+      "modelId": "tree-5-a",
+      "x": 28.865,
+      "yaw": 159,
+      "z": 5.203
     },
     {
-      "id": "gen-bush-2-b-6",
+      "id": "gen-bush-2-b-3",
       "modelId": "bush-2-b",
-      "x": 9.901,
-      "yaw": 237,
-      "z": 29.143
+      "x": 27.677,
+      "yaw": 145,
+      "z": 6.909
     },
     {
-      "id": "gen-bush-2-b-7",
+      "id": "gen-bush-2-b-4",
       "modelId": "bush-2-b",
       "x": 29.978,
       "yaw": 203,
@@ -574,49 +529,56 @@
       "z": 24.343
     },
     {
-      "id": "gen-rock-3-a-2",
+      "id": "gen-rock-3-a-1",
       "modelId": "rock-3-a",
       "x": 29.054,
       "yaw": 6,
       "z": 20.608
     },
     {
-      "id": "gen-rock-1-a-2",
+      "id": "gen-rock-1-a-1",
       "modelId": "rock-1-a",
       "x": 3.237,
       "yaw": 271,
       "z": 3.895
     },
     {
-      "id": "gen-bush-4-a-3",
+      "id": "gen-rock-1-a-2",
+      "modelId": "rock-1-a",
+      "x": 14.985,
+      "yaw": 181,
+      "z": 25.89
+    },
+    {
+      "id": "gen-bush-4-a-2",
       "modelId": "bush-4-a",
       "x": 28.293,
       "yaw": 310,
       "z": 0.879
     },
     {
-      "id": "gen-bush-2-b-8",
+      "id": "gen-bush-2-b-5",
       "modelId": "bush-2-b",
       "x": 3.873,
       "yaw": 83,
       "z": 28.277
     },
     {
-      "id": "gen-rock-3-a-3",
+      "id": "gen-rock-3-a-2",
       "modelId": "rock-3-a",
       "x": 28.619,
       "yaw": 305,
       "z": 29.309
     },
     {
-      "id": "gen-bush-2-b-9",
+      "id": "gen-bush-2-b-6",
       "modelId": "bush-2-b",
       "x": 21.402,
       "yaw": 295,
       "z": 27.499
     },
     {
-      "id": "gen-bush-2-b-10",
+      "id": "gen-bush-2-b-7",
       "modelId": "bush-2-b",
       "x": 7.073,
       "yaw": 47,
@@ -628,6 +590,20 @@
       "x": 22.756,
       "yaw": 143,
       "z": 29.474
+    },
+    {
+      "id": "gen-bush-4-a-3",
+      "modelId": "bush-4-a",
+      "x": 22.682,
+      "yaw": 297,
+      "z": 19.75
+    },
+    {
+      "id": "gen-bush-4-a-4",
+      "modelId": "bush-4-a",
+      "x": 8.52,
+      "yaw": 295,
+      "z": 2.603
     }
   ],
   "size": {

@@ -203,15 +203,25 @@ describe('detail in the game', () => {
   beforeEach(() => {
     container = element('div');
     document.body.append(container);
+    resized = () => {};
     vi.stubGlobal('devicePixelRatio', 3);
     vi.stubGlobal(
       'ResizeObserver',
       class {
-        constructor(report: () => void) {
-          resized = report;
+        private readonly watched: Element[] = [];
+        constructor(report: (entries: { target: Element }[]) => void) {
+          const others = resized;
+          resized = () => {
+            others();
+            if (this.watched.length > 0) report(this.watched.map((target) => ({ target })));
+          };
         }
-        observe(): void {}
-        disconnect(): void {}
+        observe(target: Element): void {
+          this.watched.push(target);
+        }
+        disconnect(): void {
+          this.watched.length = 0;
+        }
       },
     );
   });

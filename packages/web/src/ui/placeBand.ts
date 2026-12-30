@@ -27,6 +27,7 @@ export class PlaceBand {
   private readonly sayer: PlaceSayer;
   private here: string | undefined;
   private hereSinceMs = 0;
+  private inRoom = false;
   /** The place last entered, which stays so while the player is briefly over its border. */
   private entered: string | undefined;
   private started = false;
@@ -42,6 +43,9 @@ export class PlaceBand {
   follow(place: StoodIn | undefined, mapOpen: boolean, nowMs: number): void {
     if (place?.sector !== this.here) {
       if (this.name === 'waiting') this.entered = undefined;
+      // A door ends the room for good, where a land's border may be only brushed.
+      if (this.inRoom) this.sayer.cut();
+      this.inRoom = place?.room === true;
       this.name = undefined;
       this.here = place?.sector;
       this.hereSinceMs = nowMs;
@@ -60,6 +64,8 @@ export class PlaceBand {
     }
     if (sector === this.entered || (!room && nowMs - this.hereSinceMs < LAND_ENTERED_MS)) return;
     this.entered = sector;
+    // The name of the place left may still show, and would stand over this one.
+    this.sayer.cut();
     if (nowMs - (this.shownAtMs.get(sector) ?? Number.NEGATIVE_INFINITY) < SAID_AGAIN_MS) return;
     if (mapOpen) {
       this.markSaid(sector, nowMs);

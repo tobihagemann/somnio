@@ -16,6 +16,7 @@ export const SETTINGS: SectorSettings = {
   depth: 20,
   originX: 0,
   originZ: 0,
+  sky: false,
   brightness: 100,
   backgroundMaterialId: 'grass-meadow',
 };

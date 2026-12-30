@@ -17,6 +17,7 @@ import {
   mendExperience,
   nightmareExperience,
   questExperience,
+  questPay,
   tierBand,
   turnInLevel,
 } from '../src/levels.ts';
@@ -161,25 +162,34 @@ describe('mendExperience', () => {
 });
 
 describe('questExperience', () => {
-  it('gives one and a half kills for a quest that only sends the dreamer somewhere, at the first level of the band of its season, or 1 outside every land', () => {
+  const spring = questPay('spring');
+
+  it("pays by spring's row in a season with no pay of its own yet, the turn into it, the Sleeper's dungeon, and outside every land", () => {
+    const seasons = ['autumn', 'winter', { turn: ['summer', 'autumn'] }, 'sleeper', undefined] as const;
+    expect(seasons.map(questPay)).toEqual(seasons.map(() => spring));
+    expect(questPay({ turn: ['spring', 'summer'] })).toEqual(questPay('summer'));
+    expect(questPay('summer')).not.toEqual(spring);
+  });
+
+  it("gives the errand's pay for a quest that only sends the dreamer somewhere, at the first level of the band of its season, or 1 outside every land", () => {
     expect(quest('a-word-to-the-orchards').objectives.map(({ kind }) => kind)).toEqual(['visit']);
-    expect(questExperience(quest('a-word-to-the-orchards'))).toBe(1.5 * 50);
+    expect(questExperience(quest('a-word-to-the-orchards'))).toBe(spring.errand * 50);
     expect(
       questExperience({ objectives: [{ kind: 'reach', sector: 'Graveyard', labelKey: '' }], giver: 'npc:Graveyard/memor', turnIn: 'npc:Graveyard/memor' }),
-    ).toBe(1.5 * 50);
+    ).toBe(spring.errand * 50);
   });
 
-  it('gives three kills of the highest level among the kinds it asks for', () => {
+  it("gives the task's pay, in kills of the highest level among the kinds it asks for", () => {
     const asked = quest('the-strangled-town').objectives.flatMap((objective) => ('monsterKind' in objective ? [objective.monsterKind] : []));
     const level = Math.max(...asked.map((kind) => monsterKind(kind).level));
-    expect(questExperience(quest('the-strangled-town'))).toBe(3 * killExperience(level));
-    expect(questExperience(quest('drawing-back-task'))).toBe(3 * 50);
+    expect(questExperience(quest('the-strangled-town'))).toBe(spring.task * killExperience(level));
+    expect(questExperience(quest('drawing-back-task'))).toBe(spring.task * 50);
   });
 
-  it("pays by the season of the land it is given in, summer's a third as much for all but a boss", () => {
+  it('pays by the season of the land it is given in, a boss alike in each', () => {
     const errand = { objectives: [{ kind: 'visit' as const, carrier: 'npc:BeeFields/mellita', labelKey: '' }], turnIn: 'npc:BeeFields/mellita' };
     expect(questExperience({ ...errand, giver: 'npc:EarlySummer/faenia' })).toBe(0.5 * killExperience(6));
-    expect(questExperience({ ...errand, giver: 'npc:Orchards/pomaria' })).toBe(1.5 * killExperience(1));
+    expect(questExperience({ ...errand, giver: 'npc:Orchards/pomaria' })).toBe(spring.errand * killExperience(1));
     expect(questExperience(quest('red-for-sana'))).toBe(killExperience(7));
     expect(questExperience(quest('the-loudest-cricket'))).toBe(killExperience(monsterKind('scythe-cricket').level));
     const boss = { objectives: [{ kind: 'driveOff' as const, monsterKind: 'aestas' as const, count: 1, labelKey: '' }] };

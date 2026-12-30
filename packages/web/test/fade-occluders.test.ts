@@ -51,6 +51,7 @@ const stands = (id: string) => ({
   id,
   model: { stem: id, expectedClips: [] },
   footprint: { width: 0.6, depth: 0.6 },
+  solidity: 'aloft' as const,
   colliders: [],
   walkSurfaces: [],
   doors: [],

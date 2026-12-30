@@ -12,11 +12,13 @@ import type { ItemReader } from './itemText';
 
 export class HUDWindow {
   readonly root: HTMLElement;
+  readonly close: HTMLButtonElement;
   private readonly heading: HTMLElement;
 
   constructor(title: string, onClose: () => void, body: readonly Node[]) {
     const [heading, close] = windowHead(title, onClose);
     this.heading = heading;
+    this.close = close;
     this.root = element('section', {
       className: 'fantasy-panel fantasy-panel--opaque hud-window hidden',
       attributes: { 'aria-label': title },

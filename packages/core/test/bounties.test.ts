@@ -108,21 +108,21 @@ describe('the lands', () => {
         name: 'BeeFields',
         kinds: [
           { kind: 'bloom-mantis', alive: 4 },
-          { kind: 'field-bee', alive: 14 },
+          { kind: 'field-bee', alive: 8 },
         ],
       },
       {
         name: 'BlossomMeadow',
         kinds: [
           { kind: 'meadow-hare', alive: 5 },
-          { kind: 'petal-wisp', alive: 9 },
+          { kind: 'petal-wisp', alive: 7 },
         ],
       },
       {
         name: 'BlossomWood',
         kinds: [
           { kind: 'blossom-stag', alive: 1, rare: true },
-          { kind: 'nettle-sprite', alive: 9 },
+          { kind: 'nettle-sprite', alive: 7 },
         ],
       },
       {
@@ -167,8 +167,8 @@ describe('the lands', () => {
       {
         name: 'Jungle',
         kinds: [
-          { kind: 'plume-warden', alive: 8 },
-          { kind: 'strangler-vine', alive: 3 },
+          { kind: 'plume-warden', alive: 6 },
+          { kind: 'strangler-vine', alive: 4 },
         ],
       },
       { name: 'LionDen', kinds: [{ kind: 'den-lioness', alive: 8 }] },
@@ -181,7 +181,7 @@ describe('the lands', () => {
         ],
       },
       { name: 'Oasis', kinds: [{ kind: 'reed-crocodile', alive: 3 }] },
-      { name: 'Orchards', kinds: [{ kind: 'orchard-crow', alive: 6 }] },
+      { name: 'Orchards', kinds: [{ kind: 'orchard-crow', alive: 7 }] },
       {
         name: 'OvergrownRuin',
         kinds: [
@@ -227,16 +227,16 @@ describe('the lands', () => {
       {
         name: 'TrollVillage',
         kinds: [
-          { kind: 'moss-troll', alive: 3 },
-          { kind: 'troll-raider', alive: 8 },
+          { kind: 'moss-troll', alive: 4 },
+          { kind: 'troll-raider', alive: 6 },
         ],
       },
-      { name: 'VersHeart', kinds: [{ kind: 'bloom-thrall', alive: 6 }] },
+      { name: 'VersHeart', kinds: [{ kind: 'bloom-thrall', alive: 5 }] },
       {
         name: 'Wastes',
         kinds: [
           { kind: 'mirage', alive: 4 },
-          { kind: 'salt-husk', alive: 3 },
+          { kind: 'salt-husk', alive: 4 },
           { kind: 'waste-vulture', alive: 6 },
         ],
       },

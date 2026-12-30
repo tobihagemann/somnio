@@ -26,7 +26,7 @@ import { rectContains } from './geometry.ts';
 import type { Point, Rect } from './geometry.ts';
 import { heading } from './heading.ts';
 import { isBaseItemId, itemLabelKey, slotsFor } from './items.ts';
-import { MONSTER_KIND_IDS, callPoints, isSummonedKindId, rotationMoves } from './monsterKinds.ts';
+import { MONSTER_KIND_IDS, callPoints, isEggKindId, isSummonedKindId, rotationMoves } from './monsterKinds.ts';
 import { NAMED_ELITE_IDS, namedElite } from './namedElites.ts';
 import { LISTENER_ROLES, QUEST_STANDINGS, dialogLineFits, dialogLineInBudget, listenerRolesFor } from './npcDialog.ts';
 import type { DialogCondition, DialogStep, ListenerRole } from './npcDialog.ts';
@@ -251,7 +251,7 @@ function decodeMonsterSpawn(container: Record<string, unknown>, path: string): M
     ...(isAbsent(container, 'named') ? {} : { named: requireStringEnum(container, 'named', path, NAMED_ELITE_IDS) }),
     ...(isAbsent(container, 'hatches') ? {} : { hatches: decodeHatches(requireNested(container, 'hatches', path), `${path}.hatches`) }),
   };
-  if (spawn.hatches !== undefined && kind !== 'brood-egg') throw new WireDecodingError(`${path}.hatches`, `a ${kind} is no egg`);
+  if (spawn.hatches !== undefined && !isEggKindId(kind)) throw new WireDecodingError(`${path}.hatches`, `a ${kind} is no egg`);
   if (spawn.named !== undefined) requireNamedSpawn(spawn, path);
   return spawn;
 }

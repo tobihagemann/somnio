@@ -15,6 +15,14 @@ export interface NamedElite {
 
 /** The named elites, by id. An id travels the wire and stands in sector files and quests, so it is kebab-case like a record id. */
 export const NAMED_ELITES = {
+  'touch-me-not': { kind: 'bloom-mantis', trait: 'shielded', name: 'Touch-Me-Not', target: 'Touch-Me-Not' },
+  'the-burr': { kind: 'nettle-sprite', trait: 'shielded', name: 'The Burr', target: 'the Burr' },
+  'the-sculptor': { kind: 'wax-golem', trait: 'stony', name: 'The Sculptor', target: 'the Sculptor' },
+  silverbeak: { kind: 'orchard-crow', trait: 'shielded', name: 'Silverbeak', target: 'Silverbeak' },
+  'toll-taker': { kind: 'mud-toad', trait: 'stony', name: 'The Toll-Taker', target: 'the Toll-Taker' },
+  chieftain: { kind: 'moss-troll', trait: 'stony', name: 'The Chieftain', target: 'the Chieftain' },
+  'green-mayor': { kind: 'thorn-warden', trait: 'stony', name: 'The Green Mayor', target: 'the Green Mayor' },
+  'long-embrace': { kind: 'strangler-vine', trait: 'shielded', name: 'The Long Embrace', target: 'the Long Embrace' },
   'old-rasp': { kind: 'scythe-cricket', trait: 'stony', name: 'Old Rasp', target: 'Old Rasp' },
   matriarch: { kind: 'grass-hyena', trait: 'stony', name: 'The Matriarch', target: 'the Matriarch' },
   'fattest-rat': { kind: 'chaff-rat', trait: 'stony', name: 'The Fattest Rat', target: 'the Fattest Rat' },

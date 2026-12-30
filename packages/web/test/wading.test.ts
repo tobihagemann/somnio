@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { GroundMark, SectorView } from '@somnio/protocol';
 import { rasterizeGround, shoreDistance } from '@/scene/groundField';
-import { WATER_SHORE_METERS, groundFragmentChunks, isWater, standsIn } from '@/scene/groundMaterials';
+import { WATER_SHORE_METERS, groundFragmentChunks, isWater } from '@/scene/groundMaterials';
 import { WADING_POOL_SIZE, Wading, easedDepth, wadeDepth } from '@/scene/wading';
 import type { WadingBody } from '@/scene/wading';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -70,9 +70,8 @@ describe('how far water lies from its shore', () => {
   it('is bound by the grounds whose water is drawn by it', () => {
     expect(isWater('meltwater') && isWater('still-water') && isWater('drowned-water')).toBe(true);
     expect(isWater('false-lake') || isWater('wet-bank') || isWater('nothing')).toBe(false);
-    expect(standsIn('meltwater')).toBe(false);
-    expect(groundFragmentChunks(['still-water'], false).declarations).toContain('uniform sampler2D uGroundShore;');
-    expect(groundFragmentChunks(['meltwater', 'false-lake'], false).declarations).not.toContain('uGroundShore');
+    for (const id of ['still-water', 'meltwater'] as const) expect(groundFragmentChunks([id], false).declarations).toContain('uniform sampler2D uGroundShore;');
+    expect(groundFragmentChunks(['false-lake'], false).declarations).not.toContain('uGroundShore');
   });
 });
 

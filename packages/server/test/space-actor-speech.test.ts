@@ -125,8 +125,8 @@ describe('speech carries by distance', () => {
   });
 
   /** A line the dialog catalog translates, so a German listener hears its German. */
-  const STEP = 'Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.';
-  const GERMAN = 'Wer bei mir lernen will, vertreibt erst einen Albtraum. Die Gespenster in der Arena taugen dafür.';
+  const STEP = 'In the north the dream frays. Go and see for yourself, but do not go alone.';
+  const GERMAN = 'Im Norden franst der Traum aus. Geh hin und sieh selbst, aber geh nicht allein.';
 
   it('says an NPC line to each listener in their own language, crumbling it as for one listener of that language', async () => {
     const guard: Point = { x: 10, z: 10 };

@@ -1,18 +1,53 @@
 {
   "blockers": [
     {
-      "depth": 40.96,
-      "id": "towers-1",
-      "width": 2.11,
-      "x": 38.85,
+      "depth": 2.56,
+      "id": "towers-2",
+      "width": 25.6,
+      "x": 0.4,
+      "z": 38.4
+    },
+    {
+      "depth": 18.2,
+      "id": "towers-back-1",
+      "width": 3.16,
+      "x": 37.8,
+      "z": 5.1
+    },
+    {
+      "depth": 5.1,
+      "id": "towers-back-2",
+      "width": 1.2,
+      "x": 39.6,
       "z": 0
     },
     {
+      "depth": 1.96,
+      "id": "towers-3",
+      "width": 2,
+      "x": 26,
+      "z": 39
+    },
+    {
       "depth": 2.56,
-      "id": "towers-2",
-      "width": 38.6,
-      "x": 0,
+      "id": "towers-4",
+      "width": 10.6,
+      "x": 28,
       "z": 38.4
+    },
+    {
+      "depth": 1.1,
+      "id": "towers-back-3",
+      "width": 2.81,
+      "x": 38.15,
+      "z": 23.3
+    },
+    {
+      "depth": 15.4,
+      "id": "towers-back-4",
+      "width": 3.16,
+      "x": 37.8,
+      "z": 24.4
     }
   ],
   "ground": {
@@ -810,6 +845,16 @@
       "z": 30.6
     },
     {
+      "depth": 1.6,
+      "eliteChance": 0.1,
+      "id": "husk-southwest",
+      "kind": "salt-husk",
+      "maxAlive": 1,
+      "width": 2,
+      "x": 11,
+      "z": 33.5
+    },
+    {
       "depth": 2,
       "eliteChance": 0.1,
       "id": "mirages-east",
@@ -886,13 +931,6 @@
           }
         },
         {
-          "text": "The salt kept them. Now there is water under it, and four have got up. ...They should lie down.",
-          "when": {
-            "quest": "what-the-salt-keeps",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four husks, $name. They are walking to the sea. ...It isn't there yet.",
           "when": {
             "quest": "what-the-salt-keeps",
@@ -900,24 +938,10 @@
           }
         },
         {
-          "text": "There are names under the salt. Four stones, close by. Brush them clean. ...Someone should say them.",
-          "when": {
-            "quest": "names-under-the-salt",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "All four stand round me, $name. Read them aloud. ...Not too loud.",
+          "text": "All four stand around me, $name. Read them aloud. ...Not too loud.",
           "when": {
             "quest": "names-under-the-salt",
             "state": "held"
-          }
-        },
-        {
-          "text": "Now I write the names down. That takes quills. The vultures have some. ...They don't lend.",
-          "when": {
-            "quest": "quills-for-the-reckoning",
-            "state": "offered"
           }
         },
         {
@@ -928,24 +952,10 @@
           }
         },
         {
-          "text": "They were walking to the lake in the north. It is not there. ...Stand in it, until you believe me.",
-          "when": {
-            "quest": "until-it-fades",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Where the boots stand, $name. Twenty breaths. ...Whoever took them off didn't wait.",
           "when": {
             "quest": "until-it-fades",
             "state": "held"
-          }
-        },
-        {
-          "text": "Some travelers are like the lake. They wave, and nobody is there. ...Four, today.",
-          "when": {
-            "quest": "the-traveler-who-is-not-there",
-            "state": "offered"
           }
         },
         {
@@ -956,24 +966,10 @@
           }
         },
         {
-          "text": "Nobody waves now. ...Go to the pillar. They last saw the sea there. Strike nothing. It's a grave.",
-          "when": {
-            "quest": "follow-no-water",
-            "state": "offered"
-          }
-        },
-        {
           "text": "South-east, $name, to the pillar. If you see water on the way, ...you don't.",
           "when": {
             "quest": "follow-no-water",
             "state": "held"
-          }
-        },
-        {
-          "text": "One is missing from the book. The First to Lie Down. They thought he was resting. ...He's up again.",
-          "when": {
-            "quest": "the-first-to-lie-down",
-            "state": "offered"
           }
         },
         {
@@ -1197,7 +1193,7 @@
       "z": 32.4
     },
     {
-      "elevation": -0.14,
+      "elevation": -0.02,
       "id": "salt-crust-a-1",
       "modelId": "salt-crust-a",
       "x": 26.8,
@@ -1212,7 +1208,7 @@
       "z": 15.6
     },
     {
-      "elevation": -0.2,
+      "elevation": -0.03,
       "id": "salt-crust-a-2",
       "modelId": "salt-crust-a",
       "x": 21.4,
@@ -1220,7 +1216,7 @@
       "z": 27
     },
     {
-      "elevation": -0.08,
+      "elevation": -0.01,
       "id": "salt-crust-b-2",
       "modelId": "salt-crust-b",
       "x": 23.6,
@@ -1835,13 +1831,6 @@
       "x": 24.091,
       "yaw": 222,
       "z": 31.596
-    },
-    {
-      "id": "gen-salt-crust-b-8",
-      "modelId": "salt-crust-b",
-      "x": 22.406,
-      "yaw": 358,
-      "z": 15.665
     }
   ],
   "sights": [

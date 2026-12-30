@@ -56,10 +56,12 @@ function land({ things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']], also
   });
   const scene = new WorldScene(assets, registry, 16 / 9, reducedMotion, () => clock.ms);
   const heard: { cue: CueId; at: number; from: object; stopped: boolean }[] = [];
+  const prewarmed: CueId[] = [];
   let seconds = 0;
   scene.setSoundSink(
     silentSink({
       movements: bundledSoundRegistry().movements,
+      prewarm: (cues) => void prewarmed.push(...cues),
       handled: (cue, from, landsIn) => {
         const sound = { cue, at: seconds + landsIn, from, stopped: false };
         heard.push(sound);
@@ -113,7 +115,7 @@ function land({ things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']], also
     });
     return seen;
   };
-  return { scene, clock, run, drawn, heard, handle, stand };
+  return { scene, clock, run, drawn, heard, prewarmed, handle, stand };
 }
 
 describe('a thing the player handles', () => {
@@ -249,6 +251,42 @@ describe('a thing the player handles', () => {
     handle('bush', 'done');
     run(2);
     expect(heard.slice(1).map(({ cue }) => cue)).toEqual(['handle-cut', 'handle-branch']);
+  });
+
+  it('is answered from the north 8 s after the ferry bell was rung, long done and still, and by nobody for the others', () => {
+    const { run, heard, handle } = land({ things: [['ferry', 'ferry-bell', 'ferry-bell-rung', 'ring']] });
+    const [rung, answer] = bundledSoundRegistry().movements['MoveFerryBell']!;
+    expect(answer!.at - rung!.at).toBeCloseTo(8, 1);
+    for (const entityId of ['peer', 'self']) {
+      handle('ferry', 'begun', entityId);
+      run(HANDLING.ring.seconds);
+      handle('ferry', 'done', entityId);
+      run(answer!.at);
+    }
+    expect(heard.map(({ cue }) => cue)).toEqual(['handle-ferry-bell', 'handle-ferry-bell', 'handle-bell-answer']);
+    expect(heard[2]).toMatchObject({ from: { at: { x: 5, z: 5 - answer!.north } }, stopped: false });
+    expect(heard[2]!.at - heard[1]!.at).toBeCloseTo(8, 1);
+  });
+
+  it('is answered though the tab stalled in between, which cuts only what sounds of the movement it ends', () => {
+    const { clock, run, heard, handle, prewarmed } = land({ things: [['ferry', 'ferry-bell', 'ferry-bell-rung', 'ring']] });
+    handle('ferry', 'begun');
+    expect(prewarmed).toEqual(['handle-ferry-bell', 'handle-bell-answer']);
+    clock.ms += 2000;
+    run(HANDLING.ring.seconds);
+    handle('ferry', 'done');
+    run(bundledSoundRegistry().movements['MoveFerryBell']![1]!.at);
+    expect(heard).toMatchObject([{ cue: 'handle-bell-answer', at: expect.closeTo(9, 1), stopped: false }]);
+  });
+
+  it('is answered no more once the tab hid in between', () => {
+    const { scene, run, heard, handle } = land({ things: [['ferry', 'ferry-bell', 'ferry-bell-rung', 'ring']] });
+    handle('ferry', 'begun');
+    run(HANDLING.ring.seconds);
+    handle('ferry', 'done');
+    scene.silenceSoundInFlight();
+    run(bundledSoundRegistry().movements['MoveFerryBell']![1]!.at);
+    expect(heard.map(({ cue }) => cue)).toEqual(['handle-ferry-bell']);
   });
 
   it('is found done, unmoved and unheard, as the quests come', () => {

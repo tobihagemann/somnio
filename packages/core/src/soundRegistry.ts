@@ -59,7 +59,7 @@ export const FIXED_CUES = [
 export type FixedCueId = (typeof FIXED_CUES)[number];
 
 /** The cues a nightmare's fall plays beside its death cry, which only the registry's `falls` name. */
-export const FALL_CUES = ['drop-thorn-spear', 'drop-plume-sword', 'drop-raider-club', 'wing-hive-guard-death'] as const;
+export const FALL_CUES = ['drop-thorn-spear', 'drop-thorn-shield', 'drop-plume-sword', 'drop-raider-club'] as const;
 export type FallCueId = (typeof FALL_CUES)[number];
 
 /** The cues of a thing handled and of what it does for it, which only the registry's `movements` name. */
@@ -84,6 +84,33 @@ export const HANDLE_CUES = [
   'handle-poppy',
   'handle-bale',
   'handle-pen-gate',
+  'handle-petals',
+  'handle-ribbon',
+  'handle-ribbon-fall',
+  'handle-stone-water',
+  'handle-cobweb',
+  'handle-hive-door',
+  'handle-trap',
+  'handle-moss',
+  'handle-pipe-hum',
+  'handle-wax',
+  'handle-pillow',
+  'handle-sapling',
+  'handle-shirt',
+  'handle-ice',
+  'handle-ferry-bell',
+  'handle-bell-answer',
+  'handle-kettle',
+  'handle-rushes',
+  'handle-wood',
+  'handle-curtain',
+  'handle-ivy',
+  'handle-cupboard',
+  'handle-post',
+  'handle-cup',
+  'handle-pour',
+  'handle-great-bud',
+  'handle-set-down',
 ] as const;
 type HandleCueId = (typeof HANDLE_CUES)[number];
 
@@ -210,12 +237,10 @@ export interface Flight {
   stop: number;
 }
 
-/** A sound a nightmare's fall plays: its cue, whose impact lands at the fraction `at` of the fall clip, cut to end at the fraction `until` where given, and `gain` dB off the cue's level. */
+/** A sound a nightmare's fall plays: its cue, whose impact lands at the fraction `at` of the fall clip. */
 export interface FallSound {
   cue: CueId;
   at: number;
-  until: number | undefined;
-  gain: number;
 }
 
 /** A sound of a change a movement of the model registry stands for, whether or not its movement is drawn. */
@@ -225,6 +250,8 @@ export interface MovementSound {
   at: number;
   /** Whether it sounds at the thing rather than at the hands of the dreamer handling it. */
   atThing: boolean;
+  /** How far north of the thing it sounds, in meters, for one that something far off answers with. */
+  north: number;
   /** Whether only the dreamer whose thing changes hears it. Everyone near them hears any other. */
   own: boolean;
 }
@@ -357,12 +384,12 @@ export function requiredCueIds(): CueId[] {
  * Validates what the JSON shape cannot express. Every cue a binding plays has an entry, each with at least one
  * clip, and no other cue does. Every item has a kind and every nightmare and companion kind a sound, and
  * nothing else does. The blades are known items, none twice. A flight or a fall is only a known nightmare
- * kind's. A fall names bound cues at fractions of its clip, its kind's death cry among them, a cut only after
- * the cue lands, and every fall cue is named by a fall. A movement is one of the model registry's, its sounds
- * bound cues, and every handling cue is named by one. Footsteps name only known character models, with contacts
- * only for the clips those models play, ascending fractions from 0 up to 1, and for a heavy body a gain at
- * each. Every nightmare and companion kind steps as a person, steps as a heavy body, or is named silent, one of
- * the three. Each sector listed names a known place.
+ * kind's. A fall names bound cues at fractions of its clip, its kind's death cry among them, and every fall
+ * cue is named by a fall. A movement is one of the model registry's, its sounds bound cues, and every handling
+ * cue is named by one. Footsteps name only known character models, with contacts only for the clips those
+ * models play, ascending fractions from 0 up to 1, and for a heavy body a gain at each. Every nightmare and
+ * companion kind steps as a person, steps as a heavy body, or is named silent, one of the three. Each sector
+ * listed names a known place.
  */
 export function parseSoundRegistry(raw: unknown, models: ModelRegistry): SoundRegistry {
   const root = requireRecord(raw, 'registry');
@@ -461,11 +488,7 @@ function parseFall(raw: unknown, path: string, kind: MonsterKindId): FallSound[]
   const sounds = requireArray(raw, path).map((value, index) => {
     const soundPath = `${path}[${index}]`;
     const record = requireRecord(value, soundPath);
-    const cue = requireCue(record['cue'], `${soundPath}.cue`);
-    const at = requireFraction(record['at'], `${soundPath}.at`);
-    const until = record['until'] === undefined ? undefined : requireFraction(record['until'], `${soundPath}.until`);
-    if (until !== undefined && until <= at) throw new SoundRegistryError(`${soundPath}.until: expected a cut after the cue lands`);
-    return { cue, at, until, gain: requireDecibels(record['gain'] ?? 0, `${soundPath}.gain`) };
+    return { cue: requireCue(record['cue'], `${soundPath}.cue`), at: requireFraction(record['at'], `${soundPath}.at`) };
   });
   if (!sounds.some((sound) => sound.cue === `creature-${kind}-death`)) throw new SoundRegistryError(`${path}: no "creature-${kind}-death"`);
   return sounds;
@@ -480,7 +503,11 @@ function parseMovementSounds(raw: unknown, models: ModelRegistry): Partial<Recor
       const cue = requireCue(record['cue'], `${soundPath}.cue`);
       const at = record['at'];
       if (typeof at !== 'number' || !(at >= 0)) throw new SoundRegistryError(`${soundPath}.at: expected seconds not below 0`);
-      return { cue, at, atThing: requireMark(record['atThing'], `${soundPath}.atThing`), own: requireMark(record['own'], `${soundPath}.own`) };
+      const atThing = requireMark(record['atThing'], `${soundPath}.atThing`);
+      const north = record['north'] ?? 0;
+      if (typeof north !== 'number' || !(north >= 0)) throw new SoundRegistryError(`${soundPath}.north: expected meters not below 0`);
+      if (north > 0 && !atThing) throw new SoundRegistryError(`${soundPath}.north: expected a sound at the thing`);
+      return { cue, at, atThing, north, own: requireMark(record['own'], `${soundPath}.own`) };
     }),
   );
 }

@@ -329,6 +329,24 @@ export const MONSTER_KINDS = {
     balanceDamage: 4,
     bounty: 19,
   },
+  'newt-egg': {
+    name: 'Newt Egg',
+    tier: 1,
+    level: 4,
+    characterModelId: 'newt-egg',
+    radius: 0.25,
+    chaseMetersPerSecond: 0,
+    strollMetersPerSecond: 0,
+    aggroRadius: 0,
+    leashMeters: 0,
+    respawnSeconds: 90,
+    health: 45,
+    strikeSeconds: 1,
+    hitChance: 0,
+    damage: 0,
+    balanceDamage: 0,
+    bounty: 0,
+  },
   'melt-newt': {
     name: 'Melt Newt',
     tier: 1,
@@ -539,7 +557,7 @@ export const MONSTER_KINDS = {
     aggroRadius: 7,
     leashMeters: 0,
     respawnSeconds: 900,
-    health: 6500,
+    health: 6000,
     strikeSeconds: 2.2,
     hitChance: 0.7,
     damage: 12,
@@ -1065,7 +1083,7 @@ export const MONSTER_KINDS = {
     aggroRadius: 7,
     leashMeters: 0,
     respawnSeconds: 900,
-    health: 15_000,
+    health: 15_500,
     strikeSeconds: 2.2,
     hitChance: 0.7,
     damage: 14,
@@ -1278,9 +1296,9 @@ export const TELEGRAPHS = {
   wail: { area: { shape: 'circle', radius: 4 }, seconds: 2.5, damage: 45, balanceDamage: 15 },
   sting: { area: { shape: 'line', length: 7, halfWidth: 0.9 }, seconds: 2, damage: 28, balanceDamage: 12 },
   'wing-gust': { area: { shape: 'circle', radius: 3 }, seconds: 4, damage: 22, balanceDamage: 15 },
-  choke: { area: { shape: 'circle', radius: 3.5 }, seconds: 4, damage: 40, balanceDamage: 15 },
-  bloom: { area: { shape: 'ring', innerRadius: 2.5, radius: 8 }, seconds: 3.5, damage: 45, balanceDamage: 15 },
-  bud: { area: { shape: 'circle', radius: 1.5 }, seconds: 11, damage: 0, balanceDamage: 0 },
+  choke: { area: { shape: 'circle', radius: 3.5 }, seconds: 4, damage: 55, balanceDamage: 15 },
+  bloom: { area: { shape: 'ring', innerRadius: 2.5, radius: 12 }, seconds: 3.5, damage: 70, balanceDamage: 15 },
+  bud: { area: { shape: 'circle', radius: 1.5 }, seconds: 9, damage: 0, balanceDamage: 0 },
   charge: { area: { shape: 'line', length: 10, halfWidth: 1.2 }, seconds: 2.5, damage: 34, balanceDamage: 14, runs: { metersPerSecond: 7, frontMeters: 1 } },
   roar: { area: { shape: 'circle', radius: 6 }, seconds: 4.5, damage: 38, balanceDamage: 15 },
   wave: { area: BEACH, seconds: 4.2, damage: 55, balanceDamage: 20, rolls: { metersPerSecond: 5 } },
@@ -1347,19 +1365,27 @@ export function isSummonedKindId(value: string): value is SummonedKindId {
   return (SUMMONED_KINDS as readonly string[]).includes(value);
 }
 
+/** The kinds that hatch another (`MonsterSpawn.hatches`). An egg lies where it stands and strikes no one. */
+export const EGG_KINDS = ['newt-egg', 'brood-egg'] as const satisfies readonly MonsterKindId[];
+export type EggKindId = (typeof EGG_KINDS)[number];
+
+export function isEggKindId(value: string): value is EggKindId {
+  return (EGG_KINDS as readonly string[]).includes(value);
+}
+
 /**
- * The kinds of a wild comb: the egg, which lies where it stands and strikes no one, and the grub it
- * hatches (`MonsterSpawn.hatches`). Driven off, or broken, one pays and drops nothing, leaves no trophy,
- * and is never an elite or a bounty, though a quest that names it counts it.
+ * Every egg, and the grub of a wild comb. Driven off, or broken, one pays and drops nothing, leaves no trophy,
+ * and is never an elite or a bounty, though a quest that names it counts it. The Melt Newt an egg hatches is
+ * the ordinary nightmare, and pays as one.
  */
-export const BROOD_KINDS = ['brood-egg', 'brood-grub'] as const satisfies readonly MonsterKindId[];
+export const BROOD_KINDS = [...EGG_KINDS, 'brood-grub'] as const satisfies readonly MonsterKindId[];
 export type BroodKindId = (typeof BROOD_KINDS)[number];
 
 export function isBroodKindId(value: string): value is BroodKindId {
   return (BROOD_KINDS as readonly string[]).includes(value);
 }
 
-/** The kinds that pay and drop nothing: a boss's summons, and a comb's brood. */
+/** The kinds that pay and drop nothing: a boss's summons, the eggs, and a comb's brood. */
 export type UnpaidKindId = SummonedKindId | BroodKindId;
 
 /**
@@ -1578,10 +1604,28 @@ export interface BossTide {
 }
 
 /**
+ * How a boss flings its blow at whomever it chases beyond its reach, in its chamber or as far past it as `keepsMeters` has it: it
+ * leaves the boss `releaseSeconds` after the throw and flies at `metersPerSecond` (`flungSeconds`).
+ */
+export interface FlungBlow {
+  releaseSeconds: number;
+  metersPerSecond: number;
+}
+
+/**
+ * The seconds from a boss's throw until its blow lands on a dreamer `meters` off, center to center, as
+ * they stand at the throw.
+ */
+export function flungSeconds({ releaseSeconds, metersPerSecond }: FlungBlow, meters: number): number {
+  return releaseSeconds + meters / metersPerSecond;
+}
+
+/**
  * A boss that holds where it rests and never chases, or that `chases` between its beats. It runs its `beats`
  * every `cycleSeconds`, the first cycle `firstCycleSeconds` into a fight. Each move is cast on its beat whether
  * or not anyone stands in it, though a beat waits while a move that harms is under way, or while a call or a
- * fling winds up. The boss grows by `perDreamer` with its party.
+ * fling winds up. The boss grows by `perDreamer` with its party. Whoever fought it in its fight it holds past its
+ * chamber's edge too, as far as `keepsMeters` from where it stands, where the open ground round it reaches further.
  *
  * It enters each of its `phases` once a fight, the first time its health falls to `belowShare` of its maximum,
  * saying the phase's `line` where it has one. Each phase entered brings one more summon to a call and one more
@@ -1602,6 +1646,8 @@ export interface RotationBossMoves {
   firstCycleSeconds: number;
   beats: readonly BossBeat[];
   perDreamer: BossGrowth;
+  keepsMeters?: number;
+  flings?: FlungBlow;
   bloodShare?: number;
   phases: readonly { belowShare: number; line?: string; rocksDown?: number; tideMeters?: number; dryLanes?: number }[];
   call?: BossCall;
@@ -1664,14 +1710,16 @@ export const BOSS_MOVES = {
   ver: {
     schedule: 'rotation',
     giveUpSeconds: 5,
-    cycleSeconds: 30,
+    cycleSeconds: 22,
     firstCycleSeconds: 3,
     beats: [
       { at: 0, act: 'fling', line: 'Take them. Every bud wants to wake.' },
-      { at: 3, act: 'cast', telegraph: 'choke', line: 'Breathe it in. Breathe until you sleep.' },
+      { at: 3, act: 'cast', telegraph: 'choke', lands: 'byTurns', line: 'Breathe it in. Breathe until you sleep.' },
       { at: { afterFlight: 3 }, act: 'cast', telegraph: 'bloom', line: 'Come close. The bloom is gentlest at its heart.' },
     ],
-    perDreamer: { health: 0.5, moves: { choke: 0.65, bloom: 1.4 }, strikes: 1 },
+    perDreamer: { health: 0.65, moves: { choke: 0.4, bloom: 0.7 }, strikes: 1 },
+    keepsMeters: 14,
+    flings: { releaseSeconds: 0.37, metersPerSecond: 12 },
     phases: [{ belowShare: 0.66 }, { belowShare: 0.33 }],
     buds: {
       perFling: [1, 2, 2, 3, 3],
@@ -1679,8 +1727,8 @@ export const BOSS_MOVES = {
       nearestMeters: 5.5,
       farthestMeters: 7,
       besideDegrees: 40,
-      staggerSeconds: 3.5,
-      sootheShare: 0.07,
+      staggerSeconds: 3,
+      sootheShare: 0.08,
       health: 15,
       balance: 15,
       fullBloomSeconds: 6,
@@ -1728,6 +1776,7 @@ export const BOSS_MOVES = {
       { at: 20, act: 'cast', telegraph: 'noon', lands: 'byTurns', line: 'Look up. There is no evening here.' },
     ],
     perDreamer: { health: 0.45, moves: { wave: 0.65, pull: 0.75, noon: 1 }, strikes: 1 },
+    flings: { releaseSeconds: 0.37, metersPerSecond: 12 },
     phases: [
       { belowShare: 0.75, tideMeters: 3 },
       { belowShare: 0.5, tideMeters: 3, dryLanes: 1 },
@@ -1858,7 +1907,7 @@ export function eliteTrait(id: EliteTraitId): EliteTrait {
 
 /**
  * The name of an elite of the kind with the trait: a core catalog key, whole, since a German adjective
- * takes the noun's gender. A kind that is never an elite, a boss, a summons, or a comb's brood, keeps
+ * takes the noun's gender. A kind that is never an elite, a boss, a summons, an egg, or a comb's brood, keeps
  * its own.
  */
 function eliteLabelKey(id: MonsterKindId, trait: EliteTraitId): string {

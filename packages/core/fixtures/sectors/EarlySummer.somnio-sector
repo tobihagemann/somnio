@@ -1,18 +1,39 @@
 {
   "blockers": [
     {
-      "depth": 0.66,
+      "depth": 0.35,
       "id": "border-1",
-      "width": 40.96,
-      "x": 0,
+      "width": 40.25,
+      "x": 0.25,
       "z": 40.3
     },
     {
-      "depth": 22.76,
+      "depth": 22.41,
       "id": "border-2",
-      "width": 0.56,
+      "width": 0.4,
       "x": 40.4,
-      "z": 18.2
+      "z": 18.55
+    },
+    {
+      "depth": 2.7,
+      "id": "rose-back-1",
+      "width": 12.7,
+      "x": 27.7,
+      "z": 36.8
+    },
+    {
+      "depth": 2,
+      "id": "rose-back-2",
+      "width": 10.4,
+      "x": 5.7,
+      "z": 37.5
+    },
+    {
+      "depth": 1.7,
+      "id": "rose-back-3",
+      "width": 3.2,
+      "x": 37.2,
+      "z": 35.1
     }
   ],
   "ground": {
@@ -262,6 +283,21 @@
         }
       },
       {
+        "id": "gen-trail-early-summer-north",
+        "materialId": "dirt-path",
+        "opacity": 0.95,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 39,
+              "z": -0.06
+            }
+          ],
+          "radius": 0.7
+        }
+      },
+      {
         "id": "gen-worn-1",
         "materialId": "dirt-path",
         "opacity": 0.5,
@@ -390,14 +426,14 @@
       "z": 32
     },
     {
-      "depth": 2.6,
+      "depth": 2.55,
       "hours": "night",
       "id": "chafers",
       "kind": "dusk-chafer",
       "maxAlive": 4,
       "width": 6,
       "x": 16.6,
-      "z": 6.6
+      "z": 6.65
     },
     {
       "depth": 0.4,
@@ -495,24 +531,10 @@
           }
         },
         {
-          "text": "Stand by the hollow oak a moment, and tell me it's only the wind.",
-          "when": {
-            "quest": "the-hay-that-hums",
-            "state": "offered"
-          }
-        },
-        {
           "text": "The big oak west of here, $name. You'll hear it before you see it.",
           "when": {
             "quest": "the-hay-that-hums",
             "state": "held"
-          }
-        },
-        {
-          "text": "Not the wind, then. Scouts, a whole tree of them. Send five on their way?",
-          "when": {
-            "quest": "thin-the-swarm",
-            "state": "offered"
           }
         },
         {
@@ -523,24 +545,10 @@
           }
         },
         {
-          "text": "Five gone, five new ones here. My mother used smoke, not a blade. Will you light the three pots?",
-          "when": {
-            "quest": "smoke-for-the-swarm",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Smoke makes them drowsy, $name. Light all three, and no egg will stir.",
           "when": {
             "quest": "smoke-for-the-swarm",
             "state": "held"
-          }
-        },
-        {
-          "text": "Foxes in the roses, and not one runs from me. Bring me four brushes, then maybe they'll learn.",
-          "when": {
-            "quest": "foxes-in-the-dog-roses",
-            "state": "offered"
           }
         },
         {
@@ -551,24 +559,10 @@
           }
         },
         {
-          "text": "The comb lies quiet, and it's full of eggs. No queen laid those. Break a few while the smoke holds.",
-          "when": {
-            "quest": "before-they-hatch",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four eggs, $name, on the comb below the oak. You won't stir them, but mind the scouts.",
           "when": {
             "quest": "before-they-hatch",
             "state": "held"
-          }
-        },
-        {
-          "text": "The foxes run from me again. The beetles don't. They come at night, big as sheep, and fly into me.",
-          "when": {
-            "quest": "beetles-at-midsummer",
-            "state": "offered"
           }
         },
         {
@@ -583,13 +577,6 @@
           "when": {
             "quest": "beetles-at-midsummer",
             "state": "done"
-          }
-        },
-        {
-          "text": "They only want a home. Mellita in the Bee Fields has empty hives. Will you ask her?",
-          "when": {
-            "quest": "a-home-for-the-queenless",
-            "state": "offered"
           }
         },
         {

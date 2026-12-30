@@ -87,6 +87,11 @@ export class WorldRouter implements AdminWorldRouter {
     return new WorldRouter(world, actors, personalDrops, dropSaves, new Departures(now), characters, logger);
   }
 
+  /** Prepares every space's ground for the nightmares' ways (`SpaceActor.prepareWays`). */
+  prepareWays(): void {
+    for (const space of this.spaceActors.values()) space.prepareWays();
+  }
+
   space(id: string): SpaceActor | undefined {
     return this.spaceActors.get(id);
   }

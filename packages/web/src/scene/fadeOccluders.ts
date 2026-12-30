@@ -401,6 +401,8 @@ export class FadeOccluders {
     const copy = material.clone();
     // three's `clone` leaves out the defines a material was given.
     copy.defines = { ...material.defines };
+    // One object for both, so a window's glow goes by the hour in a spot too.
+    if (material instanceof THREE.MeshStandardMaterial) (copy as THREE.MeshStandardMaterial).emissive = material.emissive;
     copy.onBeforeCompile = (shader, renderer) => {
       material.onBeforeCompile(shader, renderer);
       Object.assign(shader.uniforms, this.uniforms);

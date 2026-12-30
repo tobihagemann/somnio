@@ -5,11 +5,11 @@ import { wholeSecondsLeft } from '@/client';
 import type { ClientQuestOffer } from '@/client';
 import { bountyTitleIn, t } from '@/i18n';
 import { button, element, setHidden } from './dom';
-import { bountyTurnInLine, questLines, questTitle, rewardRow, shareRefusal } from './questText';
+import { bountyTurnInLine, questLines, questStoryText, questTitle, rewardRow, shareRefusal } from './questText';
 
 /**
- * What a player sees when a dreamer near them shares a quest: who shares it, the quest with what it
- * asks and pays and where it is turned in, which of the player's own bounties of the day a bounty
+ * What a player sees when a dreamer near them shares a quest: who shares it, the quest with its story
+ * (`questStoryText`), what it asks and pays and where it is turned in, which of the player's own bounties of the day a bounty
  * takes the place of, the seconds left to answer, and the two answers. Take is grayed out beside a
  * line saying why while the player's own quest log is full or, for a bounty, once they have taken
  * all of theirs of the day. Take is hidden while they hold the quest or have turned it
@@ -20,7 +20,11 @@ export class QuestOfferPrompt {
   readonly root: HTMLElement;
 
   private readonly title: HTMLElement;
+  private readonly quest: HTMLElement;
+  /** What scrolls: a quest's story, or what a bounty asks and pays. */
   private readonly body: HTMLElement;
+  /** What a quest asks and pays, out of the scroll. */
+  private readonly asks: HTMLElement;
   private readonly secondsLeft: HTMLElement;
   private readonly actions: HTMLElement;
   /** The player's own bounty that taking the one offered gives up for the day. */
@@ -38,7 +42,9 @@ export class QuestOfferPrompt {
     this.onAnswer = onAnswer;
     this.carrierName = carrierName;
     this.title = element('h1', { className: 'overlay-title' });
+    this.quest = element('p', { className: 'quest-offer-prompt__quest' });
     this.body = element('div', { className: 'quest-offer-prompt__body fantasy-scroll' });
+    this.asks = element('div', { className: 'quest-offer-prompt__asks' });
     this.secondsLeft = element('p', { className: 'form-note' });
     this.actions = element('div', { className: 'form-actions' });
     this.replaced = element('p', { className: 'form-note' });
@@ -46,19 +52,27 @@ export class QuestOfferPrompt {
     this.root = element('section', {
       className: 'fantasy-panel fantasy-panel--opaque quest-offer-prompt hidden',
       attributes: { 'aria-live': 'polite' },
-      children: [this.title, this.body, this.replaced, this.refusal, this.secondsLeft, this.actions],
+      children: [
+        this.title,
+        this.quest,
+        this.body,
+        this.asks,
+        this.replaced,
+        this.refusal,
+        element('div', { className: 'quest-offer-prompt__answer', children: [this.secondsLeft, this.actions] }),
+      ],
     });
   }
 
-  /** `level` is the player's, which a bounty's experience is read against, and `role` the player's, which a set piece it pays would be of. */
-  render(offer: ClientQuestOffer | undefined, quests: QuestLog, level: number, role: Role | undefined, nowMs: number): void {
+  /** `level` is the player's, which a bounty's experience is read against, `role` the player's, which a set piece it pays would be of, and `dreamerName` the player's, which its story calls them by. */
+  render(offer: ClientQuestOffer | undefined, quests: QuestLog, level: number, role: Role | undefined, dreamerName: string, nowMs: number): void {
     this.offer = offer;
     // A button replaced between press and release is never pressed, so the prompt is built anew only
     // when what it says changes, and each button answers the offer it was built for.
-    const shown = offer === undefined ? undefined : JSON.stringify([offer.offerId, offer.questId, level, role]);
+    const shown = offer === undefined ? undefined : JSON.stringify([offer.offerId, offer.questId, level, role, dreamerName]);
     if (shown !== this.shown) {
       this.shown = shown;
-      if (offer !== undefined) this.say(offer, level, role);
+      if (offer !== undefined) this.say(offer, level, role, dreamerName);
     }
     // A quest the player took on elsewhere while the prompt shows, or has turned in, is not theirs
     // to take again, so its Take goes rather than waiting on a remedy.
@@ -89,20 +103,23 @@ export class QuestOfferPrompt {
     if (this.secondsLeft.textContent !== text) this.secondsLeft.textContent = text;
   }
 
-  private say(offer: ClientQuestOffer, level: number, role: Role | undefined): void {
+  private say(offer: ClientQuestOffer, level: number, role: Role | undefined, dreamerName: string): void {
     const said = offer.bounty === undefined ? quest(offer.questId) : bountyQuest(offer.bounty);
     const heading = t('%@ shares a quest', offer.fromName);
     this.root.setAttribute('aria-label', heading);
     this.title.textContent = heading;
     const turnIn =
       offer.bounty === undefined ? t('Turn it in to %@.', this.carrierName(quest(offer.questId).turnIn)) : bountyTurnInLine(offer.bounty, this.carrierName);
-    this.body.replaceChildren(
-      element('p', { className: 'quest-offer-prompt__quest', children: [element('strong', { text: questTitle(said, offer.bounty) })] }),
-      ...questLines(said, undefined),
+    this.quest.replaceChildren(element('strong', { text: questTitle(said, offer.bounty) }));
+    const lines = questLines(said, undefined);
+    const terms = [
       ...rewardRow(said.reward, turnInExperience(offer.bounty ?? offer.questId, level), role),
       element('p', { className: 'form-note', text: turnIn }),
-    );
-    this.take = button(t('Take the quest'), () => this.onAnswer(offer.offerId, true));
+    ];
+    this.body.replaceChildren(...(offer.bounty === undefined ? [questStoryText(offer.questId, 'story', dreamerName)] : [...lines, ...terms]));
+    this.asks.replaceChildren(...(offer.bounty === undefined ? [...lines, element('div', { className: 'quest-offer-prompt__terms', children: terms })] : []));
+    this.body.scrollTop = 0;
+    this.take = button(t('Take the quest'), () => this.onAnswer(offer.offerId, true), { className: 'fantasy-button fantasy-button--main' });
     this.actions.replaceChildren(
       button(t('Not now'), () => this.onAnswer(offer.offerId, false)),
       this.take,

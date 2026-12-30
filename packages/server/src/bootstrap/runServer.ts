@@ -108,6 +108,7 @@ export async function bootServer(env: Record<string, string | undefined>, option
     worldRouter = WorldRouter.create(world, characters, logging.gameplayLogger('world'), logging.gameplayLogger('space'), undefined, options.wallNow, () =>
       worldClock.currentWorldSeconds(),
     );
+    worldRouter.prepareWays();
   } catch (error) {
     return failStartup(error);
   }

@@ -45,24 +45,28 @@
               "z": 14.948
             },
             {
-              "x": 16.099,
-              "z": 15.648
+              "x": 16.119,
+              "z": 15.775
             },
             {
-              "x": 16.479,
-              "z": 16.348
+              "x": 16.519,
+              "z": 16.601
             },
             {
-              "x": 16.859,
-              "z": 17.048
+              "x": 16.919,
+              "z": 17.428
             },
             {
-              "x": 17.239,
+              "x": 17.559,
+              "z": 17.588
+            },
+            {
+              "x": 18.199,
               "z": 17.748
             },
             {
-              "x": 17.804,
-              "z": 17.673
+              "x": 18.519,
+              "z": 17.748
             },
             {
               "x": 18.368,
@@ -934,24 +938,10 @@
           }
         },
         {
-          "text": "Four lamps stand dark in the nave below. I have one flame, and a flame can be shared. Take it down?",
-          "when": {
-            "quest": "the-last-lamp",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Through the temple door and down, $name. All four lamps. And don't listen too closely.",
           "when": {
             "quest": "the-last-lamp",
             "state": "held"
-          }
-        },
-        {
-          "text": "Now there is light to see them by. They were our cantors. They are singing the sea home.",
-          "when": {
-            "quest": "the-song-below",
-            "state": "offered"
           }
         },
         {
@@ -962,31 +952,10 @@
           }
         },
         {
-          "text": "The song is over, and the sea still comes. So it was never the song that called it. It is Aestas.",
-          "when": {
-            "quest": "light-for-the-shore",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Nauta on the shore needs a light that doesn't lie. Take some of mine. I'll still have all of it.",
-          "when": {
-            "quest": "light-for-the-shore",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "South by the road, $name, one hand round it. If you fall, it goes out. Then come back to me.",
+          "text": "South by the road, $name, one hand around it. If you fall, it goes out. Then come back to me.",
           "when": {
             "quest": "light-for-the-shore",
             "state": "held"
-          }
-        },
-        {
-          "text": "The mirrors handed the sun on, one to the next, to the door. Now they're askew. Turn them back?",
-          "when": {
-            "quest": "turn-the-mirrors",
-            "state": "offered"
           }
         },
         {
@@ -997,24 +966,10 @@
           }
         },
         {
-          "text": "The psalms say it: four disks hold the door open. At night, scarabs steal them. Bring me four?",
-          "when": {
-            "quest": "disks-for-the-door",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four disks, $name. The scarabs roll them about as if each had caught the sun for itself.",
           "when": {
             "quest": "disks-for-the-door",
             "state": "held"
-          }
-        },
-        {
-          "text": "There's sun at the door again. And the sentinels guard it from me. Nobody told them who I am.",
-          "when": {
-            "quest": "bronze-that-still-walks",
-            "state": "offered"
           }
         },
         {
@@ -1025,24 +980,10 @@
           }
         },
         {
-          "text": "The cantors still clutch their psalms. Wet through, but the ink held. Bring me three to dry?",
-          "when": {
-            "quest": "wet-psalms",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Three psalms, $name. I'll dry them by the flame, at arm's length. That was a lesson.",
           "when": {
             "quest": "wet-psalms",
             "state": "held"
-          }
-        },
-        {
-          "text": "The First Sentinel stood here before there was a door. He won't hear me. I speak too softly.",
-          "when": {
-            "quest": "the-first-sentinel",
-            "state": "offered"
           }
         },
         {
@@ -1112,27 +1053,27 @@
     {
       "id": "temple-steps-a-1",
       "modelId": "temple-steps-a",
-      "x": 17.534,
+      "x": 17.537,
       "z": 18.15
     },
     {
       "id": "temple-steps-b-1",
       "modelId": "temple-steps-b",
-      "x": 14.968,
+      "x": 14.971,
       "z": 18.15
     },
     {
       "id": "temple-steps-a-2",
       "modelId": "temple-steps-a",
-      "x": 12.402,
+      "x": 12.405,
       "z": 18.15
     },
     {
       "id": "temple-steps-a-3",
       "modelId": "temple-steps-a",
-      "x": 19.654,
+      "x": 19.671,
       "yaw": 90,
-      "z": 16.008
+      "z": 16.037
     },
     {
       "id": "temple-column-a-1",

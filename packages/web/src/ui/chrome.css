@@ -412,9 +412,13 @@ button {
  * What scrolls inside a panel, under a title and whatever else stays in view. Its scrollbar stands in
  * the panel's padding, clear of the content. While more of it lies below, its foot fades out, clearing
  * over the last stretch of the scroll. Content that fits leaves the scroll timeline inactive, so
- * nothing fades. It reaches a little past the content on every side, so a focus outline at its edge
- * shows whole and a held button, which sinks 1 px, stays inside it. Without that room, holding the
- * last button would make it scroll, and the scrollbar would narrow what it holds.
+ * nothing fades. Where the foot falls into a gap, the fade ends higher up, so that it takes in a row.
+ * `followScrollFades` measures how much higher (`--somnio-scroll-blank`) as a scroll comes to rest. Since the scroll
+ * then moves on, the blank and the fade are each held to what is left to scroll. Near the end a wide gap can
+ * therefore hold both, and no row fades.
+ * The box reaches a little past the content on every side, so a focus outline at its edge shows whole and a held
+ * button, which sinks 1 px, stays inside it. Without that room, holding the last button would make it scroll, and the
+ * scrollbar would narrow what it holds.
  */
 .fantasy-scroll {
   --somnio-scroll-reach: 18px;
@@ -429,13 +433,26 @@ button {
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--somnio-scroll-fade)), transparent);
+  mask-image: linear-gradient(
+    to bottom,
+    #000 calc(100% - min(var(--somnio-scroll-blank), var(--somnio-scroll-below)) - min(var(--somnio-scroll-fade-depth), var(--somnio-scroll-below))),
+    transparent calc(100% - min(var(--somnio-scroll-blank), var(--somnio-scroll-below)))
+  );
   animation: somnio-scroll-more-below linear both;
   animation-timeline: scroll(self);
-  animation-range: calc(100% - var(--somnio-scroll-fade-depth)) 100%;
+  animation-range: calc(100% - 1000px) 100%;
+  transition: --somnio-scroll-blank 0.15s;
 }
 
-@property --somnio-scroll-fade {
+/* How much lies below the foot, up to 1000 px, which is more than the fade or the blank under it ever takes. */
+@property --somnio-scroll-below {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+/* How far over the foot the fade ends while at least that much lies below. It moves there as a scroll comes to rest. */
+@property --somnio-scroll-blank {
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
@@ -443,11 +460,11 @@ button {
 
 @keyframes somnio-scroll-more-below {
   from {
-    --somnio-scroll-fade: var(--somnio-scroll-fade-depth);
+    --somnio-scroll-below: 1000px;
   }
 
   to {
-    --somnio-scroll-fade: 0px;
+    --somnio-scroll-below: 0px;
   }
 }
 

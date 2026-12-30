@@ -212,7 +212,7 @@ export interface StandMessage {
   entry?: number;
 }
 
-/** Sits on a place of a seat, from an entry of it, or slides to it from the seat's other place. */
+/** Sits on a place of a seat, from an entry of it, or slides to it from a place beside it on the same seat. */
 export interface TakeSeatMessage {
   seat: SeatRef;
 }
@@ -520,7 +520,7 @@ export interface EntityMessage {
   service?: Service;
   /** Present on a dreamer, and on an NPC dressed in a people's body. */
   outfit?: Outfit;
-  /** Present on a dreamer posed, sheathed, or attacking. */
+  /** Present on a dreamer posed, sheathed, or attacking, and on an NPC posed. */
   posture?: Posture;
   /** Present on a nightmare above its kind's ordinary run. */
   rank?: NightmareRank;
@@ -975,6 +975,16 @@ export interface BlowMessage {
   absorbed?: number;
   crit?: true;
   avoided?: Avoidance;
+}
+
+/**
+ * A boss flung its blow at `targetId`, out of its reach: it lands `seconds` later, by the `blow` it then
+ * sends. With no such `blow` it struck nobody. It goes to everyone who sees the boss's sector then.
+ */
+export interface BlowFlungMessage {
+  attackerId: string;
+  targetId: string;
+  seconds: number;
 }
 
 /**
@@ -2256,6 +2266,14 @@ export function decodeBlowMessage(container: Record<string, unknown>, path: stri
     ...(isAbsent(container, 'hand') ? {} : { hand: requireStringEnum(container, 'hand', path, OFF_HAND) }),
     ...told,
     ...(avoided === undefined ? {} : { avoided }),
+  };
+}
+
+export function decodeBlowFlungMessage(container: Record<string, unknown>, path: string): BlowFlungMessage {
+  return {
+    attackerId: requireEntityId(container, 'attackerId', path),
+    targetId: requireEntityId(container, 'targetId', path),
+    seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
   };
 }
 

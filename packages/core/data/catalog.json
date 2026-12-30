@@ -759,10 +759,6 @@
     "en": "Drive off 3 Strangler Vines in the Jungle.",
     "de": "Vertreibe 3 Würgranken im Dschungel."
   },
-  "Drive off 4 Lantern Moths in the Overgrown Ruin.": {
-    "en": "Drive off 4 Lantern Moths in the Overgrown Ruin.",
-    "de": "Vertreibe 4 Laternenmotten in der Überwucherten Ruine."
-  },
   "Drive off 4 Moss Trolls in Troll Village.": {
     "en": "Drive off 4 Moss Trolls in Troll Village.",
     "de": "Vertreibe 4 Moostrolle im Trolldorf."
@@ -2611,9 +2607,9 @@
     "en": "Three Without a Fall",
     "de": "Drei ohne Sturz"
   },
-  "Toads at the Ford": {
-    "en": "Toads at the Ford",
-    "de": "Kröten an der Furt"
+  "Toads on the Bank": {
+    "en": "Toads on the Bank",
+    "de": "Kröten am Ufer"
   },
   "Touch": {
     "en": "Touch",
@@ -4811,6 +4807,94 @@
     "en": "Your Shade takes no harm from the ground a boss marks.",
     "de": "Dein Schatten nimmt keinen Schaden von dem Boden, den ein Boss markiert."
   },
+  "Touch-Me-Not": {
+    "en": "Touch-Me-Not",
+    "de": "Rührmichnichtan"
+  },
+  "at Touch-Me-Not": {
+    "en": "at Touch-Me-Not",
+    "de": "auf Rührmichnichtan"
+  },
+  "The Burr": {
+    "en": "The Burr",
+    "de": "Die Klette"
+  },
+  "the Burr": {
+    "en": "the Burr",
+    "de": "der Klette"
+  },
+  "at the Burr": {
+    "en": "at the Burr",
+    "de": "auf die Klette"
+  },
+  "The Sculptor": {
+    "en": "The Sculptor",
+    "de": "Der Bildhauer"
+  },
+  "the Sculptor": {
+    "en": "the Sculptor",
+    "de": "dem Bildhauer"
+  },
+  "at the Sculptor": {
+    "en": "at the Sculptor",
+    "de": "auf den Bildhauer"
+  },
+  "Silverbeak": {
+    "en": "Silverbeak",
+    "de": "Silberschnabel"
+  },
+  "at Silverbeak": {
+    "en": "at Silverbeak",
+    "de": "auf Silberschnabel"
+  },
+  "The Toll-Taker": {
+    "en": "The Toll-Taker",
+    "de": "Der Zöllner"
+  },
+  "the Toll-Taker": {
+    "en": "the Toll-Taker",
+    "de": "dem Zöllner"
+  },
+  "at the Toll-Taker": {
+    "en": "at the Toll-Taker",
+    "de": "auf den Zöllner"
+  },
+  "The Chieftain": {
+    "en": "The Chieftain",
+    "de": "Der Häuptling"
+  },
+  "the Chieftain": {
+    "en": "the Chieftain",
+    "de": "dem Häuptling"
+  },
+  "at the Chieftain": {
+    "en": "at the Chieftain",
+    "de": "auf den Häuptling"
+  },
+  "The Green Mayor": {
+    "en": "The Green Mayor",
+    "de": "Der Grüne Bürgermeister"
+  },
+  "the Green Mayor": {
+    "en": "the Green Mayor",
+    "de": "dem Grünen Bürgermeister"
+  },
+  "at the Green Mayor": {
+    "en": "at the Green Mayor",
+    "de": "auf den Grünen Bürgermeister"
+  },
+  "The Long Embrace": {
+    "en": "The Long Embrace",
+    "de": "Die Lange Umarmung"
+  },
+  "the Long Embrace": {
+    "en": "the Long Embrace",
+    "de": "der Langen Umarmung"
+  },
+  "at the Long Embrace": {
+    "en": "at the Long Embrace",
+    "de": "auf die Lange Umarmung"
+  },
   "Old Rasp": {
     "en": "Old Rasp",
     "de": "Altmeister Raspel"
@@ -4915,6 +4999,22 @@
     "en": "at the Lantern Captain",
     "de": "auf den Laternenkapitän"
   },
+  "Newt Egg": {
+    "en": "Newt Egg",
+    "de": "Molchei"
+  },
+  "the Newt Egg": {
+    "en": "the Newt Egg",
+    "de": "dem Molchei"
+  },
+  "at the Newt Egg": {
+    "en": "at the Newt Egg",
+    "de": "auf das Molchei"
+  },
+  "The Newt Egg": {
+    "en": "The Newt Egg",
+    "de": "Das Molchei"
+  },
   "Brood Egg": {
     "en": "Brood Egg",
     "de": "Brutei"
@@ -4951,8 +5051,8 @@
     "en": "Smoke for the Swarm",
     "de": "Rauch für den Schwarm"
   },
-  "Light the 3 smudge pots round the hollow oak.": {
-    "en": "Light the 3 smudge pots round the hollow oak.",
+  "Light the 3 smudge pots around the hollow oak.": {
+    "en": "Light the 3 smudge pots around the hollow oak.",
     "de": "Entzünde die 3 Räuchertöpfe um die hohle Eiche."
   },
   "Before They Hatch": {
@@ -5591,6 +5691,94 @@
     "en": "Signpost",
     "de": "Wegweiser"
   },
+  "The smithy, half built": {
+    "en": "The smithy, half built",
+    "de": "Die Schmiede, halb fertig"
+  },
+  "The chimney is finished. It has nothing to smoke about yet.": {
+    "en": "The chimney is finished. It has nothing to smoke about yet.",
+    "de": "Der Schornstein ist fertig. Zu rauchen hat er noch nichts."
+  },
+  "The tailor's, half built": {
+    "en": "The tailor's, half built",
+    "de": "Die Schneiderei, halb fertig"
+  },
+  "The coat out front has one sleeve. The house isn't much further along.": {
+    "en": "The coat out front has one sleeve. The house isn't much further along.",
+    "de": "Der Mantel davor hat einen Ärmel. Viel weiter ist das Haus auch nicht."
+  },
+  "The apothecary's, half built": {
+    "en": "The apothecary's, half built",
+    "de": "Die Apotheke, halb fertig"
+  },
+  "First the shelves, then the walls. Nobody could talk her out of it.": {
+    "en": "First the shelves, then the walls. Nobody could talk her out of it.",
+    "de": "Erst die Regale, dann die Wände. Davon war sie nicht abzubringen."
+  },
+  "A market stall, half built": {
+    "en": "A market stall, half built",
+    "de": "Ein Marktstand, halb fertig"
+  },
+  "All it lacks is someone willing to part with something.": {
+    "en": "All it lacks is someone willing to part with something.",
+    "de": "Es fehlt nur noch jemand, der etwas hergeben will."
+  },
+  "Half a roof. Whoever comes first gets the shade.": {
+    "en": "Half a roof. Whoever comes first gets the shade.",
+    "de": "Ein halbes Dach. Wer zuerst kommt, bekommt den Schatten."
+  },
+  "So far it is posts. They stand in the right place.": {
+    "en": "So far it is posts. They stand in the right place.",
+    "de": "Bis jetzt sind es Pfosten. Die stehen schon mal richtig."
+  },
+  "The Arena's yard, half built": {
+    "en": "The Arena's yard, half built",
+    "de": "Der Hof der Arena, halb fertig"
+  },
+  "The sand is raked, and half the rail is up. One day the runs will start here.": {
+    "en": "The sand is raked, and half the rail is up. One day the runs will start here.",
+    "de": "Der Sand ist geharkt, das halbe Geländer steht. Eines Tages beginnen hier die Läufe."
+  },
+  "The empty board": {
+    "en": "The empty board",
+    "de": "Die leere Tafel"
+  },
+  "Kept for the best of the Arena. Every place on it is still free.": {
+    "en": "Kept for the best of the Arena. Every place on it is still free.",
+    "de": "Für die Besten der Arena. Noch ist jeder Platz darauf frei."
+  },
+  "The sealed keep": {
+    "en": "The sealed keep",
+    "de": "Die versiegelte Burg"
+  },
+  "It was here before the town. Nobody has ever seen its door open.": {
+    "en": "It was here before the town. Nobody has ever seen its door open.",
+    "de": "Sie stand schon vor der Stadt da. Offen hat ihre Tür noch niemand gesehen."
+  },
+  "Gifts before the door": {
+    "en": "Gifts before the door",
+    "de": "Gaben vor der Tür"
+  },
+  "Pillows, candles, letters. The letters are still sealed.": {
+    "en": "Pillows, candles, letters. The letters are still sealed.",
+    "de": "Kissen, Kerzen, Briefe. Die Briefe sind noch zu."
+  },
+  "The old stone": {
+    "en": "The old stone",
+    "de": "Der alte Stein"
+  },
+  "Four seasons, cut into one stone. It is warm, even at night.": {
+    "en": "Four seasons, cut into one stone. It is warm, even at night.",
+    "de": "Vier Jahreszeiten, in einen Stein geschnitten. Er ist warm, auch nachts."
+  },
+  "The well": {
+    "en": "The well",
+    "de": "Der Brunnen"
+  },
+  "Four spouts, one for each season. The drop above them never falls.": {
+    "en": "Four spouts, one for each season. The drop above them never falls.",
+    "de": "Vier Ausläufe, einer für jede Jahreszeit. Der Tropfen darüber fällt nie."
+  },
   "Marina": {
     "en": "Marina",
     "de": "Marina"
@@ -5726,5 +5914,665 @@
   "It belongs to a house that isn't here. Still, nobody walks past it. They all go through.": {
     "en": "It belongs to a house that isn't here. Still, nobody walks past it. They all go through.",
     "de": "Er gehört zu einem Haus, das nicht hier steht. Trotzdem geht keiner daran vorbei. Alle gehen hindurch."
+  },
+  "Undo My Sweeping": {
+    "en": "Undo My Sweeping",
+    "de": "Alles wieder verstreut"
+  },
+  "Scatter 5 of Verna's petal heaps.": {
+    "en": "Scatter 5 of Verna's petal heaps.",
+    "de": "Verstreue 5 von Vernas Blütenhaufen."
+  },
+  "Ribbons for the Pole": {
+    "en": "Ribbons for the Pole",
+    "de": "Bänder für den Baum"
+  },
+  "Pick 5 ribbons out of the hares' hollows.": {
+    "en": "Pick 5 ribbons out of the hares' hollows.",
+    "de": "Hol 5 Bänder aus den Hasenmulden."
+  },
+  "Drive off 2 Meadow Hares.": {
+    "en": "Drive off 2 Meadow Hares.",
+    "de": "Vertreibe 2 Wiesenhasen."
+  },
+  "Where the Petals Go": {
+    "en": "Where the Petals Go",
+    "de": "Wohin die Blüten treiben"
+  },
+  "Follow the petals to the swing.": {
+    "en": "Follow the petals to the swing.",
+    "de": "Folge den Blüten zur Schaukel."
+  },
+  "Wait by the swing for 15 seconds.": {
+    "en": "Wait by the swing for 15 seconds.",
+    "de": "Warte 15 Sekunden an der Schaukel."
+  },
+  "Follow the petals to where they lie still.": {
+    "en": "Follow the petals to where they lie still.",
+    "de": "Folge den Blüten, bis sie liegen bleiben."
+  },
+  "Dress the Pole": {
+    "en": "Dress the Pole",
+    "de": "Schmück den Baum"
+  },
+  "Tie the ribbons to the pole by the road.": {
+    "en": "Tie the ribbons to the pole by the road.",
+    "de": "Binde die Bänder an den Baum am Weg."
+  },
+  "What the Well Breathes": {
+    "en": "What the Well Breathes",
+    "de": "Was der Brunnen atmet"
+  },
+  "Listen at the dry well for 20 seconds.": {
+    "en": "Listen at the dry well for 20 seconds.",
+    "de": "Lausche 20 Sekunden am trockenen Brunnen."
+  },
+  "Petals for the Pillows": {
+    "en": "Petals for the Pillows",
+    "de": "Blüten für die Kissen"
+  },
+  "Take the basket to Quieta at the inn.": {
+    "en": "Take the basket to Quieta at the inn.",
+    "de": "Bring den Korb zu Quieta ins Gasthaus."
+  },
+  "The ribbon pole": {
+    "en": "The ribbon pole",
+    "de": "Der Bänderbaum"
+  },
+  "Somebody counted out the steps on the ground. Nobody has walked them yet.": {
+    "en": "Somebody counted out the steps on the ground. Nobody has walked them yet.",
+    "de": "Jemand hat die Schritte auf dem Boden abgezählt. Noch ist sie keiner gegangen."
+  },
+  "The swing": {
+    "en": "The swing",
+    "de": "Die Schaukel"
+  },
+  "It hangs to one side, as if somebody had just let go. There is no wind.": {
+    "en": "It hangs to one side, as if somebody had just let go. There is no wind.",
+    "de": "Sie hängt zur Seite, als hätte eben jemand losgelassen. Es weht kein Wind."
+  },
+  "A flower cart": {
+    "en": "A flower cart",
+    "de": "Ein Blumenkarren"
+  },
+  "Whoever pulled it let go and ran. The pansies have done well out of it.": {
+    "en": "Whoever pulled it let go and ran. The pansies have done well out of it.",
+    "de": "Wer ihn zog, ließ los und lief. Den Stiefmütterchen hat es gutgetan."
+  },
+  "Stones for Their Feet": {
+    "en": "Stones for Their Feet",
+    "de": "Steine für ihre Füße"
+  },
+  "Put landing stones in 3 bee baths.": {
+    "en": "Put landing stones in 3 bee baths.",
+    "de": "Leg Landesteine in 3 Bienentränken."
+  },
+  "Tell the Bees": {
+    "en": "Tell the Bees",
+    "de": "Sag es den Bienen"
+  },
+  "Whisper it at 3 hives in the Bee Fields.": {
+    "en": "Whisper it at 3 hives in the Bee Fields.",
+    "de": "Flüstere es an 3 Stöcken auf den Feldern."
+  },
+  "Drive off Touch-Me-Not in the tall clover.": {
+    "en": "Drive off Touch-Me-Not in the tall clover.",
+    "de": "Vertreibe Rührmichnichtan im hohen Klee."
+  },
+  "Room for Whoever Comes": {
+    "en": "Room for Whoever Comes",
+    "de": "Platz für wen auch immer"
+  },
+  "Brush out the 4 old hives by the road.": {
+    "en": "Brush out the 4 old hives by the road.",
+    "de": "Bürste die 4 alten Stöcke am Weg aus."
+  },
+  "Last Year's Honey": {
+    "en": "Last Year's Honey",
+    "de": "Honig vom letzten Jahr"
+  },
+  "Take the last jar from Mellita.": {
+    "en": "Take the last jar from Mellita.",
+    "de": "Nimm das letzte Glas von Mellita."
+  },
+  "Bring it to Pomaria in the Orchards.": {
+    "en": "Bring it to Pomaria in the Orchards.",
+    "de": "Bring es Pomaria in die Obstgärten."
+  },
+  "Let Them Land": {
+    "en": "Let Them Land",
+    "de": "Lass sie landen"
+  },
+  "Stand still by the coat for 20 seconds.": {
+    "en": "Stand still by the coat for 20 seconds.",
+    "de": "Steh 20 Sekunden still beim Mantel."
+  },
+  "Four old hives": {
+    "en": "Four old hives",
+    "de": "Vier alte Stöcke"
+  },
+  "Red, blue, yellow, white. A bee knows its door by the color.": {
+    "en": "Red, blue, yellow, white. A bee knows its door by the color.",
+    "de": "Rot, blau, gelb, weiß. Eine Biene kennt ihre Tür an der Farbe."
+  },
+  "An old coat": {
+    "en": "An old coat",
+    "de": "Ein alter Mantel"
+  },
+  "It smells of smoke and honey. Something in the left pocket hums.": {
+    "en": "It smells of smoke and honey. Something in the left pocket hums.",
+    "de": "Er riecht nach Rauch und Honig. In der linken Tasche summt etwas."
+  },
+  "A Stronger Rope": {
+    "en": "A Stronger Rope",
+    "de": "Ein stärkeres Seil"
+  },
+  "Gather 6 Nettle Barbs from Nettle Sprites.": {
+    "en": "Gather 6 Nettle Barbs from Nettle Sprites.",
+    "de": "Sammle 6 Nesseldornen von Nesselwichten."
+  },
+  "Where the Boots Stop": {
+    "en": "Where the Boots Stop",
+    "de": "Wo die Stiefel aufhören"
+  },
+  "Follow the tracks from Lupinus's bed.": {
+    "en": "Follow the tracks from Lupinus's bed.",
+    "de": "Folge den Spuren von Lupinus' Bett weg."
+  },
+  "Spring the Traps": {
+    "en": "Spring the Traps",
+    "de": "Die Fallen zuschnappen lassen"
+  },
+  "Spring 3 traps in the Blossom Wood.": {
+    "en": "Spring 3 traps in the Blossom Wood.",
+    "de": "Löse 3 Fallen im Blütenwald aus."
+  },
+  "Drive off the Burr in the Blossom Wood.": {
+    "en": "Drive off the Burr in the Blossom Wood.",
+    "de": "Vertreibe die Klette im Blütenwald."
+  },
+  "Felled Three Springs Ago": {
+    "en": "Felled Three Springs Ago",
+    "de": "Gefällt vor drei Frühlingen"
+  },
+  "Cut 3 shoots from the felled cherry.": {
+    "en": "Cut 3 shoots from the felled cherry.",
+    "de": "Schneide 3 Triebe von der gefällten Kirsche."
+  },
+  "Somebody to Keep Watch": {
+    "en": "Somebody to Keep Watch",
+    "de": "Jemand, der wacht"
+  },
+  "Watch over Lupinus's bed for 20 seconds.": {
+    "en": "Watch over Lupinus's bed for 20 seconds.",
+    "de": "Wache 20 Sekunden an Lupinus' Bett."
+  },
+  "A rope": {
+    "en": "A rope",
+    "de": "Ein Seil"
+  },
+  "Chewed through. From the side of the bed.": {
+    "en": "Chewed through. From the side of the bed.",
+    "de": "Durchgebissen. Von der Seite des Bettes aus."
+  },
+  "A felled cherry": {
+    "en": "A felled cherry",
+    "de": "Eine gefällte Kirsche"
+  },
+  "Cut three springs ago. It hasn't noticed.": {
+    "en": "Cut three springs ago. It hasn't noticed.",
+    "de": "Vor drei Frühlingen geschlagen. Sie hat es nicht gemerkt."
+  },
+  "Moss for the Pipes": {
+    "en": "Moss for the Pipes",
+    "de": "Moos für die Pfeifen"
+  },
+  "Stop 4 humming trunks with moss.": {
+    "en": "Stop 4 humming trunks with moss.",
+    "de": "Verstopfe 4 summende Stämme mit Moos."
+  },
+  "The One Who Sleeps": {
+    "en": "The One Who Sleeps",
+    "de": "Der da schläft"
+  },
+  "Look at who sleeps east of the mound.": {
+    "en": "Look at who sleeps east of the mound.",
+    "de": "Sieh nach, wer östlich des Hügels schläft."
+  },
+  "Drive off the Sculptor at the Hive.": {
+    "en": "Drive off the Sculptor at the Hive.",
+    "de": "Vertreibe den Bildhauer am Bienenstock."
+  },
+  "Wax for My Ears": {
+    "en": "Wax for My Ears",
+    "de": "Wachs für meine Ohren"
+  },
+  "Pick 3 lumps of warm wax in the Hive Combs.": {
+    "en": "Pick 3 lumps of warm wax in the Hive Combs.",
+    "de": "Hol 3 Klumpen warmes Wachs aus den Waben."
+  },
+  "She Was Mellita's": {
+    "en": "She Was Mellita's",
+    "de": "Sie gehörte Mellita"
+  },
+  "Tell Mellita that the queen is gone.": {
+    "en": "Tell Mellita that the queen is gone.",
+    "de": "Sag Mellita, dass die Königin fort ist."
+  },
+  "The Third Pillow": {
+    "en": "The Third Pillow",
+    "de": "Das dritte Kissen"
+  },
+  "Put a pillow behind the wax Lentus.": {
+    "en": "Put a pillow behind the wax Lentus.",
+    "de": "Leg dem Lentus aus Wachs ein Kissen unter."
+  },
+  "Three pillows": {
+    "en": "Three pillows",
+    "de": "Drei Kissen"
+  },
+  "Each one is flat in the middle, in a different way.": {
+    "en": "Each one is flat in the middle, in a different way.",
+    "de": "Jedes ist in der Mitte platt, jedes auf eine andere Art."
+  },
+  "Lentus, in wax": {
+    "en": "Lentus, in wax",
+    "de": "Lentus, aus Wachs"
+  },
+  "His chest does not move. Even so, one lowers one's voice.": {
+    "en": "His chest does not move. Even so, one lowers one's voice.",
+    "de": "Seine Brust hebt sich nicht. Trotzdem spricht man leiser."
+  },
+  "The One with Your Name": {
+    "en": "The One with Your Name",
+    "de": "Der mit deinem Namen"
+  },
+  "Tie 4 blown saplings to their stakes.": {
+    "en": "Tie 4 blown saplings to their stakes.",
+    "de": "Binde 4 umgewehte Bäumchen an."
+  },
+  "A Hat They Respect": {
+    "en": "A Hat They Respect",
+    "de": "Ein Hut, der Eindruck macht"
+  },
+  "Gather 3 Crow Feathers from Orchard Crows.": {
+    "en": "Gather 3 Crow Feathers from Orchard Crows.",
+    "de": "Sammle 3 Krähenfedern von Obstgartenkrähen."
+  },
+  "Twelve at Table": {
+    "en": "Twelve at Table",
+    "de": "Zwölf am Tisch"
+  },
+  "Find 4 stolen spoons in the outer rows.": {
+    "en": "Find 4 stolen spoons in the outer rows.",
+    "de": "Finde 4 gestohlene Löffel in den Reihen."
+  },
+  "Drive off Silverbeak in the Orchards.": {
+    "en": "Drive off Silverbeak in the Orchards.",
+    "de": "Vertreibe Silberschnabel in den Obstgärten."
+  },
+  "The Empty Chair": {
+    "en": "The Empty Chair",
+    "de": "Der leere Stuhl"
+  },
+  "Stay at the long table for 20 seconds.": {
+    "en": "Stay at the long table for 20 seconds.",
+    "de": "Bleib 20 Sekunden am langen Tisch."
+  },
+  "The long table": {
+    "en": "The long table",
+    "de": "Der lange Tisch"
+  },
+  "Thirteen chairs. One has no crumbs under it.": {
+    "en": "Thirteen chairs. One has no crumbs under it.",
+    "de": "Dreizehn Stühle. Unter einem liegen keine Krümel."
+  },
+  "The scarecrow": {
+    "en": "The scarecrow",
+    "de": "Die Vogelscheuche"
+  },
+  "It is kinder than it looks. They can tell.": {
+    "en": "It is kinder than it looks. They can tell.",
+    "de": "Sie ist netter, als sie aussieht. Das merken die."
+  },
+  "Shirts That Stand": {
+    "en": "Shirts That Stand",
+    "de": "Hemden, die stehen"
+  },
+  "Take 4 frozen shirts off the line.": {
+    "en": "Take 4 frozen shirts off the line.",
+    "de": "Nimm 4 gefrorene Hemden von der Leine."
+  },
+  "Before the Ice Lets Go": {
+    "en": "Before the Ice Lets Go",
+    "de": "Bevor das Eis loslässt"
+  },
+  "Break 3 Newt Eggs at the Thaw Rivers.": {
+    "en": "Break 3 Newt Eggs at the Thaw Rivers.",
+    "de": "Zerbrich 3 Molcheier an den Tauflüssen."
+  },
+  "What Winter Forgot": {
+    "en": "What Winter Forgot",
+    "de": "Was der Winter vergaß"
+  },
+  "Look into 3 blocks of ice.": {
+    "en": "Look into 3 blocks of ice.",
+    "de": "Sieh in 3 Eisblöcke hinein."
+  },
+  "Break the Ferry Free": {
+    "en": "Break the Ferry Free",
+    "de": "Mach die Fähre frei"
+  },
+  "Hack 3 lumps of ice off the ferry's bank.": {
+    "en": "Hack 3 lumps of ice off the ferry's bank.",
+    "de": "Hack 3 Eisklumpen vom Ufer der Fähre los."
+  },
+  "Drive off the Toll-Taker at the old ford.": {
+    "en": "Drive off the Toll-Taker at the old ford.",
+    "de": "Vertreibe den Zöllner an der alten Furt."
+  },
+  "Somebody Rings Back": {
+    "en": "Somebody Rings Back",
+    "de": "Jemand läutet zurück"
+  },
+  "Ring the ferry bell.": {
+    "en": "Ring the ferry bell.",
+    "de": "Läute die Fährglocke."
+  },
+  "Wait at the bell for 20 seconds.": {
+    "en": "Wait at the bell for 20 seconds.",
+    "de": "Warte 20 Sekunden an der Glocke."
+  },
+  "A Snowball for Lentus": {
+    "en": "A Snowball for Lentus",
+    "de": "Ein Schneeball für Lentus"
+  },
+  "Take the last snowball from Rivus.": {
+    "en": "Take the last snowball from Rivus.",
+    "de": "Nimm den letzten Schneeball von Rivus."
+  },
+  "Bring it to Lentus at the Hive.": {
+    "en": "Bring it to Lentus at the Hive.",
+    "de": "Bring ihn Lentus am Bienenstock."
+  },
+  "The washing": {
+    "en": "The washing",
+    "de": "Die Wäsche"
+  },
+  "Hung up at noon. By evening it stood by itself.": {
+    "en": "Hung up at noon. By evening it stood by itself.",
+    "de": "Mittags aufgehängt. Abends stand sie von allein."
+  },
+  "The last snowman": {
+    "en": "The last snowman",
+    "de": "Der letzte Schneemann"
+  },
+  "He is looking north.": {
+    "en": "He is looking north.",
+    "de": "Er schaut nach Norden."
+  },
+  "A lantern in the ice": {
+    "en": "A lantern in the ice",
+    "de": "Eine Laterne im Eis"
+  },
+  "It is burning. Nothing drips.": {
+    "en": "It is burning. Nothing drips.",
+    "de": "Sie brennt. Nichts tropft."
+  },
+  "No More Soup": {
+    "en": "No More Soup",
+    "de": "Keine Suppe mehr"
+  },
+  "Put out the fires under 3 kettles.": {
+    "en": "Put out the fires under 3 kettles.",
+    "de": "Lösch die Feuer unter 3 Kesseln."
+  },
+  "Rushes for Quiet Feet": {
+    "en": "Rushes for Quiet Feet",
+    "de": "Binsen für leise Füße"
+  },
+  "Lay rushes at both ends of 2 bridges.": {
+    "en": "Lay rushes at both ends of 2 bridges.",
+    "de": "Leg Binsen an beide Enden der 2 Brücken."
+  },
+  "Bring Him to Bed": {
+    "en": "Bring Him to Bed",
+    "de": "Bring ihn ins Bett"
+  },
+  "Lead a Moss Troll to the turf bed.": {
+    "en": "Lead a Moss Troll to the turf bed.",
+    "de": "Lock einen Moostroll zum Torfbett."
+  },
+  "The One Who Never Woke": {
+    "en": "The One Who Never Woke",
+    "de": "Der nie wach wurde"
+  },
+  "Stay by the cradle for 20 seconds.": {
+    "en": "Stay by the cradle for 20 seconds.",
+    "de": "Bleib 20 Sekunden an der Wiege."
+  },
+  "Drive off 2 Troll Raiders outside.": {
+    "en": "Drive off 2 Troll Raiders outside.",
+    "de": "Vertreibe 2 Trollplünderer draußen."
+  },
+  "A Bear in Three Pieces": {
+    "en": "A Bear in Three Pieces",
+    "de": "Ein Bär in drei Teilen"
+  },
+  "Find the bear's head in the Horn Watch.": {
+    "en": "Find the bear's head in the Horn Watch.",
+    "de": "Finde den Kopf des Bären in der Hornwacht."
+  },
+  "Find the bear's body at the Net Menders'.": {
+    "en": "Find the bear's body at the Net Menders'.",
+    "de": "Finde den Rumpf des Bären bei den Netzflickern."
+  },
+  "Find the bear's legs in the Smoke Kitchen.": {
+    "en": "Find the bear's legs in the Smoke Kitchen.",
+    "de": "Finde die Beine des Bären in der Räucherküche."
+  },
+  "Drive off the Chieftain in Troll Village.": {
+    "en": "Drive off the Chieftain in Troll Village.",
+    "de": "Vertreibe den Häuptling im Trolldorf."
+  },
+  "The Winter Song": {
+    "en": "The Winter Song",
+    "de": "Das Winterlied"
+  },
+  "Ask Vetus in the ruin for the winter song.": {
+    "en": "Ask Vetus in the ruin for the winter song.",
+    "de": "Frag Vetus in der Ruine nach dem Winterlied."
+  },
+  "A dragged chair": {
+    "en": "A dragged chair",
+    "de": "Ein geschleifter Stuhl"
+  },
+  "It has been around the hall. It goes on from here tomorrow.": {
+    "en": "It has been around the hall. It goes on from here tomorrow.",
+    "de": "Er war schon um die Halle. Morgen geht es von hier aus weiter."
+  },
+  "A sock": {
+    "en": "A sock",
+    "de": "Eine Socke"
+  },
+  "Somebody has nearly finished the other one.": {
+    "en": "Somebody has nearly finished the other one.",
+    "de": "Jemand ist mit der zweiten fast fertig."
+  },
+  "Names on the Doors": {
+    "en": "Names on the Doors",
+    "de": "Namen an den Türen"
+  },
+  "Cut the ivy off 4 house signs.": {
+    "en": "Cut the ivy off 4 house signs.",
+    "de": "Schneide den Efeu von 4 Hausschildern."
+  },
+  "The Watch Goes Round": {
+    "en": "The Watch Goes Round",
+    "de": "Die Wache macht ihre Runde"
+  },
+  "Stand at the 3 watchman's stones.": {
+    "en": "Stand at the 3 watchman's stones.",
+    "de": "Stell dich an die 3 Steine der Wache."
+  },
+  "The Lamplighter's Round": {
+    "en": "The Lamplighter's Round",
+    "de": "Die Runde der Laternenanzünderin"
+  },
+  "Light 4 old street lamps in the ruin.": {
+    "en": "Light 4 old street lamps in the ruin.",
+    "de": "Zünde 4 alte Laternen in der Ruine an."
+  },
+  "Drive off 3 Lantern Moths in the Overgrown Ruin.": {
+    "en": "Drive off 3 Lantern Moths in the Overgrown Ruin.",
+    "de": "Vertreibe 3 Laternenmotten in der Überwucherten Ruine."
+  },
+  "Supper for Four": {
+    "en": "Supper for Four",
+    "de": "Abendessen für vier"
+  },
+  "Stay at the laid table for 20 seconds.": {
+    "en": "Stay at the laid table for 20 seconds.",
+    "de": "Bleib 20 Sekunden am gedeckten Tisch."
+  },
+  "Pages for the Town Book": {
+    "en": "Pages for the Town Book",
+    "de": "Seiten fürs Stadtbuch"
+  },
+  "Search 3 cupboards in the old houses.": {
+    "en": "Search 3 cupboards in the old houses.",
+    "de": "Durchsuche 3 Schränke in den alten Häusern."
+  },
+  "Drive off the Green Mayor in the ruin.": {
+    "en": "Drive off the Green Mayor in the ruin.",
+    "de": "Vertreibe den Grünen Bürgermeister."
+  },
+  "A laid table": {
+    "en": "A laid table",
+    "de": "Ein gedeckter Tisch"
+  },
+  "Four spoons, all straight. They meant to come back to it.": {
+    "en": "Four spoons, all straight. They meant to come back to it.",
+    "de": "Vier Löffel, alle gerade. Sie wollten gleich wieder da sein."
+  },
+  "The council's chair": {
+    "en": "The council's chair",
+    "de": "Der Stuhl des Rates"
+  },
+  "The armrests are worn, and lately.": {
+    "en": "The armrests are worn, and lately.",
+    "de": "Die Armlehnen sind blank, und das seit Kurzem."
+  },
+  "A packed cart": {
+    "en": "A packed cart",
+    "de": "Ein gepackter Karren"
+  },
+  "Two coats, one pan, a birdcage. The knot was never undone.": {
+    "en": "Two coats, one pan, a birdcage. The knot was never undone.",
+    "de": "Zwei Mäntel, eine Pfanne, ein Vogelkäfig. Der Knoten ist nie gelöst worden."
+  },
+  "Turn Them Back": {
+    "en": "Turn Them Back",
+    "de": "Dreh sie zurück"
+  },
+  "Turn 4 waymarks back toward the road.": {
+    "en": "Turn 4 waymarks back toward the road.",
+    "de": "Dreh 4 Wegzeichen zurück zum Weg."
+  },
+  "Yesterday's Path": {
+    "en": "Yesterday's Path",
+    "de": "Der Pfad von gestern"
+  },
+  "Find 3 of Semita's old waymarks.": {
+    "en": "Find 3 of Semita's old waymarks.",
+    "de": "Finde 3 von Semitas alten Wegzeichen."
+  },
+  "A Drink for the Bud": {
+    "en": "A Drink for the Bud",
+    "de": "Ein Schluck für die Knospe"
+  },
+  "Gather 2 Vine Nectaries from Strangler Vines.": {
+    "en": "Gather 2 Vine Nectaries from Strangler Vines.",
+    "de": "Sammle 2 Nektarkelche von Würgranken."
+  },
+  "Up to the Elbow": {
+    "en": "Up to the Elbow",
+    "de": "Bis zum Ellbogen"
+  },
+  "Search 3 full pitcher plants.": {
+    "en": "Search 3 full pitcher plants.",
+    "de": "Durchsuche 3 volle Kannenpflanzen."
+  },
+  "Drive off the Long Embrace in the Jungle.": {
+    "en": "Drive off the Long Embrace in the Jungle.",
+    "de": "Vertreibe die Lange Umarmung im Dschungel."
+  },
+  "It Opens Once": {
+    "en": "It Opens Once",
+    "de": "Sie öffnet sich einmal"
+  },
+  "Pour the nectar at the great bud.": {
+    "en": "Pour the nectar at the great bud.",
+    "de": "Gieß den Nektar an die große Knospe."
+  },
+  "Supper for Custos": {
+    "en": "Supper for Custos",
+    "de": "Abendbrot für Custos"
+  },
+  "Take the pot from Semita.": {
+    "en": "Take the pot from Semita.",
+    "de": "Nimm den Topf von Semita."
+  },
+  "Bring it to Custos at Ver's Heart.": {
+    "en": "Bring it to Custos at Ver's Heart.",
+    "de": "Bring ihn Custos an Vers Herz."
+  },
+  "A row of notches": {
+    "en": "A row of notches",
+    "de": "Eine Reihe Kerben"
+  },
+  "All crossed out but the last. That one is deeper.": {
+    "en": "All crossed out but the last. That one is deeper.",
+    "de": "Alle durchgestrichen bis auf die letzte. Die ist tiefer."
+  },
+  "The great flower": {
+    "en": "The great flower",
+    "de": "Die große Blüte"
+  },
+  "For a whole year it was about to open. Now it won't hear of closing.": {
+    "en": "For a whole year it was about to open. Now it won't hear of closing.",
+    "de": "Ein Jahr lang ging sie gleich auf. Jetzt will sie vom Zugehen nichts wissen."
+  },
+  "Those Who Only Came to Look": {
+    "en": "Those Who Only Came to Look",
+    "de": "Die nur schauen wollten"
+  },
+  "Drive off 4 Bloom Thralls at Ver's Heart.": {
+    "en": "Drive off 4 Bloom Thralls at Ver's Heart.",
+    "de": "Vertreibe 4 Blütenknechte an Vers Herz."
+  },
+  "Three First Things": {
+    "en": "Three First Things",
+    "de": "Drei erste Dinge"
+  },
+  "Lay out 3 first things around her clearing.": {
+    "en": "Lay out 3 first things around her clearing.",
+    "de": "Leg 3 erste Dinge um ihre Lichtung."
+  },
+  "A plate of supper": {
+    "en": "A plate of supper",
+    "de": "Ein Teller mit Abendbrot"
+  },
+  "Long since cold. A snail has started without him.": {
+    "en": "Long since cold. A snail has started without him.",
+    "de": "Längst kalt. Eine Schnecke hat schon ohne ihn angefangen."
+  },
+  "A row of shoes": {
+    "en": "A row of shoes",
+    "de": "Eine Reihe Schuhe"
+  },
+  "All the toes point toward her.": {
+    "en": "All the toes point toward her.",
+    "de": "Alle Spitzen zeigen zu ihr."
   }
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PEOPLES, parseModelRegistry, resolveDoor } from '@somnio/core';
+import { PEOPLES, parseModelRegistry, rectOutline, resolveDoor } from '@somnio/core';
 import type { ModelRegistry, Sector, WorldIssue } from '@somnio/core';
 import { AuthoringOverlay, overlayLabels } from '@/editor/authoringOverlay';
 import type { AuthoringOverlayInput } from '@/editor/authoringOverlay';
@@ -37,7 +37,8 @@ function colors(root: THREE.Object3D): number[] {
 /** Where a mesh's center lies, relative to the overlay root. */
 function centerOf(mesh: THREE.Mesh, overlay: AuthoringOverlay): THREE.Vector3 {
   overlay.root.updateMatrixWorld(true);
-  return overlay.root.worldToLocal(mesh.getWorldPosition(new THREE.Vector3()));
+  mesh.geometry.computeBoundingBox();
+  return overlay.root.worldToLocal(mesh.localToWorld(mesh.geometry.boundingBox!.getCenter(new THREE.Vector3())));
 }
 
 /** A registry holding one object model, for the geometry the shared test registry has no model for. */
@@ -121,7 +122,8 @@ describe('AuthoringOverlay', () => {
       id: 'porch',
       model: { stem: 'Porch', expectedClips: [] },
       footprint: { width: 4, depth: 2 },
-      colliders: [{ x: -2, z: -1, width: 2, depth: 2 }],
+      solidity: 'ground',
+      colliders: [rectOutline({ x: -2, z: -1, width: 2, depth: 2 })],
       walkSurfaces: [{ x: 0, z: -1, width: 2, depth: 2, height: 0.6 }],
     });
     const overlay = new AuthoringOverlay();
@@ -170,7 +172,8 @@ describe('AuthoringOverlay', () => {
       id: 'house',
       model: { stem: 'House', expectedClips: [] },
       footprint: { width: 4, depth: 2 },
-      colliders: [{ x: -2, z: -1, width: 2, depth: 2 }],
+      solidity: 'ground',
+      colliders: [rectOutline({ x: -2, z: -1, width: 2, depth: 2 })],
       walkSurfaces: [
         { x: 0, z: -1, width: 0.7, depth: 2, height: 1 },
         { x: 0.7, z: -1, width: 0.5, depth: 2, height: 0.75 },

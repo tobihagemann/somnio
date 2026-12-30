@@ -156,6 +156,29 @@ describe('a name held back by what stands in its place', () => {
   });
 });
 
+describe('a name that shows as the player enters the next place', () => {
+  it("goes as the player leaves the room by its door, and stays while they only brush a land's border", () => {
+    stand('Meadow', 1000);
+    stand('Inn', 500, true);
+    expect(feedback.banner.textContent).toBe('Inn');
+    stand(undefined, FRAME_MS);
+    stand('Meadow', FRAME_MS);
+    expect(feedback.banner.textContent).toBe('');
+    stand('Wood', 1500);
+    stand('Meadow', FRAME_MS);
+    expect(feedback.banner.textContent).toBe('Wood');
+  });
+
+  it('gives way at once, to the next name or to none for a place said a moment ago', () => {
+    stand('Meadow', 1000);
+    stand('Inn', 500, true);
+    stand('Shop', 500, true);
+    expect(feedback.banner.textContent).toBe('Shop');
+    stand('Inn', FRAME_MS, true);
+    expect(feedback.banner.textContent).toBe('');
+  });
+});
+
 describe('while the big map is open', () => {
   it('no name shows, and one that would have counts as said', () => {
     stand('Meadow', 1000);

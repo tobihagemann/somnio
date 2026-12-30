@@ -2,11 +2,13 @@ import * as THREE from 'three';
 import {
   EDGE_TOLERANCE,
   SOMNIO_CONSTANTS,
+  centeredRect,
   distance,
   headingVector,
   isObstacle,
   modelToWorld,
   objectModel,
+  placementColliders,
   rectCenter,
   rectContains,
   resolveDoor,
@@ -15,10 +17,10 @@ import {
   worldToModel,
   namedElite,
 } from '@somnio/core';
-import type { DoorAnchor, ModelRegistry, ObjectModelRule, Point, Rect, Sector, Size, Transform, WorldIssue, MonsterSpawn } from '@somnio/core';
+import type { DoorAnchor, ModelRegistry, ObjectModelRule, Outline, Point, Rect, Sector, Size, Transform, WorldIssue, MonsterSpawn } from '@somnio/core';
 import type { Placement } from '@somnio/protocol';
 import { placeholderFootprint } from '@/scene/placement';
-import { byId, centeredRect, rectCorners, rectFootprint, squareAround } from './selection';
+import { byId, rectCorners, rectFootprint, squareAround } from './selection';
 import type { Footprint } from './selection';
 
 /**
@@ -294,7 +296,7 @@ function placementGizmo(placement: Placement, rule: ObjectModelRule | undefined,
   }
   if (!isObstacle(rule) && rule.doors.length === 0) return undefined;
   const color = (regular: number): number => (issue ? COLOR.issue : regular);
-  for (const collider of rule.colliders) gizmo.add(filledRect(collider, color(COLOR.blocking), 0.2, LAYER.colliders));
+  for (const collider of placementColliders(placement, rule)) gizmo.add(filledOutline(collider, color(COLOR.blocking), 0.2, LAYER.colliders));
   for (const surface of rule.walkSurfaces) gizmo.add(filledRect(surface, color(COLOR.walkSurface), 0.35, LAYER.walkSurfaces, surface.height));
   if (rule.mound !== undefined) gizmo.add(filledRect(centeredRect(rule.footprint), color(COLOR.walkSurface), 0.35, LAYER.walkSurfaces));
   for (const ledge of walkSurfaceLedges(rule.walkSurfaces)) {
@@ -339,6 +341,13 @@ function anchorMarker(anchor: DoorAnchor, height: number): THREE.Object3D {
  */
 function filledRect(rect: Rect, color: number, opacity: number, layer: number, height = 0): THREE.Object3D {
   return floorPlane(rectCenter(rect), rect, color, opacity, layer, height);
+}
+
+/** Translucent unlit plane over a convex outline on the ground. */
+function filledOutline({ corners }: Outline, color: number, opacity: number, layer: number): THREE.Object3D {
+  // Laid flat, the plane's +Y points north.
+  const shape = new THREE.Shape(corners.map(([x, z]) => new THREE.Vector2(x, -z)));
+  return flatMesh(new THREE.ShapeGeometry(shape), color, opacity, layer);
 }
 
 /** An opaque line on the ground from `a` to `b`. */
@@ -408,12 +417,21 @@ function gridLines(size: Size, step: number): THREE.Object3D | undefined {
 /**
  * A flat quad at the given center, `height` above the floor. Parent group carries position and
  * (for a strip) the yaw; the child mesh carries only the lie-flat rotation, so the two rotations
- * compose without Euler-order surprises. Tone-mapping off: selection yellow against facing cyan
- * is a meaning-carrying distinction, not scene luminance.
+ * compose without Euler-order surprises.
  */
 function floorPlane(center: Point, size: Size, color: number, opacity: number, layer: number, height = 0): THREE.Object3D {
   const group = new THREE.Group();
   if (size.width <= 0 || size.depth <= 0) return group;
+  group.add(flatMesh(new THREE.PlaneGeometry(size.width, size.depth), color, opacity, layer));
+  group.position.set(center.x, height, center.z);
+  return group;
+}
+
+/**
+ * The unlit mesh of a geometry in the X/Y plane, laid flat. Tone-mapping off: selection yellow
+ * against facing cyan is a meaning-carrying distinction, not scene luminance.
+ */
+function flatMesh(geometry: THREE.BufferGeometry, color: number, opacity: number, layer: number): THREE.Mesh {
   const material = new THREE.MeshBasicMaterial({
     color,
     transparent: true,
@@ -422,10 +440,8 @@ function floorPlane(center: Point, size: Size, color: number, opacity: number, l
     depthTest: false,
     depthWrite: false,
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(size.width, size.depth), material);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.rotation.x = -Math.PI / 2;
   mesh.renderOrder = layer;
-  group.add(mesh);
-  group.position.set(center.x, height, center.z);
-  return group;
+  return mesh;
 }

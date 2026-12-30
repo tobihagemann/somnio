@@ -4,7 +4,7 @@
     {
       "anchor": "main",
       "id": "exit",
-      "placement": "exit",
+      "placement": "door-1",
       "target": {
         "door": "to-reedcradle",
         "sector": "TrollVillage"
@@ -12,219 +12,143 @@
     }
   ],
   "ground": {
-    "backgroundMaterialId": "wood-warm"
+    "backgroundMaterialId": "trodden-clay"
   },
   "kind": "interior",
   "placements": [
     {
-      "id": "p0",
-      "modelId": "timber-room-wall-low",
-      "x": 0.64,
-      "z": 6.52
+      "id": "door-1",
+      "modelId": "reed-cradle-room",
+      "x": 3.175,
+      "z": 2.53
     },
     {
-      "id": "p1",
-      "modelId": "timber-room-wall-low",
-      "x": 1.92,
-      "z": 6.52
-    },
-    {
-      "id": "p2",
-      "modelId": "timber-room-wall-low",
-      "x": 3.2,
-      "z": 6.52
-    },
-    {
-      "id": "p3",
-      "modelId": "timber-room-wall-low",
-      "x": 4.48,
-      "z": 6.52
-    },
-    {
-      "id": "p4",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
+      "id": "stool-1",
+      "modelId": "stool",
+      "x": 1.3,
       "yaw": 90,
-      "z": 0.64
+      "z": 1.55
     },
     {
-      "id": "p5",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 1.92
+      "id": "fire-pit-1",
+      "modelId": "fire-pit",
+      "x": 4.53,
+      "z": 1.62
     },
     {
-      "id": "p6",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "p7",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "p8",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "p9",
-      "modelId": "timber-room-wall",
-      "x": 0.64,
-      "z": -0.1
-    },
-    {
-      "id": "p10",
-      "modelId": "timber-room-wall",
-      "x": 1.92,
-      "z": -0.1
-    },
-    {
-      "id": "p11",
-      "modelId": "timber-room-window-wall",
-      "x": 3.2,
-      "z": -0.12
-    },
-    {
-      "id": "p12",
-      "modelId": "timber-room-wall",
-      "x": 4.48,
-      "z": -0.1
-    },
-    {
-      "id": "p13",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "p14",
-      "modelId": "timber-room-window-wall",
-      "x": -0.12,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "p15",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "p16",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": -0.14
-    },
-    {
-      "id": "p17",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 6.54
-    },
-    {
-      "id": "p18",
-      "modelId": "timber-room-post",
-      "x": 5.26,
-      "z": -0.14
-    },
-    {
-      "id": "p19",
-      "modelId": "timber-room-post-low",
-      "x": 5.26,
-      "z": 6.54
-    },
-    {
-      "id": "p20",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 3.84
-    },
-    {
-      "id": "p21",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 1.28
-    },
-    {
-      "id": "exit",
-      "modelId": "timber-room-threshold",
-      "x": -0.12,
-      "yaw": 270,
-      "z": 2.56
-    },
-    {
-      "id": "p23",
+      "id": "bed-1",
       "modelId": "bed",
-      "x": 4.37,
+      "x": 5.67,
       "yaw": 180,
-      "z": 0.84
+      "z": 3.05
     },
     {
-      "id": "p24",
+      "id": "bed-2",
       "modelId": "bed",
-      "x": 4.37,
+      "x": 5.67,
       "yaw": 180,
-      "z": 2.55
+      "z": 4.59
     },
     {
-      "id": "p25",
+      "id": "side-table-1",
       "modelId": "side-table",
-      "x": 4.69,
-      "z": 1.695
+      "x": 5.98,
+      "z": 3.825
     },
     {
       "elevation": 0.43206,
-      "id": "p26",
+      "id": "candle-1",
       "modelId": "candle",
-      "x": 4.69,
-      "z": 1.695
+      "x": 5.98,
+      "z": 3.825
     },
     {
-      "id": "p27",
+      "id": "chest-1",
       "modelId": "chest",
-      "x": 1.96,
-      "z": 0.415
+      "x": 1.35,
+      "z": 0.4
     },
     {
-      "id": "p28",
-      "modelId": "bookshelf",
-      "x": 0.75,
-      "z": 0.276
-    },
-    {
-      "id": "p29",
-      "modelId": "bench",
-      "x": 0.95,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "p30",
-      "modelId": "floor-lamp",
-      "x": 0.32,
-      "z": 5.42
-    },
-    {
-      "id": "p31",
+      "id": "cloth-bolts-1",
       "modelId": "cloth-bolts",
-      "x": 0.98,
+      "x": 0.46,
+      "z": 0.46
+    },
+    {
+      "id": "berry-basket-1",
+      "modelId": "berry-basket",
+      "x": 2.72,
+      "z": 0.32
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 0.24,
       "yaw": 90,
-      "z": 5.92
+      "z": 2.75
+    },
+    {
+      "id": "folded-blankets-1",
+      "modelId": "folded-blankets",
+      "x": 0.66,
+      "z": 4.84
+    },
+    {
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 5.42,
+      "yaw": 270,
+      "z": 1.62
+    },
+    {
+      "id": "round-table-1",
+      "modelId": "round-table",
+      "x": 1.45,
+      "z": 4.15
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 1.32,
+      "yaw": 40,
+      "z": 4.07
+    },
+    {
+      "elevation": 0.43206,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 1.56,
+      "z": 4.23
+    },
+    {
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 0.5,
+      "z": 1.42
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 3.2,
+      "z": 4.5
+    },
+    {
+      "elevation": 1.25,
+      "id": "wall-torch-1",
+      "modelId": "wall-torch",
+      "x": 1.2,
+      "z": 0.05
+    },
+    {
+      "id": "troll-cradle",
+      "modelId": "troll-cradle",
+      "x": 2.3,
+      "z": 1.55
     }
   ],
   "size": {
-    "depth": 6.4,
-    "width": 5.12
+    "depth": 5.12,
+    "width": 6.4
   }
 }

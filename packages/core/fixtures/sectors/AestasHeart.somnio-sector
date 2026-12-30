@@ -8,25 +8,65 @@
       "z": 25.96
     },
     {
-      "depth": 5.35,
+      "depth": 4.8,
       "id": "north-2",
-      "width": 21.2,
-      "x": 9.35,
+      "width": 18.25,
+      "x": 12.3,
       "z": 3.3
     },
     {
       "depth": 22.66,
       "id": "headland-3",
-      "width": 10.36,
-      "x": 30.6,
+      "width": 9.66,
+      "x": 31.3,
       "z": 3.3
     },
     {
-      "depth": 10.96,
-      "id": "ledge-4",
-      "width": 2,
-      "x": 8.4,
-      "z": 15
+      "depth": 0.1,
+      "id": "shore-gap-1",
+      "width": 0.732,
+      "x": 11.764,
+      "yaw": 86,
+      "z": 5.527
+    },
+    {
+      "depth": 1.26,
+      "id": "headland-4",
+      "width": 0.7,
+      "x": 30.6,
+      "z": 24.7
+    },
+    {
+      "depth": 0.1,
+      "id": "headland-gap-1",
+      "width": 0.974,
+      "x": 30.243,
+      "yaw": 96,
+      "z": 13.385
+    },
+    {
+      "depth": 0.1,
+      "id": "headland-gap-2",
+      "width": 0.614,
+      "x": 30.623,
+      "yaw": 82,
+      "z": 17.675
+    },
+    {
+      "depth": 0.1,
+      "id": "north-gap-1",
+      "width": 0.665,
+      "x": 18.662,
+      "yaw": 152,
+      "z": 8.25
+    },
+    {
+      "depth": 0.1,
+      "id": "north-gap-2",
+      "width": 0.784,
+      "x": 23.308,
+      "yaw": 7,
+      "z": 8.305
     }
   ],
   "ground": {
@@ -711,24 +751,10 @@
           }
         },
         {
-          "text": "There are horses in the big waves. They run over my numbers. Drive off four? I'm not allowed to.",
-          "when": {
-            "quest": "white-horses",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Down in the south-west, $name, where it foams. Don't stand in front. They think you're sand.",
           "when": {
             "quest": "white-horses",
             "state": "held"
-          }
-        },
-        {
-          "text": "The horses knocked three stakes over. They show how far the sea has come. They're too heavy for me.",
-          "when": {
-            "quest": "stakes-against-the-sea",
-            "state": "offered"
           }
         },
         {
@@ -739,27 +765,6 @@
           }
         },
         {
-          "text": "She won't let go of the day. I think she's afraid it's the last one. Tell her there's another?",
-          "when": {
-            "quest": "soothing-aestas",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Look where the wave leaves the sand dry. That's where you stand. And then don't stay there.",
-          "when": {
-            "quest": "soothing-aestas",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "When it's evening, I run and tell everyone. I've practiced. I'm fast.",
-          "when": {
-            "quest": "soothing-aestas",
-            "state": "offered"
-          }
-        },
-        {
           "text": "If nobody gets wet, the wave falls on her, $name, and she cools down. Every time. I counted.",
           "when": {
             "quest": "soothing-aestas",
@@ -767,17 +772,10 @@
           }
         },
         {
-          "text": "When she makes it noon, turn round and run. And bring friends. I'll count them, too.",
+          "text": "When she makes it noon, turn around and run. And bring friends. I'll count them, too.",
           "when": {
             "quest": "soothing-aestas",
             "state": "held"
-          }
-        },
-        {
-          "text": "Sometimes something gold falls from her into the sand. May I have one? For when it gets dark.",
-          "when": {
-            "quest": "soothing-aestas",
-            "state": "offered"
           }
         },
         {
@@ -792,13 +790,6 @@
           "when": {
             "quest": "soothing-aestas",
             "state": "done"
-          }
-        },
-        {
-          "text": "The evening didn't stop here, $name. It went on along the beach, west. I can't run that far.",
-          "when": {
-            "quest": "the-evening-goes-west",
-            "state": "offered"
           }
         },
         {
@@ -926,7 +917,7 @@
       "z": 1.893
     },
     {
-      "elevation": -0.45,
+      "elevation": -0.36,
       "id": "pale-cliff-end-8",
       "modelId": "pale-cliff-end",
       "x": 11.341,
@@ -950,7 +941,7 @@
       "z": 4.837
     },
     {
-      "elevation": -0.45,
+      "elevation": -0.35,
       "id": "pale-cliff-end-9",
       "modelId": "pale-cliff-end",
       "x": 23.436,
@@ -1011,7 +1002,7 @@
       "modelId": "pale-cliff-a",
       "x": 29.9,
       "yaw": 358,
-      "z": 7.383
+      "z": 7.423
     },
     {
       "elevation": -0.9,
@@ -1046,7 +1037,7 @@
       "z": 17.642
     },
     {
-      "elevation": -1.05,
+      "elevation": -1.17,
       "id": "pale-cliff-end-18",
       "modelId": "pale-cliff-end",
       "x": 34.632,
@@ -1054,7 +1045,7 @@
       "z": 19.949
     },
     {
-      "elevation": -1.05,
+      "elevation": -1.16,
       "id": "pale-cliff-b-5",
       "modelId": "pale-cliff-b",
       "x": 33.746,
@@ -1062,7 +1053,7 @@
       "z": 24.009
     },
     {
-      "elevation": -1.05,
+      "elevation": -1.18,
       "id": "pale-cliff-end-19",
       "modelId": "pale-cliff-end",
       "x": 32.965,
@@ -1070,7 +1061,7 @@
       "z": 27.929
     },
     {
-      "elevation": -0.4,
+      "elevation": -0.33,
       "id": "pale-cliff-end-20",
       "modelId": "pale-cliff-end",
       "x": 36.787,
@@ -1094,7 +1085,7 @@
       "z": 14.644
     },
     {
-      "elevation": -0.4,
+      "elevation": -0.32,
       "id": "pale-cliff-end-21",
       "modelId": "pale-cliff-end",
       "x": 36.987,
@@ -1222,7 +1213,7 @@
       "z": 25.096
     },
     {
-      "elevation": -1.4,
+      "elevation": -1.5,
       "id": "pale-cliff-end-32",
       "modelId": "pale-cliff-end",
       "x": 32.003,
@@ -1230,7 +1221,7 @@
       "z": 12.78
     },
     {
-      "elevation": -1.4,
+      "elevation": -1.49,
       "id": "pale-cliff-a-11",
       "modelId": "pale-cliff-a",
       "x": 32.229,
@@ -1238,7 +1229,7 @@
       "z": 16.92
     },
     {
-      "elevation": -1.4,
+      "elevation": -1.51,
       "id": "pale-cliff-end-33",
       "modelId": "pale-cliff-end",
       "x": 31.994,
@@ -1246,7 +1237,7 @@
       "z": 24.95
     },
     {
-      "elevation": -1.1,
+      "elevation": -1.2,
       "id": "pale-cliff-end-34",
       "modelId": "pale-cliff-end",
       "x": 8.78,
@@ -1262,11 +1253,11 @@
       "z": 21.15
     },
     {
-      "elevation": -1.1,
+      "elevation": -0.92,
       "id": "pale-cliff-end-35",
       "modelId": "pale-cliff-end",
-      "x": 9.003,
-      "yaw": 271,
+      "x": 8.853,
+      "yaw": 264,
       "z": 25.2
     },
     {
@@ -1293,9 +1284,9 @@
     {
       "id": "driftwood-b-1",
       "modelId": "driftwood-b",
-      "x": 31.327,
+      "x": 31.277,
       "yaw": 80,
-      "z": 9.5
+      "z": 9.48
     },
     {
       "id": "dead-coral-a-2",
@@ -1358,9 +1349,9 @@
     {
       "id": "great-whelk-1",
       "modelId": "great-whelk",
-      "x": 9.52,
-      "yaw": 10,
-      "z": 5.7
+      "x": 10.47,
+      "yaw": 330,
+      "z": 7.9
     },
     {
       "id": "foam-line-a-1",
@@ -1534,36 +1525,92 @@
       "id": "dead-coral-b-2",
       "modelId": "dead-coral-b",
       "x": 18.3,
-      "yaw": 15,
-      "z": 7.885
+      "yaw": 40,
+      "z": 7.93
     },
     {
       "id": "driftwood-a-2",
       "modelId": "driftwood-a",
-      "x": 20.4,
-      "yaw": 4,
-      "z": 8.068
+      "x": 20.3,
+      "yaw": 188,
+      "z": 8.22
     },
     {
       "id": "sea-stone-3",
       "modelId": "sea-stone",
-      "x": 9.821,
+      "x": 9.97,
       "yaw": 84,
-      "z": 16
+      "z": 15.9
     },
     {
       "id": "sea-stone-4",
       "modelId": "sea-stone",
-      "x": 31.067,
-      "yaw": 97,
-      "z": 11.05
+      "x": 30.97,
+      "yaw": 261,
+      "z": 11.4
     },
     {
       "id": "dead-coral-a-3",
       "modelId": "dead-coral-a",
-      "x": 24.25,
-      "yaw": 40,
-      "z": 7.911
+      "x": 24.5,
+      "yaw": 20,
+      "z": 8.11
+    },
+    {
+      "id": "great-scallop-2",
+      "modelId": "great-scallop",
+      "x": 31,
+      "yaw": 230,
+      "z": 12.5
+    },
+    {
+      "id": "driftwood-a-3",
+      "modelId": "driftwood-a",
+      "x": 31.1,
+      "yaw": 100,
+      "z": 14.9
+    },
+    {
+      "id": "sea-stone-5",
+      "modelId": "sea-stone",
+      "x": 31.2,
+      "yaw": 110,
+      "z": 16.8
+    },
+    {
+      "id": "great-whelk-2",
+      "modelId": "great-whelk",
+      "x": 31,
+      "yaw": 130,
+      "z": 18.4
+    },
+    {
+      "id": "dead-coral-a-4",
+      "modelId": "dead-coral-a",
+      "x": 31.2,
+      "yaw": 90,
+      "z": 23.45
+    },
+    {
+      "id": "great-scallop-3",
+      "modelId": "great-scallop",
+      "x": 10.1,
+      "yaw": 90,
+      "z": 18.7
+    },
+    {
+      "id": "great-whelk-3",
+      "modelId": "great-whelk",
+      "x": 10,
+      "yaw": 110,
+      "z": 20.9
+    },
+    {
+      "id": "great-whelk-4",
+      "modelId": "great-whelk",
+      "x": 10.05,
+      "yaw": 140,
+      "z": 22.85
     },
     {
       "id": "gen-dune-grass-a-1",

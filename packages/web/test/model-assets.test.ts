@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { joinGait } from '@/scene/carryGaits';
 import { HttpModelAssets } from '@/scene/modelAssets';
-import { skinnedGLB } from './helpers/glb';
+import { carryGaitsGLB, skinnedGLB } from './helpers/glb';
 import { propsToStream } from './helpers/modelAssets';
 
 const { stems: STEMS, registry: PROPS } = propsToStream(24);
@@ -272,5 +273,25 @@ describe("the pack's manifest", () => {
     assets.retry(['Prop0']);
     await turn();
     expect(asked).toEqual(['manifest.json', 'Prop0.glb', 'Prop0.glb']);
+  });
+});
+
+describe('the gaits with full hands', () => {
+  it("are read off the pack's one model of them once it has come, the parts for each pair of hands and their turns", async () => {
+    const assets = new HttpModelAssets({ ...PROPS, carryGaits: { stem: 'CarryGaits', expectedClips: ['Running_A'] } });
+    assets.stream({ compile: () => Promise.resolve(), settled: () => {} });
+    assets.order(new Map([['CarryGaits', 0]]), true);
+    await turn();
+    await answer('manifest.json', Response.json({}));
+    expect(assets.carryGaits()).toBeUndefined();
+    await answer('CarryGaits.glb', new Response(carryGaitsGLB()));
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const { clips, pairs } = assets.carryGaits()!;
+    expect(pairs).toEqual({ 'heavy+': ['spine_0'] });
+    const [run] = clips;
+    const spine = joinGait(run!, run!, pairs['heavy+']!).tracks.find(({ name }) => name === 'spine.quaternion')!;
+    expect([...spine.times]).toEqual([0, 0.5]);
+    [0, 0, 0, 1, 0, Math.SQRT1_2, 0, Math.SQRT1_2].forEach((value, index) => expect(spine.values[index]).toBeCloseTo(value, 4));
   });
 });

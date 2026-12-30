@@ -163,6 +163,8 @@ export class ConnectionActor {
   /** The login deadline until authentication, then the card's whenever the player is on the card. */
   private deadline: NodeJS.Timeout | undefined;
   private loopEnd: ((decision: CloseDecision | 'peerClosed') => void) | undefined;
+  /** Whether the inbound loop has ended, so the connection is on its way out and a frame still waiting for its budget is done with. */
+  private loopEnded = false;
   /** The drain running a handler right now; awaited before teardown so a close mid-login cannot outrun it. */
   private inflight: Promise<void> = Promise.resolve();
   /** Resolves once the exit path has finished, so a shutdown drain can wait for it. */
@@ -229,20 +231,19 @@ export class ConnectionActor {
     return new Promise((resolve) => {
       const pending: { data: string | Uint8Array; isBinary: boolean }[] = [];
       let draining = false;
-      let ended = false;
       const end = (outcome: CloseDecision | 'peerClosed') => {
-        if (ended) return;
-        ended = true;
+        if (this.loopEnded) return;
+        this.loopEnded = true;
         pending.length = 0;
         this.loopEnd = undefined;
         resolve(outcome);
       };
       this.loopEnd = end;
       const drain = async () => {
-        if (draining || ended) return;
+        if (draining || this.loopEnded) return;
         draining = true;
         socket.pause();
-        while (!ended) {
+        while (!this.loopEnded) {
           const next = pending.shift();
           if (next === undefined) break;
           const decision = await this.handleInbound(next.data, next.isBinary);
@@ -252,10 +253,10 @@ export class ConnectionActor {
           }
         }
         draining = false;
-        if (!ended) socket.resume();
+        if (!this.loopEnded) socket.resume();
       };
       socket.onMessage((data, isBinary) => {
-        if (ended) return;
+        if (this.loopEnded) return;
         pending.push({ data, isBinary });
         if (!draining) this.inflight = drain();
       });
@@ -437,6 +438,7 @@ export class ConnectionActor {
         case 'hunters':
         case 'effects':
         case 'blow':
+        case 'blowFlung':
         case 'ability':
         case 'cooldowns':
         case 'raising':
@@ -462,17 +464,17 @@ export class ConnectionActor {
       this.armDeadline(this.dependencies.cardDeadlineMs, CARD_TIMED_OUT);
       switch (message.tag) {
         case 'createCharacter':
-          await handleCreateCharacter(message.payload, state.accountId, this, this.dependencies);
+          if (await this.admitInTurn(state.accountId)) await handleCreateCharacter(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
         case 'selectCharacter':
           await handleSelectCharacter(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
         case 'deleteCharacter':
-          await handleDeleteCharacter(message.payload, state.accountId, this, this.dependencies);
+          if (await this.admitInTurn(state.accountId)) await handleDeleteCharacter(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
         // Asked before the client heard that its resume joined no one: the list goes again.
         case 'leaveGame':
-          return this.showCard(state.accountId);
+          return this.leaveInTurn(state.accountId);
         case 'revokeSession':
           await handleRevoke(message.payload, state.accountId, this, this.dependencies);
           return { kind: 'keepOpen' };
@@ -559,6 +561,7 @@ export class ConnectionActor {
         case 'hunters':
         case 'effects':
         case 'blow':
+        case 'blowFlung':
         case 'ability':
         case 'cooldowns':
         case 'raising':
@@ -580,7 +583,7 @@ export class ConnectionActor {
           return this.protocolErrorClose('unexpected tag while choosing a character', 0);
       }
     }
-    if (message.tag === 'leaveGame') return this.leaveInTurn(message, state.accountId);
+    if (message.tag === 'leaveGame') return this.leaveInTurn(state.accountId);
     if (!this.admitFrame(message, state.accountId)) return { kind: 'keepOpen' };
     switch (message.tag) {
       case 'move':
@@ -742,6 +745,7 @@ export class ConnectionActor {
       case 'hunters':
       case 'effects':
       case 'blow':
+      case 'blowFlung':
       case 'ability':
       case 'cooldowns':
       case 'raising':
@@ -769,7 +773,7 @@ export class ConnectionActor {
    * dropped, and nobody else hears of it. A dropped move gets no `correction`: the next move
    * accepted is measured from the last one, under the allowance as ever. A dropped `useDoor` is
    * answered `doorRefused`, as a closed door is, which releases the client waiting on it. A
-   * `leaveGame` waits for its budget instead (`leaveInTurn`).
+   * `leaveGame` never comes here, since it waits for its budget (`admitInTurn`).
    */
   private admitFrame(message: SomnioMessage, accountId: string): boolean {
     const kind = isClientOnlyTag(message.tag) ? FRAME_KINDS[message.tag] : undefined;
@@ -832,18 +836,27 @@ export class ConnectionActor {
   }
 
   /**
-   * A `leaveGame` past its budget is held back rather than dropped, for about one refill: the client has left
-   * the world already and waits for its list, so a frame lost would leave the player before locked screens
-   * with their dreamer still standing there. Meanwhile a dragger may take the dreamer through a door, and a
-   * transfer lost there ends this connection and releases the account. The budget is then the next session's,
-   * so none is spent once the player is no longer in the world.
+   * Spends the `transfer` budget for a frame answered with the account's characters. One past it is held back
+   * rather than dropped, for about one refill, since the client waits before locked screens for the answer.
+   * `false` once the connection has ended meanwhile, with nothing spent: the account, and what it earned back,
+   * may be the next session's already.
    */
-  private async leaveInTurn(message: SomnioMessage, accountId: string): Promise<CloseDecision> {
-    while (this.state.kind === 'attached') {
-      if (this.admitFrame(message, accountId)) return this.returnToCard(accountId);
+  private async admitInTurn(accountId: string): Promise<boolean> {
+    while (!this.loopEnded) {
+      if (this.dependencies.frameLimiter.admit('transfer', accountId)) return true;
       await delay(FRAME_LIMITS.transfer.refillMs);
     }
-    return { kind: 'keepOpen' };
+    return false;
+  }
+
+  /**
+   * Leaves the game once the account's budget admits it. The client has left the world already, but until
+   * then the dreamer still stands there: a dragger may take them through a door, and a transfer lost there
+   * ends this connection. One sent on the card is answered with the list again.
+   */
+  private async leaveInTurn(accountId: string): Promise<CloseDecision> {
+    if (!(await this.admitInTurn(accountId))) return { kind: 'keepOpen' };
+    return this.state.kind === 'attached' ? this.returnToCard(accountId) : this.showCard(accountId);
   }
 
   /**

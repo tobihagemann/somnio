@@ -247,7 +247,7 @@ function luminance(color: LinearColor): number {
 
 /**
  * The light for a fractional hour of the day in `[0, 24)`. `brightness` is an interior sector's
- * percentage, which fixes the light whatever the hour; `undefined` is outdoors, lit by the clock.
+ * percentage, which fixes the light whatever the hour; `undefined` is under the sky, lit by the clock.
  */
 export function sunState(hourOfDay: number, brightness: number | undefined): SunState {
   if (brightness !== undefined) {

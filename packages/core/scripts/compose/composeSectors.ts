@@ -5,11 +5,16 @@ import type { Body, SpaceCollision } from '../../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../../src/constants.ts';
 import {
   EDGE_TOLERANCE,
+  centeredRect,
   clamp,
   closestOnSegment,
   distance,
   distanceToRect,
   modelToWorld,
+  outlineBounds,
+  outlineShape,
+  outlinesReach,
+  pointRect,
   rectCenter,
   rectContains,
   rectDistance,
@@ -18,20 +23,20 @@ import {
 } from '../../src/geometry.ts';
 import type { Point, Rect, Segment, Transform } from '../../src/geometry.ts';
 import { fbm, seededSequence } from '../../src/hash.ts';
-import { objectModel } from '../../src/modelRegistry.ts';
+import { groundOutlines, objectModel } from '../../src/modelRegistry.ts';
 import type { ModelRegistry, ObjectModelRule } from '../../src/modelRegistry.ts';
 import { monsterKind } from '../../src/monsterKinds.ts';
-import { BODY_CLEARANCE, PATHFINDING } from '../../src/pathfinding.ts';
+import { PATHFINDING } from '../../src/pathfinding.ts';
 import { QUESTS } from '../../src/quests.ts';
 import { sectorPointInSpace, sectorRect, spawnArea, spawnRouteLegs } from '../../src/sector.ts';
 import type { MonsterSpawn, Sector } from '../../src/sector.ts';
 import { OUTDOOR_SPACE_ID, resolveDoor } from '../../src/world.ts';
-import { CAMERA, CORRIDOR, DOOR_PATH, LAMPS, LAMP_MODEL, LINKS, OPENINGS, PLAZA, ROADS, SPLASH_KEEP_OUTS, STREETS, TREE_SHAPES } from './rules.ts';
+import { CAMERA, CORRIDOR, DOOR_PATH, LAMPS, LAMP_MODEL, ROADS, SPLASH_KEEP_OUTS, TOWN, TREE_SHAPES } from './rules.ts';
 import type { Circle, ClusteredLand, Growth, KeepOut, LandRules, Road, SownLand, WoodLand } from './rules.ts';
 
 /**
  * Composes the outdoor lands from rules. Roads, worn ground, and a wood's glades are ground marks. Everything
- * else is a placement. Trees, bushes, and rocks are strewn in clusters over most lands and grouped round open
+ * else is a placement. Trees, bushes, and rocks are strewn in clusters over a few lands and grouped round open
  * floor in a wood. Low growth covers whole meadows and fields. Hedges, walls, lines of wheat or hay, and the
  * town's street lamps stand where the rules draw them. Everything it writes carries an id starting `gen-`, and
  * everything else in a sector is left exactly as it is, so a land can be composed again with other seeds or
@@ -57,12 +62,14 @@ const WINDOW_AREA = 64;
 /** In a clustered land, how far a tree keeps from every other generated placement, and a bush or rock from another bush or rock. */
 const TREE_SPACING = 1.3;
 const PROP_SPACING = 0.9;
-/** The room two of a wood's trunks leave between them, a path's clearance off each and one of its cells, so no group closes round a pocket. */
-const TRUNK_GAP = 2 * BODY_CLEARANCE + PATHFINDING.cell;
+/** The room two of a wood's trunks leave between them, a path's clearance round a dreamer and one of its cells, so no group closes round a pocket. */
+const TRUNK_GAP = 2 * (SOMNIO_CONSTANTS.playerRadius + PATHFINDING.bodyMargin) + PATHFINDING.cell;
 /** The room a wood's trunk leaves to what else blocks, a body's width and a little over. */
 const TRUNK_CLEARANCE = 2 * SOMNIO_CONSTANTS.playerRadius + 0.05;
 /** How far past a wood's trunk what grows at its foot keeps. */
 const TRUNK_SPACING = 0.3;
+/** How far apart the points are that a wood's trunk, bush, or rock is held against by its outline. */
+const RIM_SAMPLE = 0.15;
 /** How far past a land's rect the ground is looked at, further than any tree hides and than any circle asked about reaches. */
 const FLOOR_REACH = 8;
 /** How far off the open floor the middle of a wood's group may stand. */
@@ -79,11 +86,11 @@ const SIGHT_CLIMB = Math.tan((CAMERA.pitchDegrees * Math.PI) / 180);
 const WRITTEN_SLACK = 0.001;
 /** The spacing of the samples a road is cut into per sector. */
 const ROAD_SAMPLE = 1;
-/** The grid a path is routed on, how far from its start it may look for a goal, and how far it keeps from what blocks. */
+/** The grid a path is routed on, how far from its start it may look for a road, and how far it keeps from what blocks. */
 const PATH_CELL = 0.32;
 const PATH_SEARCH = 30;
 const PATH_CLEARANCE = SOMNIO_CONSTANTS.playerRadius + 0.3;
-/** Within this distance of a route's start it needs only a body's clearance from what blocks, since a door or link route starts at an arrival point just before a building. */
+/** Within this distance of a route's start it needs only a body's clearance from what blocks, since a route starts at an arrival point just before a building. */
 const PATH_DOORWAY = 1.5;
 /** The clearance past which a path no longer cares how far it is from what blocks, and how much dearer a step at none is. */
 const PATH_OPEN = 2;
@@ -92,8 +99,8 @@ const PATH_CENTERING = 4;
 /** Places a model in the sector being dressed, and notes `spacing` as the room a cluster's or a wood's later placements leave it. */
 type Placer = (modelId: string, point: Point, yaw: number, spacing: number) => void;
 
-/** The way on foot from a point to the edge of the nearest of `goals`, across the outdoor space being composed. */
-type Route = (start: Point, goals: readonly Road[]) => Point[] | undefined;
+/** The way on foot from a point to the edge of the nearest road, across the outdoor space being composed. */
+type Route = (start: Point) => Point[] | undefined;
 
 export function composeSectors(sectors: readonly Sector[], lands: readonly LandRules[], registry: ModelRegistry): Sector[] {
   const composed = sectors.map((sector) => (sector.kind === 'outdoor' ? strip(sector) : structuredClone(sector)));
@@ -101,9 +108,8 @@ export function composeSectors(sectors: readonly Sector[], lands: readonly LandR
   const space = { id: OUTDOOR_SPACE_ID, sectors: outdoor };
   const collision = buildSpaceCollision(space, registry);
   const npcs = npcBodies(space);
-  const route: Route = (start, goals) => routeToRoad(collision, npcs, start, goals);
-  const doors = doorPaths(outdoor, lands, registry, route);
-  const roads = [...doors, ...openingPaths(route, doors), ...linkPaths(route, doors), ...ROADS];
+  const route: Route = (start) => routeToRoad(collision, npcs, start);
+  const roads = [...doorPaths(outdoor, lands, registry, route), ...ROADS];
   const painted = new Map(outdoor.map((sector) => [sector, roadMarks(sector, roads)]));
   const rulesOf = (sector: Sector): LandRules | undefined => lands.find((land) => land.sector === sector.name);
   // A painted stroke is clamped into the bounds the codec accepts, so it can lie off its road's line.
@@ -146,7 +152,6 @@ export function composeSectors(sectors: readonly Sector[], lands: readonly LandR
     sector.ground.marks = [
       ...(rules?.wood?.glades === true ? gladeMarks(sector, rules) : []),
       ...marks,
-      ...plazaMarks(sector),
       ...(rules === undefined ? [] : wornMarks(sector, rules)),
       ...sector.ground.marks,
     ];
@@ -168,64 +173,34 @@ function strip(sector: Sector): Sector {
 }
 
 /**
- * A path of its land's earth from each outdoor door's arrival point to the edge of the nearest road, a
- * street in the town, routed round whatever blocks the way, an NPC included, since a path through a wall would
- * read as a way through it. The paths come before the roads, so a road paints over where one meets it.
+ * A path of its land's earth from each outdoor door's arrival point to the edge of the nearest road, but in the
+ * town, routed round whatever blocks the way, an NPC included, since a path through a wall would read as a way
+ * through it. The paths come before the roads, so a road paints over where one meets it.
  */
 function doorPaths(sectors: readonly Sector[], lands: readonly LandRules[], registry: ModelRegistry, route: Route): Road[] {
-  return sectors.flatMap((sector) => {
-    const { earth = DOOR_PATH.materialId } = lands.find((land) => land.sector === sector.name) ?? {};
-    return sector.doors.flatMap((door) => {
-      const resolved = resolveDoor(sector, door, registry);
-      const points = resolved === undefined ? undefined : route(resolved.arrival, ROADS);
-      return resolved === undefined || points === undefined
-        ? []
-        : [{ id: doorPathId(door.id), ...DOOR_PATH, materialId: earth, points: [resolved.doorway, ...points] }];
+  return sectors
+    .filter(({ name }) => name !== TOWN)
+    .flatMap((sector) => {
+      const { earth = DOOR_PATH.materialId } = lands.find((land) => land.sector === sector.name) ?? {};
+      return sector.doors.flatMap((door) => {
+        const resolved = resolveDoor(sector, door, registry);
+        const points = resolved === undefined ? undefined : route(resolved.arrival);
+        return resolved === undefined || points === undefined
+          ? []
+          : [{ id: `${GENERATED}path-${door.id}`, ...DOOR_PATH, materialId: earth, points: [resolved.doorway, ...points] }];
+      });
     });
-  });
-}
-
-function doorPathId(doorId: string): string {
-  return `${GENERATED}path-${doorId}`;
 }
 
 /**
- * A dirt path through each compound opening no door path runs through, from the edge of the
- * nearest door path in its yard, through a point just inside it, to the edge of the nearest street.
- * It comes after the door paths, so it paints over the one it joins.
- */
-function openingPaths(route: Route, doors: readonly Road[]): Road[] {
-  return OPENINGS.flatMap((opening) => {
-    const outward = route(opening.inside, STREETS);
-    if (outward === undefined) return [];
-    const inward = route(opening.inside, doors);
-    return inward === undefined ? [] : [{ id: opening.id, ...DOOR_PATH, points: [...inward.toReversed(), ...outward.slice(1)] }];
-  });
-}
-
-/** A dirt path joining two doors of a compound whose paths do not meet, from the arrival point of one to the edge of the other's path. */
-function linkPaths(route: Route, doors: readonly Road[]): Road[] {
-  return LINKS.flatMap((link) => {
-    // A door path's second point is its arrival point, after the doorway.
-    const start = doors.find((road) => road.id === doorPathId(link.from))?.points[1];
-    if (start === undefined) return [];
-    const points = route(
-      start,
-      doors.filter((road) => road.id === doorPathId(link.to)),
-    );
-    return points === undefined ? [] : [{ id: link.id, ...DOOR_PATH, points }];
-  });
-}
-
-/**
- * The way on foot from `start` to the edge of the nearest of `goals`, found on a grid where a step
+ * The way on foot from `start` to the edge of the nearest road, found on a grid where a step
  * costs more the nearer it passes what blocks, so a path keeps to the middle of a gap in a wall. It
  * is then pulled straight wherever a straight line keeps as clear as the stretch of the route it
- * replaces. `undefined` when no goal is within reach or `start` already stands on one.
+ * replaces. `undefined` when no road is within reach or `start` already stands on one.
  */
-function routeToRoad(space: SpaceCollision, npcs: readonly Body[], start: Point, goals: readonly Road[]): Point[] | undefined {
-  const searched = widenedRect({ ...start, width: 0, depth: 0 }, PATH_SEARCH);
-  const roads = goals.map(({ points, radius }) => ({ points, radius, bounds: widenedRect(boundsOf(points), radius) }));
+function routeToRoad(space: SpaceCollision, npcs: readonly Body[], start: Point): Point[] | undefined {
+  const searched = widenedRect(pointRect(start), PATH_SEARCH);
+  const roads = ROADS.map(({ points, radius }) => ({ points, radius, bounds: widenedRect(boundsOf(points), radius) }));
   const onRoad = (point: Point): { center: Point; radius: number } | undefined => {
     for (const { points, radius, bounds } of roads) {
       if (!rectContains(bounds, point, EDGE_TOLERANCE)) continue;
@@ -416,16 +391,6 @@ function roadMarks(sector: Sector, roads: readonly Road[]): GroundMark[] {
   return marks;
 }
 
-function plazaMarks(sector: Sector): GroundMark[] {
-  const rect = sectorRect(sector);
-  if (!rectContains(rect, PLAZA.center)) return [];
-  const points = Array.from({ length: 10 }, (_, index) => {
-    const angle = (index / 10) * Math.PI * 2;
-    return { x: round(PLAZA.center.x - rect.x + Math.cos(angle) * PLAZA.radius), z: round(PLAZA.center.z - rect.z + Math.sin(angle) * PLAZA.radius) };
-  });
-  return [{ id: PLAZA.id, materialId: PLAZA.materialId, opacity: 1, shape: { kind: 'polygon', points } }];
-}
-
 function wornMarks(sector: Sector, rules: LandRules): GroundMark[] {
   const rect = sectorRect(sector);
   const { earth = DOOR_PATH.materialId } = rules;
@@ -497,7 +462,7 @@ function dress(
     const yaw = Math.round(random() * 360) % 360;
     const rule = objectModel(registry, modelId);
     if (rule === undefined) return false;
-    const reach = Math.max(colliderReach(rule), 0.1);
+    const reach = Math.max(outlinesReach(rule.colliders), 0.1);
     const crown = Math.max(reach, footprintReach(rule));
     const margin = offKeepOuts(point) - crown;
     if (margin >= 0 && margin < THIN_BAND && random() * THIN_BAND > margin) return false;
@@ -563,54 +528,43 @@ function dressWood(
     .filter((area) => rectDistance(area, rect) < FLOOR_REACH);
   const kept = keptClear(rect, rules, outdoor, [...keepOuts, ...questPlaces(sector)], registry);
   const touchesFloor = (point: Point, radius: number): boolean => spawnAreas.some((area) => rectContains(area, point, radius)) || kept(point, radius);
-  const isFloor = rastered(rect, (point) => touchesFloor(point, 0));
-  const hides = (point: Point, modelId: string): boolean => {
-    const { height, crownRadius, crownStart } = TREE_SHAPES[modelId]!;
-    for (let up = 0; up <= height; up += 0.25) {
-      const back = up / SIGHT_CLIMB;
-      const half = up < crownStart ? 0.25 : crownRadius;
-      for (const side of [-half, -half / 2, 0, half / 2, half]) {
-        if (isFloor({ x: point.x - TOWARD_CAMERA.x * back + TOWARD_CAMERA.z * side, z: point.z - TOWARD_CAMERA.z * back - TOWARD_CAMERA.x * side }))
-          return true;
-      }
-    }
-    return false;
-  };
-  const bodyOf = (modelId: string): number => bodyReach(objectModel(registry, modelId)!);
+  const hides = hidesFloor(rect, (point) => touchesFloor(point, 0));
+  const rimOf = (modelId: string, transform: Transform): Point[] => bodyRim(objectModel(registry, modelId)!, transform);
+  const wholeOffFloor = (rim: readonly Point[]): boolean => !rim.some((point) => touchesFloor(point, WRITTEN_SLACK));
 
   const lowest = rules.trees.toSorted((a, b) => TREE_SHAPES[a]!.height - TREE_SHAPES[b]!.height)[0]!;
   const middles = groupMiddles(rect, groups, random, (point) => touchesFloor(point, GROUP_REACH) && !hides(point, lowest));
-  const standing: Circle[] = [];
-  /** The spot nearest the group's middle, of 60 drawn round it, where the tree may stand. */
-  const spotBeside = (middle: Point, modelId: string, radius: number): Point | undefined => {
-    let best: { point: Point; out: number } | undefined;
+  const standing: Trunk[] = [];
+  /** The spot nearest the group's middle, of 60 drawn round it, where the tree may stand, turned as drawn with it. */
+  const spotBeside = (middle: Point, modelId: string): Trunk | undefined => {
+    const radius = outlinesReach(objectModel(registry, modelId)!.colliders);
+    let best: { trunk: Trunk; out: number } | undefined;
     for (let attempt = 0; attempt < 60; attempt += 1) {
       const angle = random() * Math.PI * 2;
       const out = random() * reach;
       const point = { x: middle.x + Math.cos(angle) * out, z: middle.z + Math.sin(angle) * out };
+      const yaw = Math.round(random() * 360) % 360;
+      if ((best !== undefined && out >= best.out) || !rectContains(within, point, -EDGE_INSET) || touchesFloor(point, 0) || hides(point, modelId)) continue;
+      if (placed.some((other) => isNearer(point, other, Math.max(TRUNK_SPACING, other.radius)))) continue;
+      const rim = rimOf(modelId, { ...point, yaw });
       if (
-        (best === undefined || out < best.out) &&
-        rectContains(within, point, -EDGE_INSET) &&
-        !touchesFloor(point, radius + WRITTEN_SLACK) &&
-        !hides(point, modelId) &&
-        isClear(collision, point, radius + TRUNK_CLEARANCE) &&
-        !placed.some((other) => isNearer(point, other, Math.max(radius + TRUNK_SPACING, other.radius))) &&
-        !standing.some((other) => isNearer(point, other, other.radius + radius + TRUNK_GAP))
+        wholeOffFloor(rim) &&
+        rim.every((at) => isClear(collision, at, TRUNK_CLEARANCE)) &&
+        !standing.some((other) => isNearer(point, other, other.radius + radius + TRUNK_GAP) && rim.some((at) => isNearRim(at, other, TRUNK_GAP)))
       ) {
-        best = { point, out };
+        best = { trunk: { ...point, yaw, radius, rim }, out };
       }
     }
-    return best?.point;
+    return best?.trunk;
   };
   for (let tree = 0; tree < trees; tree += 1) {
     let planted = false;
     for (let turn = 0; turn < middles.length && !planted; turn += 1) {
       const modelId = rules.trees[Math.floor(random() * rules.trees.length)]!;
-      const radius = bodyOf(modelId);
-      const spot = spotBeside(middles[(tree + turn) % middles.length]!, modelId, radius);
-      if (spot === undefined) continue;
-      add(modelId, spot, Math.round(random() * 360) % 360, radius + TRUNK_SPACING);
-      standing.push({ ...spot, radius });
+      const trunk = spotBeside(middles[(tree + turn) % middles.length]!, modelId);
+      if (trunk === undefined) continue;
+      add(modelId, trunk, trunk.yaw, TRUNK_SPACING);
+      standing.push(trunk);
       planted = true;
     }
     if (!planted) throw new Error(`${sector.name} has room for ${tree} of its ${trees} trees; compose it from another seed`);
@@ -624,15 +578,56 @@ function dressWood(
     const point = { x: root.x + Math.cos(angle) * out, z: root.z + Math.sin(angle) * out };
     const models = random() < 0.6 ? rules.bushes : rules.rocks;
     const modelId = models[Math.floor(random() * models.length)]!;
+    const yaw = Math.round(random() * 360) % 360;
     if (
-      touchesFloor(point, bodyOf(modelId) + WRITTEN_SLACK) ||
       !rectContains(within, point, -EDGE_INSET) ||
       !isClear(collision, point, UNDERGROWTH_CLEARANCE) ||
-      placed.some((other) => isNearer(point, other, Math.max(UNDERGROWTH_SPACING, other.radius)))
+      placed.some((other) => isNearer(point, other, Math.max(UNDERGROWTH_SPACING, other.radius))) ||
+      standing.some((trunk) => isNearRim(point, trunk, TRUNK_SPACING)) ||
+      !wholeOffFloor(rimOf(modelId, { ...point, yaw }))
     )
       continue;
-    add(modelId, point, Math.round(random() * 360) % 360, UNDERGROWTH_SPACING);
+    add(modelId, point, yaw, UNDERGROWTH_SPACING);
   }
+}
+
+/** A tree of a wood as it stands: points round all of it that blocks, and how far from its middle that reaches. */
+interface Trunk extends Circle {
+  yaw: number;
+  rim: readonly Point[];
+}
+
+/** Whether the rim of a trunk lies nearer than `reach` to a point. */
+function isNearRim(point: Point, trunk: Trunk, reach: number): boolean {
+  return isNearer(point, trunk, trunk.radius + reach) && trunk.rim.some((at) => isNearer(point, at, reach));
+}
+
+/** Points round the ground a placement takes up (`groundOutlines`), no further apart than `RIM_SAMPLE`. */
+function bodyRim(rule: ObjectModelRule, transform: Transform): Point[] {
+  return groundOutlines(rule)
+    .flatMap(outlineShape)
+    .flatMap(({ a, b }) => {
+      const steps = Math.ceil(distance(a, b) / RIM_SAMPLE);
+      return Array.from({ length: steps }, (_, step) =>
+        modelToWorld(transform, { x: a.x + ((b.x - a.x) * step) / steps, z: a.z + ((b.z - a.z) * step) / steps }),
+      );
+    });
+}
+
+/** Whether a tree standing at a point hides any of the ground `isFloor` holds from the camera, by its measured shape. */
+function hidesFloor(rect: Rect, isFloor: (point: Point) => boolean): (point: Point, modelId: string) => boolean {
+  const floor = rastered(rect, isFloor);
+  return (point, modelId) => {
+    const { height, crownRadius, crownStart } = TREE_SHAPES[modelId]!;
+    for (let up = 0; up <= height; up += 0.25) {
+      const back = up / SIGHT_CLIMB;
+      const half = up < crownStart ? 0.25 : crownRadius;
+      for (const side of [-half, -half / 2, 0, half / 2, half]) {
+        if (floor({ x: point.x - TOWARD_CAMERA.x * back + TOWARD_CAMERA.z * side, z: point.z - TOWARD_CAMERA.z * back - TOWARD_CAMERA.x * side })) return true;
+      }
+    }
+    return false;
+  };
 }
 
 /** A placed model's footprint as it stands. */
@@ -651,8 +646,7 @@ function offFootprint({ transform, footprint }: Standing, point: Point): number 
 
 function standingAt(registry: ModelRegistry, modelId: string, transform: Transform): Standing {
   const rule = objectModel(registry, modelId)!;
-  const { width, depth } = rule.footprint;
-  return { modelId, transform, footprint: { x: -width / 2, z: -depth / 2, width, depth }, reach: footprintReach(rule) };
+  return { modelId, transform, footprint: centeredRect(rule.footprint), reach: footprintReach(rule) };
 }
 
 /** What stands in the sector so far. */
@@ -761,6 +755,7 @@ function dressSown(sector: Sector, rules: SownLand, outdoor: readonly Sector[], 
   /** How far a point stands off the nearest way; negative on one. */
   const offWays = (point: Point): number =>
     offKept(point, Math.min(Infinity, ...areas.map((area) => distanceToRect(point, area) - (rectContains(area, point) ? 1 : 0))));
+  const hides = hidesFloor(rect, (point) => offWays(point) < 0);
   const standing = standingIn(sector, registry);
   rules.sown.forEach((growth, index) => {
     const grown: Standing[] = [];
@@ -792,7 +787,8 @@ function dressSown(sector: Sector, rules: SownLand, outdoor: readonly Sector[], 
       const modelId = growth.models[Math.floor(random() * growth.models.length)]!;
       const point = at();
       const reach = reaches.get(modelId)!;
-      if (grown.some(({ transform }) => isNearer(point, transform, growth.spacing)) || !takes(point, reach)) continue;
+      if (grown.some(({ transform }) => isNearer(point, transform, growth.spacing)) || !takes(point, reach) || (growth.trees === true && hides(point, modelId)))
+        continue;
       const yaw = Math.floor(random() * 360);
       add(modelId, point, yaw, growth.spacing);
       grown.push(standingAt(registry, modelId, { ...point, yaw }));
@@ -816,7 +812,7 @@ function placeLamps(sector: Sector, registry: ModelRegistry): void {
   const rect = sectorRect(sector);
   for (const { id, post, lights } of LAMPS) {
     if (!rectContains(rect, post)) continue;
-    const foot = rectCenter(objectModel(registry, LAMP_MODEL)!.colliders[0]!);
+    const foot = rectCenter(outlineBounds(objectModel(registry, LAMP_MODEL)!.colliders[0]!));
     const yaw = (Math.round((Math.atan2(post.z - lights.z, lights.x - post.x) * 180) / Math.PI) + 360) % 360;
     // The model's middle lies along the arm, off its post.
     const turned = modelToWorld({ x: 0, z: 0, yaw }, foot);
@@ -950,23 +946,8 @@ function placer(sector: Sector, placed: Circle[]): Placer {
   };
 }
 
-/** From a model's middle to the furthest corner of its colliders; 0 for one without. */
-function colliderReach(rule: ObjectModelRule): number {
-  return Math.max(
-    0,
-    ...rule.colliders.map((collider) =>
-      Math.hypot(Math.max(Math.abs(collider.x), Math.abs(collider.x + collider.width)), Math.max(Math.abs(collider.z), Math.abs(collider.z + collider.depth))),
-    ),
-  );
-}
-
 function footprintReach(rule: ObjectModelRule): number {
   return Math.hypot(rule.footprint.width, rule.footprint.depth) / 2;
-}
-
-/** The circle a placement stands on whichever way it is turned: round its colliders, or its footprint without any. */
-function bodyReach(rule: ObjectModelRule): number {
-  return rule.colliders.length > 0 ? colliderReach(rule) : footprintReach(rule);
 }
 
 /** Each leg of the spawn's route, its last point back to its first included, as a line its kind's body walks. */

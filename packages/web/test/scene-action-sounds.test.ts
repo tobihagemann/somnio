@@ -91,7 +91,7 @@ describe('a dreamer’s voice', () => {
     ['cheer', 2 / 24, (scene: WorldScene) => scene.showEmote('peer', 'cheer')],
     ['laugh', 0.42, (scene: WorldScene) => scene.updatePosture('peer', { pose: 'laughing' })],
     ['cry', 0.75, (scene: WorldScene) => scene.updatePosture('peer', { pose: 'crying' })],
-    ['push', 0.18, push],
+    ['push', 0.25, push],
   ] as const)('sounds a %s once, %f s into its clip, however long the action goes on', (voice, beat, act) => {
     const { scene, ear, run, kinds } = meadow();
     act(scene);

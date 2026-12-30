@@ -26,6 +26,22 @@ export interface Segment {
   b: Point;
 }
 
+/** A stretch of an outline and the unit normal out of it. */
+export interface Face extends Segment {
+  normal: Point;
+}
+
+/** A corner of an outline, as `[x, z]`. */
+export type Corner = readonly [x: number, z: number];
+
+/** A convex piece of ground, by its corners in turn, counterclockwise seen from above with north up. */
+export interface Outline {
+  corners: readonly Corner[];
+}
+
+/** An outline as the faces round it, which every measure of it is taken from. */
+export type Shape = readonly Face[];
+
 /** Where a model stands: its origin and its yaw. A `Placement` is one. */
 export interface Transform {
   x: number;
@@ -67,8 +83,125 @@ export function closestOnSegment(point: Point, segment: Segment): Point {
   return { x: a.x + dx * along, z: a.z + dz * along };
 }
 
+/**
+ * Where the sides of two outlines, each by its corners in turn, come nearest each other, and how far apart
+ * they are there: 0 where they touch or cross. One wholly inside the other is as far from it as their sides are.
+ */
+export function nearestPoints(a: readonly Point[], b: readonly Point[]): { from: Point; to: Point; apart: number } {
+  const [sides, others] = [sidesOf(a), sidesOf(b)];
+  for (const side of sides) {
+    for (const other of others) {
+      const at = crossing(side, other);
+      if (at !== undefined) return { from: at, to: at, apart: 0 };
+    }
+  }
+  let nearest = { from: a[0]!, to: b[0]!, apart: Number.POSITIVE_INFINITY };
+  const take = (from: Point, to: Point): void => {
+    const apart = distance(from, to);
+    if (apart < nearest.apart) nearest = { from, to, apart };
+  };
+  for (const corner of a) for (const side of others) take(corner, closestOnSegment(corner, side));
+  for (const corner of b) for (const side of sides) take(closestOnSegment(corner, side), corner);
+  return nearest;
+}
+
+function sidesOf(corners: readonly Point[]): Segment[] {
+  return corners.map((a, index) => ({ a, b: corners[(index + 1) % corners.length]! }));
+}
+
+/** Where the two segments cross, `undefined` where they do not or run the same way. */
+function crossing(one: Segment, other: Segment): Point | undefined {
+  const [dx, dz] = [one.b.x - one.a.x, one.b.z - one.a.z];
+  const [otherDx, otherDz] = [other.b.x - other.a.x, other.b.z - other.a.z];
+  const slant = dx * otherDz - dz * otherDx;
+  if (slant === 0) return undefined;
+  const [x, z] = [other.a.x - one.a.x, other.a.z - one.a.z];
+  const along = (x * otherDz - z * otherDx) / slant;
+  const otherAlong = (x * dz - z * dx) / slant;
+  return along < 0 || along > 1 || otherAlong < 0 || otherAlong > 1 ? undefined : { x: one.a.x + dx * along, z: one.a.z + dz * along };
+}
+
+/** The rect as an outline. */
+export function rectOutline({ x, z, width, depth }: Rect): Outline {
+  return {
+    corners: [
+      [x, z],
+      [x, z + depth],
+      [x + width, z + depth],
+      [x + width, z],
+    ],
+  };
+}
+
+/** The rect round the outline. */
+export function outlineBounds({ corners }: Outline): Rect {
+  const xs = corners.map(([x]) => x);
+  const zs = corners.map(([, z]) => z);
+  const [x, z] = [Math.min(...xs), Math.min(...zs)];
+  return { x, z, width: Math.max(...xs) - x, depth: Math.max(...zs) - z };
+}
+
+/** How far from the origin the outlines reach, 0 for none. */
+export function outlinesReach(outlines: readonly Outline[]): number {
+  return Math.max(0, ...outlines.flatMap(({ corners }) => corners.map(([x, z]) => Math.hypot(x, z))));
+}
+
+export function outlineShape({ corners }: Outline): Shape {
+  return corners.map(([x, z], index) => {
+    const [toX, toZ] = corners[(index + 1) % corners.length]!;
+    const length = Math.hypot(toX - x, toZ - z);
+    return { a: { x, z }, b: { x: toX, z: toZ }, normal: { x: (z - toZ) / length, z: (toX - x) / length } };
+  });
+}
+
+/** How far the point lies out from the line of the face; less than 0 behind it. */
+export function outFromFace(point: Point, { a, normal }: Face): number {
+  return (point.x - a.x) * normal.x + (point.z - a.z) * normal.z;
+}
+
+/** The point of the shape nearest the given one: the point itself on or inside it. */
+export function closestOnShape(point: Point, shape: Shape): Point {
+  let nearest = point;
+  let away = Number.POSITIVE_INFINITY;
+  for (const face of shape) {
+    if (outFromFace(point, face) <= 0) continue;
+    const onFace = closestOnSegment(point, face);
+    const off = distance(point, onFace);
+    if (off >= away) continue;
+    nearest = onFace;
+    away = off;
+  }
+  return nearest;
+}
+
+/** How far the point lies from the shape: 0 on or inside it. */
+export function distanceToShape(point: Point, shape: Shape): number {
+  return distance(point, closestOnShape(point, shape));
+}
+
+/** Whether the point lies nearer the shape than `reach`. One face it lies that far out from rules a point out, which spares most the full measure. */
+export function isNearShape(point: Point, shape: Shape, reach: number): boolean {
+  for (const face of shape) if (outFromFace(point, face) >= reach) return false;
+  return distanceToShape(point, shape) < reach;
+}
+
 export function rectCenter(rect: Rect): Point {
   return { x: rect.x + rect.width / 2, z: rect.z + rect.depth / 2 };
+}
+
+/** The rect of the size round the origin, as a model's footprint lies in its space. */
+export function centeredRect({ width, depth }: Size): Rect {
+  return { x: -width / 2, z: -depth / 2, width, depth };
+}
+
+/** The point as a rect of no size. */
+export function pointRect({ x, z }: Point): Rect {
+  return { x, z, width: 0, depth: 0 };
+}
+
+/** The rect with the two points at opposite corners. */
+export function rectBetween(a: Point, b: Point): Rect {
+  return { x: Math.min(a.x, b.x), z: Math.min(a.z, b.z), width: Math.abs(a.x - b.x), depth: Math.abs(a.z - b.z) };
 }
 
 /** The rect with each side moved `by` meters out. */

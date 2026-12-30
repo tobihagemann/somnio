@@ -6,7 +6,7 @@ import type { Character } from './domain/character.ts';
 import { lookupIn, readCatalog } from './i18n/catalog.ts';
 import { masterRole } from './progression.ts';
 import type { People } from './people.ts';
-import { mayAccept } from './quests.ts';
+import { mayAccept, questComplete } from './quests.ts';
 import type { QuestId } from './quests.ts';
 import { graphemeCount, speechReadSeconds } from './speech.ts';
 
@@ -25,8 +25,8 @@ export function listenerRolesFor(service: Service | undefined): readonly Listene
   return service !== undefined && masterRole(service) !== undefined ? LISTENER_ROLES : ['none'];
 }
 
-/** Where a quest stands for a dreamer: theirs to take, held (ready to turn in included), or turned in. */
-export const QUEST_STANDINGS = ['offered', 'held', 'done'] as const;
+/** Where a quest stands for a dreamer: theirs to take, held (ready to turn in included), held with something still to do, or turned in. */
+export const QUEST_STANDINGS = ['offered', 'held', 'unfinished', 'done'] as const;
 export type QuestStanding = (typeof QUEST_STANDINGS)[number];
 
 /** Whom a step is for: a dreamer by role, by where a quest stands for them, or by their people. */
@@ -62,6 +62,8 @@ export function dialogStepFits(when: DialogCondition | undefined, listener: List
       return mayAccept(when.quest, quests, { ...progression, people });
     case 'held':
       return quests.active.some((held) => held.questId === when.quest);
+    case 'unfinished':
+      return quests.active.some((held) => held.questId === when.quest && !questComplete(held));
     case 'done':
       return quests.done.includes(when.quest);
   }

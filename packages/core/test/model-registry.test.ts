@@ -2,7 +2,9 @@ import { ROLES } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import {
   BODY_REGIONS,
+  CARRIES,
   LIGHT_KINDS,
+  carryOf,
   SEAT_SIDES,
   ModelRegistryError,
   PLACEHOLDER_REGISTRY,
@@ -28,6 +30,7 @@ import {
   wornStem,
 } from '../src/modelRegistry.ts';
 import type { IdleGesture, ModelRegistry } from '../src/modelRegistry.ts';
+import { rectOutline } from '../src/geometry.ts';
 import { BASE_ITEMS, SET_TIERS } from '../src/items.ts';
 import { MONSTER_KIND_IDS, MONSTER_KINDS } from '../src/monsterKinds.ts';
 import { PEOPLES } from '../src/people.ts';
@@ -75,7 +78,9 @@ describe('the committed registry parses', () => {
 
   it('resolves the NPC and monster models by id', () => {
     expect(modelForCharacter(registry, 'libus')?.stem).toBe('Libus');
+    expect(modelForCharacter(registry, 'memor')?.stem).toBe('Memor');
     expect(modelForCharacter(registry, 'merchant')?.stem).toBe('Merchant');
+    expect(modelForCharacter(registry, 'innkeeper')?.stem).toBe('Quieta');
     expect(modelForCharacter(registry, 'fighter-master')?.stem).toBe('FighterMaster');
     expect(modelForCharacter(registry, 'healer-master')?.stem).toBe('HealerMaster');
     expect(modelForCharacter(registry, 'mystic-master')?.stem).toBe('MysticMaster');
@@ -89,7 +94,7 @@ describe('the committed registry parses', () => {
   });
 
   /** A calm idle plays its gesture now and then only on a model whose row gives the gesture's window. */
-  it("knows where each calm idle carries its gesture: every spring nightmare's but the Petal Wisp's, the Nurse Bee's, and the bosses', summer's that stand still between two gestures and never lie hidden, and the four keepers' in bodies of their own", () => {
+  it("knows where each calm idle carries its gesture: every spring nightmare's but the Petal Wisp's, the Nurse Bee's, and the bosses', summer's that stand still between two gestures and never lie hidden, and the persons' in bodies made for them", () => {
     const withGesture = registry.characterModels.filter((rule) => rule.idleGesture !== undefined).map((rule) => rule.id);
     expect(withGesture.sort()).toEqual(
       [
@@ -107,16 +112,22 @@ describe('the committed registry parses', () => {
         'dusk-chafer',
         'dust-rhino',
         'field-bee',
+        'fighter-master',
         'grass-hyena',
+        'healer-master',
         'hive-guard',
+        'innkeeper',
         'lantern-moth',
+        'libus',
         'lupinus',
         'meadow-hare',
         'melt-newt',
+        'merchant',
         'mirage',
         'moon-scorpion',
         'moss-troll',
         'mud-toad',
+        'mystic-master',
         'nettle-sprite',
         'noon-witch',
         'orchard-crow',
@@ -140,7 +151,7 @@ describe('the committed registry parses', () => {
     expect(gestureOf(registry, 'wolf')).toBeUndefined();
   });
 
-  it("holds each keeper's tool in a hand, covering nothing", () => {
+  it("holds each keeper's and townsperson's tool in a hand, covering nothing", () => {
     const tools = registry.npcWear.filter((row) => row.slot === 'mainHand' || row.slot === 'offHand');
     expect(tools.map((row) => [row.id, row.wear.default, row.covers, row.hairFit])).toEqual([
       ['lentus-smoker', 'HandLentusSmoker', [], undefined],
@@ -154,6 +165,11 @@ describe('the committed registry parses', () => {
       ['harena-shovel', 'HandHarenaShovel', [], undefined],
       ['salinus-rake', 'HandSalinusRake', [], undefined],
       ['candela-lamp', 'HandCandelaLamp', [], undefined],
+      ['incus-hammer', 'HandIncusHammer', [], undefined],
+      ['clamor-horn', 'HandClamorHorn', [], undefined],
+      ['imago-brush', 'HandImagoBrush', [], undefined],
+      ['radix-hoe', 'HandRadixHoe', [], undefined],
+      ['pertinax-crutch', 'HandPertinaxCrutch', [], undefined],
     ]);
   });
 
@@ -163,7 +179,7 @@ describe('the committed registry parses', () => {
 
   it('resolves object ids', () => {
     expect(modelForObjectId(registry, 'timber-room-threshold')?.stem).toBe('TimberRoomThreshold');
-    expect(modelForObjectId(registry, 'stone-wall-corner')?.stem).toBe('StoneWallCorner');
+    expect(modelForObjectId(registry, 'town-wall-corner')?.stem).toBe('TownWallCorner');
     expect(modelForObjectId(registry, 'not-a-prop')).toBeUndefined();
   });
 
@@ -315,7 +331,29 @@ describe('the committed registry parses', () => {
       { id: 'skeleton-warrior', stem: 'GroundCrackedSkull' },
       { id: 'necromancer', stem: 'GroundNecromancerSigil' },
     ]);
-    expect(MONSTER_KIND_IDS.filter((kind) => trophyModelStem(registry, kind) === undefined)).toEqual(['nurse-bee', 'thornling', 'brood-egg', 'brood-grub']);
+    expect(MONSTER_KIND_IDS.filter((kind) => trophyModelStem(registry, kind) === undefined)).toEqual([
+      'nurse-bee',
+      'newt-egg',
+      'thornling',
+      'brood-egg',
+      'brood-grub',
+    ]);
+  });
+
+  it('says of everything a hand holds how it is held, and names the gaits that go with it', () => {
+    expect(CARRIES.map((carry) => [carry, registry.handModels.filter((rule) => rule.carry === carry).map(({ id }) => id)])).toEqual([
+      ['light', ['dagger', 'moonstone', 'wand', 'bone-dagger']],
+      ['heavy', ['cudgel', 'mace', 'war-axe']],
+      ['blade', ['sword', 'sabre']],
+      ['staff', ['skull-staff']],
+      ['shield', ['buckler', 'shield', 'iron-buckler', 'skull-shield']],
+    ]);
+    expect(carryOf(registry, 'war-axe')).toBe('heavy');
+    expect(carryOf(registry, 'tunic')).toBeUndefined();
+    // Every gait of a dreamer's body has its parts, or it would go with empty hands whatever they hold.
+    const gaits = modelForCharacter(registry, 'dreamer-vigils')!.expectedClips.filter((clip) => /^(Walking|Running|Sneaking)/.test(clip));
+    expect(registry.carryGaits!.expectedClips.toSorted()).toEqual(gaits.toSorted());
+    expect(allModelEntries(registry)).toContainEqual(registry.carryGaits);
   });
 
   it('lists every model once, character models before object models', () => {
@@ -354,18 +392,23 @@ describe('the committed registry parses', () => {
     }
   });
 
-  it('blocks by the footprint unless the model says otherwise', () => {
-    const wall = objectModel(registry, 'stone-wall')!;
-    expect(wall.colliders).toEqual([{ x: -wall.footprint.width / 2, z: -wall.footprint.depth / 2, ...wall.footprint }]);
-    for (const id of ['rug', 'candle', 'door-mat']) expect(objectModel(registry, id)?.colliders).toEqual([]);
-    expect(objectModel(registry, 'stone-wall-corner')?.colliders).toHaveLength(2);
+  it('blocks where a model is solid, and lets a body over what lies flat and under what hangs', () => {
+    const solidityOf = (id: string) => objectModel(registry, id)?.solidity;
+    expect(['stone-room-wall', 'rug', 'hatch-light', 'wood-fern-a', 'old-stone'].map(solidityOf)).toEqual(['solid', 'flat', 'aloft', 'soft', 'ground']);
+    expect(objectModel(registry, 'stone-room-wall')!.colliders.length).toBeGreaterThan(0);
+    expect(objectModel(registry, 'rug')!.colliders).toEqual([]);
+    expect(objectModel(registry, 'building-tower')?.colliders.length).toBeGreaterThan(1);
   });
 
-  it("gives a door anchor to the buildings with an interior, to the crypt, the comb mound, the lions' cave, the temple, and the wreck, to the ruin's breach, and to the room thresholds, the nave's doorway, and the passage in the cave's wall", () => {
+  it("gives a door anchor to the buildings with an interior and the rooms behind the town's, to the crypt, the comb mound, the lions' cave, the temple, and the wreck, to the ruin's breach, to the rooms of spring's outposts, and to the room thresholds, the nave's doorway, and the passage in the cave's wall", () => {
     const anchored = registry.objectModels.filter((rule) => rule.doors.length > 0).map((rule) => rule.id);
     expect(anchored.sort()).toEqual([
+      'arena-front',
+      'bridgewrights-room',
+      'building-arena',
       'building-barracks',
       'building-chapel',
+      'building-healer-hall',
       'building-house',
       'building-tavern',
       'building-tower',
@@ -376,35 +419,72 @@ describe('the committed registry parses', () => {
       'chieftain-hall',
       'cider-house',
       'clay-room-threshold',
+      'comb-drying-room',
       'comb-mound',
       'comb-threshold-a',
       'comb-threshold-b',
       'crypt',
       'date-store',
+      'domed-house',
+      'domed-house-room',
+      'fighters-front',
+      'healers-front',
       'hold-threshold',
+      'honey-loft-room',
+      'horn-watch-room',
       'hut-threshold',
+      'inn-front',
       'keeper-shed-a',
       'keeper-shed-b',
       'lamp-loft',
+      'library-front',
       'lion-cave-mouth',
-      'nave-doorway',
+      'narrow-house',
+      'narrow-house-room',
+      'nave-threshold',
+      'net-menders-room',
+      'pointed-house',
+      'pointed-house-room',
+      'pomarias-press-room',
+      'red-house',
+      'red-house-room',
+      'reed-cradle-room',
       'ruin-breach',
+      'rush-weavers-room',
+      'shop-front',
+      'smoke-kitchen-room',
       'stone-room-threshold',
       'temple-front-open',
       'threshing-barn',
       'timber-room-threshold',
+      'tower-front',
+      'turf-house',
+      'turf-house-room',
       'turf-hut-a',
       'turf-hut-b',
       'turf-hut-c',
+      'two-bridges-room',
       'water-house',
       'wreck-bow',
       'wreckers-hut',
     ]);
   });
 
-  it("seats the chair, the armchair, and the stool once and the bench twice, each looking forward, the stool turning every way, each place of the bench to its own end and to the back, the bench round the lime twice from its front alone, the divan twice and no way else, the poufs and the keg as the stool, the crew's bench as the bench, and nothing else", () => {
+  it("seats the chair, the armchair, and the stool once and the bench twice, each looking forward, the stool turning every way, each place of the bench to its own end and to the back, the town's well and the benches round its trees all the way round, the bench by the lime and the Arena's bench twice from their front alone, the divan twice and no way else, the poufs and the keg as the stool, the crew's bench as the bench, the dance's benches twice from every side, the one drawn chair of the long table as a chair, and nothing else", () => {
     const seated = registry.objectModels.flatMap((rule) => (rule.seats === undefined ? [] : [[rule.id, rule.seats]]));
     const allRound = ['front', 'back', 'left', 'right'];
+    /** A place looking `facing`, that far out from the middle and that far to its sitter's left. */
+    const outward = (facing: number, out: number, left = 0) => {
+      const [across, ahead] = [Math.sin((facing * Math.PI) / 180), Math.cos((facing * Math.PI) / 180)];
+      return {
+        x: expect.closeTo(across * out + ahead * left, 3),
+        z: expect.closeTo(ahead * out - across * left, 3),
+        y: 0.216,
+        facing,
+        open: ['front'],
+        turns: [],
+      };
+    };
     expect(Object.fromEntries(seated)).toEqual({
       chair: [{ x: 0, z: 0.035, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] }],
       armchair: [{ x: 0, z: 0.065, y: 0.216, facing: 0, open: ['front'], turns: [] }],
@@ -417,6 +497,12 @@ describe('the committed registry parses', () => {
         { x: -0.2, z: 0, y: 0.216, facing: 0, open: ['front'], turns: [] },
         { x: 0.2, z: 0, y: 0.216, facing: 0, open: ['front'], turns: [] },
       ],
+      'town-well': Array.from({ length: 24 }, (_, place) => outward(15 * place, 1.97)),
+      'tree-bench': Array.from({ length: 16 }, (_, place) => outward(45 * Math.floor(place / 2), 0.665, place % 2 === 0 ? -0.17 : 0.17)),
+      'yard-bench': [
+        { x: -0.42, z: 0.22, y: 0.216, facing: 0, open: ['front'], turns: [] },
+        { x: 0.42, z: 0.22, y: 0.216, facing: 0, open: ['front'], turns: [] },
+      ],
       divan: [
         { x: -0.32, z: 0.088, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] },
         { x: 0.32, z: 0.088, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] },
@@ -428,6 +514,15 @@ describe('the committed registry parses', () => {
         { x: 0.26, z: 0, y: 0.217, facing: 0, open: allRound, turns: [1, 2] },
       ],
       'keg-seat': [{ x: 0, z: 0, y: 0.226, facing: 0, open: allRound, turns: [1, 2, 3] }],
+      'dance-bench-a': [
+        { x: -0.263, z: -0.068, y: 0.216, facing: 0, open: allRound, turns: [] },
+        { x: 0.217, z: -0.068, y: 0.216, facing: 0, open: allRound, turns: [] },
+      ],
+      'dance-bench-b': [
+        { x: -0.244, z: -0.022, y: 0.216, facing: 0, open: allRound, turns: [] },
+        { x: 0.156, z: -0.022, y: 0.216, facing: 0, open: allRound, turns: [] },
+      ],
+      'table-chair-c': [{ x: 0, z: 0.042, y: 0.216, facing: 0, open: ['front', 'left', 'right'], turns: [] }],
     });
   });
 
@@ -435,7 +530,7 @@ describe('the committed registry parses', () => {
     expect(SEAT_SIDES).toEqual(['front', 'back', 'left', 'right']);
   });
 
-  it("lights the hearth, the lamps, the candles, the torches, the Queen's dais, the Sunmane's slab and what he spilt, the barn's beam, the Oasis' houses and what burns in them, the temple's last lamp, the nave's windows, the false lanterns, and the wreck's hold and the wreckers' hut, each by its kind", () => {
+  it("lights the hearth, the lamps, the candles, the torches, the Combs' mouth, the Queen's dais, the Sunmane's slab and what he spilt, the barn's beam, the Oasis' houses and what burns in them, the temple's last lamp, the nave's windows, the false lanterns, the wreck's hold and the wreckers' hut, spring's kettles, fires, ice, bud, and outposts, and the town's houses and rooms, each by its kind", () => {
     expect(LIGHT_KINDS).toEqual(['candle', 'hearth', 'lamp', 'torch', 'skylight', 'daylight']);
     const lit = registry.objectModels.flatMap((rule) => (rule.light === undefined ? [] : [[rule.id, rule.light.kind]]));
     expect(Object.fromEntries(lit)).toEqual({
@@ -446,12 +541,37 @@ describe('the committed registry parses', () => {
       lantern: 'candle',
       'stone-hearth': 'hearth',
       'skull-candle': 'candle',
+      'small-stove': 'lamp',
       'candle-shrine': 'candle',
       'town-lamp': 'lamp',
+      'building-townhall': 'lamp',
+      'building-tavern': 'lamp',
+      'building-house': 'lamp',
+      'building-arena': 'torch',
+      'building-barracks': 'lamp',
+      'building-healer-hall': 'lamp',
+      'coal-bowl': 'torch',
+      'domed-house-room': 'daylight',
+      'fighters-back': 'daylight',
+      'great-hearth': 'hearth',
+      'healers-back': 'daylight',
+      'inn-back': 'daylight',
+      'library-back': 'daylight',
+      'narrow-house-room': 'daylight',
+      'pointed-house-room': 'daylight',
+      'red-house-room': 'daylight',
+      'shop-back': 'daylight',
+      'tower-back': 'daylight',
+      'turf-house-room': 'daylight',
       'wax-lamp': 'candle',
-      'ruin-lamp-a': 'lamp',
-      'ruin-lamp-b': 'lamp',
-      'ruin-lamp-c': 'lamp',
+      'ruin-lamp-a-lit': 'lamp',
+      'ruin-lamp-b-lit': 'lamp',
+      'ruin-lamp-c-lit': 'lamp',
+      'village-kettle': 'candle',
+      'ice-block-lantern': 'candle',
+      'great-bud-open': 'lamp',
+      'fire-pit': 'hearth',
+      'long-fire': 'hearth',
       'custos-shrine': 'lamp',
       'queen-dais': 'skylight',
       'sun-slab': 'skylight',
@@ -488,7 +608,26 @@ describe('the committed registry parses', () => {
       'hold-wall-light': 'daylight',
       'hut-ribs': 'lamp',
       'hut-roof-b': 'daylight',
+      'bridgewrights-room': 'daylight',
+      'comb-drying-room': 'daylight',
+      'comb-threshold-a': 'daylight',
+      'honey-loft-room': 'daylight',
+      'horn-watch-room': 'daylight',
+      'net-menders-room': 'daylight',
+      'pomarias-press-room': 'daylight',
+      'reed-cradle-room': 'daylight',
+      'rush-weavers-room': 'daylight',
+      'smoke-kitchen-room': 'daylight',
+      'two-bridges-room': 'daylight',
     });
+  });
+
+  it("burns the street lamp's flame inside its lantern, over the pan and under the cap", () => {
+    // The lantern as the model is built: its pan's underside and its roof's.
+    const lantern = { bottom: 1.16, top: 1.79 };
+    const flame = objectModel(registry, 'town-lamp')!.light!;
+    expect(flame.y).toBeGreaterThan(lantern.bottom);
+    expect(flame.y).toBeLessThan(lantern.top);
   });
 
   it("draws the barn's beam by day alone, and every other model at any hour", () => {
@@ -520,7 +659,7 @@ describe('structural invariants the JSON shape cannot express', () => {
   const valid = {
     characterModels: [{ id: 'hero', model: { stem: 'A', expectedClips: ['Idle'] } }],
     peoples: PEOPLES.map((people: string) => ({ people, model: 'hero', scale: [1, 1, 1] })),
-    handModels: [{ id: 'sword', stem: 'HandSword' }],
+    handModels: [{ id: 'sword', stem: 'HandSword', carry: 'blade' }],
     groundModels: [{ id: 'sword', stem: 'GroundSword' }, ...wardrobeBases.map((base) => ({ id: base, stem: `Ground-${base}-1` }))],
     trophyModels: [{ id: 'ghost', stem: 'GroundGhostlyWisp' }],
     // The role rows come first, so a lookup that ignored the line would find one of them in place of the neutral row.
@@ -543,7 +682,8 @@ describe('structural invariants the JSON shape cannot express', () => {
         id: 'house',
         model: { stem: 'House', expectedClips: [] as string[] },
         footprint: { width: 4, depth: 3 },
-        colliders: [{ x: -2, z: -1.5, width: 3, depth: 3 }],
+        solidity: 'ground',
+        colliders: [rectOutline({ x: -2, z: -1.5, width: 3, depth: 3 })],
         walkSurfaces: [
           { x: 1, z: -0.5, width: 0.5, depth: 1, height: 0.5 },
           { x: 1.5, z: -0.5, width: 0.5, depth: 1, height: 0.25 },
@@ -558,8 +698,16 @@ describe('structural invariants the JSON shape cannot express', () => {
   function withBench(seats: unknown[]): unknown {
     return {
       ...valid,
-      objectModels: [...valid.objectModels, { id: 'bench', model: { stem: 'Bench', expectedClips: [] }, footprint: { width: 0.8, depth: 0.4 }, seats }],
+      objectModels: [
+        ...valid.objectModels,
+        { id: 'bench', model: { stem: 'Bench', expectedClips: [] }, footprint: { width: 0.8, depth: 0.4 }, solidity: 'soft', seats },
+      ],
     };
+  }
+
+  /** Sets the house's one collider to the outline of the corners. */
+  function withOutline(...corners: number[][]): (registry: typeof valid) => void {
+    return (registry) => Object.assign(registry.objectModels[0]!, { colliders: [{ corners }] });
   }
 
   function broken(mutate: (registry: typeof valid) => void): typeof valid {
@@ -573,7 +721,12 @@ describe('structural invariants the JSON shape cannot express', () => {
     ...valid,
     objectModels: [
       ...valid.objectModels,
-      ...['dark-house', 'shed', 'open-shed'].map((id) => ({ id, model: { stem: id, expectedClips: [] as string[] }, footprint: { width: 1, depth: 1 } })),
+      ...['dark-house', 'shed', 'open-shed'].map((id) => ({
+        id,
+        model: { stem: id, expectedClips: [] as string[] },
+        footprint: { width: 1, depth: 1 },
+        solidity: 'flat',
+      })),
     ],
     movements: [
       { stem: 'MoveShed', from: 'shed', to: 'open-shed', start: 0.5, seconds: 2, contacts: [0.5, 1, 2.5], turn: 'toward' },
@@ -677,6 +830,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     ['a body scale of two axes', (registry: typeof valid) => registry.peoples[0]!.scale.pop(), /scale: expected three axes/],
     ['a hand model of no item', (registry: typeof valid) => (registry.handModels[0]!.id = 'halberd'), /handModels\[0\]\.id: no item "halberd"/],
     ['a hand model without a stem', (registry: typeof valid) => (registry.handModels[0]!.stem = ''), /handModels\[0\]\.stem: expected a non-empty string/],
+    ['a hand model held in no known way', (registry: typeof valid) => (registry.handModels[0]!.carry = 'fist'), /handModels\[0\]\.carry/],
     ['a duplicate hand model', (registry: typeof valid) => registry.handModels.push(registry.handModels[0]!), /duplicate id "sword"/],
     ['a ground model of no item', (registry: typeof valid) => (registry.groundModels[0]!.id = 'halberd'), /groundModels\[0\]\.id: no item "halberd"/],
     [
@@ -798,9 +952,61 @@ describe('structural invariants the JSON shape cannot express', () => {
     ],
     ['a footprint without extent', (registry: typeof valid) => (registry.objectModels[0]!.footprint.depth = 0), /footprint\.depth: expected a positive number/],
     [
-      'a collider without extent',
-      (registry: typeof valid) => (registry.objectModels[0]!.colliders[0]!.width = -1),
-      /colliders\[0\]\.width: expected a positive number/,
+      'a solidity of no kind',
+      (registry: typeof valid) => (registry.objectModels[0]!.solidity = 'hard'),
+      /objectModels\[0\]\.solidity: expected one of solid, soft, flat, aloft, ground/,
+    ],
+    [
+      'a level said twice',
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { levels: [-0.5, -0.5].map((elevation) => ({ elevation, colliders: [] })) }),
+      /objectModels\[0\]\.levels\[1\]\.elevation: -0\.5 is said already/,
+    ],
+    [
+      'levels on a model nobody bumps into',
+      (registry: typeof valid) =>
+        Object.assign(registry.objectModels[0]!, {
+          solidity: 'flat',
+          colliders: undefined,
+          walkSurfaces: undefined,
+          levels: [{ elevation: -1, colliders: [] }],
+        }),
+      /objectModels\[0\]\.levels: only a solid model has them/,
+    ],
+    [
+      'a solid model that blocks nowhere',
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { solidity: undefined, colliders: undefined, walkSurfaces: undefined }),
+      /objectModels\[0\]\.colliders: a solid model needs at least one/,
+    ],
+    ...['soft', 'flat', 'aloft'].map((solidity): [string, (registry: typeof valid) => void, RegExp] => [
+      `a ${solidity} model that blocks`,
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { solidity, walkSurfaces: undefined }),
+      new RegExp(`objectModels\\[0\\]\\.colliders: a ${solidity} model has none`),
+    ]),
+    [
+      'ground nothing stands on',
+      (registry: typeof valid) => (registry.objectModels[0]!.walkSurfaces = []),
+      /objectModels\[0\]\.solidity: a ground model has walk surfaces or a mound/,
+    ],
+    [
+      'walk surfaces on a model that is no ground',
+      (registry: typeof valid) => (registry.objectModels[0]!.solidity = 'solid'),
+      /objectModels\[0\]\.solidity: a model with walk surfaces or a mound is ground/,
+    ],
+    ['an outline of two corners', withOutline([-1, 0], [1, 0]), /colliders\[0\]\.corners: expected from 3 to 12 corners, got 2/],
+    [
+      'an outline of thirteen corners',
+      withOutline(...Array.from({ length: 13 }, (_, index) => [Math.cos((index * Math.PI * 2) / 13), -Math.sin((index * Math.PI * 2) / 13)])),
+      /corners: expected from 3 to 12 corners, got 13/,
+    ],
+    ['a corner that is no pair', withOutline([-1, 1], [1, 1, 0], [0, -1]), /corners\[1\]: expected \[x, z\]/],
+    ['an outline run clockwise', withOutline([0, -1], [1, 1], [-1, 1]), /corners: must run counterclockwise, seen from above with north up/],
+    ['an outline that bends inward', withOutline([-1, 1], [0, 0.5], [1, 1], [0, -1]), /corners\[1\]: must turn left there/],
+    ['an outline with a corner inside a side', withOutline([-1, 1], [0, 1], [1, 1], [0, -1]), /corners\[1\]: must turn left there/],
+    // A star turns left at every point, and goes round twice.
+    [
+      'an outline that crosses itself',
+      withOutline(...[0, 2, 4, 1, 3].map((point) => [Math.cos((point * Math.PI * 2) / 5), -Math.sin((point * Math.PI * 2) / 5)])),
+      /corners: must go round once, without crossing itself/,
     ],
     ['a walk surface at floor height', (registry: typeof valid) => (registry.objectModels[0]!.walkSurfaces[0]!.height = 0), /walkSurfaces\[0\]\.height/],
     // Steps cut into a plinth must be cut out of it, or the point resolves to the plinth's height.
@@ -879,6 +1085,17 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(() => parseModelRegistry(brokenMovement(mutate))).toThrow(message);
   });
 
+  /** Three places round something in the bench's footprint, the second with what `second` says of it. */
+  const round = (second: object = {}) => [
+    { x: 0, z: 0.1, y: 0.2, facing: 0, open: ['front'], turns: [] },
+    { x: 0.3, z: 0, y: 0.2, facing: 90, open: ['front'], turns: [], ...second },
+    { x: -0.2, z: -0.1, y: 0.2, facing: 215, open: ['front'], turns: [] },
+  ];
+
+  it('seats more than two places that run round something, each its own way outward and in front alone', () => {
+    expect(parseModelRegistry(withBench(round())).objectModels[1]!.seats).toEqual(round());
+  });
+
   it('seats one or two places side by side across their facing, on the footprint edge and the floor included, each open on the same sides in any order and turning its own ways', () => {
     const seats = [
       { x: -0.4, z: 0, y: 0, facing: 90, open: ['front', 'left'], turns: [1, 2] },
@@ -889,16 +1106,23 @@ describe('structural invariants the JSON shape cannot express', () => {
   });
 
   it.each([
-    ['no places', [], /seats: expected from 1 to 2 places/],
+    ['no places', [], /seats: expected from 1 to 24 places/],
     [
-      'three places',
+      'three places in a row, as only a seat running round something has more than two',
       [
         { x: -0.3, z: 0, y: 0.2, facing: 0, open: ['front'] },
         { x: 0, z: 0, y: 0.2, facing: 0, open: ['front'] },
         { x: 0.3, z: 0, y: 0.2, facing: 0, open: ['front'] },
       ],
-      /seats: expected from 1 to 2 places/,
+      /seats\[0\]\.facing: expected a way outward/,
     ],
+    [
+      'places round something open on another side than in front',
+      round({ open: ['front', 'back'] }),
+      /seats\[1\]\.open: expected the front alone on a seat of more than two places/,
+    ],
+    ['places round something that turn', round({ turns: [2] }), /seats\[1\]\.turns: expected no turn on a seat of more than two places/],
+    ['places round something facing a whole turn or more', round({ facing: 360 + 90 }), /seats\[1\]\.facing: expected a heading from 0 to below 360/],
     ['a place facing off the axes', [{ x: 0, z: 0, y: 0.2, facing: 45, open: ['front'] }], /seats\[0\]\.facing: expected 0, 90, 180, or 270/],
     ['a place below the ground', [{ x: 0, z: 0, y: -0.01, facing: 0, open: ['front'] }], /seats\[0\]\.y: expected a number not below the ground/],
     ['a place outside the footprint', [{ x: 0, z: 0.21, y: 0.2, facing: 0, open: ['front'] }], /seats\[0\]: expected a point inside the footprint/],
@@ -949,9 +1173,19 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(() => parseModelRegistry(withBench(seats))).toThrow(message);
   });
 
-  it('reads absent walk surfaces, doors, seats, and movements as none', () => {
-    const bare = { ...valid, objectModels: [{ id: 'crate', model: { stem: 'Crate', expectedClips: [] }, footprint: { width: 1, depth: 1 } }] };
-    expect(parseModelRegistry(bare).objectModels[0]).toMatchObject({ walkSurfaces: [], doors: [] });
+  it('reads absent colliders, walk surfaces, doors, seats, and movements as none, and an absent solidity as solid', () => {
+    const rug = { id: 'rug', model: { stem: 'Rug', expectedClips: [] }, footprint: { width: 1, depth: 1 }, solidity: 'flat' };
+    const crate = {
+      id: 'crate',
+      model: { stem: 'Crate', expectedClips: [] },
+      footprint: { width: 1, depth: 1 },
+      colliders: [rectOutline({ x: 0, z: 0, width: 1, depth: 1 })],
+    };
+    const bare = { ...valid, objectModels: [rug, crate] };
+    expect(parseModelRegistry(bare).objectModels).toMatchObject([
+      { solidity: 'flat', colliders: [], walkSurfaces: [], doors: [] },
+      { solidity: 'solid', walkSurfaces: [] },
+    ]);
     expect(parseModelRegistry(bare).objectModels[0]).not.toHaveProperty('seats');
     expect(parseModelRegistry(bare).movements).toEqual([]);
   });

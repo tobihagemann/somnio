@@ -82,6 +82,7 @@ export type GameplayMessage = Extract<
       | 'bountiesRanOut'
       | 'seenGround'
       | 'blow'
+      | 'blowFlung'
       | 'raising'
       | 'handling'
       | 'mend'
@@ -806,6 +807,7 @@ export class ConnectionController {
       case 'bountiesRanOut':
       case 'seenGround':
       case 'blow':
+      case 'blowFlung':
       case 'raising':
       case 'handling':
       case 'mend':

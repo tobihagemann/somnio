@@ -5,6 +5,7 @@ export function silentSink(overrides: Partial<SceneSoundSink> = {}): SceneSoundS
   return {
     footsteps: { models: [], contacts: {}, grounds: {}, bodies: {}, silent: [] },
     movements: {},
+    prewarm: () => {},
     handled: () => undefined,
     sound: () => undefined,
     chamberChanged: () => {},

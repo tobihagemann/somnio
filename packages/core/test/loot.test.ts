@@ -3,6 +3,7 @@ import type { Role, Spec } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import { affix } from '../src/affixes.ts';
 import { buildSpaceCollision, isLegalMove } from '../src/collision.ts';
+import type { SpaceCollision } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, setPieceItem } from '../src/items.ts';
@@ -486,25 +487,15 @@ describe('PICKUP_REACH', () => {
 });
 
 describe('throwLanding', () => {
-  /** A wall across the throw east from (5, 10), with a gap in it an item passes through and a body does not. */
-  const gapped = buildSpaceCollision(
-    {
-      id: 'outdoors',
-      sectors: [
-        outdoorSector(
-          'Field',
-          { x: 0, z: 0 },
-          {
-            blockers: [
-              { id: 'north', x: 5.4, z: 0, width: 0.2, depth: 9.85, yaw: 0 },
-              { id: 'south', x: 5.4, z: 10.15, width: 0.2, depth: 9.85, yaw: 0 },
-            ],
-          },
-        ),
-      ],
-    },
-    TEST_REGISTRY,
-  );
+  /** A wall across the throw east from (5, 10), with a gap in it `width` wide. */
+  const gapped = (width: number): SpaceCollision => {
+    const depth = 10 - width / 2;
+    const blockers = [
+      { id: 'north', x: 5.4, z: 0, width: 0.2, depth, yaw: 0 },
+      { id: 'south', x: 5.4, z: 10 + width / 2, width: 0.2, depth, yaw: 0 },
+    ];
+    return buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { blockers })] }, TEST_REGISTRY);
+  };
 
   it('lands a throw on open ground within pickup reach of where the thrower stands, whatever the heading', () => {
     const from = { x: 10, z: 10 };
@@ -519,10 +510,14 @@ describe('throwLanding', () => {
     // Thrown further than the game throws, so the gap rather than the distance stops it.
     const from = { x: 5, z: 10 };
     const distance = 2;
-    const landing = throwLanding(gapped, from, 90, distance, []);
+    const narrow = gapped(0.3);
+    const landing = throwLanding(narrow, from, 90, distance, []);
     expect(landing.x).toBeGreaterThan(5.6);
     expect(landing.x).toBeLessThan(from.x + distance);
-    expect(isLegalMove(gapped, from, { x: landing.x - PICKUP_REACH, z: 10 }, SOMNIO_CONSTANTS.playerRadius, [])).toBe(true);
+    expect(isLegalMove(narrow, from, { x: landing.x - PICKUP_REACH, z: 10 }, SOMNIO_CONSTANTS.playerSlimRadius, [])).toBe(true);
+    // One a dreamer slips through, though it is narrower than they are in a fight, stops nothing.
+    const slipped = throwLanding(gapped(2 * SOMNIO_CONSTANTS.playerSlimRadius + 0.02), from, 90, distance, []);
+    expect(slipped).toEqual({ x: expect.closeTo(from.x + distance, 9) as number, z: expect.closeTo(from.z, 9) as number });
   });
 });
 

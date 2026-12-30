@@ -27,13 +27,6 @@ const FLOORS: Bands = BALANCE_TARGETS.soloWonShare;
  * one comes inside its band or stops being measured. The report prints the numbers.
  */
 const OUTSIDE_TODAY: ReadonlySet<string> = new Set([
-  // Spring's lands hold too few quests yet for a land, or the whole route, to take as long as its band asks.
-  "minutes in each of spring's lands alone: fighter",
-  "minutes in each of spring's lands alone: healer",
-  "minutes in each of spring's lands alone: mystic",
-  'hours for the whole of spring alone: fighter',
-  'hours for the whole of spring alone: healer',
-  'hours for the whole of spring alone: mystic',
   // A Healer at spring's end has a mend to press through more of a fight than leaves clear gaps.
   "gaps in the sequence at spring's end: healer",
 ]);

@@ -120,7 +120,22 @@ describe('the door outdoors a room is reached by', () => {
 describe('the doors and the people that stand still', () => {
   it('are marked outdoors on seen ground alone, a door by where it leads', () => {
     const { doors, people } = standingMarks({ spaceId: OUTDOOR_SPACE_ID, seen: NO_SEEN_GROUND });
-    expect(titles(doors).sort()).toEqual(['Arena', 'Fighter Hall', 'Healer Hall', 'Inn', 'Library', 'Mystic Tower', 'Shop']);
+    expect(titles(doors).sort()).toEqual([
+      ...[
+        'Arena',
+        'Domed House',
+        'Fighter Hall',
+        'Healer Hall',
+        'Inn',
+        'Library',
+        'Mystic Tower',
+        'Narrow House',
+        'Pointed House',
+        'Red House',
+        'Shop',
+        'Turf House',
+      ],
+    ]);
     expect([...people.keys()].sort()).toEqual(
       sectorNamed('EdariaSquare')
         .npcs.map(({ id }) => npcEntityId('EdariaSquare', id))
@@ -340,7 +355,7 @@ describe('the areas a quest held leads to', () => {
     const quests = onlyHeld(held('the-first-green'));
     const { areas } = marksOf(quests);
     const [first] = areas;
-    const edge = { x: first!.at.x - first!.radius - 10, z: first!.at.z };
+    const edge = { x: first!.at.x - first!.radius - 7, z: first!.at.z };
     const touched = marksOf(quests, { seen: reveal(NO_SEEN_GROUND, committedSectors(), edge).seen }).areas;
     expect(touched).toContainEqual(first);
     expect(touched.length).toBeLessThan(areas.length);
@@ -405,7 +420,14 @@ describe('the areas a quest held leads to', () => {
     expect(unlit).toHaveLength(pots.length);
     const left = marksOf(onlyHeld(held('smoke-for-the-swarm', [1], [`thing:EarlySummer/${pots[0]!.id}`]))).areas;
     expect(left.map(({ at }) => at)).toEqual(unlit.slice(1).map(({ at }) => at));
-    expect(left[0]!.says.lines).toEqual(['Light the 3 smudge pots round the hollow oak: 1/3']);
+    expect(left[0]!.says.lines).toEqual(['Light the 3 smudge pots around the hollow oak: 1/3']);
+  });
+
+  it('are the bell to wait at only once it has rung, since the wait counts from then', () => {
+    const areas = (progress: number[]) => marksOf(onlyHeld(held('somebody-rings-back', progress))).areas.map(({ says, radius }) => [says.lines, radius]);
+    expect(areas([0, 0])).toEqual([[['Ring the ferry bell: 0/1'], 1.5]]);
+    expect(areas([1, 0])).toEqual([[['Wait at the bell for 20 seconds: 0/20'], 2]]);
+    expect(areas([1, 20])).toEqual([]);
   });
 
   it("are a named elite's own spawn, and none for a drive-off any nightmare counts toward or for health to mend", () => {

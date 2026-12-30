@@ -56,59 +56,59 @@
     },
     {
       "id": "p4",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "z": 0.64
     },
     {
       "id": "p5",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p6",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "z": 3.2
     },
     {
       "id": "p7",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p8",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "z": 5.76
     },
     {
       "id": "p9",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p10",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "z": 8.32
     },
     {
       "id": "p11",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p12",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 0.64,
       "z": 10.88
     },
@@ -141,59 +141,59 @@
     },
     {
       "id": "p17",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 1.92,
       "yaw": 180,
       "z": 0.64
     },
     {
       "id": "p18",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "z": 1.92
     },
     {
       "id": "p19",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "yaw": 180,
       "z": 3.2
     },
     {
       "id": "p20",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "z": 4.48
     },
     {
       "id": "p21",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "yaw": 180,
       "z": 5.76
     },
     {
       "id": "p22",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "z": 7.04
     },
     {
       "id": "p23",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "yaw": 180,
       "z": 8.32
     },
     {
       "id": "p24",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 1.92,
       "z": 9.6
     },
     {
       "id": "p25",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 1.92,
       "yaw": 180,
       "z": 10.88
@@ -220,59 +220,59 @@
     },
     {
       "id": "p29",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 3.2,
       "z": 0.64
     },
     {
       "id": "p30",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p31",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "z": 3.2
     },
     {
       "id": "p32",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p33",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "z": 5.76
     },
     {
       "id": "p34",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p35",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "z": 8.32
     },
     {
       "id": "p36",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 3.2,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p37",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 3.2,
       "z": 10.88
     },
@@ -305,59 +305,59 @@
     },
     {
       "id": "p42",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 4.48,
       "yaw": 180,
       "z": 0.64
     },
     {
       "id": "p43",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "z": 1.92
     },
     {
       "id": "p44",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "yaw": 180,
       "z": 3.2
     },
     {
       "id": "p45",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "z": 4.48
     },
     {
       "id": "p46",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "yaw": 180,
       "z": 5.76
     },
     {
       "id": "p47",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "z": 7.04
     },
     {
       "id": "p48",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "yaw": 180,
       "z": 8.32
     },
     {
       "id": "p49",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 4.48,
       "z": 9.6
     },
     {
       "id": "p50",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 4.48,
       "yaw": 180,
       "z": 10.88
@@ -384,59 +384,59 @@
     },
     {
       "id": "p54",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 5.76,
       "z": 0.64
     },
     {
       "id": "p55",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p56",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "z": 3.2
     },
     {
       "id": "p57",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p58",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "z": 5.76
     },
     {
       "id": "p59",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p60",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "z": 8.32
     },
     {
       "id": "p61",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 5.76,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p62",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 5.76,
       "z": 10.88
     },
@@ -462,59 +462,59 @@
     },
     {
       "id": "p66",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 7.04,
       "yaw": 180,
       "z": 0.64
     },
     {
       "id": "p67",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "z": 1.92
     },
     {
       "id": "p68",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "yaw": 180,
       "z": 3.2
     },
     {
       "id": "p69",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "z": 4.48
     },
     {
       "id": "p70",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "yaw": 180,
       "z": 5.76
     },
     {
       "id": "p71",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "z": 7.04
     },
     {
       "id": "p72",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "yaw": 180,
       "z": 8.32
     },
     {
       "id": "p73",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 7.04,
       "z": 9.6
     },
     {
       "id": "p74",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 7.04,
       "yaw": 180,
       "z": 10.88
@@ -541,59 +541,59 @@
     },
     {
       "id": "p78",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 8.32,
       "z": 0.64
     },
     {
       "id": "p79",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p80",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "z": 3.2
     },
     {
       "id": "p81",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p82",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "z": 5.76
     },
     {
       "id": "p83",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p84",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "z": 8.32
     },
     {
       "id": "p85",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 8.32,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p86",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 8.32,
       "z": 10.88
     },
@@ -619,59 +619,59 @@
     },
     {
       "id": "p90",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 9.6,
       "yaw": 180,
       "z": 0.64
     },
     {
       "id": "p91",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "z": 1.92
     },
     {
       "id": "p92",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "yaw": 180,
       "z": 3.2
     },
     {
       "id": "p93",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "z": 4.48
     },
     {
       "id": "p94",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "yaw": 180,
       "z": 5.76
     },
     {
       "id": "p95",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "z": 7.04
     },
     {
       "id": "p96",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "yaw": 180,
       "z": 8.32
     },
     {
       "id": "p97",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 9.6,
       "z": 9.6
     },
     {
       "id": "p98",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 9.6,
       "yaw": 180,
       "z": 10.88
@@ -705,59 +705,59 @@
     },
     {
       "id": "p103",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 10.88,
       "z": 0.64
     },
     {
       "id": "p104",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p105",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "z": 3.2
     },
     {
       "id": "p106",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p107",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "z": 5.76
     },
     {
       "id": "p108",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p109",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "z": 8.32
     },
     {
       "id": "p110",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 10.88,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p111",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 10.88,
       "z": 10.88
     },
@@ -783,59 +783,59 @@
     },
     {
       "id": "p115",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 12.16,
       "yaw": 180,
       "z": 0.64
     },
     {
       "id": "p116",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "z": 1.92
     },
     {
       "id": "p117",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "yaw": 180,
       "z": 3.2
     },
     {
       "id": "p118",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "z": 4.48
     },
     {
       "id": "p119",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "yaw": 180,
       "z": 5.76
     },
     {
       "id": "p120",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "z": 7.04
     },
     {
       "id": "p121",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "yaw": 180,
       "z": 8.32
     },
     {
       "id": "p122",
-      "modelId": "comb-floor-a",
+      "modelId": "cell-floor-a",
       "x": 12.16,
       "z": 9.6
     },
     {
       "id": "p123",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 12.16,
       "yaw": 180,
       "z": 10.88
@@ -869,59 +869,59 @@
     },
     {
       "id": "p128",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "z": 0.64
     },
     {
       "id": "p129",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "yaw": 180,
       "z": 1.92
     },
     {
       "id": "p130",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "z": 3.2
     },
     {
       "id": "p131",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "yaw": 180,
       "z": 4.48
     },
     {
       "id": "p132",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "z": 5.76
     },
     {
       "id": "p133",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "yaw": 180,
       "z": 7.04
     },
     {
       "id": "p134",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "z": 8.32
     },
     {
       "id": "p135",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "yaw": 180,
       "z": 9.6
     },
     {
       "id": "p136",
-      "modelId": "comb-floor-b",
+      "modelId": "cell-floor-b",
       "x": 13.44,
       "z": 10.88
     },
@@ -1259,7 +1259,7 @@
       "id": "p183",
       "modelId": "brood-screen-a",
       "x": 2.74,
-      "z": 0.751
+      "z": 0.631
     },
     {
       "elevation": 0.018,
@@ -1267,14 +1267,14 @@
       "modelId": "brood-screen-b",
       "x": 2.09,
       "yaw": 180,
-      "z": 10.5
+      "z": 10.75
     },
     {
       "elevation": 0.018,
       "id": "p185",
       "modelId": "wax-lamp",
       "x": 3.81,
-      "z": 10.69
+      "z": 10.94
     },
     {
       "elevation": 0.018,
@@ -1288,7 +1288,7 @@
       "id": "p187",
       "modelId": "brood-screen-a",
       "x": 11.34,
-      "z": 0.751
+      "z": 0.631
     },
     {
       "elevation": 0.018,
@@ -1296,14 +1296,14 @@
       "modelId": "brood-screen-b",
       "x": 11.99,
       "yaw": 180,
-      "z": 10.5
+      "z": 10.75
     },
     {
       "elevation": 0.018,
       "id": "p189",
       "modelId": "wax-lamp",
       "x": 10.27,
-      "z": 10.69
+      "z": 10.94
     }
   ],
   "size": {

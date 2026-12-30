@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_PROGRESSION, bountyIdOf, itemStats } from '@somnio/core';
+import { NO_PROGRESSION, bountyIdOf, experienceToNext, itemStats, quest, questExperience } from '@somnio/core';
 import type { Character, LevelProgress, Point, QuestLog } from '@somnio/core';
 import { LEVEL_CAP } from '@somnio/protocol';
 import type { Energy, UseDoorMessage } from '@somnio/protocol';
@@ -45,6 +45,9 @@ const AT_VERNA: Point = { x: 24, z: 17 };
 const AT_BOARD: Point = { x: 64, z: 17.5 };
 const VERNA = 'npc:BlossomMeadow/verna';
 const BOARD = 'fixture:EdariaSquare/fixture-1';
+/** What *East of the Gate* pays, and an experience of level 1 it lifts into the next from, with half of it left over. */
+const ERRAND = questExperience(quest('east-of-the-gate'));
+const NEARLY_TWO = experienceToNext(1)! - ERRAND / 2;
 /** Common trousers, 6 Health. */
 const TROUSERS = { id: '00000000-0000-7000-8000-000000000010', ...common('trousers') };
 
@@ -302,7 +305,7 @@ describe('experience for a quest', () => {
     const world = meadowAndSquare();
     const alice = holdingEastOfTheGate(world, { level: 1, experience: 0 });
     world.space.handleTurnInQuest(VERNA, 'east-of-the-gate', alice.entityId);
-    expect(progressOf(world, alice.entityId)).toEqual({ level: 1, experience: 75 });
+    expect(progressOf(world, alice.entityId)).toEqual({ level: 1, experience: ERRAND });
   });
 
   it('pays a bounty held through a save and a reload half its nightmares, by the dreamer level, and nothing once they outgrew its land', () => {
@@ -328,8 +331,12 @@ describe('a level gained', () => {
   it('fills every pool to its new maximum, where a gain short of a level fills none', () => {
     const spent = { healthCurrent: 90, balanceCurrent: 40, spiritCurrent: 20 };
     for (const [experience, progression, pools] of [
-      [0, { level: 1, experience: 75 }, { ...spent, healthMax: 103, balanceMax: 103, spiritMax: 102 }],
-      [1550, { level: 2, experience: 25 }, { healthCurrent: 105, balanceCurrent: 104, spiritCurrent: 103, healthMax: 105, balanceMax: 104, spiritMax: 103 }],
+      [0, { level: 1, experience: ERRAND }, { ...spent, healthMax: 103, balanceMax: 103, spiritMax: 102 }],
+      [
+        NEARLY_TWO,
+        { level: 2, experience: ERRAND / 2 },
+        { healthCurrent: 105, balanceCurrent: 104, spiritCurrent: 103, healthMax: 105, balanceMax: 104, spiritMax: 103 },
+      ],
     ] as const) {
       const world = meadowAndSquare();
       const alice = holdingEastOfTheGate(world, { level: 1, experience }, spent);
@@ -343,7 +350,7 @@ describe('a level gained', () => {
     const world = meadowAndSquare();
     const quests: QuestLog = { active: [{ questId: 'east-of-the-gate', progress: [1] }], done: ['newcomer-errand'], bounties: [] };
     const alice = attachPlayer(world.space, AT_VERNA, 'alice', {
-      character: { progression: { ...NO_PROGRESSION, experience: 1550 }, quests, energy: energy({ healthCurrent: 90 }) },
+      character: { progression: { ...NO_PROGRESSION, experience: NEARLY_TWO }, quests, energy: energy({ healthCurrent: 90 }) },
       inventory: wearing({ ...TROUSERS, requiredLevel: 2 }, { id: '00000000-0000-7000-8000-000000000011', ...common('cap') }),
     });
     expect(energyOf(world.space, alice.entityId).healthMax).toBe(103);
@@ -375,7 +382,7 @@ describe('a level gained', () => {
   it('leaves a fallen sharer fallen, their pools as they lay, under the maxima the level raised', () => {
     const world = arena();
     const target = attachPlayer(world.space, BESIDE_GHOST, 'target', {
-      character: { progression: { ...NO_PROGRESSION, level: 1, experience: 1550 }, energy: energy({ healthCurrent: 1, spiritCurrent: 20 }) },
+      character: { progression: { ...NO_PROGRESSION, level: 1, experience: NEARLY_TWO }, energy: energy({ healthCurrent: 1, spiritCurrent: 20 }) },
     });
     struckOnce(world, target.entityId);
     const lying = energyOf(world.space, target.entityId);
@@ -404,8 +411,8 @@ describe('a level gained', () => {
 
   it('tells the dreamer alone their progression on each gain, and everyone who sees them each level they rise to', () => {
     for (const [experience, progression, risen] of [
-      [0, { level: 1, experience: 75 }, false],
-      [1550, { level: 2, experience: 25 }, true],
+      [0, { level: 1, experience: ERRAND }, false],
+      [NEARLY_TWO, { level: 2, experience: ERRAND / 2 }, true],
     ] as const) {
       const world = meadowAndSquare();
       const own = recordingOutbox();

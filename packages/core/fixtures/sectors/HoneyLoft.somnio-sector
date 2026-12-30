@@ -4,7 +4,7 @@
     {
       "anchor": "main",
       "id": "exit",
-      "placement": "exit",
+      "placement": "door-1",
       "target": {
         "door": "to-honeyloft",
         "sector": "Orchards"
@@ -17,225 +17,158 @@
   "kind": "interior",
   "placements": [
     {
-      "id": "p0",
-      "modelId": "timber-room-wall-low",
-      "x": 0.64,
-      "z": 6.52
+      "id": "door-1",
+      "modelId": "honey-loft-room",
+      "x": 2.56,
+      "z": 3.2
     },
     {
-      "id": "p1",
-      "modelId": "timber-room-wall-low",
-      "x": 1.92,
-      "z": 6.52
+      "id": "desk-1",
+      "modelId": "desk",
+      "x": 2.56,
+      "z": 0.52
     },
     {
-      "id": "p2",
-      "modelId": "timber-room-wall-low",
-      "x": 3.2,
-      "z": 6.52
+      "elevation": 0.43206,
+      "id": "shop-scales-1",
+      "modelId": "shop-scales",
+      "x": 2.72,
+      "z": 0.42
     },
     {
-      "id": "p3",
-      "modelId": "timber-room-wall-low",
-      "x": 4.48,
-      "z": 6.52
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 2.36,
+      "z": 0.62
     },
     {
-      "id": "p4",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 0.64
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 2.24,
+      "z": 0.3
     },
     {
-      "id": "p5",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 1.92
+      "id": "stool-1",
+      "modelId": "stool",
+      "x": 2.56,
+      "yaw": 180,
+      "z": 1.22
     },
     {
-      "id": "p6",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
+      "id": "goods-shelf-1",
+      "modelId": "goods-shelf",
+      "x": 4.51,
+      "z": 0.31
+    },
+    {
+      "id": "crate-stack-1",
+      "modelId": "crate-stack",
+      "x": 0.56,
       "yaw": 90,
       "z": 3.2
     },
     {
-      "id": "p7",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "p8",
-      "modelId": "timber-room-wall-low",
-      "x": 5.24,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "p9",
-      "modelId": "timber-room-wall",
-      "x": 0.64,
-      "z": -0.1
-    },
-    {
-      "id": "p10",
-      "modelId": "timber-room-window-wall",
-      "x": 1.92,
-      "z": -0.12
-    },
-    {
-      "id": "p11",
-      "modelId": "timber-room-wall",
-      "x": 3.2,
-      "z": -0.1
-    },
-    {
-      "id": "p12",
-      "modelId": "timber-room-wall",
-      "x": 4.48,
-      "z": -0.1
-    },
-    {
-      "id": "p13",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "p14",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "p15",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "p16",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": -0.14
-    },
-    {
-      "id": "p17",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 6.54
-    },
-    {
-      "id": "p18",
-      "modelId": "timber-room-post",
-      "x": 5.26,
-      "z": -0.14
-    },
-    {
-      "id": "p19",
-      "modelId": "timber-room-post-low",
-      "x": 5.26,
-      "z": 6.54
-    },
-    {
-      "id": "p20",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 5.12
-    },
-    {
-      "id": "p21",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 2.56
-    },
-    {
-      "id": "exit",
-      "modelId": "timber-room-threshold",
-      "x": -0.12,
-      "yaw": 270,
-      "z": 3.84
-    },
-    {
-      "id": "p23",
-      "modelId": "desk",
-      "x": 1.92,
-      "z": 0.535
-    },
-    {
-      "elevation": 0.43206,
-      "id": "p24",
-      "modelId": "open-book",
-      "x": 1.815,
-      "z": 0.625
-    },
-    {
-      "elevation": 0.43206,
-      "id": "p25",
-      "modelId": "candle",
-      "x": 2.185,
-      "z": 0.42
-    },
-    {
-      "id": "p26",
-      "modelId": "stool",
-      "x": 1.92,
-      "yaw": 180,
-      "z": 1.23
-    },
-    {
-      "id": "p27",
-      "modelId": "honey-rack",
-      "x": 3.77,
-      "z": 0.44
-    },
-    {
-      "id": "p28",
+      "id": "hive-stand-c-1",
       "modelId": "hive-stand-c",
-      "x": 4.59,
+      "x": 4.6,
       "yaw": 270,
-      "z": 2.27
+      "z": 1.95
     },
     {
-      "id": "p29",
-      "modelId": "bed",
-      "x": 0.84,
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 4.5,
       "yaw": 90,
-      "z": 5.65
+      "z": 4.77
     },
     {
-      "id": "p30",
+      "id": "bed-1",
+      "modelId": "bed",
+      "x": 0.56,
+      "yaw": 90,
+      "z": 5.68
+    },
+    {
+      "id": "side-table-1",
       "modelId": "side-table",
-      "x": 1.69,
-      "z": 5.97
+      "x": 1.32,
+      "z": 6.04
     },
     {
       "elevation": 0.43206,
-      "id": "p31",
+      "id": "candle-2",
       "modelId": "candle",
-      "x": 1.69,
-      "z": 5.97
+      "x": 1.32,
+      "z": 6.04
     },
     {
-      "id": "p32",
+      "id": "chest-1",
       "modelId": "chest",
-      "x": 2.52,
+      "x": 2.25,
       "yaw": 180,
-      "z": 5.98
+      "z": 6.05
     },
     {
-      "id": "p33",
-      "modelId": "goods-shelf",
-      "x": 4.22,
+      "id": "long-table-1",
+      "modelId": "long-table",
+      "x": 2.75,
+      "z": 3.35
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 2.3,
+      "z": 3.27
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-2",
+      "modelId": "bottles",
+      "x": 2.45,
+      "z": 3.49
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 2.97,
+      "yaw": 30,
+      "z": 3.47
+    },
+    {
+      "elevation": 0.43206,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 3.3,
+      "z": 3.33
+    },
+    {
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 2.75,
+      "z": 2.68
+    },
+    {
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 2.75,
       "yaw": 180,
-      "z": 6.135
+      "z": 4.02
+    },
+    {
+      "id": "barrel-1",
+      "modelId": "barrel",
+      "x": 0.55,
+      "z": 0.55
+    },
+    {
+      "id": "flour-sacks-1",
+      "modelId": "flour-sacks",
+      "x": 0.42,
+      "z": 1.24
     }
   ],
   "size": {

@@ -1,10 +1,10 @@
 {
-  "brightness": 100,
+  "brightness": 92,
   "doors": [
     {
       "anchor": "main",
       "id": "exit",
-      "placement": "exit",
+      "placement": "door-1",
       "target": {
         "door": "to-twobridges",
         "sector": "TrollVillage"
@@ -12,347 +12,270 @@
     }
   ],
   "ground": {
-    "backgroundMaterialId": "stone-arena"
+    "backgroundMaterialId": "trodden-clay"
   },
   "kind": "interior",
   "placements": [
     {
-      "id": "p0",
-      "modelId": "stone-room-wall-low",
-      "x": 0.64,
-      "z": 7.896
+      "id": "door-1",
+      "modelId": "two-bridges-room",
+      "x": 5.094,
+      "z": 3.811
     },
     {
-      "id": "p1",
-      "modelId": "stone-room-wall-low",
-      "x": 1.92,
-      "z": 7.896
-    },
-    {
-      "id": "p2",
-      "modelId": "stone-room-wall-low",
-      "x": 3.2,
-      "z": 7.896
-    },
-    {
-      "id": "p3",
-      "modelId": "stone-room-wall-low",
-      "x": 7.04,
-      "z": 7.896
-    },
-    {
-      "id": "p4",
-      "modelId": "stone-room-wall-low",
-      "x": 8.32,
-      "z": 7.896
-    },
-    {
-      "id": "p5",
-      "modelId": "stone-room-wall-low",
-      "x": 9.6,
-      "z": 7.896
-    },
-    {
-      "id": "p6",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "p7",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "p8",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
+      "id": "long-fire-1",
+      "modelId": "long-fire",
+      "x": 5.24,
       "z": 3.2
     },
     {
-      "id": "p9",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
-      "z": 4.48
+      "id": "bench-1",
+      "modelId": "bench",
+      "x": 4.75,
+      "yaw": 180,
+      "z": 4.28
     },
     {
-      "id": "p10",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
-      "z": 5.76
+      "id": "bench-2",
+      "modelId": "bench",
+      "x": 5.75,
+      "yaw": 180,
+      "z": 4.28
     },
     {
-      "id": "p11",
-      "modelId": "stone-room-wall-low",
-      "x": 10.456,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "p12",
-      "modelId": "stone-room-wall",
-      "x": 0.64,
-      "z": -0.216
-    },
-    {
-      "id": "p13",
-      "modelId": "stone-room-window-wall",
-      "x": 1.92,
-      "z": -0.216
-    },
-    {
-      "id": "p14",
-      "modelId": "stone-room-wall",
-      "x": 3.2,
-      "z": -0.216
-    },
-    {
-      "id": "p15",
-      "modelId": "stone-room-wall",
-      "x": 4.48,
-      "z": -0.216
-    },
-    {
-      "id": "p16",
-      "modelId": "stone-room-wall",
-      "x": 5.76,
-      "z": -0.216
-    },
-    {
-      "id": "p17",
-      "modelId": "stone-room-wall",
-      "x": 7.04,
-      "z": -0.216
-    },
-    {
-      "id": "p18",
-      "modelId": "stone-room-window-wall",
-      "x": 8.32,
-      "z": -0.216
-    },
-    {
-      "id": "p19",
-      "modelId": "stone-room-wall",
-      "x": 9.6,
-      "z": -0.216
-    },
-    {
-      "id": "p20",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "p21",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "p22",
-      "modelId": "stone-room-window-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "p23",
-      "modelId": "stone-room-window-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "p24",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "p25",
-      "modelId": "stone-room-wall",
-      "x": -0.216,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "p26",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": -0.324
-    },
-    {
-      "id": "p27",
-      "modelId": "stone-room-pillar",
-      "x": -0.324,
-      "z": 8.004
-    },
-    {
-      "id": "p28",
-      "modelId": "stone-room-pillar",
-      "x": 10.564,
-      "z": -0.324
-    },
-    {
-      "id": "p29",
-      "modelId": "stone-room-pillar-low",
-      "x": 10.564,
-      "z": 8.004
-    },
-    {
-      "id": "p30",
-      "modelId": "stone-room-pillar-low",
-      "x": 3.84,
-      "z": 8.004
-    },
-    {
-      "id": "p31",
-      "modelId": "stone-room-pillar-low",
-      "x": 6.4,
-      "z": 8.004
-    },
-    {
-      "id": "exit",
-      "modelId": "stone-room-threshold",
+      "id": "armchair-1",
+      "modelId": "armchair",
       "x": 5.12,
-      "z": 7.896
+      "z": 0.55
     },
     {
-      "id": "p33",
-      "modelId": "stone-hearth",
+      "id": "rug-1",
+      "modelId": "rug",
       "x": 5.12,
-      "z": 0.535
+      "z": 1.45
     },
     {
-      "elevation": 0.34,
-      "id": "p34",
-      "modelId": "pattern-banner",
-      "x": 3.34,
-      "z": 0.068
+      "id": "standing-torch-1",
+      "modelId": "standing-torch",
+      "x": 3.05,
+      "z": 0.3
     },
     {
-      "elevation": 0.34,
-      "id": "p35",
-      "modelId": "pattern-banner",
-      "x": 6.9,
-      "z": 0.068
+      "id": "standing-torch-2",
+      "modelId": "standing-torch",
+      "x": 7.2,
+      "z": 0.3
     },
     {
-      "id": "p36",
+      "id": "crossing-table-1",
       "modelId": "crossing-table",
-      "x": 5.12,
-      "z": 2.88
+      "x": 2.25,
+      "z": 3.05
     },
     {
-      "id": "p37",
-      "modelId": "chair",
-      "x": 5.12,
-      "z": 1.98
-    },
-    {
-      "id": "p38",
+      "id": "bench-3",
       "modelId": "bench",
-      "x": 3.56,
-      "yaw": 90,
-      "z": 2.88
+      "x": 1.75,
+      "z": 2.12
     },
     {
-      "id": "p39",
-      "modelId": "standing-torch",
-      "x": 3.56,
-      "z": 2.05
-    },
-    {
-      "id": "p40",
+      "id": "bench-4",
       "modelId": "bench",
-      "x": 6.68,
-      "yaw": 270,
-      "z": 2.88
+      "x": 2.75,
+      "z": 2.12
     },
     {
-      "id": "p41",
-      "modelId": "standing-torch",
-      "x": 6.68,
-      "z": 2.05
+      "id": "bench-5",
+      "modelId": "bench",
+      "x": 1.75,
+      "yaw": 180,
+      "z": 3.98
     },
     {
-      "id": "p42",
+      "id": "bench-6",
+      "modelId": "bench",
+      "x": 2.75,
+      "yaw": 180,
+      "z": 3.98
+    },
+    {
+      "id": "long-table-1",
       "modelId": "long-table",
-      "x": 8.65,
+      "x": 8.3,
       "yaw": 90,
-      "z": 5.39
+      "z": 2.55
+    },
+    {
+      "id": "long-table-2",
+      "modelId": "long-table",
+      "x": 8.3,
+      "yaw": 90,
+      "z": 4.3
     },
     {
       "elevation": 0.43206,
-      "id": "p43",
+      "id": "inn-supper-1",
+      "modelId": "inn-supper",
+      "x": 8.3,
+      "yaw": 90,
+      "z": 2.55
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-1",
       "modelId": "mug",
-      "x": 8.65,
-      "yaw": 90,
-      "z": 4.85
+      "x": 8.12,
+      "yaw": 40,
+      "z": 3.62
     },
     {
       "elevation": 0.43206,
-      "id": "p44",
+      "id": "lantern-1",
       "modelId": "lantern",
-      "x": 8.65,
-      "z": 5.39
+      "x": 8.3,
+      "z": 3.42
     },
     {
       "elevation": 0.43206,
-      "id": "p45",
+      "id": "berry-basket-1",
+      "modelId": "berry-basket",
+      "x": 8.38,
+      "z": 4
+    },
+    {
+      "elevation": 0.43206,
+      "id": "mug-2",
       "modelId": "mug",
-      "x": 8.65,
-      "yaw": 90,
-      "z": 5.92
+      "x": 8.46,
+      "yaw": 200,
+      "z": 4.55
     },
     {
-      "id": "p46",
-      "modelId": "bench",
-      "x": 7.97,
+      "elevation": 0.43206,
+      "id": "mug-3",
+      "modelId": "mug",
+      "x": 8.14,
       "yaw": 90,
-      "z": 5.39
+      "z": 4.8
     },
     {
-      "id": "p47",
+      "elevation": 0.43206,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 8.42,
+      "z": 4.92
+    },
+    {
+      "id": "bench-7",
       "modelId": "bench",
-      "x": 9.33,
+      "x": 7.62,
+      "yaw": 90,
+      "z": 2.2
+    },
+    {
+      "id": "bench-8",
+      "modelId": "bench",
+      "x": 7.62,
+      "yaw": 90,
+      "z": 3.42
+    },
+    {
+      "id": "bench-9",
+      "modelId": "bench",
+      "x": 7.62,
+      "yaw": 90,
+      "z": 4.64
+    },
+    {
+      "id": "bench-10",
+      "modelId": "bench",
+      "x": 8.98,
       "yaw": 270,
-      "z": 5.39
+      "z": 2.2
     },
     {
-      "id": "p48",
-      "modelId": "chest",
-      "x": 0.415,
-      "yaw": 90,
-      "z": 0.65
+      "id": "bench-11",
+      "modelId": "bench",
+      "x": 8.98,
+      "yaw": 270,
+      "z": 3.42
     },
     {
-      "id": "p49",
+      "id": "bench-12",
+      "modelId": "bench",
+      "x": 8.98,
+      "yaw": 270,
+      "z": 4.64
+    },
+    {
+      "id": "bark-stack-a-1",
       "modelId": "bark-stack-a",
-      "x": 9.13,
-      "z": 0.702
+      "x": 9.32,
+      "z": 0.72
     },
     {
-      "id": "p50",
-      "modelId": "keg",
-      "x": 0.535,
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 0.42,
       "yaw": 90,
-      "z": 5.89
+      "z": 0.5
     },
     {
-      "id": "p51",
+      "id": "practice-rack-1",
+      "modelId": "practice-rack",
+      "x": 0.2,
+      "yaw": 90,
+      "z": 3.84
+    },
+    {
+      "id": "keg-1",
+      "modelId": "keg",
+      "x": 9.65,
+      "yaw": 270,
+      "z": 6.77
+    },
+    {
+      "id": "barrel-1",
       "modelId": "barrel",
-      "x": 1.84,
-      "z": 7.17
+      "x": 8.5,
+      "z": 7.18
+    },
+    {
+      "id": "fish-barrel-1",
+      "modelId": "fish-barrel",
+      "x": 7.7,
+      "z": 7.32
+    },
+    {
+      "id": "long-bed-1",
+      "modelId": "long-bed",
+      "x": 1.25,
+      "z": 7.12
+    },
+    {
+      "id": "side-table-1",
+      "modelId": "side-table",
+      "x": 2.75,
+      "z": 7.28
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 2.75,
+      "z": 7.28
+    },
+    {
+      "id": "rush-mat-1",
+      "modelId": "rush-mat",
+      "x": 1.25,
+      "z": 6
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 5.12,
+      "z": 7.05
     }
   ],
   "size": {

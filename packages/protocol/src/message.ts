@@ -4,6 +4,7 @@ import type {
   AbandonQuestMessage,
   AnswerQuestOfferMessage,
   BountiesRanOutMessage,
+  BlowFlungMessage,
   BlowMessage,
   BuyBackMessage,
   BuyMessage,
@@ -193,6 +194,7 @@ export type SomnioMessage =
   | { tag: 'hunters'; payload: HuntersMessage }
   | { tag: 'effects'; payload: EffectsMessage }
   | { tag: 'blow'; payload: BlowMessage }
+  | { tag: 'blowFlung'; payload: BlowFlungMessage }
   | { tag: 'ability'; payload: AbilityMessage }
   | { tag: 'cooldowns'; payload: CooldownsMessage }
   | { tag: 'raising'; payload: RaisingMessage }

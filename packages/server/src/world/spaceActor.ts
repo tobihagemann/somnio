@@ -76,6 +76,7 @@ import {
   bossHarm,
   bossHealth,
   bossParty,
+  bossSummons,
   byDreamers,
   abilityChannelSeconds,
   abilityCooldownSeconds,
@@ -140,6 +141,7 @@ import {
   criticalAmount,
   dreamerCritChance,
   handAllows,
+  hasWayOut,
   heading,
   heldQuest,
   hourOfDay,
@@ -147,6 +149,7 @@ import {
   facingToward,
   headingFromVector,
   pointAhead,
+  pointRect,
   beachSpot,
   chargeRun,
   clamp,
@@ -180,6 +183,7 @@ import {
   countingEquipment,
   countingSetBonuses,
   countingStats,
+  flungSeconds,
   footingAfterBlow,
   forbidsStriking,
   FRESH_FOOTING,
@@ -205,6 +209,7 @@ import {
   newItemId,
   nextLastSeen,
   npcBodies,
+  npcsInWalk,
   npcEntityId,
   npcReadSeconds,
   noticeRadius,
@@ -228,6 +233,7 @@ import {
   reachedFrom,
   inReach,
   reaches,
+  rectBetween,
   rectCenter,
   rectContains,
   resetBuild,
@@ -241,8 +247,9 @@ import {
   salePrice,
   reposed,
   sameSeat,
+  seatAt,
   seatOf,
-  samePlacement,
+  slidesTo,
   seatExit,
   floorSitTurns,
   looksAround,
@@ -336,6 +343,7 @@ import type {
   EngageAction,
   EngageTarget,
   Equipment,
+  FlungBlow,
   SwingFooting,
   FreeUseFacts,
   Hatches,
@@ -373,6 +381,7 @@ import type {
   Stats,
   Swing,
   TelegraphCast,
+  WalkRegion,
 } from '@somnio/core';
 import { encodeOrWarn } from '../connection/encodeFrame.ts';
 import { LogThrottle } from '../connection/logThrottle.ts';
@@ -384,6 +393,8 @@ import { outfitOf } from './outfit.ts';
 import { PersonalDrops } from './personalDrops.ts';
 import { randomInRange, randomUnit, systemRandom } from './random.ts';
 import type { RandomSource } from './random.ts';
+import { Ways, metersLeft } from './ways.ts';
+import type { Course, Errand } from './ways.ts';
 
 /**
  * What the rules read of a dreamer's progression, people, and gear, which every step asks for and only a
@@ -581,6 +592,13 @@ interface Bolt {
   landsAt: number;
 }
 
+/** A boss's blow flung at a foe beyond its reach, striking them when it arrives. */
+interface FlungStrike {
+  monster: MonsterRuntime;
+  target: Foe;
+  landsAt: number;
+}
+
 /** The light a Moonmender's Shared Light leaves on the ground (Pool of Light). */
 interface PoolOfLight {
   id: string;
@@ -615,6 +633,8 @@ interface NPCRuntime {
   sector: string;
   definition: SectorNPC;
   position: Point;
+  /** The place a `seated` one sits on: the one whose point it stands on. */
+  seat: PlacedSeat | undefined;
   /** The dreamer who asked it to go on, while it says the steps of its dialog that fit them. */
   targetingEntity: string | undefined;
   /** The reading deadline of the last line it said, greeting or step. Only saying a line sets it. */
@@ -687,8 +707,14 @@ interface MonsterRuntime {
   home: Point;
   /** The side it last turned to round something in its way. */
   steerSide: 1 | -1;
+  /** How it gets to where it means to go (`Ways.lead`), none while it goes nowhere. */
+  course: Course | undefined;
+  /** The foes it found no way to, by their entity id. It hunts none of them until it finds one, but with nobody else to hunt it goes on after those it holds threat against, and a confined one after any it notices. */
+  cutOff: Map<string, CutOff>;
+  /** Since when it has hunted only foes it has no way to. */
+  cutOffSince: number | undefined;
   /**
-   * The closest it has come to `home` on the current return, and when. A new home (`rehome`) sets
+   * The fewest meters it has had left of its way to `home` on the current return, and when. A new home (`rehome`) sets
    * both afresh, and once `homeBestAt` is `HOME_PROGRESS_SECONDS` past, `walkHome` tries only the
    * straight step.
    */
@@ -768,6 +794,13 @@ interface Landing {
 interface Struck {
   landed: number;
   crit: boolean;
+}
+
+/** A foe a nightmare found no way to: where they stood, when it last looked, and whether it waits to look again. */
+interface CutOff {
+  at: Point;
+  soughtAt: number;
+  sought: boolean;
 }
 
 /**
@@ -1124,14 +1157,30 @@ const HOME_PROGRESS_SECONDS = 1;
 const HOME_PROGRESS_METERS = 0.01;
 /**
  * A nightmare outside its area that has come no `HOME_PROGRESS_METERS` nearer for this long is walled
- * off from home, behind a wall it chased round, and leaves the space, freeing its spawn's slot.
+ * off from home, as by bodies lying in the only gap, and leaves the space, freeing its spawn's slot.
  */
 const STUCK_RETURN_SECONDS = 10;
+/** How long a nightmare hunts foes it has no way to before it gives its fight up. */
+const CUT_OFF_SECONDS = 3;
+/**
+ * A nightmare looks again for a way to a foe it is cut off from once they have moved
+ * `CUT_OFF_MOVED_METERS`, but no sooner than after `CUT_OFF_AGAIN_SECONDS`, and after
+ * `CUT_OFF_STILL_SECONDS` though they stand still, since a body in the way may have gone.
+ */
+const CUT_OFF_MOVED_METERS = 0.25;
+const CUT_OFF_AGAIN_SECONDS = 0.5;
+const CUT_OFF_STILL_SECONDS = 10;
+/** How far inside its leash a nightmare's way round keeps, so that a body it steps round never carries it past. */
+export const LEASH_MARGIN_METERS = 0.5;
+/** How long a nightmare rests that picked a point to wander to it has no way to. */
+const WANDER_AGAIN_SECONDS = 1;
 /**
  * How far inside its stop distance a nightmare's step ends. A step ending exactly at reach can
  * land a rounding error outside it, and the strides left would then be too small to close it.
  */
 const STOP_SLACK = 0.01;
+/** How far off a body can stand and still meet a nightmare's step: the longest step of the longest pass, and the two widest radii. */
+const STEP_BODIES_METERS = 3;
 /** The turns off the bearing to its goal, in degrees, that a nightmare tries on each side when the straight step is blocked. */
 const STEER_DEGREES = [30, 60, 90];
 /** The least time between two `vitals` frames about one entity to one dreamer, and between two `nearbyVitals` to one. */
@@ -1357,6 +1406,35 @@ function placementKey(sector: string, id: string): string {
   return `${sector}/${id}`;
 }
 
+/** How far beyond its leash from a place a nightmare looks for its way there. */
+const BEYOND_LEASH_METERS = 10;
+
+/** The errand of a nightmare walking to a place, over any ground it may have come by. */
+function errandTo(to: string, monster: MonsterRuntime, goal: Point): Errand {
+  return { to, goal, reach: 0, within: roundWay(monster, goal, monster.kind.leashMeters + BEYOND_LEASH_METERS) };
+}
+
+/**
+ * The ground within `reach` of a place, and of all the way there from where the nightmare stands once that is
+ * further off than its leash, as where it followed its pack: its own leash began only where it noticed someone.
+ */
+function roundWay(monster: MonsterRuntime, place: Point, reach: number): WalkRegion {
+  const far = distance(place, monster.position) > monster.kind.leashMeters;
+  return { rect: far ? rectBetween(place, monster.position) : pointRect(place), reach };
+}
+
+/** Forgets the ways of a nightmare that goes nowhere any more, so none of its searches is run. */
+function forgetWays(monster: MonsterRuntime): void {
+  monster.course = undefined;
+  monster.cutOff.clear();
+}
+
+/** The ground the nightmare hunts on: its area where it is confined, else its leash from where its fight began. */
+function huntingGround(monster: MonsterRuntime, from: Point): WalkRegion {
+  if (confined(monster)) return { rect: monster.area, reach: 0 };
+  return { rect: pointRect(from), reach: monster.kind.leashMeters - LEASH_MARGIN_METERS };
+}
+
 /** Whether the nightmare holds where it rests and never chases: a rotation boss, but for one that `chases`. */
 function stationary(monster: MonsterRuntime): boolean {
   const moves = rotationMoves(monster.kindId);
@@ -1391,10 +1469,11 @@ function hatchesOf({ kindId, timer }: MonsterRuntime): Hatches | undefined {
   return timer?.definition.kind === kindId ? timer.definition.hatches : undefined;
 }
 
-/** How an NPC's body lies or sits as the dreamer with the log sees it: one a thing of the land wakes sits up for whoever did it. */
-function npcPosture({ sector, definition }: NPCRuntime, log: QuestLog, things: ReadonlyMap<string, PlacedThing>): Posture | undefined {
+/** How an NPC's body lies or sits as the dreamer with the log sees it: a seated one on its seat, and one a thing of the land wakes sits up for whoever did it. */
+function npcPosture({ sector, definition, seat }: NPCRuntime, log: QuestLog, things: ReadonlyMap<string, PlacedThing>): Posture | undefined {
   const { pose, wokenBy, facing } = definition;
   if (pose === undefined) return undefined;
+  if (pose === 'seated') return seat === undefined ? undefined : { pose, seat: seat.ref };
   const waker = wokenBy === undefined ? undefined : things.get(thingId(sector, wokenBy))?.thing;
   const awake = waker !== undefined && thingStanding(log, sector, waker) === 'done';
   return pose === 'sitting' || awake ? { pose: 'sitting', facing } : { pose };
@@ -1554,15 +1633,37 @@ function threatRank(monster: MonsterRuntime, dreamerId: string): number | undefi
   return challenged ? Number.POSITIVE_INFINITY : monster.threat.get(dreamerId);
 }
 
+/** Whether the dreamer fought the boss in the fight it holds now, the nightmare being that boss or a summon of its. */
+function foughtItsBoss(monster: MonsterRuntime, dreamerId: string): boolean {
+  const { boss, phase, fought } = monster.summoner ?? monster;
+  return boss !== undefined && phase.at === 'fight' && fought.has(dreamerId);
+}
+
+/**
+ * Whether a confined nightmare minds the foe where they stand: inside its area, and whoever fought its boss
+ * within the boss's `keepsMeters` of it too, so no step over an edge nobody sees takes them out of its fight.
+ */
+function minds(monster: MonsterRuntime, foe: Foe): boolean {
+  if (rectContains(monster.area, foePoint(foe), EDGE_TOLERANCE)) return true;
+  const boss = monster.summoner ?? monster;
+  const keepsMeters = rotationMoves(boss.kindId)?.keepsMeters;
+  if (keepsMeters === undefined || distance(boss.position, foePoint(foe)) > keepsMeters) return false;
+  return foughtItsBoss(monster, 'character' in foe ? idOf(foe) : foe.ownerId);
+}
+
 /**
  * Whether the nightmare notices the foe standing `away` from it: a foe on its table wherever they
- * stand, and a dreamer within its aggro radius, which is shorter for an Umbra (`noticeRadius`). A
- * confined nightmare notices only foes inside its area. A summon is noticed only once it fights, so
- * it never begins a fight.
+ * stand, a dreamer within its aggro radius, which is shorter for an Umbra (`noticeRadius`), and, for a
+ * boss in its fight and its summons, whoever fought the boss in it, so nobody is forgotten by stepping
+ * out of its chamber and back. A confined nightmare notices only foes it `minds`. A Shade is
+ * noticed only once it fights, so it never begins a fight.
  */
 function notices(monster: MonsterRuntime, foe: Foe, away: number): boolean {
-  const near = ('character' in foe && away <= noticeRadius(monster.kind.aggroRadius, foe.character.people)) || threatRank(monster, idOf(foe)) !== undefined;
-  return near && (!confined(monster) || rectContains(monster.area, foePoint(foe), EDGE_TOLERANCE));
+  const near =
+    ('character' in foe && away <= noticeRadius(monster.kind.aggroRadius, foe.character.people)) ||
+    threatRank(monster, idOf(foe)) !== undefined ||
+    foughtItsBoss(monster, idOf(foe));
+  return near && (!confined(monster) || minds(monster, foe));
 }
 
 /** A dreamer's or a nightmare's health and its maximum. */
@@ -1607,12 +1708,18 @@ export class SpaceActor {
   readonly bountyLands: BountyLand[];
   /** The board's day the space last reached. */
   private bountyDay: number | undefined;
+  /** The NPCs as a dreamer's move meets them, and as a nightmare's and a Shade's do. */
+  private readonly npcsInWalk: Body[];
   private readonly npcBodies: Body[];
+  /** How the nightmares find their way round what blocks them. */
+  private readonly ways: Ways<MonsterRuntime>;
   private readonly monsters = new Map<string, MonsterRuntime>();
   /** The dreamers' summons, by entity id, each standing beside its owner while they are in the space. */
   private readonly summons = new Map<string, SummonRuntime>();
   /** The bolts in flight, in the order they were sent. */
   private bolts: Bolt[] = [];
+  /** The bosses' blows in flight, in the order they were flung. */
+  private flung: FlungStrike[] = [];
   private pools: PoolOfLight[] = [];
   /** The drops lying on the ground, by id. */
   private readonly loot = new Map<string, Loot>();
@@ -1655,6 +1762,12 @@ export class SpaceActor {
     this.personalDrops = options.personalDrops ?? new PersonalDrops();
     this.requestDropSave = options.requestDropSave;
     this.now = options.now ?? (() => performance.now());
+    this.ways = new Ways(
+      { space: this.space, collision: this.collision, swimmersCollision: this.swimmersCollision },
+      (monster, everyone) => [...this.npcBodies, ...(everyone ? this.bodiesAround(monster) : this.stillBodies())],
+      () => this.monsters.values(),
+      this.now,
+    );
     this.wallNow = options.wallNow ?? (() => Date.now());
     this.worldSeconds = options.worldSeconds ?? (() => worldSecondsAtWallTime(this.wallNow()));
     this.newOfferId = options.newOfferId ?? offerIds();
@@ -1668,13 +1781,17 @@ export class SpaceActor {
         const firstFill = Math.min(spawnRespawnSeconds(definition), FIRST_FILL_SECONDS);
         this.spawnTimers.push({ sector, definition, alive: 0, spawnAt: this.now() + firstFill * 1000, beach: beachOf(sector, definition) });
       }
+      const seats = placedSeats(sector, world.registry);
+      for (const seat of seats) this.seats.push(seat);
       for (const npc of sector.npcs) {
         const id = npcEntityId(sector.name, npc.id);
+        const position = sectorPointInSpace(sector, npc);
         this.npcs.set(id, {
           id,
           sector: sector.name,
           definition: npc,
-          position: sectorPointInSpace(sector, npc),
+          position,
+          seat: npc.pose === 'seated' ? seatAt(seats, position) : undefined,
           targetingEntity: undefined,
           near: new Set(),
           greetedAt: new Map(),
@@ -1687,8 +1804,8 @@ export class SpaceActor {
       }
       for (const fixture of placedFixtures(sector)) this.fixtures.set(fixture.id, fixture);
       for (const placed of placedThings(sector, world.registry)) this.things.set(placed.id, placed);
-      for (const seat of placedSeats(sector, world.registry)) this.seats.push(seat);
     }
+    this.npcsInWalk = npcsInWalk(this.space);
     this.npcBodies = npcBodies(this.space);
     this.doorways = doorwaysOut(world, this.space);
     this.bountyLands = bountyLands([...world.spaces.values()].flatMap((space) => space.sectors));
@@ -1873,6 +1990,7 @@ export class SpaceActor {
     if (held !== undefined) this.releaseHeld(held);
     this.dismissSummon(slot);
     this.players.delete(entityId);
+    this.forgetWaysTo(entityId);
     // The dreamer's harms over time on nightmares and their Pools of Light end as they leave the space.
     this.endHarmsOf(entityId);
     for (const pool of this.pools) if (pool.casterId === entityId) this.broadcast(poolOfLightMessage(pool, 0), pool.sector);
@@ -1920,7 +2038,12 @@ export class SpaceActor {
 
   /** Whether a player can stand at the point: clear of the world and of every NPC. */
   canStand(point: Point): boolean {
-    return canStand(this.collision, point, this.npcBodies);
+    return canStand(this.collision, point, this.npcsInWalk);
+  }
+
+  /** Whether a player can stand at the point and walk away from it. */
+  hasWayOut(point: Point): boolean {
+    return hasWayOut(this.collision, point, this.npcsInWalk);
   }
 
   /**
@@ -1986,7 +2109,7 @@ export class SpaceActor {
     slot.allowance -= charged;
     // Spent whether or not the path is legal, as the allowance is, so a refused move costs the leap too.
     slot.leap.meters -= leapt;
-    if (length > 0 && !isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerRadius, this.npcBodies)) {
+    if (length > 0 && !isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerSlimRadius, this.npcsInWalk)) {
       this.rejectMove(slot, to, now);
       return;
     }
@@ -2006,7 +2129,7 @@ export class SpaceActor {
    */
   private pull(held: PlayerSlot, draggerTo: Point): void {
     const { holderId, rope } = held.held!;
-    const pulled = ropeAfter(this.collision, this.npcBodies, rope, draggerTo);
+    const pulled = ropeAfter(this.collision, this.npcsInWalk, rope, draggerTo);
     held.held = { holderId, rope: pulled.rope };
     const at = held.character.position;
     if (pulled.body.x !== at.x || pulled.body.z !== at.z) this.placeMoved(held, pulled.body, draggedFacing(pulled.rope, held.character.facing));
@@ -2282,15 +2405,15 @@ export class SpaceActor {
   /**
    * Seats the dreamer on a place of the space's seats, moving them onto its point, facing its way, so
    * everyone's next `moves` carries both. A dreamer comes to it from within `SEAT_TOLERANCE` of an
-   * entry of the place from which every other place it passes is free, or slides to it from another
-   * place of the same seat. A place anyone holds, their own included, a fallen dreamer, and one dragging
+   * entry of the place from which every other place it passes is free, or slides to it from the place
+   * beside it on the same seat. A place anyone holds, their own and an NPC's included, a fallen dreamer, and one dragging
    * a body are dropped silently, as is anything else.
    */
   handleTakeSeat(ref: SeatRef, entityId: string): void {
     const player = this.players.get(entityId);
     const seat = seatOf(this.seats, ref);
     if (player === undefined || seat === undefined || isFallen(player) || this.drags(player) || this.seatHeld(seat.ref)) return;
-    const slides = player.seat !== undefined && samePlacement(player.seat, seat.ref);
+    const slides = slidesTo(seatOf(this.seats, player.seat), seat);
     const entry = slides ? player.seatEntry : this.entryFrom(seat, player.character.position);
     if (entry === undefined) return;
     this.breakHandling(player);
@@ -2319,9 +2442,9 @@ export class SpaceActor {
     return slot.sitFacing === undefined ? [] : floorSitTurns(this.collision, slot.character.position, slot.sitFacing);
   }
 
-  /** Whether any dreamer sits on the place. */
+  /** Whether any dreamer or NPC sits on the place. */
   private seatHeld(ref: SeatRef): boolean {
-    return [...this.players.values()].some((other) => sameSeat(other.seat, ref));
+    return [...this.players.values()].some((other) => sameSeat(other.seat, ref)) || [...this.npcs.values()].some((npc) => sameSeat(npc.seat?.ref, ref));
   }
 
   /** The entry of the place a dreamer standing at the point sits down from, while every other place it passes is free. */
@@ -2380,7 +2503,7 @@ export class SpaceActor {
     const target = this.players.get(targetId)!;
     const at = pusher.character.position;
     const from = target.character.position;
-    const landing = pushLanding(this.collision, this.npcBodies, this.bodiesBesides(pusher, target), at, from, pusher.character.facing);
+    const landing = pushLanding(this.collision, this.npcsInWalk, this.bodiesBesides(pusher, target), at, from, pusher.character.facing);
     if (landing === undefined) return;
     this.endPose(pusher);
     this.endPose(target);
@@ -2475,7 +2598,7 @@ export class SpaceActor {
               held: target.held !== undefined,
               holding: this.drags(target),
             },
-      clearLine: (from, to) => isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerRadius, this.npcBodies),
+      clearLine: (from, to) => isLegalMove(this.collision, from, to, SOMNIO_CONSTANTS.playerSlimRadius, this.npcsInWalk),
     };
   }
 
@@ -2579,7 +2702,7 @@ export class SpaceActor {
     player.inventory = withoutItem(player.inventory, item.id);
     const contents: LootContents = { kind: 'item', item: withoutId(item) };
     const from = player.character.position;
-    const landing = throwLanding(this.collision, from, heading, THROW_DISTANCE, this.npcBodies);
+    const landing = throwLanding(this.collision, from, heading, THROW_DISTANCE, this.npcsInWalk);
     this.layLoot(undefined, landing, contents, { x: from.x, z: from.z, entityId, ...(hand === undefined ? {} : { hand }) });
     this.sendInventory(player, { dropped: lootContentsMessage(contents) });
     this.requestDropSave(this.checkpointOf(player, new Date()));
@@ -2617,7 +2740,7 @@ export class SpaceActor {
    * alone, scattered from where it stood and fanned round it, so several drops lie apart (`scatterLandings`).
    */
   private scatter(position: Point, drops: readonly { owner: PlayerSlot; contents: LootContents }[]): void {
-    const landings = scatterLandings(this.collision, position, drops.length, this.npcBodies, () => randomUnit(this.lootRandom));
+    const landings = scatterLandings(this.collision, position, drops.length, this.npcsInWalk, () => randomUnit(this.lootRandom));
     drops.forEach(({ owner, contents }, index) => this.layLoot(owner.character.id, landings[index]!, contents, { x: position.x, z: position.z }));
   }
 
@@ -2891,7 +3014,7 @@ export class SpaceActor {
       dragging: this.drags(player),
       summoned: this.summons.has(summonEntityId(entityId)),
       leapsFrom: this.standingPoint(player),
-      clearLine: (from: Point, to: Point) => straightLegClear(this.collision, from, to, this.npcBodies),
+      clearLine: (from: Point, to: Point) => straightLegClear(this.collision, from, to, this.npcsInWalk),
     };
     const recipient = abilityAllowed(state, abilityId, this.abilityBody(player, player.target));
     if (recipient === undefined) return;
@@ -3553,6 +3676,30 @@ export class SpaceActor {
     return withinSpeakingDistance(player.character.position, npc.position);
   }
 
+  /**
+   * Prepares the ground every spawn's nightmares, and a boss's summons, may find their way over, so that no
+   * step takes the time for it. Without it each stretch is prepared as it is first needed. The widest go
+   * first, since a narrower body can take every way a wider one can.
+   *
+   * The ground reaches as far as one chase takes a nightmare: after a neighbor to the end of that one's leash,
+   * and to the end of its own in a fight begun there. It looks for its way back round all the ground between.
+   * Dreamers who stand round one as it turns home can draw it further, from fight to fight, and the stretches
+   * out there are prepared as they are first needed.
+   */
+  prepareWays(): void {
+    const hatched = ({ kind, hatches }: MonsterSpawn): MonsterKind => monsterKind(hatches?.kind ?? kind);
+    const furthestLed = NIGHTMARE_AWARENESS.radiusMeters + Math.max(0, ...this.spawnTimers.map(({ definition }) => hatched(definition).leashMeters));
+    const grounds = this.spawnTimers.flatMap(({ sector, definition }) => {
+      const rect = spawnArea(sector, definition);
+      const moves = bossMoves(definition.kind);
+      if (moves !== undefined) return [definition.kind, ...bossSummons(moves)].map((id) => ({ kind: monsterKind(id), within: { rect, reach: 0 } }));
+      const kind = hatched(definition);
+      return [{ kind, within: { rect, reach: furthestLed + 2 * kind.leashMeters + BEYOND_LEASH_METERS } }];
+    });
+    grounds.sort((one, other) => other.kind.radius - one.kind.radius);
+    for (const { kind, within } of grounds) this.ways.prepare(kind, within);
+  }
+
   step(elapsedSeconds: number): void {
     this.reachBoardDay(boardDay(this.wallNow()));
     this.runNPCs();
@@ -3719,6 +3866,9 @@ export class SpaceActor {
       route: origin.route,
       home: origin.route === undefined ? position : origin.route.points[origin.route.next]!,
       steerSide: 1,
+      course: undefined,
+      cutOff: new Map(),
+      cutOffSince: undefined,
       homeBest: 0,
       homeBestAt: now,
       homeNearedAt: now,
@@ -3899,6 +4049,8 @@ export class SpaceActor {
    * facing changed, so one standing still sends nothing.
    */
   private runMonsters(elapsedSeconds: number): void {
+    this.landFlungStrikes();
+    this.ways.serve();
     for (const monster of this.monsters.values()) {
       const { position, facing, gait } = monster;
       this.runMonster(monster, elapsedSeconds);
@@ -3915,13 +4067,14 @@ export class SpaceActor {
    * everything (`evadesAll`), penned or walking home, notices and strikes no one.
    *
    * Any other forgets from its table every dreamer who left the space, fell, or is unseen, and a confined one
-   * also those outside its area. It chases the foremost dreamer it notices (`notices`): the challenger, else
-   * the one it holds the most threat against, else the nearest. Chasing puts the dreamer on its table, so
+   * also those it does not mind (`minds`). It chases the foremost dreamer it notices (`notices`): the challenger, else
+   * the one it holds the most threat against, else the nearest. Whom it has no way to (`isCutOff`) it chases
+   * only while it notices no one else, and unless it is confined only while they stand on its table. Chasing puts the dreamer on its table, so
    * stepping out of its aggro radius ends nothing. The step a fight begins, where it stands becomes the leash's
    * anchor, and its neighbors at rest or wandering become aware of it (`alertNeighbors`). Everyone who sees its
    * sector is told it noticed (`notice`), unless a boss called it up or it was already told of as it set off
-   * after its pack. One that is not confined gives up once its table is empty or it stands farther from that
-   * anchor than its kind's leash. A boss gives up as `runBoss` says, and a summon never does on its own: with
+   * after its pack. One that is not confined gives up once its table is empty, once it has been cut off from
+   * all it hunts for `CUT_OFF_SECONDS`, or once it stands farther from that anchor than its kind's leash. A boss gives up as `runBoss` says, and a summon never does on its own: with
    * no one to chase it holds where it stands. A bound one stays where it stands, turning toward whom it chases.
    *
    * A follower stays still until its awareness comes. Then, while its chain of leaders leads to a fight
@@ -3941,7 +4094,7 @@ export class SpaceActor {
    * for a rotation boss, which its own fight heals too (`healBoss`). A boss also casts its moves and calls up
    * its summons (`runBoss`), and says its line as a fight begins. It holds still while a move that harms is
    * under way, but for a charge it runs. A rotation boss turns toward whom it chases rather than chasing them,
-   * unless it `chases`. A summon that flies to feed its boss does nothing else (`flyToFeed`).
+   * unless it `chases`, and one that `flings` strikes them from afar (`flingBlow`), or their Shade where it stands in its reach (`shadeBefore`). A summon that flies to feed its boss does nothing else (`flyToFeed`).
    */
   private runMonster(monster: MonsterRuntime, elapsedSeconds: number): void {
     const now = this.now();
@@ -3963,7 +4116,7 @@ export class SpaceActor {
     }
     if (monster.phase.at === 'penned') {
       if (now >= monster.phase.until) this.enterReturn(monster, true);
-      else this.stepToward(monster, monster.phase.in, elapsedSeconds, 0, false, 'walk');
+      else this.walkWay(monster, errandTo('pen', monster, monster.phase.in), elapsedSeconds, { waits: true, gait: 'walk' });
       return;
     }
     const hatches = hatchesOf(monster);
@@ -3974,7 +4127,9 @@ export class SpaceActor {
     if (now < monster.outAt) return;
     this.wade(monster, elapsedSeconds);
     this.forgetThreat(monster);
-    const chased = this.foremostFoe(monster, (foe, away) => notices(monster, foe, away));
+    const reachable = this.foremostFoe(monster, (foe, away) => notices(monster, foe, away) && !this.isCutOff(monster, foe));
+    const chased =
+      reachable ?? this.foremostFoe(monster, (foe, away) => notices(monster, foe, away) && (confined(monster) || threatRank(monster, idOf(foe)) !== undefined));
     if (chased !== undefined && hidden(monster)) {
       this.comeOut(monster);
       return;
@@ -3997,7 +4152,9 @@ export class SpaceActor {
     if (
       monster.phase.at === 'fight' &&
       !confined(monster) &&
-      (chased === undefined || distance(monster.position, monster.phase.from) > monster.kind.leashMeters)
+      (chased === undefined ||
+        distance(monster.position, monster.phase.from) > monster.kind.leashMeters ||
+        (reachable === undefined && now - (monster.cutOffSince ?? now) >= CUT_OFF_SECONDS * 1000))
     ) {
       this.giveUp(monster);
       monster.aimedAt = undefined;
@@ -4007,7 +4164,7 @@ export class SpaceActor {
       case 'fight':
         if (chased === undefined) break;
         if (rooted(monster) || stationary(monster)) monster.facing = facingToward(monster.position, foePoint(chased), monster.facing);
-        else this.stepToward(monster, foePoint(chased), elapsedSeconds, reachDistance(monster.kind.radius), false, slowed(monster) ? 'jog' : 'run');
+        else this.chase(monster, chased, phase.from, elapsedSeconds);
         break;
       case 'follow': {
         if (now < phase.from) break;
@@ -4021,7 +4178,9 @@ export class SpaceActor {
           this.tellNotice(monster);
         }
         const leader = this.monsters.get(phase.leaderId)!;
-        if (!rooted(monster)) this.stepToward(monster, leader.position, elapsedSeconds, monster.kind.radius + leader.kind.radius, false);
+        if (rooted(monster)) break;
+        const within = roundWay(monster, monster.home, monster.kind.leashMeters + NIGHTMARE_AWARENESS.radiusMeters);
+        this.walkWay(monster, { to: leader.id, goal: leader.position, reach: monster.kind.radius + leader.kind.radius, within }, elapsedSeconds);
         break;
       }
       case 'return':
@@ -4030,7 +4189,16 @@ export class SpaceActor {
       case 'wander': {
         if (rooted(monster)) break;
         if (monster.route !== undefined && distance(monster.position, phase.to) <= EDGE_TOLERANCE) phase.to = this.nextRoutePoint(monster, monster.route);
-        if (!this.inView(monster.sector) || !this.stepToward(monster, phase.to, elapsedSeconds, 0, false, 'walk')) this.settle(monster);
+        if (!this.inView(monster.sector)) {
+          this.settle(monster);
+          break;
+        }
+        const errand = { to: 'wander', goal: phase.to, reach: 0, within: { rect: monster.area, reach: 0 } };
+        const walked = this.walkWay(monster, errand, elapsedSeconds, { waits: true, allTheWay: true, gait: 'walk' });
+        const { course } = monster;
+        if (course !== undefined && course.arrives === undefined) break;
+        if (!walked || (course !== undefined && this.ways.heldUp(course))) this.settle(monster);
+        if (course?.arrives === false) monster.wanderAt = now + WANDER_AGAIN_SECONDS * 1000;
         break;
       }
       case 'rest': {
@@ -4050,19 +4218,23 @@ export class SpaceActor {
     }
     if (monster.phase.at !== 'fight' && !(monster.phase.at === 'rest' && confined(monster))) return;
     const body: Body = { ...monster.position, radius: monster.kind.radius };
+    const flings = monster.phase.at === 'fight' ? rotationMoves(monster.kindId)?.flings : undefined;
     const struck =
-      chased !== undefined && reaches(foePoint(chased), body)
-        ? chased
+      chased !== undefined && (flings !== undefined || reaches(foePoint(chased), body))
+        ? this.shadeBefore(chased, body)
         : (this.foremostFoe(monster, (foe) => reaches(foePoint(foe), body)) ?? this.foremostFoe(monster, (foe) => answerDue.has(idOf(foe))));
     if (struck !== undefined && monster.phase.at === 'fight') monster.aimedAt ??= idOf(struck);
     if (struck !== undefined && now >= monster.strikeReadyAt) {
       monster.facing = facingToward(monster.position, foePoint(struck), monster.facing);
-      this.strike(monster, struck);
+      monster.strikeReadyAt = now + monster.kind.strikeSeconds * 1000;
+      if (flings !== undefined && !reaches(foePoint(struck), body) && struck === chased) this.flingBlow(monster, struck, flings);
+      else this.strike(monster, struck);
     }
   }
 
   /**
-   * A step of the nightmare's return to its `home`, which lies inside its area. A bound one holds,
+   * A step of the nightmare's return to its `home`, which lies inside its area, by its way there, along
+   * which it counts how near it has come. A bound one holds,
    * which is no lack of progress.
    *
    * Outside the area, once it has come no nearer for `HOME_PROGRESS_SECONDS`, it stops evading and
@@ -4125,6 +4297,7 @@ export class SpaceActor {
       }
       if (best !== undefined) {
         monster.home = best;
+        monster.course = undefined;
         monster.homeBest = distance(position, best);
         monster.homeBestAt = this.now();
         return;
@@ -4144,12 +4317,14 @@ export class SpaceActor {
   private nextRoutePoint(monster: MonsterRuntime, route: { points: Point[]; next: number }): Point {
     route.next = (route.next + 1) % route.points.length;
     monster.home = route.points[route.next]!;
+    monster.course = undefined;
     return monster.home;
   }
 
   /** Sets the nightmare walking back to its home, with its progress home counted afresh from now. */
   private enterReturn(monster: MonsterRuntime, evading: boolean): void {
     monster.phase = { at: 'return', evading };
+    monster.course = undefined;
     monster.homeBest = Number.POSITIVE_INFINITY;
     monster.homeBestAt = this.now();
     monster.homeNearedAt = monster.homeBestAt;
@@ -4218,11 +4393,13 @@ export class SpaceActor {
     monster.threat.clear();
     monster.fought.clear();
     monster.answerDue.clear();
+    monster.cutOffSince = undefined;
   }
 
   /** The nightmare rests, and may wander again once a fresh while has passed. */
   private settle(monster: MonsterRuntime): void {
     monster.phase = { at: 'rest' };
+    monster.course = undefined;
     monster.wanderAt = this.nextWanderAt();
   }
 
@@ -4284,6 +4461,11 @@ export class SpaceActor {
   /** The standing dreamers inside the area, such as a boss's chamber. */
   private standingIn(area: Rect): PlayerSlot[] {
     return [...this.players.values()].filter((slot) => !isFallen(slot) && rectContains(area, slot.character.position, EDGE_TOLERANCE));
+  }
+
+  /** The standing dreamers a boss minds: those inside its chamber, and those who fight it as far past it as it keeps them. */
+  private standingBefore(monster: MonsterRuntime): PlayerSlot[] {
+    return [...this.players.values()].filter((slot) => !isFallen(slot) && minds(monster, slot));
   }
 
   /**
@@ -4470,7 +4652,7 @@ export class SpaceActor {
 
   /**
    * A rotation boss casts a move on its beat, laid where it stands along the heading toward the
-   * dreamer it chases, or the one of its chamber farthest from it where the beat says so, whoever
+   * dreamer it chases, or the farthest from it of those it minds (`farthestIn`) where the beat says so, whoever
    * stands in it. Its first cast of the move in a fight warns `FIRST_CAST.extraSeconds` longer and
    * strikes for `FIRST_CAST.harmShare` of its harm. A charge's line is laid as far as it will run. A
    * move that lands by turns is laid round the dreamer farthest from the boss and round the boss in
@@ -4517,11 +4699,11 @@ export class SpaceActor {
     });
   }
 
-  /** The dreamer standing in the boss's chamber farthest from it, of those nightmares do not leave alone. */
+  /** The dreamer farthest from the boss of those it minds (`standingBefore`) and nightmares do not leave alone. */
   private farthestIn(monster: MonsterRuntime): PlayerSlot | undefined {
     const now = this.now();
     const away = (slot: PlayerSlot): number => distance(slot.character.position, monster.position);
-    return this.standingIn(monster.area)
+    return this.standingBefore(monster)
       .filter((slot) => !leftAlone(slot, now))
       .reduce<PlayerSlot | undefined>((farthest, slot) => (farthest === undefined || away(slot) > away(farthest) ? slot : farthest), undefined);
   }
@@ -4767,6 +4949,7 @@ export class SpaceActor {
     this.space = { ...this.space, sectors };
     this.collision = buildSpaceCollision(this.space, this.registry);
     this.swimmersCollision = forSwimmers(this.collision);
+    this.ways.changeGround(this.space, this.collision, this.swimmersCollision);
     this.broadcast({ tag: 'placements', payload: { sector: name, placements: [...placements] } }, name);
   }
 
@@ -5056,7 +5239,7 @@ export class SpaceActor {
 
   /**
    * A rotation boss flings its buds and holds still for the fling's `releaseSeconds`. Each lands
-   * toward a dreamer standing in its chamber, a tender first and a Fighter last, a further bud toward
+   * toward a standing dreamer it minds (`standingBefore`), a tender first and a Fighter last, a further bud toward
    * one already aimed at `besideDegrees` beside it, either side in turn, and fills the bud's seconds
    * from now, each further bud `staggerSeconds` later. Each beat after the flight is set after its
    * last bud fills.
@@ -5064,7 +5247,7 @@ export class SpaceActor {
   private fling(monster: MonsterRuntime, boss: Boss, moves: RotationBossMoves, buds: BossBuds, fight: RotationFight): void {
     const now = this.now();
     fight.stillUntil = Math.max(fight.stillUntil, now + buds.releaseSeconds * 1000);
-    const dreamers = this.standingIn(monster.area).sort(
+    const dreamers = this.standingBefore(monster).sort(
       (one, other) => Number(one.character.progression.role === 'fighter') - Number(other.character.progression.role === 'fighter'),
     );
     const flight: BudFlight = { moves: buds, buds: 0, opened: 0 };
@@ -5181,13 +5364,15 @@ export class SpaceActor {
   }
 
   /**
-   * A boss's fight ends, as it gives up or is driven off: its telegraphs end unstruck, every summon
+   * A boss's fight ends, as it gives up or is driven off: its telegraphs end unstruck, the blows it
+   * flung strike nobody, every summon
    * of its own still standing crumbles (`dismissMinions`), and it loses every state its fight laid
    * that holds until taken off.
    */
   private endBossFight(monster: MonsterRuntime, boss: Boss): void {
     boss.casts = [];
     boss.rotation = undefined;
+    this.flung = this.flung.filter((flung) => flung.monster !== monster);
     this.dismissMinions(monster);
     this.endEffects(monster, (held) => !Number.isFinite(held.endsAt));
   }
@@ -5208,6 +5393,7 @@ export class SpaceActor {
   private removeMonster(monster: MonsterRuntime, ending: Pick<LeaveMessage, 'crumbled' | 'hatched' | 'fedId'> = {}): void {
     this.monsters.delete(monster.id);
     this.moved.delete(monster.id);
+    forgetWays(monster);
     this.broadcast({ tag: 'leave', payload: { entityId: monster.id, leftGame: false, ...ending } }, monster.sector);
   }
 
@@ -5235,12 +5421,12 @@ export class SpaceActor {
 
   /**
    * Whether the nightmare evades harm from afar by the dreamer: it does while it walks home evading
-   * everything (`evadesAll`), and a confined one whenever they stand outside its area, where it would
-   * not chase them. A blow asks `evadesAll` alone, since the nightmare strikes back at whoever stands
+   * everything (`evadesAll`), and a confined one whenever they stand where it does not mind them
+   * (`minds`), and would not chase them. A blow asks `evadesAll` alone, since the nightmare strikes back at whoever stands
    * in its reach.
    */
   private evades(monster: MonsterRuntime, source: PlayerSlot): boolean {
-    return evadesAll(monster) || (confined(monster) && !rectContains(monster.area, source.character.position, EDGE_TOLERANCE));
+    return evadesAll(monster) || (confined(monster) && !minds(monster, source));
   }
 
   /**
@@ -5269,26 +5455,115 @@ export class SpaceActor {
 
   /**
    * Drops from the nightmare's table every dreamer no longer in the space, fallen, or unseen, every
-   * summon gone or recalled, and for a confined one also each outside its area; a Challenge it holds
+   * summon gone or recalled, and for a confined one also each it does not mind (`minds`); a Challenge it holds
    * runs on until it ends.
    */
   private forgetThreat(monster: MonsterRuntime): void {
     for (const id of monster.threat.keys()) {
       const foe = this.players.get(id) ?? this.summons.get(id);
       const gone = foe === undefined || ('character' in foe ? isFallen(foe) || unseen(foe) : foe.recalled);
-      if (gone || (confined(monster) && !rectContains(monster.area, foePoint(foe), EDGE_TOLERANCE))) monster.threat.delete(id);
+      if (gone || (confined(monster) && !minds(monster, foe))) monster.threat.delete(id);
     }
   }
 
   /**
-   * A step toward the nightmare's home. Once it has come no nearer for a while it holds, trying
-   * only the straight step, and sets out again once that is free.
+   * A step of the nightmare after the foe it chases, by the way it finds to them inside its leash, counted
+   * from `from`, or inside its area where it is confined. Without one it goes as near as it can, and they
+   * are cut off from it (`isCutOff`).
+   */
+  private chase(monster: MonsterRuntime, foe: Foe, from: Point, elapsedSeconds: number): void {
+    const errand = { to: idOf(foe), goal: foePoint(foe), reach: reachDistance(monster.kind.radius), within: huntingGround(monster, from) };
+    this.walkWay(monster, errand, elapsedSeconds, { gait: slowed(monster) ? 'jog' : 'run' });
+    const arrives = monster.course === undefined || monster.course.arrives;
+    if (arrives === true) {
+      monster.cutOff.delete(errand.to);
+      monster.cutOffSince = undefined;
+    } else if (arrives === false) {
+      monster.cutOff.set(errand.to, { at: errand.goal, soughtAt: this.now(), sought: false });
+      monster.cutOffSince ??= this.now();
+    }
+  }
+
+  /** Forgets whether any nightmare has a way to a foe who left the space, so none of its searches for one is run. */
+  private forgetWaysTo(id: string): void {
+    for (const monster of this.monsters.values()) {
+      monster.cutOff.delete(id);
+      if (monster.course?.to === id) monster.course = undefined;
+    }
+  }
+
+  /**
+   * Whether the nightmare found no way to the foe, and has found none since. It looks again once they have
+   * moved, or after a while, but for whom it is after now, whose way `chase` looks for.
+   */
+  private isCutOff(monster: MonsterRuntime, foe: Foe): boolean {
+    const id = idOf(foe);
+    const cutOff = monster.cutOff.get(id);
+    if (cutOff === undefined) return false;
+    const goal = foePoint(foe);
+    const seconds = (this.now() - cutOff.soughtAt) / 1000;
+    const moved = distance(cutOff.at, goal) > CUT_OFF_MOVED_METERS && seconds >= CUT_OFF_AGAIN_SECONDS;
+    if (monster.course?.to === id || cutOff.sought || !(moved || seconds >= CUT_OFF_STILL_SECONDS)) return true;
+    const within = huntingGround(monster, monster.phase.at === 'fight' ? monster.phase.from : monster.position);
+    cutOff.sought = true;
+    this.ways.ask(
+      monster,
+      () => (monster.cutOff.get(id) === cutOff ? { to: id, goal, reach: reachDistance(monster.kind.radius), within } : undefined),
+      ({ reached }) => {
+        if (reached) monster.cutOff.delete(id);
+        else monster.cutOff.set(id, { at: goal, soughtAt: this.now(), sought: false });
+      },
+    );
+    return true;
+  }
+
+  /**
+   * A step of the nightmare on its errand, by its course (`Ways.lead`): straight at the goal by
+   * `stepToward` where the world leaves that clear, else to the course's next point. One whose course does
+   * not come to the goal stands where it ends, facing the goal. While its course is still sought it heads
+   * straight on, unless it `waits`, and one that goes `allTheWay` or not at all takes no step on a course that
+   * does not come to the goal. Reports whether it moved.
+   */
+  private walkWay(
+    monster: MonsterRuntime,
+    errand: Errand,
+    elapsedSeconds: number,
+    {
+      straightOnly = false,
+      waits = false,
+      allTheWay = false,
+      gait = 'run',
+    }: { straightOnly?: boolean; waits?: boolean; allTheWay?: boolean; gait?: Gait } = {},
+  ): boolean {
+    const { goal, reach } = errand;
+    if (distance(monster.position, goal) <= reach) {
+      monster.course = undefined;
+      return false;
+    }
+    const course = this.ways.lead(monster, errand);
+    if ((waits && course.arrives === undefined) || (allTheWay && course.arrives === false)) return false;
+    const next = course.points[0];
+    // Held up by a crowd, it waits for its next point to come free rather than milling behind them.
+    if (next !== undefined) return this.stepToward(monster, next, elapsedSeconds, 0, straightOnly || this.ways.heldUp(course), gait);
+    if (course.arrives !== false) return this.stepToward(monster, goal, elapsedSeconds, reach, straightOnly, gait);
+    monster.facing = facingToward(monster.position, goal, monster.facing);
+    return false;
+  }
+
+  /**
+   * A step of the nightmare's way home. Once it has come no nearer along it for a while it holds, trying
+   * only the straight step, and sets out again once that is free. While its way is still sought it waits.
    */
   private walkHome(monster: MonsterRuntime, elapsedSeconds: number): void {
     const now = this.now();
     const resting = now - monster.homeBestAt >= HOME_PROGRESS_SECONDS * 1000;
-    const moved = this.stepToward(monster, monster.home, elapsedSeconds, 0, resting);
-    const away = distance(monster.position, monster.home);
+    const moved = this.walkWay(monster, errandTo('home', monster, monster.home), elapsedSeconds, { straightOnly: resting, waits: true });
+    const { course } = monster;
+    if (course !== undefined && course.arrives === undefined) {
+      monster.homeBestAt = now;
+      return;
+    }
+    const away = course === undefined ? distance(monster.position, monster.home) : metersLeft(monster.position, course);
     const neared = away <= monster.homeBest - HOME_PROGRESS_METERS;
     if (neared) monster.homeNearedAt = now;
     if (neared || (moved && resting)) {
@@ -5323,7 +5598,7 @@ export class SpaceActor {
       goal,
       stride,
       monster.kind.radius,
-      this.bodiesAround(monster),
+      this.bodiesAround(monster, STEP_BODIES_METERS),
       keepsToArea ? monster.area : undefined,
       straightOnly,
     );
@@ -5380,13 +5655,31 @@ export class SpaceActor {
 
   /**
    * Every body a nightmare or a summon steps round: each dreamer, fallen or standing, and every
-   * nightmare not lying other than `monster`. A summon blocks no one.
+   * nightmare not lying other than `monster`, those further than `meters` from it left out. A summon
+   * blocks no one.
    */
-  private bodiesAround(monster?: MonsterRuntime): Body[] {
+  private bodiesAround(monster?: MonsterRuntime, meters = Number.POSITIVE_INFINITY): Body[] {
     const bodies: Body[] = [];
-    for (const slot of this.players.values()) bodies.push({ ...slot.character.position, radius: SOMNIO_CONSTANTS.playerRadius });
+    const near = ({ x, z }: Point): boolean =>
+      monster === undefined || (Math.abs(x - monster.position.x) <= meters && Math.abs(z - monster.position.z) <= meters);
+    for (const { character } of this.players.values()) {
+      if (near(character.position)) bodies.push({ x: character.position.x, z: character.position.z, radius: SOMNIO_CONSTANTS.playerRadius });
+    }
     for (const other of this.monsters.values()) {
-      if (other !== monster && other.lyingUntil === undefined) bodies.push({ ...other.position, radius: other.kind.radius });
+      if (other !== monster && other.lyingUntil === undefined && near(other.position)) {
+        bodies.push({ x: other.position.x, z: other.position.z, radius: other.kind.radius });
+      }
+    }
+    return bodies;
+  }
+
+  /** The bodies that never step aside: the fallen, and every nightmare not lying that stays where it is, as an egg and a rotation boss do. */
+  private stillBodies(): Body[] {
+    const bodies: Body[] = [];
+    for (const slot of this.players.values()) if (isFallen(slot)) bodies.push({ ...slot.character.position, radius: SOMNIO_CONSTANTS.playerRadius });
+    for (const monster of this.monsters.values()) {
+      const stays = monster.kind.chaseMetersPerSecond === 0 || stationary(monster);
+      if (monster.lyingUntil === undefined && stays) bodies.push({ ...monster.position, radius: monster.kind.radius });
     }
     return bodies;
   }
@@ -5491,7 +5784,7 @@ export class SpaceActor {
       { ...foe.position, radius: foe.kind.radius },
       Number.POSITIVE_INFINITY,
     );
-    if (straightLegClear(this.collision, summon.position, landing, this.npcBodies)) this.placeSummon(summon, landing);
+    if (straightLegClear(this.collision, summon.position, landing, this.npcBodies, SOMNIO_CONSTANTS.playerRadius)) this.placeSummon(summon, landing);
   }
 
   /** A step of the summon toward `goal` at a dreamer's run, by a nightmare's steps round every dreamer and nightmare not lying, stopping `stopWithin` of it. */
@@ -5515,13 +5808,18 @@ export class SpaceActor {
     if (summon.sector !== previous) this.entityChangedSector(this.summonEntity(summon), previous, summon.sector);
   }
 
-  /** Where a summon stands beside the dreamer: the first point behind them and round, `besideMeters` off, where a body can stand, else their own point. */
+  /**
+   * Where a summon stands beside the dreamer: the first point behind them and round, `besideMeters` off, where it
+   * can stand, else further off, since a dreamer goes between things too close for it, else their own point.
+   */
   private besidePoint(owner: PlayerSlot): Point {
     const { position, facing } = owner.character;
-    for (let turn = 0; turn < 8; turn += 1) {
-      const heading = facing + 180 + (turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * 45;
-      const point = pointAhead(position, heading, PATHS.shade.besideMeters);
-      if (sectorAt(this.space, point) !== undefined && this.canStand(point)) return point;
+    for (const ring of [1, 2, 3]) {
+      for (let turn = 0; turn < 8; turn += 1) {
+        const heading = facing + 180 + (turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * 45;
+        const point = pointAhead(position, heading, ring * PATHS.shade.besideMeters);
+        if (sectorAt(this.space, point) !== undefined && canStand(this.collision, point, this.npcBodies, SOMNIO_CONSTANTS.playerRadius)) return point;
+      }
     }
     return { ...position };
   }
@@ -5635,6 +5933,7 @@ export class SpaceActor {
   private removeSummon(summon: SummonRuntime): void {
     this.summons.delete(summon.id);
     this.moved.delete(summon.id);
+    this.forgetWaysTo(summon.id);
     for (const monster of this.monsters.values()) {
       monster.threat.delete(summon.id);
       monster.answerDue.delete(summon.id);
@@ -5650,15 +5949,44 @@ export class SpaceActor {
     this.players.get(summon.ownerId)!.outbox.sendEncoded({ tag: 'vitals', payload: { entityId: summon.id, health } }, this.logger);
   }
 
+  /** Whom a nightmare after the foe strikes at: the foe, or their Shade where it alone stands in the body's reach, since a Shade stands before its dreamer. */
+  private shadeBefore(foe: Foe, body: Body): Foe {
+    if (reaches(foePoint(foe), body)) return foe;
+    const shade = this.summons.get(summonEntityId(idOf(foe)));
+    return shade !== undefined && !shade.recalled && reaches(shade.position, body) ? shade : foe;
+  }
+
+  /** The boss flings its blow at a foe beyond its reach, which everyone who sees its sector is told, landing by the distance between them now. */
+  private flingBlow(monster: MonsterRuntime, target: Foe, flings: FlungBlow): void {
+    const seconds = flungSeconds(flings, distance(monster.position, foePoint(target)));
+    this.flung.push({ monster, target, landsAt: this.now() + seconds * 1000 });
+    this.broadcast({ tag: 'blowFlung', payload: { attackerId: monster.id, targetId: idOf(target), seconds } }, monster.sector);
+  }
+
   /**
-   * A nightmare's strike at a dreamer it has reached. Guard lowers its chance, and a miss reads as
+   * Each flung blow that has arrived strikes its foe wherever they stand by then, as a strike in reach does.
+   * One whose foe left the space, or whom nightmares leave alone by then, strikes nobody.
+   */
+  private landFlungStrikes(): void {
+    const now = this.now();
+    const arrived = this.flung.filter(({ landsAt }) => landsAt <= now);
+    this.flung = this.flung.filter(({ landsAt }) => landsAt > now);
+    for (const { monster, target } of arrived) {
+      const there =
+        'character' in target
+          ? this.players.get(idOf(target)) === target && !leftAlone(target, now)
+          : this.summons.get(target.id) === target && !target.recalled;
+      if (there) this.strike(monster, target);
+    }
+  }
+
+  /**
+   * A nightmare's strike at a dreamer it has reached, or whom its flung blow has. Guard lowers its chance, and a miss reads as
    * blocked, parried, or dodged, only when the dreamer faces it (`facesStrike`). A hit takes health
    * and a little balance. Hit or miss, it ends their pose once the harm has been sent, so their `posture` comes last. A strike at a
    * summon lands by the nightmare's own chance, since a summon has no footing, and harms it (`harmSummon`).
    */
   private strike(monster: MonsterRuntime, target: Foe): void {
-    const now = this.now();
-    monster.strikeReadyAt = now + monster.kind.strikeSeconds * 1000;
     if (!('character' in target)) {
       const hit = randomUnit(this.random) < monster.kind.hitChance;
       this.broadcast({ tag: 'blow', payload: { attackerId: monster.id, targetId: target.id, hit } }, target.sector);
@@ -5679,7 +6007,7 @@ export class SpaceActor {
     } else {
       const avoided = avoidanceOf(target.inventory.equipped, faced);
       target.outbox.sendEncoded({ tag: 'blow', payload: avoided === undefined ? blow : { ...blow, avoided } }, this.logger);
-      if (takenRank(talents, 'riposte') >= 1) target.swingReadyAt = Math.min(target.swingReadyAt, now);
+      if (takenRank(talents, 'riposte') >= 1) target.swingReadyAt = Math.min(target.swingReadyAt, this.now());
       target.footing = footingAfterBlow(target.footing, blow, target.character.id, false, talents);
     }
     this.endPose(target);
@@ -5737,7 +6065,7 @@ export class SpaceActor {
     // Off the seat first: a dreamer raised inside the seat's collider could not move.
     target.stoodOnto = this.standOffSeat(target);
     const { position, facing } = target.character;
-    this.placePlayer(target, fallenLanding(this.collision, this.npcBodies, position, facing, target.character.people), facing);
+    this.placePlayer(target, fallenLanding(this.collision, this.npcsInWalk, position, facing, target.character.people), facing);
     this.fallenChanged();
     this.endOffer(target, 'didNotTake');
     const held = this.heldBy(target.character.id);
@@ -6236,6 +6564,7 @@ export class SpaceActor {
     const now = this.now();
     monster.lyingUntil = now + COMBAT.lieSeconds[nightmareRankOf(monster) ?? 'nightmare'] * 1000;
     monster.phase = { at: 'rest' };
+    forgetWays(monster);
     this.freeSpawnSlot(monster);
     this.refundDarks(monster);
     this.wanderDark(monster);
@@ -7639,7 +7968,7 @@ export class SpaceActor {
       radius: SOMNIO_CONSTANTS.npcRadius,
       x: npc.position.x,
       z: npc.position.z,
-      facing: npc.definition.facing,
+      facing: npc.seat?.facing ?? npc.definition.facing,
       gait: DEFAULT_GAIT,
       condition: 'hale',
       ...(npc.definition.service === undefined ? {} : { service: npc.definition.service }),

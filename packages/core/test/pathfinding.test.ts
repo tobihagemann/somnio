@@ -1,14 +1,26 @@
 import type { Blocker } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
-import { buildSpaceCollision, canStand, collisionNear, isClear, npcBodies, resolveMove } from '../src/collision.ts';
+import { MOVE_SUBSTEP, buildSpaceCollision, canStand, collisionNear, isClear, isLegalMove, npcsInWalk, resolveMove } from '../src/collision.ts';
 import type { Body, SpaceCollision } from '../src/collision.ts';
 import { reaches } from '../src/combat.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
-import { distance } from '../src/geometry.ts';
+import { distance, pointRect, rectBetween } from '../src/geometry.ts';
 import type { Point, Rect } from '../src/geometry.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
+import { heading, headingVector } from '../src/heading.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
-import { PATHFINDING, findPath, legWalkable, rasterizeWalkable, walkRasterInputs } from '../src/pathfinding.ts';
+import {
+  PATHFINDING,
+  exploreGround,
+  findPath,
+  findPathBeside,
+  isExplored,
+  legWalkable,
+  nearestExplored,
+  rasterizeWalkable,
+  walkRasterInputs,
+} from '../src/pathfinding.ts';
+import { pointTarget } from '../src/reach.ts';
 import type { FoundPath, PathGrid } from '../src/pathfinding.ts';
 import { sectorRect } from '../src/sector.ts';
 import type { Sector } from '../src/sector.ts';
@@ -17,7 +29,7 @@ import { OUTDOOR_SPACE_ID, buildWorld, resolveDoor } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
-const RADIUS = SOMNIO_CONSTANTS.playerRadius;
+const RADIUS = SOMNIO_CONSTANTS.playerSlimRadius;
 const CELL = PATHFINDING.cell;
 const BUNDLED = bundledModelRegistry();
 const WORLD = buildWorld(loadSectorFixtures(), BUNDLED);
@@ -40,7 +52,7 @@ function committed(spaceId: string): Space {
     space = {
       grid: { collision, rasters: held.sectors.map((sector) => rasterizeWalkable(walkRasterInputs(collision, sector))) },
       collision,
-      npcs: npcBodies(held),
+      npcs: npcsInWalk(held),
       sectors: held.sectors,
     };
     spaces.set(spaceId, space);
@@ -74,6 +86,10 @@ function walk(space: Space, from: Point, path: FoundPath, bodies: Body[] = []): 
   return at;
 }
 
+function walkedMeters(from: Point, path: FoundPath): number {
+  return legs(from, path).reduce((length, [start, end]) => length + distance(start, end), 0);
+}
+
 function legs(from: Point, path: FoundPath): [Point, Point][] {
   return path.waypoints.map((waypoint, index) => [index === 0 ? from : path.waypoints[index - 1]!, waypoint]);
 }
@@ -90,13 +106,13 @@ describe('known routes through the committed world', () => {
     BUNDLED,
   )!;
   const routes: { name: string; space: string; from: Point; to: Point }[] = [
-    { name: 'from the Library door to the well', space: 'outdoors', from: libraryDoor.arrival, to: { x: 20.5, z: 22.5 } },
+    { name: 'from the Library door to the well', space: 'outdoors', from: libraryDoor.arrival, to: { x: 20.5, z: 23.2 } },
     { name: 'from the square through the north gate into the North Meadow', space: 'outdoors', from: { x: 20.5, z: 23 }, to: { x: 20, z: -10 } },
-    { name: 'across the inn round its table', space: 'EdariaInn', from: { x: 6.4, z: 2 }, to: { x: 1.75, z: 7.2 } },
+    { name: 'across the inn round its table', space: 'EdariaInn', from: { x: 3.24, z: 1.8 }, to: { x: 9, z: 6.6 } },
     // Each of these strips lies between two chairs tucked to the long table, too narrow for any cell center within a cell of it.
-    { name: 'out from between the north chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 5.01 }, to: { x: 3.4, z: 1.6 } },
-    { name: 'out from between the south chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 5.25, z: 6.49 }, to: { x: 3.4, z: 1.6 } },
-    { name: 'round the townhall', space: 'outdoors', from: { x: 31.5, z: 2 }, to: { x: 38, z: 9.5 } },
+    { name: 'out from between the north chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 9, z: 3.91 }, to: { x: 1.3, z: 2.3 } },
+    { name: 'out from between the south chairs of the long table to the hearth', space: 'EdariaInn', from: { x: 9, z: 5.39 }, to: { x: 1.3, z: 2.3 } },
+    { name: 'round the townhall', space: 'outdoors', from: { x: 31.6, z: 3 }, to: { x: 38, z: 9.5 } },
   ];
 
   it.each(routes)('reaches the goal $name and walks there', ({ space: spaceId, from, to }) => {
@@ -110,12 +126,14 @@ describe('known routes through the committed world', () => {
     expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
   });
 
-  it("steps from between two chairs tucked to the inn's long table onto the nearer chair's entry there, though its cell center lies in what blocks", () => {
+  it("steps along the inn's wall onto the entry in the corner behind a bench, though its cell center lies in what blocks", () => {
     const space = committed('EdariaInn');
-    const from = { x: 5.25, z: 5.01 };
-    const chair = placedSeats(space.sectors[0]!, BUNDLED).find((seat) => seat.ref.placementId === 'chair-2')!;
-    const entry = chair.entries.reduce((nearest, candidate) => (distance(candidate.point, from) < distance(nearest.point, from) ? candidate : nearest)).point;
-    expect(distance(entry, from)).toBeLessThan(0.1);
+    const from = { x: 0.35, z: 3.7 };
+    const entries = placedSeats(space.sectors[0]!, BUNDLED).flatMap((seat) =>
+      seat.ref.placementId === 'bench-1' ? seat.entries.map(({ point }) => point) : [],
+    );
+    const entry = entries.reduce((nearest, candidate) => (distance(candidate, from) < distance(nearest, from) ? candidate : nearest));
+    expect(distance(entry, from)).toBeLessThan(0.15);
     expect(isClear(space.collision, centerOfCell(entry), RADIUS)).toBe(false);
 
     const path = search(space, from, entry);
@@ -123,6 +141,31 @@ describe('known routes through the committed world', () => {
     expect(path.reached).toBe(true);
     expect(path.waypoints).toEqual([entry]);
     expect(distance(walk(space, from, path), entry)).toBeLessThan(1e-9);
+  });
+
+  it.each([
+    { name: 'two stools of the terrace 0.44 m apart', from: { x: 5.9, z: 8.4 }, to: { x: 7.5, z: 10.2 } },
+    { name: "Pertinax and the herb garden's bed beside him", from: { x: 13.2, z: 7.2 }, to: { x: 15.9, z: 8.25 } },
+  ])('goes between $name, by a tap and by a press held beyond', ({ from, to }) => {
+    const space = committed('outdoors');
+    const straight = distance(from, to);
+    // Kept to ground that holds no way round, where the grid's cells alone lead nowhere.
+    const within = { rect: rectBetween(from, to), reach: 0.3 };
+    const over = ({ grid }: Space): FoundPath => findPath({ ...grid, within }, from, to, space.npcs, new Set());
+
+    const path = over(space);
+
+    expect([path.reached, over(gridAlone(space)).reached]).toEqual([true, false]);
+    expect(walkedMeters(from, path)).toBeLessThan(straight + 0.1);
+    expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+
+    let at = from;
+    for (let step = 0; step < 1.2 * (straight / MOVE_SUBSTEP) && distance(at, to) > 0.1; step += 1) {
+      const share = MOVE_SUBSTEP / distance(at, to);
+      const toward = { x: at.x + (to.x - at.x) * share, z: at.z + (to.z - at.z) * share };
+      at = resolveMove(space.collision, at, toward, RADIUS, space.npcs, []).position;
+    }
+    expect(distance(at, to)).toBeLessThan(0.1);
   });
 
   it('crosses the border between the square and the North Meadow on cells that line up', () => {
@@ -168,8 +211,9 @@ describe('known routes through the committed world', () => {
 /**
  * Whether each goal is reachable, judged apart from the search: a flood fill from the start over the
  * same graph, with every edge judged by `legWalkable` itself rather than by the rasters, inside the
- * same window. The start steps to the nine cells round it. Where none of those takes it and a raster
- * holds its own cell, it steps to the next ring out, up to `SEED_RINGS`. A cell steps to its eight
+ * same window. The start steps to the nine cells round it, and where a raster holds its own cell to
+ * every ring out to `SEED_RINGS`. Where all that is still no more than a pocket, it goes on in steps
+ * of `MOVE_SUBSTEP`, each to the nine cells round it. A cell steps to its eight
  * neighbors, a diagonal only between clear cells. A goal a body can stand on is reached where
  * `legWalkable` takes a leg to it from a reachable cell within `GOAL_APPROACH` of it, or from the
  * start once any cell is reachable. Any other goal is reached where its own cell is reachable.
@@ -198,25 +242,49 @@ class FloodFill {
     };
     const startColumn = Math.floor(from.x / CELL);
     const startRow = Math.floor(from.z / CELL);
-    const rings = this.heldCell(startColumn, startRow) ? SEED_RINGS : 1;
-    for (let ring = 1; ring <= rings && queue.length === 0; ring += 1) {
-      for (let row = startRow - ring; row <= startRow + ring; row += 1) {
-        for (let column = startColumn - ring; column <= startColumn + ring; column += 1) {
-          if (ring > 1 && Math.max(Math.abs(row - startRow), Math.abs(column - startColumn)) < ring) continue;
-          if (this.clearCell(column, row) && legWalkable(this.space.collision, from, cellCenter(column, row), this.space.npcs)) enter(column, row);
+    const enterRound = (point: Point, reach: number): void => {
+      const [column, row] = [Math.floor(point.x / CELL), Math.floor(point.z / CELL)];
+      for (let down = -reach; down <= reach; down += 1) {
+        for (let across = -reach; across <= reach; across += 1) {
+          if (reachable.has(`${column + across},${row + down}`) || !this.clearCell(column + across, row + down)) continue;
+          if (legWalkable(this.space.collision, point, cellCenter(column + across, row + down), this.space.npcs)) enter(column + across, row + down);
         }
       }
-    }
-    while (queue.length > 0) {
-      const [column, row] = queue.pop()!;
-      for (const [across, down] of NEIGHBORS) {
-        const nextColumn = column + across;
-        const nextRow = row + down;
-        if (nextColumn < columns[0] || nextColumn >= columns[1] || nextRow < rows[0] || nextRow >= rows[1] || reachable.has(`${nextColumn},${nextRow}`))
-          continue;
-        if (!this.clearCell(nextColumn, nextRow)) continue;
-        if (across !== 0 && down !== 0 && (!this.clearCell(nextColumn, row) || !this.clearCell(column, nextRow))) continue;
-        if (this.clearEdge(column, row, nextColumn, nextRow)) enter(nextColumn, nextRow);
+    };
+    const spread = (): void => {
+      while (queue.length > 0) {
+        const [column, row] = queue.pop()!;
+        for (const [across, down] of NEIGHBORS) {
+          const nextColumn = column + across;
+          const nextRow = row + down;
+          if (nextColumn < columns[0] || nextColumn >= columns[1] || nextRow < rows[0] || nextRow >= rows[1] || reachable.has(`${nextColumn},${nextRow}`))
+            continue;
+          if (!this.clearCell(nextColumn, nextRow)) continue;
+          if (across !== 0 && down !== 0 && (!this.clearCell(nextColumn, row) || !this.clearCell(column, nextRow))) continue;
+          if (this.clearEdge(column, row, nextColumn, nextRow)) enter(nextColumn, nextRow);
+        }
+      }
+    };
+    const held = this.heldCell(startColumn, startRow);
+    enterRound(from, held ? SEED_RINGS : 1);
+    spread();
+    const steps = held ? [[0, 0]] : [];
+    const stepped = new Set(['0,0']);
+    for (const [across, down] of steps as [number, number][]) {
+      if (reachable.size > POCKET_CELLS) break;
+      const at = { x: from.x + across * MOVE_SUBSTEP, z: from.z + down * MOVE_SUBSTEP };
+      enterRound(at, 1);
+      spread();
+      for (const next of [
+        [across + 1, down],
+        [across - 1, down],
+        [across, down + 1],
+        [across, down - 1],
+      ]) {
+        const to = { x: from.x + next[0]! * MOVE_SUBSTEP, z: from.z + next[1]! * MOVE_SUBSTEP };
+        if (stepped.has(next.join()) || !legWalkable(this.space.collision, at, to, this.space.npcs)) continue;
+        stepped.add(next.join());
+        steps.push(next);
       }
     }
     return reachable;
@@ -272,6 +340,9 @@ const GOAL_APPROACH = 1;
 
 /** How many rings of cells round the start's own the search steps out to for its first cell, where a raster holds the start's cell. */
 const SEED_RINGS = 4;
+
+/** The most cells the search takes for a pocket it feels its way out of. */
+const POCKET_CELLS = 80;
 
 const NEIGHBORS = [
   [1, 0],
@@ -330,7 +401,25 @@ function inHalfOpen(rect: Rect, point: Point): boolean {
   return point.x >= rect.x && point.x < rect.x + rect.width && point.z >= rect.z && point.z < rect.z + rect.depth;
 }
 
-describe('the search against a flood fill over the same edge rule', () => {
+/** How near the goal a body comes that steps straight up to it from the point, no further than a cell's diagonal. */
+function stepUpTo(space: Space, from: Point, goal: Point): number {
+  const away = distance(from, goal);
+  let left = away;
+  while (left > Math.max(0, away - CELL * Math.SQRT2)) {
+    const share = 1 - Math.max(0, left - 0.01) / away;
+    const next = { x: from.x + (goal.x - from.x) * share, z: from.z + (goal.z - from.z) * share };
+    if (!legWalkable(space.collision, from, next, space.npcs)) return left;
+    left = Math.max(0, left - 0.01);
+  }
+  return left;
+}
+
+/** The space with no ways through the gaps, which only the grid's cells and edges lead through. */
+function gridAlone(space: Space): Space {
+  return { ...space, grid: { ...space.grid, rasters: space.grid.rasters.map((raster) => ({ ...raster, gaps: undefined })) } };
+}
+
+describe('the search over the grid alone, against a flood fill over the same edge rule', () => {
   const QUERIES_PER_SPACE = 150;
   /** The outdoors is many times any room, so its queries run in as many tests, each within its time. */
   const OUTDOOR_PARTS = 3;
@@ -340,9 +429,9 @@ describe('the search against a flood fill over the same edge rule', () => {
   });
 
   it.each(runs)(
-    'reaches every goal the flood fill reaches in $spaceId, and otherwise ends nearest it ($part of $parts)',
+    'reaches every goal the flood fill reaches in $spaceId, and otherwise ends nearest it, or about as near by a shorter way ($part of $parts)',
     ({ spaceId, part, parts }) => {
-      const space = committed(spaceId);
+      const space = gridAlone(committed(spaceId));
       const flood = new FloodFill(space);
       const random = seededSequence(hashString(`pathfinding ${spaceId} ${part}`));
       // Every seat's entries start a query first, since some lie where no cell center round them is clear, as between two chairs tucked to a table.
@@ -370,7 +459,13 @@ describe('the search against a flood fill over the same edge rule', () => {
         const reachable = flood.reachable(from, goal);
         const end = path.waypoints.at(-1) ?? from;
         const centers = [...reachable.values()];
-        const nearest = Math.min(distance(from, goal), ...centers.map((center) => distance(center, goal)));
+        const expectShortOf = (): void => {
+          const nearest = [from, ...centers].reduce((best, center) => (distance(center, goal) < distance(best, goal) - 1e-9 ? center : best));
+          if (distance(end, goal) < distance(nearest, goal) + 1e-9) return;
+          expect([from, ...centers]).toContainEqual(end);
+          expect(stepUpTo(space, end, goal)).toBeLessThan(stepUpTo(space, nearest, goal) + 0.1 + MOVE_SUBSTEP);
+          expect(walkedMeters(from, path)).toBeLessThan(walkedMeters(from, search(space, from, nearest)));
+        };
         const outside = space.npcs.every((npc) => distance(goal, npc) >= RADIUS + PATHFINDING.bodyMargin + npc.radius - 1e-6);
         if (outside && isClear(space.collision, goal, RADIUS)) {
           const approaches = [...(reachable.size > 0 ? [from] : []), ...centers.filter((center) => distance(center, goal) <= GOAL_APPROACH)];
@@ -379,14 +474,14 @@ describe('the search against a flood fill over the same edge rule', () => {
           if (arrives) {
             reached += 1;
             expectNear(end, goal);
-          } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
+          } else expectShortOf();
         } else {
           const goalCenter = reachable.get(`${Math.floor(goal.x / CELL)},${Math.floor(goal.z / CELL)}`);
           expect(path.reached).toBe(goalCenter !== undefined);
           if (goalCenter !== undefined) {
             reached += 1;
             expectNear(end, goalCenter);
-          } else expect(distance(end, goal)).toBeCloseTo(nearest, 9);
+          } else expectShortOf();
         }
       }
       expect(reached).toBeGreaterThan(0);
@@ -396,10 +491,171 @@ describe('the search against a flood fill over the same edge rule', () => {
   );
 });
 
+/** A key for a cell or a step of the space's grid, and the pair it was made from. */
+const cellKey = (column: number, row: number): number => (column + 50_000) * 100_000 + row + 50_000;
+const cellOf = (key: number): [number, number] => [Math.floor(key / 100_000) - 50_000, (key % 100_000) - 50_000];
+
+/** A space's grid as its rasters give it, whole, with legs and steps judged over the features and the NPCs near them. */
+class Ground {
+  private readonly space: Space;
+  private readonly cells = new Map<number, number>();
+  private readonly tiles = new Map<number, { collision: SpaceCollision; npcs: Body[] }>();
+
+  constructor(space: Space) {
+    this.space = space;
+    for (const { column, row, columns, cells } of space.grid.rasters) {
+      cells.forEach((bits, index) => {
+        if (bits !== 0) this.cells.set(cellKey(column + (index % columns), row + Math.floor(index / columns)), bits);
+      });
+    }
+  }
+
+  /** The cells the grid's edges lead to from the one the point lies in. */
+  reachable(from: Point): Set<number> {
+    const reachable = new Set([cellKey(Math.floor(from.x / CELL), Math.floor(from.z / CELL))]);
+    // A set hands out what is added while it is walked, so this runs until no cell is left to go on to.
+    for (const key of reachable) {
+      const [column, row] = cellOf(key);
+      const crowded = this.near(cellCenter(column, row)).npcs.length > 0;
+      for (const [index, [across, down]] of NEIGHBORS.entries()) {
+        const next = cellKey(column + across, row + down);
+        // The first four neighbors lie along the edges this cell holds, and the last four hold the edge back to it.
+        const bits = index < 4 ? this.cells.get(key)! : this.cells.get(next);
+        if (reachable.has(next) || !this.cells.has(next) || (bits! & (2 << (index % 4))) === 0) continue;
+        if (across !== 0 && down !== 0 && (!this.cells.has(cellKey(column + across, row)) || !this.cells.has(cellKey(column, row + down)))) continue;
+        if (!crowded || this.leg(cellCenter(column, row), cellCenter(column + across, row + down))) reachable.add(next);
+      }
+    }
+    return reachable;
+  }
+
+  leg(from: Point, to: Point): boolean {
+    const { collision, npcs } = this.near(from);
+    return legWalkable(collision, from, to, npcs);
+  }
+
+  step(from: Point, to: Point): boolean {
+    const { collision, npcs } = this.near(from);
+    return isLegalMove(collision, from, to, RADIUS, npcs);
+  }
+
+  /** What a leg of a cell or two from a point in the point's 2 m tile can touch. */
+  private near(point: Point): { collision: SpaceCollision; npcs: Body[] } {
+    const middle = { x: (Math.floor(point.x / 2) + 0.5) * 2, z: (Math.floor(point.z / 2) + 0.5) * 2 };
+    const key = cellKey(Math.floor(point.x / 2), Math.floor(point.z / 2));
+    let tile = this.tiles.get(key);
+    if (tile === undefined) {
+      tile = {
+        collision: collisionNear(this.space.collision, { x: middle.x - 1, z: middle.z - 1, width: 2, depth: 2 }, 1),
+        npcs: this.space.npcs.filter((npc) => distance(npc, middle) < 4),
+      };
+      this.tiles.set(key, tile);
+    }
+    return tile;
+  }
+}
+
+describe('a dreamer in a tight spot', () => {
+  it('walks out from between two tables, though the clear cells there lead nowhere', () => {
+    const turned = (id: string, x: number, z: number, side: number, yaw: number): Blocker => ({ ...blocker(id, x - side / 2, z - side / 2, side, side), yaw });
+    const space = field([
+      turned('table-north', 7.2, 8.8, 0.84, 0),
+      turned('stool-north-east', 7.446, 9.477, 0.32, 20),
+      turned('stool-north-west', 6.523, 8.554, 0.32, 250),
+      turned('table-south', 6.2, 10.7, 0.84, 0),
+      turned('stool-south-east', 6.663, 10.148, 0.32, 140),
+      turned('stool-south-west', 5.523, 10.454, 0.32, 250),
+    ]);
+    const from = { x: 6.88, z: 9.64 };
+    expect(isClear(space.collision, centerOfCell(from), RADIUS)).toBe(true);
+
+    for (const to of [
+      { x: 4, z: 8 },
+      { x: 9, z: 11 },
+    ]) {
+      const path = search(space, from, to);
+
+      expect(path.reached).toBe(true);
+      expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+      expect(search(space, to, from).reached).toBe(true);
+    }
+  });
+
+  it('feels its way out of a nook whose mouth lies off every cell and every straight line', () => {
+    // The mouth is 0.7 m wide and half a meter long, about x 10.25, which lies halfway between two cells.
+    const space = field([
+      blocker('west', 8.7, 8.2, 0.3, 2.3),
+      blocker('north', 8.7, 7.9, 3, 0.3),
+      blocker('east', 11.5, 8.2, 0.3, 2.3),
+      blocker('mouth-west', 9, 10, 0.9, 0.5),
+      blocker('mouth-east', 10.6, 10, 0.9, 0.5),
+    ]);
+    const from = { x: 11, z: 8.8 };
+    const to = { x: 15, z: 5 };
+
+    const path = search(space, from, to);
+
+    expect(path.reached).toBe(true);
+    expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+  });
+
+  /**
+   * Every spot a dreamer comes to in steps from the ground round a door, held against the search: a tap has to
+   * lead back out of it. Only the spots no neighboring cell of that ground is a leg away from are searched from.
+   */
+  it.each([...WORLD.spaces.keys()])(
+    'finds a way back out of every spot of %s a dreamer can step to, however narrow',
+    (spaceId) => {
+      const space = committed(spaceId);
+      const held = WORLD.spaces.get(spaceId)!;
+      const ground = new Ground(space);
+      const doorway = held.sectors.flatMap((sector) => sector.doors.flatMap((door) => resolveDoor(sector, door, BUNDLED)?.arrival ?? []))[0]!;
+      const reached = ground.reachable(doorway);
+      const joined = (point: Point, reach: number): boolean =>
+        [0, ...(reach === 0 ? [] : [-1, 1])].some((across) =>
+          [0, ...(reach === 0 ? [] : [-1, 1])].some((down) => {
+            const [column, row] = [Math.floor(point.x / CELL) + across, Math.floor(point.z / CELL) + down];
+            return reached.has(cellKey(column, row)) && ground.leg(point, cellCenter(column, row));
+          }),
+        );
+
+      const perCell = Math.round(CELL / MOVE_SUBSTEP);
+      const spotAt = ([across, down]: readonly [number, number]): Point => ({ x: (across + 0.5) * MOVE_SUBSTEP, z: (down + 0.5) * MOVE_SUBSTEP });
+      const seen = new Set<number>();
+      const spots: { at: [number, number]; from: Point }[] = [];
+      const stepFrom = (at: readonly [number, number], from: Point): void => {
+        for (const [across, down] of NEIGHBORS) {
+          const next: [number, number] = [at[0] + across, at[1] + down];
+          if ((across !== 0 && down !== 0) || seen.has(cellKey(...next))) continue;
+          const off = !joined(spotAt(next), 0);
+          if (off && !ground.step(spotAt(at), spotAt(next))) continue;
+          seen.add(cellKey(...next));
+          if (off) spots.push({ at: next, from });
+        }
+      };
+      for (const key of reached) {
+        const [column, row] = cellOf(key);
+        if (NEIGHBORS.every(([across, down]) => reached.has(cellKey(column + across, row + down)))) continue;
+        for (let across = 0; across < perCell; across += 1) {
+          for (let down = 0; down < perCell; down += 1) {
+            const at: [number, number] = [column * perCell + across, row * perCell + down];
+            if (joined(spotAt(at), 0)) stepFrom(at, cellCenter(column, row));
+          }
+        }
+      }
+      for (const { at, from } of spots) stepFrom(at, from);
+
+      const shut = spots.filter(({ at, from }) => !joined(spotAt(at), 1) && !search(space, spotAt(at), from).reached).map(({ at }) => spotAt(at));
+      expect(shut).toEqual([]);
+    },
+    60_000,
+  );
+});
+
 describe('the edge rule', () => {
   it('never takes a gap narrower than a body between two clear cells, and goes round it', () => {
-    // Two thin walls on one line leave a 0.55 m gap, with the cells either side of the line clear.
-    const space = field([blocker('west', 2, 10, 7.85, 0.004), blocker('east', 10.4, 10, 7.6, 0.004)]);
+    // Two thin walls on one line leave a 0.38 m gap, with the cells either side of the line clear.
+    const space = field([blocker('west', 2, 10, 7.935, 0.004), blocker('east', 10.315, 10, 7.685, 0.004)]);
     const below = { x: 10.125, z: 9.875 };
     const above = { x: 10.125, z: 10.125 };
     expect(isClear(space.collision, below, RADIUS) && isClear(space.collision, above, RADIUS)).toBe(true);
@@ -415,6 +671,62 @@ describe('the edge rule', () => {
       if ((start.z - 10) * (end.z - 10) < 0) expect(crossing < 2 || crossing > 18).toBe(true);
     }
     expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+  });
+
+  it('takes a gap a body fits through by centimeters, however it lies to the cells and at whatever slant', () => {
+    for (const degrees of [0, 20, 45, 70]) {
+      for (const shift of [0, 0.06, 0.12, 0.18]) {
+        // Two walls end to end leave a gap 0.42 m wide, turned about its middle.
+        const middle = { x: 10 + shift, z: 10 - shift / 2 };
+        const along = headingVector(heading(degrees));
+        const at = (ahead: number, aside: number): Point => ({
+          x: middle.x + along.x * ahead + along.z * aside,
+          z: middle.z + along.z * ahead - along.x * aside,
+        });
+        const wall = (id: string, side: 1 | -1): Blocker => {
+          const center = at(side * 2.21, 0);
+          return { id, x: center.x - 0.1, z: center.z - 2, width: 0.2, depth: 4, yaw: degrees };
+        };
+        const space = field([wall('one', 1), wall('other', -1)]);
+        const from = at(0, -1.5);
+        const to = at(0.8, 1.5);
+
+        const path = search(space, from, to);
+
+        const label = `${degrees} degrees, ${shift} m`;
+        expect(path.reached, label).toBe(true);
+        expect(walkedMeters(from, path), label).toBeLessThan(3.4);
+        expect(distance(walk(space, from, path), to), label).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  it('has one point where the cells lead on from a gap at once, and each of its ways once', () => {
+    // A gap whose middle is the corner of four cells, so a leg takes it to either side.
+    const { grid } = field([blocker('west', 0, 9.95, 9.75, 0.1), blocker('east', 10.25, 9.95, 9.75, 0.1)]);
+    const points = grid.rasters[0]!.gaps!;
+    const middle = points.filter(({ point }) => distance(point, { x: 10, z: 10 }) < 1e-9);
+    expect(middle).toHaveLength(1);
+    expect(middle[0]!.cells.length).toBeGreaterThan(0);
+    expect(points.filter(({ next }) => new Set(next).size < next.length)).toEqual([]);
+  });
+
+  it('goes beside a body who stands in an opening by centimeters, however it lies to the cells', () => {
+    const missed: string[] = [];
+    for (const shift of [0, 0.06, 0.12, 0.18]) {
+      for (const spare of [0.02, 0.06, 0.1]) {
+        // The guard fills the opening of a wall from edge to edge, but for the walker's own width, the margin they keep, and the spare.
+        const west = 10 + shift;
+        const guard = { x: west + 2 * RADIUS + PATHFINDING.bodyMargin + spare + RADIUS, z: 10.15, radius: RADIUS };
+        const east = guard.x + RADIUS + 0.1;
+        const space = field([blocker('west', 0, 10, west, 0.3), blocker('east', east, 10, 20 - east, 0.3)]);
+        const from = { x: west, z: 8.5 };
+        const to = { x: west + 0.3, z: 11.8 };
+        const path = search(space, from, to, [guard]);
+        if (!path.reached || distance(walk(space, from, path, [guard]), to) > 1e-9) missed.push(`${spare} m to spare, moved ${shift} m`);
+      }
+    }
+    expect(missed).toEqual([]);
   });
 
   it('leaves an arrival point another dreamer shares', () => {
@@ -443,7 +755,7 @@ describe('the edge rule', () => {
   });
 
   it('ends a tap a body can stand on beside a wall at the tap itself, though the center of its cell lies in the wall', () => {
-    const space = field([blocker('wall', 10.4, 5, 1, 10)]);
+    const space = field([blocker('wall', 10.3, 5, 1, 10)]);
     const to = { x: 10.05, z: 8.1 };
     expect(canStand(space.collision, to, [])).toBe(true);
     expect(isClear(space.collision, centerOfCell(to), RADIUS)).toBe(false);
@@ -457,7 +769,7 @@ describe('the edge rule', () => {
   });
 
   it('ends a tap no body can stand on, whose cell center lies in the wall too, at the reachable cell nearest it', () => {
-    const space = field([blocker('wall', 10.4, 5, 1, 10)]);
+    const space = field([blocker('wall', 10.3, 5, 1, 10)]);
     const to = { x: 10.3, z: 8.1 };
     expect(isClear(space.collision, to, RADIUS) || isClear(space.collision, centerOfCell(to), RADIUS)).toBe(false);
     const from = { x: 5, z: 8.1 };
@@ -467,6 +779,36 @@ describe('the edge rule', () => {
     expect(path.reached).toBe(false);
     expect(path.waypoints.at(-1)).toEqual({ x: 9.875, z: 8.125 });
     expect(distance(walk(space, from, path), { x: 9.875, z: 8.125 })).toBeLessThan(1e-9);
+  });
+
+  it("ends a tap in the middle of a wall on the walker's own side, though the grid comes nearer to it on the other", () => {
+    // The wall keeps a body's center out from 10.085 to 11.085, whose middle is 10.585, and has one way round.
+    const space = field([blocker('wall', 10.285, 3, 0.6, 17)]);
+    const end = (from: Point, x: number): Point => search(space, from, { x, z: 12.9 }).waypoints.at(-1)!;
+    const near = { x: 9.875, z: 12.875 };
+    const far = { x: 11.125, z: 12.875 };
+    const [west, east] = [
+      { x: 8.6, z: 12.6 },
+      { x: 12.6, z: 12.6 },
+    ];
+
+    expect(distance(far, { x: 10.6, z: 12.9 })).toBeLessThan(distance(near, { x: 10.6, z: 12.9 }) - 0.15);
+    expect([end(west, 10.6), end(east, 10.6)]).toEqual([near, far]);
+    // Nearer the wall's other side, the tap still leads round to it.
+    expect([end(west, 10.7), end(east, 10.4)]).toEqual([far, near]);
+  });
+
+  it('ends a tap in the middle of a wall on the near side once that saves more than a meter, and goes round for less', () => {
+    // The cell nearest the tap lies on the wall's far side. The wall ends level with the walker, or 40 cm further on.
+    const from = { x: 9.6, z: 12.9 };
+    const [short, long] = [0, 0.4].map((past) => {
+      const space = field([blocker('wall', 10.05, 3, 0.1, 9.9 + past)]);
+      const { waypoints } = search(space, from, { x: 10.1, z: 12.9 });
+      return { end: waypoints.at(-1)!.x, round: walkedMeters(from, search(space, from, { x: 10.375, z: 12.875 })) };
+    });
+
+    expect(long!.round).toBeLessThan(2.1);
+    expect([short!.end, long!.end]).toEqual([10.125, 9.625]);
   });
 
   it('takes one straight leg between any two points of an open room', () => {
@@ -500,7 +842,7 @@ describe('the edge rule', () => {
     const lineZ = body.z + RADIUS + body.radius + PATHFINDING.bodyMargin / 2;
 
     it('lets a leg starting within the margin pass by in contact', () => {
-      const from = { x: body.x - 0.15, z: lineZ };
+      const from = { x: body.x - 0.1, z: lineZ };
       expect(distance(from, body)).toBeLessThan(RADIUS + body.radius + PATHFINDING.bodyMargin);
 
       expect(legWalkable(field().collision, from, { x: 15, z: lineZ }, [body])).toBe(true);
@@ -659,5 +1001,65 @@ describe('the edge rule', () => {
     }
     expect(path.reached).toBe(true);
     expect(distance(walk(post, from, path), to)).toBeLessThan(1e-9);
+    // The last run alone, over the edges left by then: what a search expanded is the work of all its runs.
+    const { retries, expansions } = findPath(grid, from, to, [], excluded);
+    expect({ retries, dearer: path.expansions > expansions }).toEqual({ retries: 0, dearer: true });
+  });
+});
+
+describe('a walker of another radius', () => {
+  /** A hedge across the field with a gap a dreamer fits through, 0.7 m wide. */
+  const GAPPED = [blocker('north', 10, 0, 0.3, 9.65), blocker('south', 10, 10.35, 0.3, 9.65)];
+  const from = { x: 8, z: 10 };
+  const to = { x: 12, z: 10 };
+
+  function gridFor(radius: number): PathGrid {
+    const { collision, sectors } = field(GAPPED);
+    return { collision, rasters: sectors.map((sector) => rasterizeWalkable(walkRasterInputs(collision, sector, radius))), radius };
+  }
+
+  it('comes through a gap wide enough for it alone', () => {
+    const passes = (radius: number): boolean => findPath(gridFor(radius), from, to, [], new Set()).reached;
+    expect([0.25, 0.3, 0.4].map(passes)).toEqual([true, true, false]);
+  });
+
+  it('has the same raster whether it takes over what a wider body can walk or not', () => {
+    const { collision, sectors } = field(GAPPED);
+    const inputs = (radius: number) => walkRasterInputs(collision, sectors[0]!, radius);
+    expect(rasterizeWalkable(inputs(0.25), rasterizeWalkable(inputs(0.4)))).toEqual(rasterizeWalkable(inputs(0.25)));
+  });
+});
+
+describe('a path that keeps to its region', () => {
+  const HEDGE = [blocker('hedge', 10, 4, 0.3, 12)];
+  const from = { x: 8, z: 10 };
+  const beyond = { x: 13, z: 10 };
+
+  /** The field's grid kept to the points within `reach` of the start. */
+  function within(reach: number): PathGrid {
+    return { ...field(HEDGE).grid, within: { rect: pointRect(from), reach } };
+  }
+
+  it('finds a way round only where the region holds one', () => {
+    expect(findPath(within(8), from, beyond, [], new Set()).reached).toBe(true);
+    const short = findPath(within(6), from, beyond, [], new Set());
+    expect(short.reached).toBe(false);
+    expect(short.waypoints.filter((point) => distance(point, from) > 6)).toEqual([]);
+  });
+
+  it('explores the ground a search comes to, round the same bodies', () => {
+    const targets = Array.from({ length: 24 }, (_, index) => ({ x: from.x + 5 * Math.cos(index / 4), z: from.z + 5 * Math.sin(index / 4) }));
+    const body = { x: 10.2, z: 16.9, radius: 0.6 };
+    const wrong = [6, 8].flatMap((reach) =>
+      [[], [body]].flatMap((bodies) => {
+        const ground = exploreGround(within(reach), from, bodies)!;
+        expect(isExplored(ground, from)).toBe(true);
+        return targets.filter((target) => {
+          const { reached } = findPathBeside(within(reach), from, pointTarget(target, 0.8), bodies, new Set());
+          return reached !== distance(nearestExplored(ground, target), target) <= 0.75;
+        });
+      }),
+    );
+    expect(wrong).toEqual([]);
   });
 });

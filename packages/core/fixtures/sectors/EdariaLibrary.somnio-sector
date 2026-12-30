@@ -1,5 +1,5 @@
 {
-  "brightness": 100,
+  "brightness": 90,
   "doors": [
     {
       "anchor": "main",
@@ -24,13 +24,6 @@
           "when": {
             "quest": "soothing-aestas",
             "state": "done"
-          }
-        },
-        {
-          "text": "New here? I have an errand for you that will show you the town.",
-          "when": {
-            "quest": "newcomer-errand",
-            "state": "offered"
           }
         },
         {
@@ -62,13 +55,6 @@
           }
         },
         {
-          "text": "The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.",
-          "when": {
-            "quest": "east-of-the-gate",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Ver sleeps? So that is why the spring books have stopped rustling. I can hear myself think.",
           "when": {
             "quest": "soothing-ver",
@@ -90,416 +76,326 @@
       "greeting": "Greetings, $name!",
       "id": "libus",
       "name": "Libus",
-      "x": 5.3,
-      "z": 4.98
+      "x": 6.75,
+      "z": 4.68
+    },
+    {
+      "characterModelId": "dreamer-lumina",
+      "dialog": [
+        {
+          "text": "I start at the end. I can't stand surprises."
+        },
+        {
+          "text": "On page forty somebody wrote: Put this back. So I did. Twice."
+        }
+      ],
+      "facing": 270,
+      "greeting": "Shh, $name. Somebody is asleep on page nine.",
+      "id": "pagina",
+      "name": "Pagina",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 1
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 2
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 4
+        },
+        {
+          "baseId": "boots",
+          "slot": "feet",
+          "tier": 1
+        }
+      ],
+      "pose": "seated",
+      "x": 3.585,
+      "z": 2.75
+    },
+    {
+      "characterModelId": "dreamer-sopors",
+      "dialog": [
+        {
+          "text": "...One page a day. Libus asked for the book back once. We both laughed."
+        },
+        {
+          "text": "...I began it before they hung the clock. It was quieter then."
+        }
+      ],
+      "facing": 270,
+      "greeting": "...Page nine. Don't tell me how it ends, $name.",
+      "id": "tomus",
+      "name": "Tomus",
+      "outfit": [
+        {
+          "baseId": "cap",
+          "slot": "head",
+          "tier": 5
+        },
+        {
+          "slot": "shoulders",
+          "wearId": "tomus-blanket"
+        },
+        {
+          "baseId": "tunic",
+          "slot": "chest",
+          "tier": 1
+        },
+        {
+          "baseId": "trousers",
+          "slot": "legs",
+          "tier": 2
+        },
+        {
+          "slot": "feet",
+          "wearId": "tomus-slippers"
+        }
+      ],
+      "pose": "seated",
+      "x": 8.965,
+      "z": 5.3
     }
   ],
   "placements": [
     {
       "id": "door-1",
-      "modelId": "timber-room-threshold",
-      "x": 2.56,
-      "z": 7.8
+      "modelId": "library-front",
+      "x": 4.8,
+      "z": 3.6
     },
     {
-      "id": "wall-north-1",
-      "modelId": "timber-room-wall",
-      "x": 0.64,
-      "z": -0.1
+      "id": "walls-1",
+      "modelId": "library-back",
+      "x": 4.8,
+      "z": 3.586
     },
     {
-      "id": "wall-south-1",
-      "modelId": "timber-room-wall-low",
-      "x": 0.64,
-      "z": 7.8
-    },
-    {
-      "id": "wall-north-2",
-      "modelId": "timber-room-wall",
-      "x": 1.92,
-      "z": -0.1
-    },
-    {
-      "id": "wall-north-3",
-      "modelId": "timber-room-wall",
-      "x": 3.2,
-      "z": -0.1
-    },
-    {
-      "id": "wall-north-4",
-      "modelId": "timber-room-wall",
-      "x": 4.48,
-      "z": -0.1
-    },
-    {
-      "id": "wall-south-4",
-      "modelId": "timber-room-wall-low",
-      "x": 4.48,
-      "z": 7.8
-    },
-    {
-      "id": "wall-north-5",
-      "modelId": "timber-room-window-wall",
-      "x": 5.76,
-      "z": -0.12
-    },
-    {
-      "id": "wall-south-5",
-      "modelId": "timber-room-wall-low",
-      "x": 5.76,
-      "z": 7.8
-    },
-    {
-      "id": "wall-north-6",
-      "modelId": "timber-room-window-wall",
-      "x": 7.04,
-      "z": -0.12
-    },
-    {
-      "id": "wall-south-6",
-      "modelId": "timber-room-wall-low",
-      "x": 7.04,
-      "z": 7.8
-    },
-    {
-      "id": "wall-west-1",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-east-1",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 0.64
-    },
-    {
-      "id": "wall-west-2",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-east-2",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "wall-west-3",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "wall-east-3",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "wall-west-4",
-      "modelId": "timber-room-window-wall",
-      "x": -0.12,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "wall-east-4",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 4.48
-    },
-    {
-      "id": "wall-west-5",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "wall-east-5",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "id": "wall-west-6",
-      "modelId": "timber-room-wall",
-      "x": -0.1,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "wall-east-6",
-      "modelId": "timber-room-wall-low",
-      "x": 7.8,
-      "yaw": 90,
-      "z": 7.04
-    },
-    {
-      "id": "post-north-west",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": -0.14
-    },
-    {
-      "id": "post-north-east",
-      "modelId": "timber-room-post",
-      "x": 7.82,
-      "z": -0.14
-    },
-    {
-      "id": "post-south-west",
-      "modelId": "timber-room-post",
-      "x": -0.14,
-      "z": 7.82
-    },
-    {
-      "id": "post-south-east",
-      "modelId": "timber-room-post-low",
-      "x": 7.82,
-      "z": 7.82
-    },
-    {
-      "id": "post-door-1",
-      "modelId": "timber-room-post-low",
-      "x": 1.28,
-      "z": 7.82
-    },
-    {
-      "id": "post-door-2",
-      "modelId": "timber-room-post-low",
-      "x": 3.84,
-      "z": 7.82
-    },
-    {
-      "id": "bookshelf-ornate-1",
-      "modelId": "bookshelf-ornate",
-      "x": 0.64,
-      "z": 0.21
-    },
-    {
-      "id": "grand-bookcase-1",
-      "modelId": "grand-bookcase",
-      "x": 2.56,
-      "z": 0.19
-    },
-    {
-      "id": "bookshelf-ornate-2",
-      "modelId": "bookshelf-ornate",
-      "x": 4.48,
-      "z": 0.21
-    },
-    {
-      "id": "bookshelf-1",
-      "modelId": "bookshelf",
-      "x": 0.19,
-      "yaw": 90,
-      "z": 1.92
-    },
-    {
-      "id": "bookshelf-2",
-      "modelId": "bookshelf",
-      "x": 0.19,
-      "yaw": 90,
-      "z": 3.2
-    },
-    {
-      "id": "bookshelf-3",
-      "modelId": "bookshelf",
-      "x": 0.19,
-      "yaw": 90,
-      "z": 5.76
-    },
-    {
-      "elevation": 1.235,
-      "id": "wall-torch-1",
-      "modelId": "wall-torch",
-      "x": 0.134,
-      "yaw": 90,
-      "z": 6.9
+      "id": "lectern-1",
+      "modelId": "lectern",
+      "x": 4.8,
+      "z": 1.22
     },
     {
       "id": "long-table-1",
       "modelId": "long-table",
-      "x": 2.15,
-      "z": 2.35
-    },
-    {
-      "elevation": 0.43206,
-      "id": "candle-2",
-      "modelId": "candle",
-      "x": 2.15,
-      "z": 2.35
-    },
-    {
-      "elevation": 0.43206,
-      "id": "open-book-2",
-      "modelId": "open-book",
-      "x": 1.7,
-      "z": 2.2
-    },
-    {
-      "elevation": 0.43206,
-      "id": "open-book-3",
-      "modelId": "open-book",
-      "x": 2.6,
-      "yaw": 180,
-      "z": 2.5
-    },
-    {
-      "id": "chair-2",
-      "modelId": "chair",
-      "x": 1.7,
-      "z": 1.66
-    },
-    {
-      "id": "chair-3",
-      "modelId": "chair",
-      "x": 2.6,
-      "z": 1.66
-    },
-    {
-      "id": "chair-4",
-      "modelId": "chair",
-      "x": 1.7,
-      "yaw": 180,
-      "z": 3.04
-    },
-    {
-      "id": "chair-5",
-      "modelId": "chair",
-      "x": 2.6,
-      "yaw": 180,
-      "z": 3.04
-    },
-    {
-      "id": "armchair-1",
-      "modelId": "armchair",
-      "x": 4.26,
-      "yaw": 90,
-      "z": 1.75
-    },
-    {
-      "id": "armchair-2",
-      "modelId": "armchair",
-      "x": 7.12,
-      "yaw": 270,
-      "z": 1.75
-    },
-    {
-      "id": "low-table-1",
-      "modelId": "low-table",
-      "x": 5.69,
-      "yaw": 90,
-      "z": 1.75
-    },
-    {
-      "elevation": 0.2161,
-      "id": "open-book-4",
-      "modelId": "open-book",
-      "x": 5.66,
-      "yaw": 90,
-      "z": 1.55
-    },
-    {
-      "elevation": 0.2161,
-      "id": "mug-1",
-      "modelId": "mug",
-      "x": 5.72,
-      "yaw": 40,
-      "z": 2
-    },
-    {
-      "id": "floor-lamp-2",
-      "modelId": "floor-lamp",
-      "x": 4.305,
-      "z": 1.04
-    },
-    {
-      "id": "floor-lamp-1",
-      "modelId": "floor-lamp",
-      "x": 7.075,
-      "z": 1.04
-    },
-    {
-      "id": "study-table-1",
-      "modelId": "study-table",
-      "x": 0.9,
-      "z": 4.48
-    },
-    {
-      "id": "chair-1",
-      "modelId": "chair",
-      "x": 1.33,
-      "yaw": 270,
-      "z": 4.48
-    },
-    {
-      "id": "desk-1",
-      "modelId": "desk",
-      "x": 5.3,
-      "yaw": 180,
-      "z": 5.75
-    },
-    {
-      "elevation": 0.43206,
-      "id": "open-book-1",
-      "modelId": "open-book",
-      "x": 5.1,
-      "yaw": 180,
-      "z": 5.858
-    },
-    {
-      "elevation": 0.43206,
-      "id": "bottles-1",
-      "modelId": "bottles",
-      "x": 5.6,
-      "z": 5.858
+      "x": 2.35,
+      "z": 2.75
     },
     {
       "elevation": 0.43206,
       "id": "candle-1",
       "modelId": "candle",
-      "x": 5.56,
-      "z": 5.642
+      "x": 2.35,
+      "z": 2.75
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 1.9,
+      "yaw": 180,
+      "z": 2.6
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-2",
+      "modelId": "open-book",
+      "x": 2.8,
+      "z": 2.9
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-3",
+      "modelId": "open-book",
+      "x": 3.02,
+      "yaw": 270,
+      "z": 2.66
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 1.9,
+      "z": 2.06
+    },
+    {
+      "id": "chair-2",
+      "modelId": "chair",
+      "x": 2.8,
+      "z": 2.06
+    },
+    {
+      "id": "chair-3",
+      "modelId": "chair",
+      "x": 1.9,
+      "yaw": 180,
+      "z": 3.44
+    },
+    {
+      "id": "chair-4",
+      "modelId": "chair",
+      "x": 2.8,
+      "yaw": 180,
+      "z": 3.44
+    },
+    {
+      "id": "chair-5",
+      "modelId": "chair",
+      "x": 3.62,
+      "yaw": 270,
+      "z": 2.75
+    },
+    {
+      "id": "armchair-1",
+      "modelId": "armchair",
+      "x": 5.95,
+      "yaw": 90,
+      "z": 1.6
+    },
+    {
+      "id": "armchair-2",
+      "modelId": "armchair",
+      "x": 8.81,
+      "yaw": 270,
+      "z": 1.6
+    },
+    {
+      "id": "low-table-1",
+      "modelId": "low-table",
+      "x": 7.38,
+      "yaw": 90,
+      "z": 1.6
+    },
+    {
+      "elevation": 0.2161,
+      "id": "open-book-4",
+      "modelId": "open-book",
+      "x": 7.35,
+      "yaw": 90,
+      "z": 1.4
+    },
+    {
+      "elevation": 0.2161,
+      "id": "mug-1",
+      "modelId": "mug",
+      "x": 7.41,
+      "yaw": 40,
+      "z": 1.85
+    },
+    {
+      "id": "floor-lamp-1",
+      "modelId": "floor-lamp",
+      "x": 9.05,
+      "z": 0.82
+    },
+    {
+      "id": "desk-1",
+      "modelId": "desk",
+      "x": 6.75,
+      "yaw": 180,
+      "z": 5.45
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-5",
+      "modelId": "open-book",
+      "x": 6.55,
+      "yaw": 180,
+      "z": 5.56
+    },
+    {
+      "elevation": 0.43206,
+      "id": "bottles-1",
+      "modelId": "bottles",
+      "x": 7.05,
+      "z": 5.56
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-2",
+      "modelId": "candle",
+      "x": 7,
+      "z": 5.34
     },
     {
       "id": "chest-1",
       "modelId": "chest",
-      "x": 6.42,
+      "x": 9.22,
       "yaw": 270,
-      "z": 5
+      "z": 3.55
+    },
+    {
+      "id": "map-table-1",
+      "modelId": "map-table",
+      "x": 7.55,
+      "z": 3.3
+    },
+    {
+      "id": "study-table-1",
+      "modelId": "study-table",
+      "x": 1,
+      "z": 5.2
+    },
+    {
+      "id": "chair-6",
+      "modelId": "chair",
+      "x": 1.43,
+      "yaw": 270,
+      "z": 5.2
+    },
+    {
+      "id": "book-stacks-1",
+      "modelId": "book-stacks",
+      "x": 3,
+      "yaw": 10,
+      "z": 0.42
+    },
+    {
+      "id": "potted-plant-1",
+      "modelId": "potted-plant",
+      "x": 9.25,
+      "z": 6.85
     },
     {
       "id": "potted-plant-2",
       "modelId": "potted-plant",
-      "x": 7.25,
-      "z": 7.25
+      "x": 0.5,
+      "z": 6.85
     },
     {
-      "id": "door-mat-1",
-      "modelId": "mat-double",
-      "x": 2.56,
-      "z": 6.94
+      "id": "chair-7",
+      "modelId": "chair",
+      "x": 9,
+      "yaw": 270,
+      "z": 5.3
+    },
+    {
+      "id": "side-table-1",
+      "modelId": "side-table",
+      "x": 9.1,
+      "z": 6.25
+    },
+    {
+      "elevation": 0.43206,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 9.1,
+      "z": 6.25
     }
   ],
   "size": {
-    "depth": 7.68,
-    "width": 7.68
+    "depth": 7.2,
+    "width": 9.6
   },
   "spawn": {
     "facing": 0,
-    "x": 2.7,
-    "z": 4.4
+    "x": 3.9,
+    "z": 4.75
   }
 }

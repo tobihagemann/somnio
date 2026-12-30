@@ -8,11 +8,11 @@ export type AnimationPose = 'idle' | 'combatIdle' | 'hidden' | 'sneaking' | 'wal
 /**
  * Movement clip per gait and travel direction.
  *
- * For players the walk gait reads as sneaking and the run gait as running, but only when moving
- * forward. Backpedaling and strafing collapse to their single directional clip regardless of
- * gait, because no tier-specific variants exist. NPCs amble on the plain walk clip whatever
- * their gait — the librarian must not skulk through its own room — and monsters run on the run
- * gait and walk on any other, so `direction` is ignored for both.
+ * For players each gait has a clip of its own forward, whose planted feet hold still over the ground at
+ * the gait's pace: a run, a jog, and for the walk the slow stroll of one who drags another. Backpedaling
+ * and strafing have one clip each, made for the run and slowed to the gait (`STEP_METERS_PER_SECOND`).
+ * NPCs amble on the plain walk clip whatever their gait, since the walk gait's own is made for a dragger.
+ * Monsters run on the run gait and walk on any other. So `direction` is ignored for both.
  */
 export function movementPose(kind: WorldEntityKind, gait: Gait, direction: RelativeDirection): AnimationPose {
   if (kind === 'npc') return 'walking';
@@ -37,14 +37,13 @@ export function movementPose(kind: WorldEntityKind, gait: Gait, direction: Relat
  * Sneak and run fall back to the walk clip because a model in the operator-supplied pack may lack
  * them.
  *
- * There is deliberately **no** playback-rate scaling anywhere: KayKit's clips are cadence-tuned
- * as authored, and a gap tier collapses to the single available clip rather than being
- * time-stretched into it.
+ * Each clip plays at the pace it was made for, but for a dreamer's step backward or aside, whose one
+ * clip serves every gait (`STEP_METERS_PER_SECOND`).
  */
 export const CLIP_PREFERENCES: Record<AnimationPose, readonly string[]> = {
   idle: ['Idle', 'Flying_Idle'],
   combatIdle: ['Combat_Idle', 'Idle', 'Flying_Idle'],
-  hidden: ['Buried', 'Submerged', 'Idle', 'Flying_Idle'],
+  hidden: ['Buried', 'Submerged', 'Roost', 'Idle', 'Flying_Idle'],
   walking: ['Walking_A', 'Fly', 'Flying_Idle'],
   sneaking: ['Sneaking', 'Walking_A', 'Flying_Idle'],
   running: ['Running_A', 'Walking_A', 'Fast_Flying', 'Fly', 'Flying_Idle'],
@@ -52,6 +51,16 @@ export const CLIP_PREFERENCES: Record<AnimationPose, readonly string[]> = {
   strafeLeft: ['Running_Strafe_Left', 'Walking_A', 'Flying_Idle'],
   strafeRight: ['Running_Strafe_Right', 'Walking_A', 'Flying_Idle'],
 };
+
+/** The poses a body stands still in, each a loop bodies side by side start apart (`loopShare`). */
+export const STANDING_POSES: ReadonlySet<AnimationPose> = new Set<AnimationPose>(['idle', 'combatIdle', 'hidden']);
+
+/**
+ * The pace the clip of each step backward or aside plants its feet at, in meters a second: a dreamer's
+ * at the run. The pack has no other for a slower gait, so the scene plays it slower by as much as the
+ * body goes slower.
+ */
+export const STEP_METERS_PER_SECOND: Readonly<Record<string, number>> = { Walking_Backwards: 1.5, Running_Strafe_Left: 2.1, Running_Strafe_Right: 2.1 };
 
 /** First available clip for a pose, walking the preference chain. */
 export function resolveClipName(pose: AnimationPose, available: readonly string[]): string | undefined {
@@ -93,6 +102,7 @@ export type OneShot =
   | 'recalled'
   | 'reach'
   | 'shove'
+  | 'restGesture'
   | Gesture
   | AbilityId;
 
@@ -150,6 +160,7 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   recalled: ['Recall'],
   reach: ['Interact'],
   shove: ['Melee_Block'],
+  restGesture: ['Idle_Gesture'],
   wave: ['Waving'],
   cheer: ['Cheering'],
   bow: ['Bow'],
@@ -178,8 +189,20 @@ export const ONE_SHOT_CLIPS: Record<OneShot, readonly string[]> = {
   'recall-shade': ['Recall_Shade'],
 };
 
-/** The clips a nightmare that lies in wait comes out of hiding by: out of the sand, and up through the water. */
-export const COMING_OUT_CLIPS: readonly string[] = ['Emerge', 'Surface'];
+/**
+ * The clips a body comes out of its hidden pose by: out of the sand, up through the water, and down from
+ * the arch it slept in (`roosts.ts`).
+ */
+export const COMING_OUT_CLIPS: readonly string[] = ['Emerge', 'Surface', 'Wake'];
+
+/**
+ * Between which seconds of the way out of its arch and back into it a sleeper's soft shade comes and goes
+ * on the ground under it: as it drops onto its wings, and as it has taken hold and folds them.
+ */
+export const ROOST_SHADE: Readonly<Record<string, { from: number; to: number; gone: 'before' | 'after' }>> = {
+  Wake: { from: 6 / 24, to: 20 / 24, gone: 'before' },
+  Settle: { from: 34 / 24, to: 72 / 24, gone: 'after' },
+};
 
 /** How long a body that lies in wait takes to blend into its hidden pose where its model carries no clip for it: the Horned Viper sinks into the sand by the blend alone. */
 export const HIDE_SECONDS = 0.8;
@@ -188,11 +211,11 @@ export const HIDE_SECONDS = 0.8;
  * The clips a body plays once on its way from one movement pose into another, before that pose's
  * loop, the first its model carries: the Werewolf drops from any upright pose onto all fours into its
  * gallop, and rears up again as it stops, since it strikes standing. A nightmare that lies in wait comes
- * out of hiding, and the Reed Crocodile sinks into it. Every other change is a plain blend.
+ * out of hiding, and the Reed Crocodile sinks into it. A moth lets go of its arch, and takes hold of it. Every other change is a plain blend.
  */
 export function poseLeads(from: AnimationPose | undefined, to: AnimationPose): readonly string[] {
   if (from === 'hidden') return COMING_OUT_CLIPS;
-  if (to === 'hidden') return ['Sink'];
+  if (to === 'hidden') return ['Sink', 'Settle'];
   if (to === 'running') return from === 'running' ? [] : ['DropToRun'];
   return from === 'running' && (to === 'idle' || to === 'combatIdle') ? ['RearToStrike'] : [];
 }
@@ -304,26 +327,18 @@ export function turnsOver(from: Pose, to: Pose): boolean {
  * `GLTFLoader` and posed by an `AnimationMixer` at the loop's first frame. `hipsBehind` is how far
  * behind the root the `hips` bone stands, the same on every body and across the loop.
  * `contactHeight` is the lowest height of any vertex whose heaviest weight is an upper leg bone, which
- * is where the buttocks meet a seat: the same on every people's body, and 0.1562 to 0.1596 across the
- * loop.
+ * is where the buttocks meet a seat: the same on every people's body and across the loop.
  */
 export const SEATED_CLIP = { hipsBehind: 0.1715, contactHeight: 0.1562 } as const;
 
 /**
- * How far a lying body is lifted, in meters, so no part of it passes under the floor: the depth of its
- * lowest skinned vertex, the face, at `Lie_Down`'s last frame and through the whole of `Lie_Idle`,
- * sampled every 1/240 s on the published bodies at `CHARACTER_SCALE` and the people's scale.
- */
-export const LYING_LIFT: Record<People, number> = { vigils: 0.0398, sopors: 0.0469, umbrae: 0.0953, lumina: 0.0395 };
-
-/**
- * Where in `Death_A` the lying body's middle travels back from over the root, as the two shares of the
+ * Where in `Death_A` the falling body's middle travels back from over the root, as the two shares of the
  * clip a fallen body's shift eases between, measured as core's `FALLEN_BODY_BEHIND` is.
  */
-export const FALL_TRAVEL = [0.1, 0.7] as const;
+export const FALL_TRAVEL = [0, 0.65] as const;
 
-/** The share of a dreamer's fall clip at which the body comes down. */
-export const FALL_LANDS = 0.66;
+/** The share of a dreamer's fall clip at which the head and the hands reach the floor and the body is down: frame 15 of its 22. */
+export const FALL_LANDS = 15 / 22;
 
 /**
  * Where a posed body lies across the floor, in meters from its root, turned with the body: within
@@ -340,48 +355,47 @@ export interface PoseFootprint {
 /**
  * The footprints of the poses whose bodies stretch past where a dreamer stands, which the client turns
  * a body to fit before it poses (`facingWithRoom`). Each is the capsule of least area that holds every
- * skinned vertex of the published body at `CHARACTER_SCALE` and the people's scale, at the last frame
- * of the pose's way down where it has one and through its whole loop sampled every 1/240 s, loaded
- * with three's `GLTFLoader` and posed by an `AnimationMixer`. Lying, the head reaches 0.46 to 0.6 m
- * behind the root. At push-ups it reaches 0.49 to 0.6 m ahead, and at sit-ups 0.44 to 0.57 m behind.
- * The floor sit reaches at most 0.28 m from the root, within the 0.3 m of a dreamer standing, so it
- * has none. Nor does kneeling: it reaches 0.24 to 0.28 m at rest, and 0.25 to 0.304 m only half way
- * through its way down or up. Laughing (0.32 to 0.42 m, leaning back), crying (0.33 to 0.39 m,
- * leaning forward), and dancing (0.26 to 0.41 m, arms out to the side) reach past it only by an
+ * skinned vertex of the published body at `CHARACTER_SCALE` and the people's scale at every frame of
+ * the pose's loop, as `somnio-assets/Pipeline/dreamer_acts_check.py` prints it. Lying, the head reaches
+ * 0.48 to 0.62 m behind the root. At push-ups it reaches 0.49 to 0.6 m ahead, and at sit-ups 0.41 to
+ * 0.53 m behind. The floor sit reaches 0.22 to 0.3 m from the root, at most 0.1 m past a dreamer pressed
+ * against a wall, so it has none. Nor does kneeling: it reaches 0.23 to 0.28 m at rest, and 0.25 to 0.301 m
+ * only half way through its way down or up. Laughing (0.32 to 0.42 m, leaning back), crying (0.33 to 0.39 m,
+ * leaning forward), and dancing (0.25 to 0.4 m, arms out to the side) reach past a dreamer standing only by an
  * upright body's lean and its arms above the floor, as a wave's arms do. Turning the body would not
  * clear arms out to both sides, so none of them has one either.
  */
 export const POSE_FOOTPRINTS: Partial<Record<Pose, Record<People, PoseFootprint>>> = {
   lying: {
-    vigils: { behind: 0.3171, ahead: -0.018, aside: 0.1075, radius: 0.2052 },
-    sopors: { behind: 0.3726, ahead: -0.0143, aside: 0.1025, radius: 0.2266 },
-    umbrae: { behind: 0.2589, ahead: -0.035, aside: 0.0575, radius: 0.2049 },
-    lumina: { behind: 0.2961, ahead: -0.0283, aside: 0.04, radius: 0.2164 },
+    vigils: { behind: 0.2865, ahead: -0.0891, aside: 0.1175, radius: 0.2409 },
+    sopors: { behind: 0.3353, ahead: -0.1117, aside: 0.1225, radius: 0.2798 },
+    umbrae: { behind: 0.2701, ahead: -0.0772, aside: 0.08, radius: 0.205 },
+    lumina: { behind: 0.3047, ahead: -0.0886, aside: 0.06, radius: 0.2229 },
   },
   pushups: {
-    vigils: { behind: 0.0525, ahead: 0.3713, aside: 0, radius: 0.1753 },
-    sopors: { behind: 0.0375, ahead: 0.3777, aside: 0, radius: 0.2226 },
-    umbrae: { behind: 0.0488, ahead: 0.3465, aside: -0.0025, radius: 0.1557 },
-    lumina: { behind: 0.0242, ahead: 0.3082, aside: 0, radius: 0.1939 },
+    vigils: { behind: 0.0446, ahead: 0.3536, aside: 0, radius: 0.1856 },
+    sopors: { behind: 0.0269, ahead: 0.3641, aside: 0, radius: 0.2357 },
+    umbrae: { behind: 0.0409, ahead: 0.3197, aside: -0.005, radius: 0.1668 },
+    lumina: { behind: 0.0141, ahead: 0.2795, aside: 0, radius: 0.2067 },
   },
   situps: {
-    vigils: { behind: 0.3063, ahead: 0.1222, aside: 0, radius: 0.1827 },
-    sopors: { behind: 0.3337, ahead: 0.0555, aside: 0, radius: 0.232 },
-    umbrae: { behind: 0.2948, ahead: 0.127, aside: -0.0025, radius: 0.1578 },
-    lumina: { behind: 0.318, ahead: 0.0433, aside: 0, radius: 0.2014 },
+    vigils: { behind: 0.2157, ahead: 0.0793, aside: 0, radius: 0.2461 },
+    sopors: { behind: 0.2122, ahead: 0.0032, aside: 0, radius: 0.3204 },
+    umbrae: { behind: 0.1929, ahead: 0.0875, aside: 0, radius: 0.2189 },
+    lumina: { behind: 0.2542, ahead: 0.0385, aside: 0, radius: 0.237 },
   },
 };
 
 /**
- * Where in a way down or a way up a body moves onto or off its seat, and onto or off its lift, as
+ * Where in a way down or a way up a body moves to where its pose puts it or back, as
  * shares of the clip between which it eases: where the `hips` bone of the published clips travels.
  * In `Sit_Chair_Down` the hips go back over the seat from 0.2 to 0.75 of the clip, and in
- * `Sit_Chair_StandUp` forward off it from 0.05 to 0.6. `Lie_Down` takes the body to the floor from
- * 0.05 to 0.25, and `Lie_StandUp` off it from 0.55 to 0.85.
+ * `Sit_Chair_StandUp` forward off it from 0.05 to 0.6. `Lie_Down` takes them to the floor from
+ * 0.05 to 0.25, and `Lie_StandUp` off it from 0.45 to 0.8.
  */
 export const POSE_TRAVEL: Record<'seated' | 'lying', { down: readonly [number, number]; standUp: readonly [number, number] }> = {
   seated: { down: [0.2, 0.75], standUp: [0.05, 0.6] },
-  lying: { down: [0.05, 0.25], standUp: [0.55, 0.85] },
+  lying: { down: [0.05, 0.25], standUp: [0.45, 0.8] },
 };
 
 /** How long a body takes to fade from one pose but a dance straight into another's way down, or into the loop of a pose without one. */
@@ -431,7 +445,7 @@ export const SWAP_DRAW = { reachSeconds: 0.45, strafeClip: 'strafeLeft', strafeS
  * Seconds into the shove at which its thrust meets the dreamer pushed, who flinches there and slides
  * over `PUSH_SLIDE_SECONDS`. Its own, rather than the block's strike share, which Brace keeps.
  */
-export const PUSH_CONTACT_SECONDS = 0.18;
+export const PUSH_CONTACT_SECONDS = 0.25;
 export const PUSH_SLIDE_SECONDS = 0.22;
 
 /** The frame rate of the pack's clips, at which the registry counts the frames of an `Idle`'s gesture (`IdleGesture`). */
@@ -452,6 +466,14 @@ export const IDLE_SKIP_SECONDS = 0.5;
  * as the loop next reaches it, up to a loop later.
  */
 export const IDLE_GESTURE_EVERY_SECONDS = { min: 10, max: 30 } as const;
+
+/**
+ * How a nightmare at rest shows the big gesture its model carries as a clip of its own beside the calm
+ * `Idle`: `beginsSeconds` after it came to stand, which leaves it time to end before the creature strolls on
+ * (`NIGHTMARE_WANDER`), due again `everySeconds` after it ended, drawn evenly between the two, and one in view
+ * at most every `apartSeconds`, whoever shows it.
+ */
+export const REST_GESTURE = { beginsSeconds: 1, everySeconds: { min: 30, max: 60 }, apartSeconds: 8 } as const;
 
 /** The share of a loop the golden ratio turns on by, so loops started that far apart in turn never stand two in step. */
 const GOLDEN_SHARE = (Math.sqrt(5) - 1) / 2;

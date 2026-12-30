@@ -1,0 +1,1712 @@
+{
+  "fighter-trial": {
+    "story": {
+      "en": "You're looking at my bear. Everyone does. He got those scratches the day I dropped my guard. Better him than me.\n\nIf you want to learn from me, go and drive off a nightmare first. The Ghosts in the Arena will do. Keep your guard up, $name. I'm not lending you the bear.",
+      "de": "Du guckst auf meinen Bären. Das machen alle. Die Kratzer hat er von dem Tag, an dem ich die Deckung unten hatte. Besser er als ich.\n\nWer bei mir lernen will, vertreibt erst einen Albtraum. Die Gespenster in der Arena taugen dafür. Halt die Deckung oben, $name. Den Bären leihe ich dir nicht."
+    },
+    "closing": {
+      "en": "Show me your hands. They're shaking. Good, $name. The ones who don't shake weren't looking properly.",
+      "de": "Zeig mal deine Hände. Sie zittern. Gut so, $name. Wer nicht zittert, hat nicht richtig hingesehen."
+    }
+  },
+  "healer-trial": {
+    "story": {
+      "en": "Healing isn't the hard part. The hard part is kneeling beside somebody while whatever struck them is still standing behind you. Turn around to hit it, and soon two are lying there.\n\nSo go out of the east gate, $name, past the wisps to the Bee Fields, and back. Strike nothing. I'll see to any scratches.",
+      "de": "Heilen ist nicht schwer. Schwer ist es, bei jemandem zu knien, während hinter dir noch steht, was ihn niedergeschlagen hat. Drehst du dich um und schlägst zu, liegen da bald zwei.\n\nGeh also zum Osttor hinaus, $name, an den Irrlichtern vorbei zu den Bienenfeldern und zurück. Schlag nichts. Um die Kratzer kümmere ich mich."
+    },
+    "closing": {
+      "en": "Hold still, $name. There's a bee's sting in your sleeve. And you left the bee alone? Then you've already done the hard part.",
+      "de": "Halt still, $name. Da steckt ein Bienenstachel in deinem Ärmel. Und der Biene hast du nichts getan? Dann hast du das Schwere schon hinter dir."
+    }
+  },
+  "mystic-trial": {
+    "story": {
+      "en": "You didn't see me when you came in. Nobody does. What else have you walked past today?\n\nSpring hides three places beyond the east gate. A few fallen petals, a corner of tall clover, some old stumps. Who hides a thing like that? Take the trial, $name, and ask me where they lie. Ask more than once. Then stand in all three.",
+      "de": "Als du hereinkamst, hast du mich nicht gesehen. Geht allen so. Woran bist du heute noch vorbeigelaufen?\n\nDer Frühling versteckt drei Orte hinter dem Osttor. Blütenblätter, hoher Klee, alte Stümpfe. Wer versteckt so etwas? Nimm die Prüfung an, $name, und frag mich, wo sie liegen. Frag öfter. Dann stell dich an alle drei."
+    },
+    "closing": {
+      "en": "Nothing hummed there, nothing stirred, and nobody came. And since when have you been whispering, $name?",
+      "de": "Nichts hat dort gesummt, nichts hat sich gerührt, und niemand kam. Und seit wann flüsterst du eigentlich, $name?"
+    }
+  },
+  "follow-through-task": {
+    "story": {
+      "en": "One nightmare could have been luck. So now I want three, $name, and you on your feet the whole time. Where you find them is your business.\n\nIf you go down, you start again from the first. And don't bother telling me how it went. I'll look at your back.",
+      "de": "Ein Albtraum, das kann Glück gewesen sein. Also will ich jetzt drei, $name, und du bleibst die ganze Zeit auf den Beinen. Wo du sie findest, ist deine Sache.\n\nGehst du zu Boden, fängst du wieder beim ersten an. Und du brauchst mir nicht zu erzählen, wie es war. Ich sehe mir deinen Rücken an."
+    },
+    "closing": {
+      "en": "Turn around. ...No dust on your back. Not bad. What happened to your knees, $name, we'll talk about another time.",
+      "de": "Dreh dich mal um. ...Kein Staub auf dem Rücken. Nicht übel. Und was mit deinen Knien passiert ist, $name, bereden wir ein andermal."
+    }
+  },
+  "drawing-back-task": {
+    "story": {
+      "en": "Your own wounds are easy, $name. You can feel when it's enough. With others you have to look, because they won't tell you. Pugnax once assured me he was fine, and he was holding on to my doorframe.\n\nGo where dreamers fight, and mend whoever needs it. Don't ask the Fighters first. They all learned it from him.",
+      "de": "Eigene Wunden sind leicht, $name. Du spürst, wann es genug ist. Bei anderen musst du hinsehen, die sagen nichts. Pugnax hat mir mal versichert, es gehe ihm gut, da hielt er sich an meinem Türrahmen fest.\n\nGeh dorthin, wo gekämpft wird, und heile, wer es braucht. Frag die Kämpfer nicht erst. Das haben sie alle von ihm."
+    },
+    "closing": {
+      "en": "One of those you mended was here, $name. I'm to thank you. And I'm to tell you there was nothing wrong with him in the first place.",
+      "de": "Einer von denen, die du geheilt hast, war hier, $name. Ich soll dir danken. Und ich soll dir ausrichten, dass ihm gar nichts gefehlt hat."
+    }
+  },
+  "newcomer-errand": {
+    "story": {
+      "en": "You fell asleep somewhere, $name, and opened your eyes between my shelves. Everyone arrives that way. You're safe here.\n\nThe town outside is Edaria. Mercus has a shop and antlers, the board has work, and three masters teach you to face nightmares. Go and see, then tell me if you like it. And walk. This is a library.",
+      "de": "Du bist irgendwo eingeschlafen, $name, und zwischen meinen Regalen aufgewacht. So kommen alle an. Hier bist du sicher.\n\nDie Stadt draußen ist Edaria. Mercus hat Laden und Geweih, die Tafel hat Arbeit, und drei Meister zeigen, wie man Albträume vertreibt. Sieh dich um und sag mir, ob es dir gefällt. Und nicht rennen!"
+    },
+    "closing": {
+      "en": "You really came back to tell me, $name! Most of them see the square and forget that I asked. I keep a list of those who don't. It's short. You're on it now.",
+      "de": "Du bist wirklich zurückgekommen, $name! Die meisten sehen den Platz und vergessen, dass ich gefragt habe. Über die anderen führe ich eine Liste. Sie ist kurz. Jetzt stehst du auch darauf."
+    }
+  },
+  "east-of-the-gate": {
+    "story": {
+      "en": "My spring books are rustling. Nobody is reading them, no window is open, and they rustle all the same. Something is wrong out there.\n\nSpring begins past the east gate, in the Blossom Meadow. Find Verna, $name, she's the one sweeping. Tell her Libus sent you. And past the gate, you may run. I can't hear it from here.",
+      "de": "Meine Frühlingsbücher rascheln. Niemand liest darin, kein Fenster ist offen, und sie rascheln trotzdem. Da draußen stimmt etwas nicht.\n\nDer Frühling fängt hinter dem Osttor an, auf der Blütenwiese. Such Verna, $name, die fegt dort. Sag ihr, Libus schickt dich. Und hinter dem Tor darfst du rennen. Das höre ich hier nicht."
+    },
+    "closing": {
+      "en": "Libus lent me a book about spring once, $name. When I brought it back, one petal fell out of it. One. He still writes to me about it.",
+      "de": "Libus hat mir mal ein Buch über den Frühling geliehen, $name. Als ich es zurückbrachte, fiel ein Blütenblatt heraus. Eins. Davon schreibt er mir bis heute."
+    }
+  },
+  "word-for-memor-fighter": {
+    "story": {
+      "en": "Verna sweeps up petals in the Blossom Meadow, past the east gate. Lately some of them get up again and go for her. A broom is no use against that, so she has asked for one of mine.\n\nGo and see her. I've already sent her word of what I think of you. No, $name, I'm not telling you.",
+      "de": "Verna fegt Blüten, draußen auf der Blütenwiese hinter dem Osttor. Neuerdings stehen manche wieder auf und gehen auf sie los. Da hilft kein Besen, also hat sie um jemanden von den Meinen gebeten.\n\nGeh zu ihr. Was ich von dir halte, habe ich ihr schon ausrichten lassen. Nein, $name, dir sage ich es nicht."
+    },
+    "closing": {
+      "en": "Pugnax sent me three words about you, $name: Stands up straight. He has never said anything that nice about me.",
+      "de": "Drei Worte hat Pugnax mir über dich ausrichten lassen, $name: Hält sich gerade. So etwas Nettes hat er über mich noch nie gesagt."
+    }
+  },
+  "word-for-memor-healer": {
+    "story": {
+      "en": "I have a letter here from Verna, who keeps the Blossom Meadow past the east gate. She could use one of my Healers, she writes, but only if it's no trouble. She herself is perfectly well.\n\nShe wrote it with her left hand, $name. So what's wrong with the right one? Go and see, before she hides it behind her broom.",
+      "de": "Ich habe hier einen Brief von Verna, die hinter dem Osttor die Blütenwiese hütet. Sie könnte jemanden von den Meinen brauchen, wenn es keine Umstände macht. Ihr selbst gehe es bestens.\n\nGeschrieben hat sie mit links, $name. Was ist also mit der rechten Hand? Sieh nach, bevor sie sie hinter dem Besen versteckt."
+    },
+    "closing": {
+      "en": "Sana sent me a whole page along with you, $name. The top half is about my hand. The bottom half says that I'm to do as you tell me.",
+      "de": "Eine ganze Seite hat Sana mir geschrieben, $name. Die obere Hälfte handelt von meiner Hand. In der unteren steht, dass ich tun soll, was du sagst."
+    }
+  },
+  "word-for-memor-mystic": {
+    "story": {
+      "en": "Why does Verna never turn her back on her own meadow, $name? Because some of the petals she has swept get up again as soon as she looks away.\n\nShe has asked for one of mine. Not to sweep. To look. You'll find her in the Blossom Meadow, past the east gate. How close will you get before she notices you? I'd like to know.",
+      "de": "Warum dreht Verna ihrer Wiese nie den Rücken zu, $name? Weil manche Blüten, die sie gefegt hat, aufstehen, sobald sie wegsieht.\n\nSie hat um jemanden von den Meinen gebeten. Nicht zum Fegen. Zum Hinsehen. Sie steht auf der Blütenwiese hinter dem Osttor. Wie nah kommst du heran, bis sie dich bemerkt? Das wüsste ich gern."
+    },
+    "closing": {
+      "en": "Tacita sent me a letter about you, $name. It's blank. I turned it over, I held it up to the sun. And when I looked up, there you were.",
+      "de": "Tacita hat mir einen Brief über dich geschickt, $name. Er ist leer. Ich habe ihn umgedreht und gegen die Sonne gehalten. Und als ich wieder aufsah, standst du da."
+    }
+  },
+  "the-swollen-comb": {
+    "story": {
+      "en": "Listen. That hum used to stop at dusk.\n\nNow the hive to the north swells by the day, and its bees strip my blossoms bare. No blossoms, no apples. Thin them out, $name, and bring me two wax cores from the golems. I want to see what that comb is made of.",
+      "de": "Hör mal. Dieses Summen hörte früher auf, wenn es dunkel wurde.\n\nJetzt schwillt der Stock im Norden jeden Tag an, und seine Bienen fressen meine Blüten kahl. Keine Blüten, keine Äpfel. Lichte sie aus, $name, und bring mir zwei Wachskerne von den Golems. Ich will sehen, woraus diese Wabe besteht."
+    },
+    "closing": {
+      "en": "Feel how heavy it is. That isn't wax for honey, $name. That's wax for walls. They are building something down there.",
+      "de": "Fühl mal, wie schwer der ist. Das ist kein Wachs für Honig, $name. Das ist Wachs für Mauern. Die bauen da unten etwas."
+    }
+  },
+  "the-queen-in-the-comb": {
+    "story": {
+      "en": "...Past the combs she sits. The queen. She calls nurses out of the walls, they feed her, and she grows. So the hive grows.\n\nBreak the nurses before they reach her, $name. Then drive her off. And her crown hums. All night. Bring it out of there. ...Bring friends, too. She is not small.",
+      "de": "...Hinter den Waben sitzt sie. Die Königin. Sie ruft Ammen aus den Wänden, die füttern sie, und sie wächst. Also wächst der Stock.\n\nHalte die Ammen auf, bevor sie bei ihr sind, $name. Dann vertreib sie. Und ihre Krone summt. Die ganze Nacht. Bring sie da heraus. ...Und bring Freunde mit. Sie ist nicht klein."
+    },
+    "closing": {
+      "en": "...Quiet. Almost.\n\n...Every night more bees hummed for the queen, $name. I lay here and listened. ...A lullaby, I think. ...But it was hers.\n\n...Give me the crown. ...It still hums. Only a little. I will put it under my pillow, and then it hums for me.",
+      "de": "...Ruhe. Beinahe.\n\n...Jede Nacht summten mehr Bienen für die Königin, $name. Ich lag hier und hörte zu. ...Ein Schlaflied, glaube ich. ...Aber es war ihres.\n\n...Gib mir die Krone. ...Sie summt noch. Nur ein bisschen. Ich lege sie unter mein Kissen, dann summt sie für mich."
+    }
+  },
+  "half-remembered": {
+    "story": {
+      "en": "Some places out here remember the waking world. A well nobody dug. A doorframe without a house. A bell that was cast for another river.\n\nStand in each of them, $name. You don't have to do anything. We were born of spring, you and I. They should know us.",
+      "de": "Manche Orte hier erinnern sich an die wache Welt. Ein Brunnen, den niemand gegraben hat. Ein Türrahmen ohne Haus. Eine Glocke, die für einen anderen Fluss gegossen wurde.\n\nStell dich in jeden davon, $name. Du musst nichts tun. Wir stammen aus dem Frühling, du und ich. Sie sollten uns kennen."
+    },
+    "closing": {
+      "en": "You felt it too. I can see it. We are the dream, $name, remembering that it was once awake.",
+      "de": "Du hast es auch gespürt. Ich sehe es dir an. Wir sind der Traum, $name, der sich erinnert, einst wach gewesen zu sein."
+    }
+  },
+  "the-mantis-in-the-clover": {
+    "story": {
+      "en": "Look at the tall clover, $name. No, don't go in. See how it moves when there's no wind?\n\nMantises. They pick my bees out of the air, and anyone who comes near. Three of them, as far as I can count. Drive them off, before I have no bees left to worry about.",
+      "de": "Sieh dir den hohen Klee an, $name. Nein, geh nicht hinein. Siehst du, wie er sich bewegt, obwohl kein Wind geht?\n\nMantiden. Sie holen mir die Bienen aus der Luft und jeden, der ihnen zu nahe kommt. Drei Stück, soweit ich zählen kann. Vertreib sie, bevor ich keine Bienen mehr habe, um die ich mich sorgen kann."
+    },
+    "closing": {
+      "en": "All three? Then the clover only moves when the wind blows. That is how it should be, $name.",
+      "de": "Alle drei? Dann bewegt sich der Klee nur noch, wenn der Wind weht. So gehört sich das, $name."
+    }
+  },
+  "comb-by-comb": {
+    "story": {
+      "en": "...You hear it too. Good. I thought it was only me.\n\nThe drones crowd the passage below. Wing on wing, all night. If eight of them were gone... I could count the rest, and fall asleep counting. The mound leads down, $name. Walk softly.",
+      "de": "...Du hörst es auch. Gut. Ich dachte schon, nur ich.\n\nDie Drohnen verstopfen den Gang dort unten. Flügel an Flügel, die ganze Nacht. Wenn acht davon weg wären... dann könnte ich den Rest zählen und dabei einschlafen. Der Hügel führt hinab, $name. Tritt leise auf."
+    },
+    "closing": {
+      "en": "...Quieter. I slept a whole hour, $name. I dreamed of snow.",
+      "de": "...Leiser. Ich habe eine ganze Stunde geschlafen, $name. Ich habe von Schnee geträumt."
+    }
+  },
+  "crows-in-the-rows": {
+    "story": {
+      "en": "Hear them laughing? Six of them, up in the outer rows, every morning before I'm awake.\n\nThey don't even eat the fruit. They peck it once and throw it down. I put up a scarecrow. They sit on it. Drive them off, would you?",
+      "de": "Hörst du sie lachen? Sechs Stück, drüben in den äußeren Reihen, jeden Morgen, bevor ich wach bin.\n\nSie fressen das Obst nicht einmal. Sie picken einmal hinein und werfen es herunter. Ich habe eine Vogelscheuche aufgestellt. Sie sitzen darauf. Vertreibst du sie?"
+    },
+    "closing": {
+      "en": "Hush. Hear that? Nothing. What a lovely sound. Take an apple, $name. This one has only one hole in it.",
+      "de": "Still. Hörst du das? Nichts. Was für ein schönes Geräusch. Nimm dir einen Apfel, $name. Der hier hat nur ein einziges Loch."
+    }
+  },
+  "restless-graves": {
+    "story": {
+      "en": "I know everyone who lies here by name. Four of them are up and walking, south of the church. I called them, one by one. Not one of them turned around.\n\nThey aren't wicked, $name. They can't sleep. Drive them back to their graves for me. I can't bring myself to do it. I know their names.",
+      "de": "Ich kenne jeden, der hier liegt, beim Namen. Vier von ihnen laufen südlich der Kirche herum. Ich habe sie gerufen, einen nach dem anderen. Keiner hat sich umgedreht.\n\nSie sind nicht böse, $name. Sie können nicht schlafen. Treib sie für mich in ihre Gräber zurück. Ich bringe es nicht übers Herz. Ich kenne ja ihre Namen."
+    },
+    "closing": {
+      "en": "They're lying down again. I went from grave to grave and wished each of them good night. The third one answered, $name.",
+      "de": "Sie liegen wieder. Ich bin von Grab zu Grab gegangen und habe jedem eine gute Nacht gewünscht. Der dritte hat geantwortet, $name."
+    }
+  },
+  "cracked-skulls": {
+    "story": {
+      "en": "Have you seen the warriors, east of the church? They all have a crack in the skull, and all in the same place.\n\nI laid them in the ground myself, $name. Their heads were whole. Somebody did that to them afterward. Bring me three of the skulls. I want to lay them side by side.",
+      "de": "Hast du die Krieger gesehen, östlich der Kirche? Sie haben alle einen Sprung im Schädel, und alle an derselben Stelle.\n\nIch habe sie selbst begraben, $name. Da waren ihre Köpfe noch heil. Das hat ihnen jemand hinterher angetan. Bring mir drei von den Schädeln. Ich will sie nebeneinanderlegen."
+    },
+    "closing": {
+      "en": "Put them here, side by side. You see how the crack runs on from one to the next? That is handwriting, $name. Somebody has signed my dead.",
+      "de": "Leg sie hierher, nebeneinander. Siehst du, wie der Sprung vom einen zum nächsten weiterläuft? Das ist eine Handschrift, $name. Da hat jemand meine Toten unterschrieben."
+    }
+  },
+  "into-the-crypt": {
+    "story": {
+      "en": "The handwriting is the Necromancer's. He is older than this church, and he steals names. Once he has one, it fades from my book, and whoever it belonged to has to get up and go to him.\n\nThe stone tomb leads down into the crypt, and his chamber lies behind it. Take friends with you. When he wails, get out of the circle around him. And if he calls some of mine to his side, don't hold it against them.\n\nDrive him off and bring me his sigil. The names are in it. He will ask who you are, $name. Don't tell him.",
+      "de": "Es ist die Handschrift des Nekromanten. Er ist älter als diese Kirche, und er stiehlt Namen. Hat er einen, verblasst der Name in meinem Buch, und wem er gehörte, der muss aufstehen und zu ihm gehen.\n\nDas steinerne Grabmal führt hinab in die Gruft, dahinter liegt seine Kammer. Nimm Freunde mit. Fängt er an zu klagen, dann raus aus dem Kreis um ihn. Und ruft er welche von den Meinen zu sich, nimm es ihnen nicht übel.\n\nVertreib ihn und bring mir sein Siegel. Darin stecken die Namen. Er wird fragen, wer du bist, $name. Sag es ihm nicht."
+    },
+    "closing": {
+      "en": "Give it to me. When you came, $name, I had called four of them by name, and not one turned around. How could they? Their names were in here.\n\nI'll read the first one out loud. ...Did you hear that? Over there, somebody lay down again.",
+      "de": "Gib es mir. Als du kamst, $name, hatte ich vier von ihnen beim Namen gerufen, und keiner drehte sich um. Wie auch? Ihre Namen steckten hier drin.\n\nIch lese den ersten laut vor. ...Hast du das gehört? Da drüben hat sich jemand wieder hingelegt."
+    }
+  },
+  "south-of-the-gate": {
+    "story": {
+      "en": "Lay your hand on the gate, $name. It's warm even at night, like an oven somebody forgot.\n\nFlammea went out there to wake the people who fell asleep in the poppies. I'll come home when it cools down, she said. The sun has set many times since, and it has never cooled down. Will you look in on her? You'll hear her bell.",
+      "de": "Leg mal die Hand ans Tor, $name. Sogar nachts ist es warm, wie ein vergessener Ofen.\n\nFlammea ging hinaus, um die Leute zu wecken, die im Mohn eingeschlafen sind. Ich komme heim, wenn es abkühlt, hat sie gesagt. Die Sonne ist seither oft untergegangen, abgekühlt ist es nie. Siehst du nach ihr? Du hörst ihre Glocke."
+    },
+    "closing": {
+      "en": "Did Unda tell you about the soup, $name? She's had it standing by the gate for me since the day I left. Well, at least it won't have gone cold!",
+      "de": "Hat Unda dir von der Suppe erzählt, $name? Die steht bei ihr am Tor, seit ich weg bin. Na, wenigstens wird sie nicht kalt!"
+    }
+  },
+  "the-hay-that-hums": {
+    "story": {
+      "en": "I mow row by row, and I don't stop for anything. But over by the big hollow oak the hay began to hum, so I put the scythe down.\n\nIt's the wind. Hay does that. Go and stand there a moment, $name, and then come back and tell me it's the wind. I know it's the wind. I'd just like somebody else to say it.",
+      "de": "Ich mähe Reihe um Reihe und halte für nichts an. Aber drüben bei der großen hohlen Eiche fing das Heu an zu summen, da habe ich die Sense hingelegt.\n\nDas ist der Wind. Das macht Heu manchmal. Stell dich kurz dort hin, $name, und dann sag mir, dass es der Wind ist. Ich weiß das ja. Es soll nur noch jemand sagen."
+    },
+    "closing": {
+      "en": "Not the wind, then. I had my breakfast under that oak, $name. Something was humming in there, and I hummed along.",
+      "de": "Also nicht der Wind. Ich habe unter dieser Eiche gefrühstückt, $name. Da drin hat es gesummt, und ich habe mitgesummt."
+    }
+  },
+  "thin-the-swarm": {
+    "story": {
+      "en": "So it's bees. The ones circling the oak are Swarm Scouts, and they're looking for a hollow to live in. Yesterday one of them flew around my straw hat three times and then looked in from below.\n\nI need that hat. Drive off five of them, $name, so the rest of them think again. They never go far from the tree.",
+      "de": "Bienen also. Die da um die Eiche kreisen, sind Schwarmspäherinnen, und sie suchen eine Höhle zum Wohnen. Gestern ist eine dreimal um meinen Strohhut geflogen und hat dann von unten hineingesehen.\n\nDen Hut brauche ich noch. Vertreib fünf von ihnen, $name, damit die anderen es sich überlegen. Weit weg vom Baum sind sie nie."
+    },
+    "closing": {
+      "en": "Five gone, I saw it, $name. I also saw five new ones climb out of the oak. They've already come to look at my hat.",
+      "de": "Fünf sind fort, ich habe es gesehen, $name. Ich habe auch gesehen, wie fünf neue aus der Eiche krochen. Bei meinem Hut waren sie schon."
+    }
+  },
+  "smoke-for-the-swarm": {
+    "story": {
+      "en": "My mother never struck a bee in her life. She put three pots of herbs around the tree and lit them, and by evening the whole swarm was asleep. So was she, usually.\n\nThe pots are still hers. I've filled them and set them out around the oak. Light them for me, $name. That smoke smells of her, and I have a lot to do today.",
+      "de": "Meine Mutter hat nie eine Biene geschlagen. Sie stellte drei Töpfe mit Kräutern um den Baum und zündete sie an, und bis zum Abend schlief der Schwarm. Sie meistens auch.\n\nDie Töpfe sind noch von ihr. Gefüllt stehen sie schon um die Eiche. Zünde du sie an, $name. Der Rauch riecht nach ihr, und ich habe heute viel zu tun."
+    },
+    "closing": {
+      "en": "I can smell it from here, $name. Too much thyme. She always put in too much thyme. And now I've gone and done it too.",
+      "de": "Ich rieche es bis hier, $name. Zu viel Thymian. Sie hat immer zu viel Thymian genommen. Und ich jetzt offenbar auch."
+    }
+  },
+  "foxes-in-the-dog-roses": {
+    "story": {
+      "en": "I went at a fox with my rake today. It looked at the rake, it looked at me, and it yawned. Foxes used to be afraid of us, $name.\n\nThey've lived in the dog roses so long that they grow thorns themselves. Bring me four of their brushes. I'll hang them up with the hay, where the others can see. Then let one of them yawn.",
+      "de": "Heute ging ich mit dem Rechen auf einen Fuchs los. Er sah den Rechen an, er sah mich an, und er gähnte. Früher hatten Füchse Angst vor uns, $name.\n\nSie hausen so lange in den Heckenrosen, dass ihnen Dornen wachsen. Bring mir vier Lunten. Die hänge ich zum Heu, wo die anderen sie sehen. Dann soll noch mal einer gähnen."
+    },
+    "closing": {
+      "en": "They still prick, even without the fox. Look, $name, there's one by the hedge, and it has seen them. There it goes! Right through my haystack.",
+      "de": "Die stechen ja noch ohne Fuchs. Sieh mal, $name, da an der Hecke sitzt einer und hat sie entdeckt. Weg ist er! Quer durch meinen Heuhaufen."
+    }
+  },
+  "before-they-hatch": {
+    "story": {
+      "en": "Now that the smoke is up, I can finally get near the oak. The fallen comb under it is full of eggs. But that swarm has no queen, $name. So who laid them? My mother knew all there is to know about bees, and she never said a word about this.\n\nBreak four of them while the smoke holds. I'd rather not meet the answer.",
+      "de": "Seit es raucht, komme ich an die Eiche heran. Die Waben, die darunter liegen, sind voller Eier. Aber der Schwarm hat keine Königin, $name. Wer hat die gelegt? Meine Mutter wusste alles über Bienen. Davon hat sie nie ein Wort gesagt.\n\nZerbrich vier, solange der Rauch wirkt. Die Antwort möchte ich nicht kennenlernen."
+    },
+    "closing": {
+      "en": "The scouts are carrying the shells out, $name, one after another. They're tidying up in there. As if somebody were still coming.",
+      "de": "Die Späherinnen tragen die Schalen hinaus, $name, eine nach der anderen. Die räumen da drin auf. Als käme noch jemand."
+    }
+  },
+  "beetles-at-midsummer": {
+    "story": {
+      "en": "In summer I sleep out in the hay. Last night something as big as a sheep flew into the stack and lay on its back, kicking. I felt sorry for it, so I turned it over. It flew straight into my face.\n\nDusk Chafers, $name. Once the sun is down, they're north of the oak. Drive off four. I'd like my nights back.",
+      "de": "Im Sommer schlafe ich draußen im Heu. Letzte Nacht krachte etwas in den Haufen, groß wie ein Schaf, lag auf dem Rücken und strampelte. Es tat mir leid, also drehte ich es um. Da flog es mir ins Gesicht.\n\nDämmerkäfer, $name. Ist die Sonne weg, sind sie nördlich der Eiche. Vertreib vier. Ich hätte gern meine Nächte wieder."
+    },
+    "closing": {
+      "en": "All four? I heard them go, $name. It sounded as if somebody were throwing furniture over the hedge.",
+      "de": "Alle vier? Ich habe sie gehen hören, $name. Es klang, als würfe jemand Möbel über die Hecke."
+    }
+  },
+  "a-home-for-the-queenless": {
+    "story": {
+      "en": "The bees keep their hollow oak tidy for a queen who isn't coming. I know how that goes. I put out two bowls every evening, long after there was only me.\n\nMellita in the Bee Fields has empty hives. Ask her if she'll take the swarm, $name. Tell her they work hard. The rest she'll find out soon enough.",
+      "de": "Die Bienen halten ihre Eiche sauber, für eine Königin, die nicht kommt. Ich kenne das. Ich habe jeden Abend zwei Schüsseln hingestellt, da war ich schon lange allein.\n\nMellita auf den Bienenfeldern hat leere Stöcke. Frag sie, ob sie den Schwarm nimmt, $name. Sag ihr, er ist fleißig. Den Rest merkt sie früh genug."
+    },
+    "closing": {
+      "en": "From the hive in the north? Then they were mine once, $name. They left without a word, and now they sweep out an oak for nobody.\n\nI'll leave a hive open on the south side, and then I'll look the other way. I wouldn't want to be watched, coming home with nothing.",
+      "de": "Aus dem Stock im Norden? Dann waren das einmal meine, $name. Ohne ein Wort sind sie fort, und jetzt putzen sie eine Eiche für niemanden.\n\nIm Süden lasse ich einen Stock offen, und dann sehe ich weg. Käme ich so ohne alles heim, wollte ich auch keine Zuschauer."
+    }
+  },
+  "the-red-sleep": {
+    "story": {
+      "en": "The travelers only wanted to put their feet up. I rang my bell until my arm went numb, and they really did get up. With their eyes shut.\n\nThat isn't them walking around out there, $name. That's the poppy. It drinks your sleep, and then it goes for a walk in you. Drive it out of four of them, so they can lie still at last.",
+      "de": "Die Reisenden wollten nur mal die Beine hochlegen. Ich habe geläutet, bis mein Arm taub war, und sie standen wirklich auf. Mit geschlossenen Augen.\n\nWas da draußen umgeht, sind nicht sie, $name. Das ist der Mohn. Er trinkt deinen Schlaf, dann geht er in dir spazieren. Treib ihn vieren aus, damit sie endlich still liegen."
+    },
+    "closing": {
+      "en": "They're lying still. And one of them has just grumbled about my bell. The poppy never grumbles, $name. That was really him!",
+      "de": "Sie liegen still. Und einer hat gerade über meine Glocke gemeckert. Der Mohn meckert nie, $name. Das war wirklich er selbst!"
+    }
+  },
+  "do-not-lie-down": {
+    "story": {
+      "en": "Far off in the south-west, a red cloth flies over a cairn. Everyone who crossed the deep poppies awake left a stone there. The four you woke want to go home, but none of them dares to go first.\n\nSo you go, $name. And strike nothing on the way. It makes you angry, and then tired. And the grass there looks so soft.",
+      "de": "Weit im Südwesten weht ein rotes Tuch über einem Steinmal. Wer wach durch den tiefen Mohn kam, hat einen Stein dagelassen. Die vier, die du geweckt hast, wollen heim, aber keiner traut sich als Erster.\n\nAlso geh du, $name. Und schlag unterwegs nichts. Erst wird man wütend, dann müde. Und das Gras da sieht so weich aus."
+    },
+    "closing": {
+      "en": "Right across and back again, and you're not even yawning, $name! Oh no. I shouldn't have said that word.\n\nThe four are picking out their stones for the cairn. They leave tomorrow, they say! I'll ring until I can't see them anymore. And then a little longer.",
+      "de": "Einmal quer durch und wieder zurück, und du gähnst nicht mal, $name! O nein. Das Wort hätte ich nicht sagen dürfen.\n\nDie vier suchen sich schon Steine für das Steinmal aus. Morgen gehen sie los! Ich läute, bis ich sie nicht mehr sehe. Und dann noch ein bisschen."
+    }
+  },
+  "wake-them-gently": {
+    "story": {
+      "en": "Four more are lying out there, and they're still themselves. I hung a bell beside every bed. But the poppies have climbed up and are holding on to the clappers. They learn, $name.\n\nPull the bells free and ring them. But softly! I once woke a man with this one here, right beside his ear. I think he's still running.",
+      "de": "Vier liegen da draußen, die sind noch sie selbst. Neben jedem hängt eine Glocke von mir. Aber der Mohn ist hochgeklettert und hält die Klöppel fest. Der lernt dazu, $name.\n\nMach die Glocken frei und läute sie. Aber sachte! Mit der hier habe ich mal einen geweckt, direkt neben dem Ohr. Ich glaube, der rennt heute noch."
+    },
+    "closing": {
+      "en": "Four pairs of eyes, all open! I checked twice, $name. First they wanted breakfast. Then they wanted to know what day it is. And then, where the others are.",
+      "de": "Vier Paar Augen, alle offen! Ich habe zweimal nachgesehen, $name. Erst wollten sie Frühstück. Dann wollten sie wissen, welcher Tag ist. Und dann, wo die anderen sind."
+    }
+  },
+  "crickets-in-the-cut": {
+    "story": {
+      "en": "The Scythe Crickets have blades for hind legs, and they mow down whatever is standing. Take a look around, $name. What's still standing here? The poppies, me, and now you.\n\nBring me four of those legs. If they cut the way they sound, I'll clear a path with them. A path to walk on. Not to lie down on!",
+      "de": "Die Sensengrillen haben Klingen an den Hinterbeinen und mähen alles um, was steht. Sieh dich mal um, $name. Was steht hier denn noch? Der Mohn, ich und jetzt du.\n\nBring mir vier von diesen Beinen. Wenn die so schneiden, wie sie klingen, mache ich damit einen Weg frei. Einen Weg zum Gehen. Nicht zum Hinlegen!"
+    },
+    "closing": {
+      "en": "Sharp! One stroke, and three poppies are gone. So is the corner of my shawl. And how quiet it is now, $name! Only one of them won't stop.",
+      "de": "Scharf! Ein Hieb, und drei Mohnblumen sind ab. Ein Zipfel von meinem Tuch auch. Und wie still es jetzt ist, $name! Nur einer gibt keine Ruhe."
+    }
+  },
+  "red-for-sana": {
+    "story": {
+      "en": "Sana writes that some people in Edaria lie awake all night. Awake, $name! And here I stand, up to my waist in sleep.\n\nCut five of the tall poppies and take them straight to her. Hold them well away from your nose. And no resting on the way, not even for a moment on some steps. Above all not on some steps.",
+      "de": "Sana schreibt, in Edaria liegen manche die ganze Nacht wach. Wach, $name! Und ich stehe hier bis zum Bauch im Schlaf.\n\nSchneide fünf von den hohen Mohnblumen und bring sie ihr sofort. Halt sie weit weg von der Nase. Und unterwegs nicht ausruhen, nicht mal kurz auf einer Treppe. Schon gar nicht auf einer Treppe."
+    },
+    "closing": {
+      "en": "Put them over there, $name, well away from the beds. Last time I only smelled one of them, to be sure. I woke up at noon with the spoon still in my hand.",
+      "de": "Leg sie da drüben hin, $name, weit weg von den Betten. Letztes Mal habe ich nur kurz daran gerochen. Aufgewacht bin ich am Mittag, den Löffel noch in der Hand."
+    }
+  },
+  "the-loudest-cricket": {
+    "story": {
+      "en": "Somebody out there answers me. I ring, he rasps. I ring louder, he rasps louder. Old Rasp, the loudest cricket in the meadow. We kept it up all night, and in the end I was ringing in time with him.\n\nWith him, $name! Drive him off. He's sitting in the clearing in the south-east and thinks he's won.",
+      "de": "Da draußen antwortet mir einer. Ich läute, er raspelt. Ich läute lauter, er raspelt lauter. Altmeister Raspel, die lauteste Grille auf der Wiese. Das ging die ganze Nacht, und am Ende läutete ich in seinem Takt.\n\nIn seinem, $name! Vertreib ihn. Er sitzt auf der Lichtung im Südosten und glaubt, er hat gewonnen."
+    },
+    "closing": {
+      "en": "I rang, $name, and nobody answered. Wonderful! I did wait a moment, though. Just in case.",
+      "de": "Ich habe geläutet, $name, und keiner hat geantwortet. Herrlich! Kurz gewartet habe ich trotzdem. Nur für alle Fälle."
+    }
+  },
+  "three-cold-hearths": {
+    "story": {
+      "en": "The four you woke weren't traveling alone. Their friends had three fires out there. At night I used to wave across to them.\n\nThen one went out, and then the next. They've moved on, I told myself. I tell myself a lot out here, $name. Stand at all three and see who's there. I want to know. No, I don't. Go anyway.",
+      "de": "Die vier, die du geweckt hast, waren nicht allein. Ihre Freunde hatten drei Feuer da draußen. Nachts habe ich hinübergewinkt.\n\nDann ging eins aus, dann das nächste. Weitergezogen, habe ich mir gesagt. Ich sage mir hier viel, $name. Sieh an allen dreien nach. Ich will es wissen. Nein, will ich nicht. Geh trotzdem."
+    },
+    "closing": {
+      "en": "There are poppies growing out of the ashes? Then I'll ring a little louder from now on, $name. In case they're on their way back and can't find us.",
+      "de": "Aus der Asche wächst Mohn? Dann läute ich ab jetzt ein bisschen lauter, $name. Falls sie auf dem Rückweg sind und uns nicht finden."
+    }
+  },
+  "show-it-your-back": {
+    "story": {
+      "en": "Never take your eyes off a rhino, my father said. So I backed away from one, very properly, and it ran me over. Now I lean on a spear.\n\nDo it better, $name. Let the rhino come, turn your back on it, and run. Into my thorn pen in the south-east, and out again before it turns. I could still build a pen. You'll have to run.",
+      "de": "Lass ein Nashorn nie aus den Augen, sagte mein Vater. Also ging ich brav rückwärts, und es rannte mich um. Seitdem stütze ich mich auf den Speer.\n\nMach es besser, $name. Lass es kommen, dreh ihm den Rücken zu und lauf. In meinen Pferch im Südosten und hinaus, bevor es wendet. Bauen konnte ich ihn noch. Laufen musst du."
+    },
+    "closing": {
+      "en": "It's standing in there now, $name, looking at my fence. My good thorn fence. I think it's hungry.",
+      "de": "Jetzt steht es da drin, $name, und sieht sich meinen Zaun an. Meinen guten Dornenzaun. Ich glaube, es hat Hunger."
+    }
+  },
+  "teeth-in-the-grass": {
+    "story": {
+      "en": "Every evening I count my herd. Across from me, in the grass, the hyenas lie and count along. They don't hunt. They wait until one falls behind. When I come out one short, they've known it for hours.\n\nBring me five of their teeth, $name. Let them count something of their own for a change.",
+      "de": "Jeden Abend zähle ich meine Herde. Gegenüber im Gras liegen die Hyänen und zählen mit. Sie jagen nicht. Sie warten, bis eins zurückbleibt. Fehlt mir eins, wissen sie es schon seit Stunden.\n\nBring mir fünf von ihren Zähnen, $name. Sollen sie doch mal bei sich selbst nachzählen."
+    },
+    "closing": {
+      "en": "Five. They're lying a good bit farther off now, $name. All but one. She looked across at me and put her head down again.",
+      "de": "Fünf. Sie liegen jetzt ein gutes Stück weiter weg, $name. Alle bis auf eine. Die hat zu mir herübergesehen und den Kopf wieder hingelegt."
+    }
+  },
+  "where-the-water-was": {
+    "story": {
+      "en": "As a boy I used to lie by the waterholes at night and count who came to drink. Lions beside hyenas, and nobody touched anybody.\n\nThere were three of them, and they've dried up. I've been to look, twice. But my eyes are old, $name. Go and stand at all three, and look again. I'd so like to be wrong.",
+      "de": "Als Junge lag ich nachts an den Wasserlöchern und zählte, wer zum Trinken kam. Löwen neben Hyänen, und keiner tat dem anderen etwas.\n\nDrei waren es, und sie sind ausgetrocknet. Ich habe nachgesehen, zweimal. Aber meine Augen sind alt, $name. Stell dich an alle drei und sieh du noch einmal nach. Ich hätte so gern unrecht."
+    },
+    "closing": {
+      "en": "Dry, all three. Did you see the tracks, $name, how they run to the middle and stop? Some of them are fresh. The herd goes to look again, too.",
+      "de": "Trocken, alle drei. Hast du die Spuren gesehen, $name, bis in die Mitte, und da ist Schluss? Manche sind frisch. Die Herde sieht auch immer wieder nach."
+    }
+  },
+  "dust-on-the-road": {
+    "story": {
+      "en": "Every morning I put my ear to the road. A cart rattles, a herd hums. Now all I hear is three rhinos, up and down, up and down. They still smell water that dried up long ago, and they trample whatever stands in between.\n\nNo cart gets through. Drive off all three, $name. I'd like to hear something rattle again.",
+      "de": "Jeden Morgen lege ich das Ohr auf die Straße. Ein Karren klappert, eine Herde summt. Jetzt sind es drei Nashörner, hin und her, hin und her. Sie wittern Wasser, das längst versiegt ist, und rennen um, was dazwischen steht.\n\nKein Karren kommt mehr durch. Vertreib alle drei, $name. Ich möchte es wieder klappern hören."
+    },
+    "closing": {
+      "en": "There's a cart coming, $name, still a long way off. One wheel is loose, and the driver is singing. He hasn't noticed a thing.",
+      "de": "Da kommt ein Karren, $name, noch weit weg. Ein Rad ist locker, und der Kutscher singt. Der hat von alldem nichts gemerkt."
+    }
+  },
+  "thorn-for-the-fence": {
+    "story": {
+      "en": "The rhino is eating my fence. Thorns as long as a hand, $name, and it chews them like lettuce. It walks out whenever it likes. And it always comes back, for the food.\n\nI mend what it eats. Cut me four branches from the thorn bushes. Quietly, if you can. It has learned what cutting sounds like.",
+      "de": "Das Nashorn frisst mir den Zaun weg. Dornen, so lang wie eine Hand, $name, und es kaut sie wie Salat. Es geht hinaus, wann es will. Und es kommt immer wieder, wegen des Essens.\n\nIch flicke, was es frisst. Schneide mir vier Zweige von den Dornbüschen. Leise, wenn es geht. Es weiß inzwischen, wie das klingt."
+    },
+    "closing": {
+      "en": "Two for the fence, $name, and two for the rhino, so that it leaves the fence alone. Word gets around, it seems. There are three of them by the road now.",
+      "de": "Zwei für den Zaun, $name, und zwei für das Nashorn, damit es den Zaun in Ruhe lässt. Das muss sich herumgesprochen haben. An der Straße stehen jetzt schon drei."
+    }
+  },
+  "the-matriarch": {
+    "story": {
+      "en": "I once had a young hyena right in front of my spear. She looked at me, and I lowered it. That was my last hunt.\n\nShe's old now. The pack follows her, the Matriarch, and as long as she waits for my herd, they all do. Drive her off, $name. She's in the far south-west. My spear stays where it is. She knows that.",
+      "de": "Einmal hatte ich eine junge Hyäne genau vor dem Speer. Sie sah mich an, und ich ließ ihn sinken. Das war meine letzte Jagd.\n\nHeute ist sie alt. Das Rudel folgt ihr, der Matriarchin. Solange sie auf meine Herde wartet, warten alle. Vertreib sie, $name, ganz im Südwesten. Mein Speer bleibt, wo er ist. Das weiß sie."
+    },
+    "closing": {
+      "en": "She looked at you first, didn't she? She remembers faces, $name. She's known mine for a long time.\n\nEvery evening I counted the herd, and she lay across from me in the grass and counted along. Tonight I'm counting alone. I'd better do it twice. She was never wrong.",
+      "de": "Vorher hat sie dich angesehen, nicht wahr? Sie merkt sich Gesichter, $name. Meins kennt sie schon lange.\n\nJeden Abend zählte ich die Herde, und sie lag gegenüber im Gras und zählte mit. Heute zähle ich allein. Besser zweimal. Sie hat sich nie verzählt."
+    }
+  },
+  "still-as-the-tree": {
+    "story": {
+      "en": "There's one thing out here that still has water in it. The great baobab. It drank its fill in the good years, and it hasn't told anyone. Lean on it, $name, on the south side, and you'll hear.\n\nFor twenty breaths, and don't move. The hyenas will come past. Stand still, and you're a tree. Run, and you're supper.",
+      "de": "Eins hat hier draußen noch Wasser in sich. Der große Baobab. In guten Jahren hat er getrunken, und verraten hat er es keinem. Lehn dich an, $name, auf der Südseite, dann hörst du es.\n\nZwanzig Atemzüge lang, und rühr dich nicht. Die Hyänen kommen vorbei. Stehst du still, bist du ein Baum. Läufst du, bist du Abendessen."
+    },
+    "closing": {
+      "en": "There's hyena hair on your sleeve, $name. That's how close they were, and they took you for a tree. And the water? Does it still gurgle?",
+      "de": "An deinem Ärmel hängen Hyänenhaare, $name. So nah waren sie, und hielten dich für einen Baum. Und das Wasser? Gluckst es noch?"
+    }
+  },
+  "rats-in-the-sheaves": {
+    "story": {
+      "en": "No time, $name, I'll talk while I bind. One sheaf. I put it down, I turn around for the next one, I turn back, and it's half a sheaf. I'm not seeing things! I've counted!\n\nChaff Rats. They have so much straw in their fur that you take them for a sheaf until they blink. Drive off seven. There's one! No. That's a sheaf.",
+      "de": "Keine Zeit, $name, ich rede beim Binden. Eine Garbe. Ich stelle sie hin, drehe mich um, drehe mich zurück, da ist es eine halbe. Ich spinne nicht! Ich habe gezählt!\n\nSpreuratten. Die haben so viel Stroh im Fell, dass man sie für eine Garbe hält, bis sie blinzeln. Vertreib sieben. Da ist eine! Nein. Das ist eine Garbe."
+    },
+    "closing": {
+      "en": "Seven! Good. I got one too, $name, by mistake. I'd bound it and stood it up with the others before it squeaked. It took five sheaves down with it.",
+      "de": "Sieben! Gut. Ich hatte auch eine, $name, aus Versehen. Die war schon gebunden und stand bei den anderen, da quiekte sie. Fünf Garben hat sie mit umgerissen."
+    }
+  },
+  "stand-them-to-dry": {
+    "story": {
+      "en": "At home the harvest takes six weeks, $name. You mow a bit, you look at the sky, you eat an apple. Here it all ripened in one afternoon. One! I haven't looked at the sky since.\n\nFive sheaves have fallen over, and lying down they rot. Stand them up for me, ears at the top. And look up while you're at it. What's it like?",
+      "de": "Daheim dauert die Ernte sechs Wochen, $name. Man mäht ein bisschen, guckt in den Himmel, isst einen Apfel. Hier war alles an einem Nachmittag reif. An einem! Den Himmel habe ich seitdem nicht gesehen.\n\nFünf Garben sind umgefallen, im Liegen faulen sie. Stell sie auf, Ähren hoch. Und guck dabei mal rauf. Wie sieht er aus?"
+    },
+    "closing": {
+      "en": "All five, ears at the top! And the sky's still there? Good, one worry less. But the sacks in my barn are getting lighter, $name. I'm the one who lifts them.",
+      "de": "Alle fünf, Ähren nach oben! Und der Himmel ist auch noch da? Gut, eine Sorge weniger. Aber die Säcke in meiner Scheune werden leichter, $name. Ich hebe sie doch jeden Tag."
+    }
+  },
+  "she-who-walks-at-noon": {
+    "story": {
+      "en": "The Noon Witch used to come at noon. You put down your scythe, lay in the shade, and let her go by. That was fair! Now there are three of them, and they stay all day.\n\nYesterday one stood beside me and asked how much longer I'll be. I nearly looked up, $name. Drive all three off. I honestly don't know.",
+      "de": "Früher kam die Mittagsfrau mittags. Man legte sich in den Schatten und ließ sie vorbei. Das war gerecht! Jetzt sind es drei, und das den ganzen Tag.\n\nGestern stand eine neben mir und fragte, wie lange ich noch brauche. Fast hätte ich aufgesehen, $name. Vertreib alle drei. Ich weiß es nämlich wirklich nicht."
+    },
+    "closing": {
+      "en": "All three gone? Then I can say it out loud, $name. Fourteen more rows! Fourteen! Ah. That feels good.",
+      "de": "Alle drei fort? Dann kann ich es ja laut sagen, $name. Noch vierzehn Reihen! Vierzehn! Ah. Das tut gut."
+    }
+  },
+  "rest-at-noon": {
+    "story": {
+      "en": "You fought in that sun? While it's high, nobody works in these fields, that's the rule. Nobody but me, and I have an excuse.\n\nThere are benches under the great lime tree, and a jug of water. Go and rest there for a while, $name, between nine and five. I'll even pay you for it. Somebody has to rest for me.",
+      "de": "In der Sonne hast du gekämpft? Solange sie hoch steht, arbeitet hier keiner, das ist die Regel. Keiner außer mir, und ich habe eine Ausrede.\n\nUnter der großen Linde stehen Bänke und ein Krug Wasser. Ruh dich da aus, $name, zwischen neun und siebzehn Uhr. Ich bezahle dich sogar. Einer muss sich ja für mich ausruhen."
+    },
+    "closing": {
+      "en": "Well, how did I rest, $name? Did I sleep? I can feel it already. My back is much better.",
+      "de": "Und, wie habe ich mich ausgeruht, $name? Habe ich geschlafen? Ich merke es schon. Der Rücken ist viel besser."
+    }
+  },
+  "broken-sickles": {
+    "story": {
+      "en": "Three reapers worked beside me. One left his scythe standing in the stubble, with his hat on it. Noon came, I looked up, and all three had gone.\n\nThe Noon Witches have their sickles now. Bring me three, $name, broken or not. There are names in the handles. I never asked what they were called. There was so much wheat.",
+      "de": "Drei Schnitter haben neben mir gearbeitet. Einer ließ seine Sense in den Stoppeln stehen, mit dem Hut darauf. Es wurde Mittag, ich sah auf, und sie waren fort.\n\nIhre Sicheln haben die Mittagsfrauen. Bring mir drei, $name, auch zerbrochene. In den Griffen stehen Namen. Gefragt habe ich nie danach. Es war so viel Weizen."
+    },
+    "closing": {
+      "en": "Let me read. But that's my neighbor, $name! At home he lives two doors down. We worked side by side for days, and neither of us looked up.",
+      "de": "Lass mal lesen. Das ist ja mein Nachbar, $name! Daheim wohnt er zwei Türen weiter. Tagelang haben wir nebeneinander gearbeitet, und keiner hat aufgesehen."
+    }
+  },
+  "bread-before-dark": {
+    "story": {
+      "en": "The sacks came out right this time, so I've baked! The first loaf is for Venator, east of here in the Savanna. He can tell you what every animal there has eaten today. But ask him what he's eaten!\n\nTake it to him, $name. And stay on your feet. If you fall on it, it's flatbread, and you'll have to come back for another.",
+      "de": "Diesmal haben die Säcke gestimmt, also habe ich gebacken! Das erste Brot kriegt Venator, östlich von hier in der Savanne. Der weiß von jedem Tier, was es heute gefressen hat. Frag ihn mal, was er gegessen hat!\n\nBring es ihm, $name, und bleib auf den Beinen. Fällst du darauf, ist es ein Fladen, und du holst dir ein neues."
+    },
+    "closing": {
+      "en": "Half of it is yours, $name. Chew slowly. Dough has to rise, so Messor must have sat there for an hour and done nothing. Messor!\n\nAll that wheat, and him alone with the rats. He wants to know what I've eaten today? Tell him: bread. It doesn't taste of hurry.",
+      "de": "Die Hälfte ist für dich, $name. Kau langsam. Teig muss gehen. Messor hat also eine Stunde dagesessen und nichts getan. Messor!\n\nDer ganze Weizen, und er allein mit den Ratten. Er will wissen, was ich heute gegessen habe? Sag ihm: Brot. Nach Eile schmeckt es nicht."
+    }
+  },
+  "the-fattest-rat": {
+    "story": {
+      "en": "I set a trap in the barn. A plank, a stone, a sack of grain. The next morning the grain was gone. So was the sack. So was the plank!\n\nThe other rats only nibble, $name. The Fattest Rat eats for all of them. It's lying in the far south-west, digesting. Drive it off before it's hungry again. So, now.",
+      "de": "Ich habe in der Scheune eine Falle gebaut. Ein Brett, ein Stein, ein Sack Korn. Am nächsten Morgen war das Korn weg. Der Sack auch. Das Brett auch!\n\nDie anderen Ratten knabbern nur, $name. Die fetteste Ratte frisst für alle. Sie liegt ganz im Südwesten und verdaut. Vertreib sie, bevor sie wieder Hunger hat. Also jetzt."
+    },
+    "closing": {
+      "en": "I ran over there to look right away, $name. And there was the stone from my trap. With tooth marks in it. It had already started.",
+      "de": "Ich bin gleich hingelaufen und habe nachgesehen, $name. Da lag der Stein aus meiner Falle. Mit Zahnspuren. Die hatte schon angefangen."
+    }
+  },
+  "what-the-lions-left": {
+    "story": {
+      "en": "When my lion was small, he stole shoes. He never chewed them. He carried them home and slept on them.\n\nThree heaps of bones lie out here, $name, and I walk a long way around every one. Would you look through them for me? Just tell me whether there are shoes in there. I'm scared I might know them.",
+      "de": "Als mein Löwe klein war, hat er Schuhe gestohlen. Zerkaut hat er keinen. Er trug sie nach Hause und schlief darauf.\n\nHier draußen liegen drei Knochenhaufen, $name, und ich mache um jeden einen Bogen. Siehst du sie für mich durch? Sag mir nur, ob Schuhe dabei sind. Ich habe Angst, dass ich sie kenne."
+    },
+    "closing": {
+      "en": "Only animals? Not one shoe? Then he never took any of us, $name. ...But where are mine, then?",
+      "de": "Nur Tiere? Kein einziger Schuh? Dann hat er nie einen von uns geholt, $name. ...Aber wo sind dann meine?"
+    }
+  },
+  "claws-in-the-stone": {
+    "story": {
+      "en": "You see the three scars over my eye? That was my lion being glad to see me.\n\nNow that the hall is quiet, I hear the lionesses scraping at the rocks, all day long. Bring me four of their claws, $name. I can tell from a claw what a cat wants. They lie in wait in pairs, so when you see one, look for the other.",
+      "de": "Siehst du die drei Narben über meinem Auge? Da hat sich mein Löwe gefreut, mich zu sehen.\n\nSeit in der Halle Ruhe ist, höre ich die Löwinnen an den Felsen kratzen, den ganzen Tag. Bring mir vier ihrer Krallen, $name. An einer Kralle sehe ich, was eine Katze will. Sie lauern immer zu zweit. Siehst du eine, such die andere."
+    },
+    "closing": {
+      "en": "Red dust, right up to the root. That's from his cave. They aren't sharpening them, $name. They're knocking. They want to go in to him, and they don't dare.",
+      "de": "Roter Staub, bis an die Wurzel. Der ist von seiner Höhle. Die wetzen sie nicht, $name. Die klopfen an. Sie wollen zu ihm hinein und trauen sich nicht."
+    }
+  },
+  "barefoot-past-the-pride": {
+    "story": {
+      "en": "Other people cut a notch in the doorframe when a child has grown. I had a stone, on the ledge at the west end of the Gnawed Hall. Every year I dipped my lion's paw in red earth and pressed it there.\n\nIs it still standing, $name? Go and look. Walk as if you were barefoot, and strike nobody. He sleeps next door.",
+      "de": "Andere ritzen eine Kerbe in den Türrahmen, wenn ein Kind gewachsen ist. Ich hatte einen Stein, auf dem Sims im Westen der Zernagten Halle. Jedes Jahr drückte ich die Pfote meines Löwen darauf, rot von Erde.\n\nSteht er noch, $name? Geh nachsehen, leise, als wärst du barfuß, und schlag niemanden. Mein Löwe schläft nebenan."
+    },
+    "closing": {
+      "en": "So it's still standing. And the last paw, how big is it? Show me with your hands. ...No, $name. Bigger. I was holding it.",
+      "de": "Er steht also noch. Und die letzte Pfote, wie groß ist die? Zeig es mir mit den Händen. ...Nein, $name. Größer. Ich habe sie doch gehalten."
+    }
+  },
+  "the-young-males": {
+    "story": {
+      "en": "I used to hear my lion snore, all the way out here. Now all I hear is the young males. They play king in his hall and roar until they're hoarse. He never had to roar for that. He came in and lay down.\n\nDrive off six of them, $name. They stand in pairs, so take one pair at a time. I'd like to hear him snore again.",
+      "de": "Früher hörte ich meinen Löwen bis hier draußen schnarchen. Jetzt höre ich nur noch die jungen Männchen. Sie spielen König in seiner Halle und brüllen sich heiser. Er musste nie brüllen. Er kam herein und legte sich hin.\n\nVertreib sechs von ihnen, $name, ein Paar nach dem anderen. Ich möchte ihn wieder schnarchen hören."
+    },
+    "closing": {
+      "en": "Shh. ...There. Do you hear it, $name? That long one, with the whistle at the end. That's him.",
+      "de": "Pst. ...Da. Hörst du das, $name? Das lange, mit dem Pfeifen am Ende. Das ist er."
+    }
+  },
+  "the-lion-who-ate-the-sun": {
+    "story": {
+      "en": "A patch of light used to lie in the hall, no bigger than a blanket. It wandered all day, and my lion got up and lay down again with it. One day he'd had enough of getting up, and he ate it.\n\nNow he's full of light and still hungry. I can't do it, $name. If he calls me, I'll go to him.\n\nDrive him off, and take friends. When he charges, he sees only you, so stand with a pillar behind you and step aside. When he roars, turn around and run. And bring me a lock of his mane. I have one from when he was small. It never glowed.",
+      "de": "In der Halle lag früher ein Fleck Licht, so groß wie eine Wolldecke. Er wanderte den ganzen Tag, und mein Löwe stand auf und legte sich wieder hinein. Eines Tages war er das Aufstehen leid und hat ihn gefressen.\n\nJetzt ist er voller Licht und immer noch hungrig. Ich kann es nicht, $name. Wenn er mich ruft, gehe ich zu ihm.\n\nVertreib ihn, und nimm Freunde mit. Stürmt er los, sieht er nur dich. Stell dich vor einen Pfeiler und weich aus. Brüllt er, dreh dich um und lauf. Und bring mir eine Locke seiner Mähne. Ich habe eine von früher. Die hat nie geglüht."
+    },
+    "closing": {
+      "en": "Ow. It really is hot. ...He called for me, $name. I had gone three steps before I noticed.\n\nHe ate the sun, and nobody dares go near him. And who does he call for in the end? The man whose feet he used to sleep on. They always went numb. I never moved them.",
+      "de": "Au. Die ist wirklich heiß. ...Er hat mich gerufen, $name. Drei Schritte war ich schon gegangen.\n\nEr fraß die Sonne, und keiner traut sich zu ihm. Und wen ruft er am Ende? Den, auf dessen Füßen er früher schlief. Sie wurden jedes Mal taub. Weggezogen habe ich sie nie."
+    }
+  },
+  "an-old-collar": {
+    "story": {
+      "en": "This is my lion's collar. It used to sit tight. Now it has slipped off over his head. Light doesn't fill a belly.\n\nFontana in the Oasis stitched it when he still drank from her pool. Much too big, I said. She only looked at his paws. Take it to her, $name? I already carry the one he outgrew. Two are too heavy for me.",
+      "de": "Das Halsband meines Löwen. Früher saß es stramm. Jetzt ist es ihm über den Kopf gerutscht. Von Licht wird keiner satt.\n\nFontana in der Oase hat es genäht, als er noch aus ihrem Teich trank. Viel zu groß, sagte ich. Sie sah nur auf seine Pfoten. Bringst du es ihr, $name? Das vorige trage ich schon. Zwei sind mir zu schwer."
+    },
+    "closing": {
+      "en": "My seam has held. And feel here, $name, under the chin. Worn quite thin. That wasn't the chain. That was Domitor's hand.",
+      "de": "Meine Naht hat gehalten. Und fühl mal hier, $name, unter dem Kinn. Ganz dünn gerieben. Das war nicht die Kette. Das war Domitors Hand."
+    }
+  },
+  "the-den-mother": {
+    "story": {
+      "en": "My lion got lost once, no bigger than a loaf. In the morning the Den Mother carried him home by the scruff and looked at me as if I'd left him lying about.\n\nShe still watches over him, up in the north-east rocks. She can't have slept since. Drive her off, $name, so she lies down for once. Mind the back of your neck.",
+      "de": "Einmal ging mein Löwe verloren, klein wie ein Brot. Am Morgen trug ihn die Höhlenmutter am Nacken heim und sah mich an, als hätte ich ihn liegen lassen.\n\nSie wacht noch immer über ihn, in den Felsen im Nordosten. Geschlafen hat sie seither kaum. Vertreib sie, $name, damit sie sich mal hinlegt. Pass auf deinen Nacken auf."
+    },
+    "closing": {
+      "en": "Did she turn around once more, up on the rocks? She always does, $name. She's counting us, in case somebody is missing.",
+      "de": "Hat sie sich oben auf den Felsen noch einmal umgedreht? Das macht sie immer, $name. Sie zählt nach, ob wir alle da sind."
+    }
+  },
+  "water-for-the-road": {
+    "story": {
+      "en": "It came from below! There's water in my well, $name. Fontana stood here once and told me it was dry for good. I've been digging ever since.\n\nHere, the first full skin. I haven't tasted it. Take it to her in the Oasis. If you fall, it's gone. Don't say a word. Just watch her face as she drinks. I want to know exactly.",
+      "de": "Es kam von unten! In meinem Brunnen steht Wasser, $name. Fontana stand einmal hier und sagte, der bleibt trocken. Seitdem grabe ich.\n\nHier, der erste volle Schlauch. Ich habe nicht gekostet. Bring ihn ihr in die Oase. Fällst du, ist alles weg. Sag kein Wort. Sieh ihr nur beim Trinken ins Gesicht. Ich will es genau wissen."
+    },
+    "closing": {
+      "en": "There's sand in it, and it's sweet all the same. That road died of thirst, well by well. Let it be, I told Harena, and she reached for the shovel.\n\nYou're looking at me so closely, $name. Did she tell you to? Then say I didn't bat an eye. And say the skin is empty.",
+      "de": "Sand drin, und trotzdem süß. Brunnen für Brunnen ist die Straße verdurstet. Lass es gut sein, sagte ich zu Harena, und sie griff zur Schaufel.\n\nDu siehst mich so genau an, $name. Sollst du das? Dann sag ihr, ich habe keine Miene verzogen. Und der Schlauch ist leer."
+    }
+  },
+  "horns-in-the-sand": {
+    "story": {
+      "en": "I'm marking out the old road, $name. Two twigs in the sand, ten paces, two more twigs. Last night I walked back along it and counted one pair too many. It blinked.\n\nHorned Vipers. They lie under the sand, and only the horns stick out. Bring me four horns. I want to lay them next to my twigs until I can tell them apart.",
+      "de": "Ich stecke die alte Straße ab, $name. Zwei Zweige in den Sand, zehn Schritte, wieder zwei. Gestern Abend ging ich zurück und zählte ein Paar zu viel. Es hat geblinzelt.\n\nHornvipern. Aus dem Sand sehen nur die Hörner heraus. Bring mir vier Hörner. Ich will sie neben meine Zweige legen, bis ich den Unterschied kenne."
+    },
+    "closing": {
+      "en": "Curved, all four of them. My twigs are straight. So I walked the road again, $name, and looked more closely. Three pairs were curved. They let me finish counting.",
+      "de": "Krumm, alle vier. Meine Zweige sind gerade. Da bin ich die Straße noch einmal abgegangen, $name. Drei Paare waren krumm. Sie haben mich in Ruhe zu Ende zählen lassen."
+    }
+  },
+  "dig-out-the-well": {
+    "story": {
+      "en": "Three ropes out there run straight down into the sand. Each of them has a well at the other end.\n\nThis one here I dug out alone. When I started, my shovel was a hand longer. I'm not doing that three more times, $name. You dig out the others. Use your hands. The shovel and I have gotten used to each other.",
+      "de": "Da draußen laufen drei Seile senkrecht in den Sand. Unten hängt jedes Mal ein Brunnen dran.\n\nDen hier habe ich allein freigegraben. Als ich anfing, war die Schaufel eine Handbreit länger. Noch dreimal mache ich das nicht, $name. Die anderen gräbst du aus. Nimm die Hände. Die Schaufel und ich haben uns aneinander gewöhnt."
+    },
+    "closing": {
+      "en": "I went around after you and dropped a stone down each of them. Two went clack. The third made no sound at all. That's mud, $name! Do you know what's in mud?",
+      "de": "Ich bin hinter dir hergegangen und habe in jeden einen Stein geworfen. Zwei machten klack. Der dritte machte gar nichts. Das ist Schlamm, $name! Weißt du, was in Schlamm drin ist?"
+    }
+  },
+  "the-wind-with-teeth": {
+    "story": {
+      "en": "The wind used to go wherever it liked. Now it has a face. It waits until I've thrown out a shovelful, then it carries it back. And grins!\n\nDust Devils, $name. They're filling my wells again, and they never get thirsty. Drive off five. I yelled at them once. I had sand between my teeth until evening.",
+      "de": "Früher wehte der Wind, wohin er wollte. Jetzt hat er ein Gesicht. Er wartet, bis die Schaufel leer ist, und trägt mir den Sand zurück. Und grinst!\n\nStaubteufel, $name. Sie schütten mir die Brunnen zu, und Durst haben sie nie. Vertreib fünf. Ich habe sie mal angeschrien. Da knirschte es bis abends zwischen den Zähnen."
+    },
+    "closing": {
+      "en": "Did you see that, $name? One flash of lightning as they left, and a clap of thunder. I stood there holding out both hands. Not a drop.",
+      "de": "Hast du das gesehen, $name? Zum Abschied ein Blitz und ein Donnerschlag. Ich stand da und hielt beide Hände auf. Kein Tropfen."
+    }
+  },
+  "from-well-to-well": {
+    "story": {
+      "en": "There's a road under us. It ran from cairn to cairn, and at each one you could see the next. Whoever came through tied a blue rag to it, for the ones behind.\n\nThree cairns are still standing. Go to each of them, $name, and look for the next. If you can see it, I've got a road. If you can't, I've got sand.",
+      "de": "Unter uns liegt eine Straße. Sie lief von Steinmal zu Steinmal, und an jedem sah man schon das nächste. Wer vorbeikam, band einen blauen Lappen daran, für die hinter ihm.\n\nDrei stehen noch. Stell dich an jedes, $name, und such das nächste. Siehst du es, habe ich eine Straße. Siehst du es nicht, habe ich Sand."
+    },
+    "closing": {
+      "en": "So it's a road after all. I'd have bet a whole bucket on sand, $name. Good thing nobody ever comes by to bet with.",
+      "de": "Also doch eine Straße. Ich hätte einen ganzen Eimer auf Sand gewettet, $name. Nur gut, dass hier nie jemand zum Wetten vorbeikommt."
+    }
+  },
+  "lights-under-the-sand": {
+    "story": {
+      "en": "Last night there were lights on my road. Blue-green, one behind the other. A caravan, I thought, and I poured out a cup for each of them. All that water!\n\nThey were Moon Scorpions, $name. They glow as soon as it gets dark. Drive off four of them. When I see a light out there, I want it to be somebody thirsty.",
+      "de": "Letzte Nacht waren Lichter auf meiner Straße. Blaugrün, eins hinter dem anderen. Eine Karawane, dachte ich, und schenkte für jedes einen Becher ein. Das viele Wasser!\n\nEs waren Mondskorpione, $name. Die leuchten, sobald es dunkel wird. Vertreib vier. Wenn ich da draußen ein Licht sehe, soll es jemand sein, der Durst hat."
+    },
+    "closing": {
+      "en": "Not one light, all night long. I still put a cup out by the road, $name, just in case. This morning it was empty. I've decided not to ask.",
+      "de": "Kein einziges Licht, die ganze Nacht. Einen Becher habe ich trotzdem an die Straße gestellt, $name, für alle Fälle. Heute früh war er leer. Ich frage lieber nicht nach."
+    }
+  },
+  "glass-where-lightning-fell": {
+    "story": {
+      "en": "Where lightning goes into the sand, it leaves glass behind. This morning I knelt down to drink from a piece. I had my lips on it before I noticed.\n\nThere are three out there. Fetch them, $name. I'm making something to catch the rain in. No, it doesn't rain here. But if it ever does, I want more than my two hands.",
+      "de": "Wo der Blitz in den Sand fährt, bleibt Glas zurück. Heute früh kniete ich vor so einem Stück und wollte trinken. Ich hatte schon die Lippen dran.\n\nDrei stecken da draußen. Hol sie mir, $name. Ich baue etwas, das den Regen auffängt. Nein, hier regnet es nicht. Aber wenn doch, will ich mehr hinhalten als zwei Hände."
+    },
+    "closing": {
+      "en": "Careful, it's sharp. I'll scratch in a line for one sip, $name, and a line above it for two. I won't go any higher. I don't want to be greedy.",
+      "de": "Vorsicht, scharf. Ich ritze einen Strich hinein für einen Schluck, $name, und darüber einen für zwei. Höher gehe ich nicht. Ich will nicht gierig sein."
+    }
+  },
+  "the-snake-under-the-caravan": {
+    "story": {
+      "en": "West of here, two masts lean out of a dune. That caravan had sails on its wagons. They stayed one night and borrowed my shovel. By morning they'd have needed ten.\n\nNow the Snake Under the Caravan is lying on my shovel and thinks everything there is hers. The wagons, fine. Not the shovel! Drive her off, $name.",
+      "de": "Im Westen ragen zwei Masten aus einer Düne. Die Karawane hatte Segel auf den Wagen. Sie blieb eine Nacht und lieh sich meine Schaufel. Am Morgen hätte sie zehn gebraucht.\n\nJetzt liegt die Schlange unter der Karawane auf der Schaufel und hält alles für ihres. Die Wagen, bitte. Die Schaufel nicht! Vertreib das Vieh, $name."
+    },
+    "closing": {
+      "en": "There it is! Not a speck of rust, $name. It's been lying in the shade all this time, which is more than I can say. So now I have two shovels. And still only one back.",
+      "de": "Da ist sie ja! Kein bisschen Rost, $name. Sie lag die ganze Zeit im Schatten. Das kann ich von mir nicht behaupten. Jetzt habe ich zwei Schaufeln. Und immer noch nur einen Rücken."
+    }
+  },
+  "open-the-sluices": {
+    "story": {
+      "en": "My hem is wet. I've filled my pitcher from the same stone for years, and since yesterday I get wet feet doing it. The pool is rising, $name. And there hasn't been a cloud.\n\nWhen it sank, I closed the three sluices. Everything behind them dried up, and nobody said a word. Would you open them again? I've missed the sound.",
+      "de": "Mein Saum ist nass. Seit Jahren fülle ich meinen Krug vom selben Stein aus, und seit gestern bekomme ich dabei nasse Füße. Der Teich steigt, $name. Und nirgends eine Wolke.\n\nAls er sank, schloss ich die drei Schleusen. Dahinter ist alles vertrocknet, und keiner sagte etwas. Öffnest du sie wieder? Mir fehlt das Plätschern."
+    },
+    "closing": {
+      "en": "Do you hear it running? I was so happy that I washed my face in it. Now my eyes are stinging, $name. And I'm not even crying.",
+      "de": "Hörst du es laufen? Vor lauter Freude habe ich mir das Gesicht damit gewaschen. Jetzt brennen mir die Augen, $name. Dabei weine ich gar nicht."
+    }
+  },
+  "salt-and-silence": {
+    "story": {
+      "en": "Here, taste this, and be honest, $name. You see? You're making a face. There's salt in it. Only a pinch, but yesterday it was half a pinch.\n\nNobody knows salt like Salinus, south of here in the Wastes. Ask him where this comes from. And if he doesn't say anything, stay where you are. That's how he begins.",
+      "de": "Hier, koste mal, und sei ehrlich, $name. Siehst du? Du verziehst das Gesicht. Da ist Salz drin. Nur eine Prise, aber gestern war es noch eine halbe.\n\nMit Salz kennt sich keiner so aus wie Salinus, südlich von hier im Ödland. Frag ihn, woher das kommt. Und wenn er nichts sagt, bleib stehen. So fängt er immer an."
+    },
+    "closing": {
+      "en": "...Lie down. Ear to the ground. ...Do you hear the waves, $name? ...I'm not raking.",
+      "de": "...Leg dich hin. Das Ohr auf den Boden. ...Hörst du die Wellen, $name? ...Ich reche gerade nicht."
+    }
+  },
+  "teeth-in-the-reeds": {
+    "story": {
+      "en": "The children have a game. They throw pebbles at the logs over in the reeds, and whoever hits one gets a date. Yesterday a log opened its mouth and caught the pebble.\n\nNow they like the game even better. I don't, $name. Those are three crocodiles. Would you drive them off before the children run out of pebbles?",
+      "de": "Die Kinder haben ein Spiel. Sie werfen Steinchen auf die Stämme drüben im Schilf, und wer trifft, bekommt eine Dattel. Gestern machte ein Stamm das Maul auf und fing das Steinchen.\n\nJetzt gefällt es ihnen noch besser. Mir nicht, $name. Das sind drei Krokodile. Vertreibst du sie, bevor den Kindern die Steinchen ausgehen?"
+    },
+    "closing": {
+      "en": "The children ran straight down there with a whole basket of pebbles. They were back in no time, $name. It's no fun anymore, they say. I gave each of them a date anyway.",
+      "de": "Die Kinder sind gleich mit einem ganzen Korb Steinchen hinunter. Sie waren schnell wieder da, $name. Macht keinen Spaß mehr, sagen sie. Ich habe trotzdem jedem eine Dattel gegeben."
+    }
+  },
+  "shade-by-shade": {
+    "story": {
+      "en": "The sun eats cloth, and nobody notices. You fall asleep in the shade and wake up with one red ear. This morning it was Viator's. He says it's my fault. He's right, the awnings are mine.\n\nI have three up. Would you stand under each one, $name, and tell me where it gets warm? I stopped noticing long ago.",
+      "de": "Die Sonne frisst Stoff, und keiner merkt es. Man schläft im Schatten ein und wacht mit einem roten Ohr auf. Heute früh war es Viators. Er sagt, ich bin schuld. Stimmt, die Sonnensegel sind von mir.\n\nDrei hängen hier. Stellst du dich unter jedes, $name, und sagst mir, wo es warm wird? Ich merke das schon lange nicht mehr."
+    },
+    "closing": {
+      "en": "Hold still, $name. That ear is hot. The left one. I have a salve for it right here, I always do. And now tell me which awning you were standing under.",
+      "de": "Halt still, $name. Das Ohr ist ja ganz heiß. Das linke. Salbe habe ich hier, die habe ich immer hier. Und jetzt sag mir, unter welchem Segel du gestanden hast."
+    }
+  },
+  "scutes-for-the-boats": {
+    "story": {
+      "en": "I learned to swim in the reed boat, down by the south water. It leaked even then.\n\nThere's an old remedy, $name: three crocodile scutes in the bottom. You never see a crocodile fill up, either. Only nobody ever wanted to fetch them. When I was little, we all looked at our feet. Will you get them?",
+      "de": "Im Schilfboot unten am Südwasser habe ich schwimmen gelernt. Es war damals schon undicht.\n\nDagegen gibt es ein altes Mittel, $name: drei Krokodilschuppen in den Boden. Ein Krokodil läuft ja auch nicht voll. Nur holen wollte sie nie einer. Als ich klein war, haben wir da alle auf unsere Füße geguckt. Holst du sie?"
+    },
+    "closing": {
+      "en": "I sat in it for an hour, in the middle of the pool, $name, and my feet stayed dry. Then I dropped the pole in the water. So I swam home after all.",
+      "de": "Eine Stunde saß ich darin, mitten auf dem Teich, $name, und hatte trockene Füße. Dann fiel mir die Stange ins Wasser. Da bin ich eben doch nach Hause geschwommen."
+    }
+  },
+  "dates-before-the-birds": {
+    "story": {
+      "en": "The birds know the day better than I do. The evening before the dates are ripe, they settle in the palm and wait. In the morning there are only pits under it.\n\nLast night they sat in four of the palms. The low ones, $name, where you can reach the dates from the ground. Will you be quicker? I've already put the bowl out.",
+      "de": "Die Vögel kennen den Tag genauer als ich. Am Abend, bevor die Datteln reif sind, setzen sie sich in die Palme und warten. Am Morgen liegen unten nur noch Kerne.\n\nGestern Abend saßen sie in vier Palmen. In den niedrigen, $name, da reicht man vom Boden heran. Bist du schneller? Die Schale habe ich schon hingestellt."
+    },
+    "closing": {
+      "en": "I set the bowl down, turned around, and it was empty. The children, $name. The birds are still sitting up there. I've never seen a bird look so offended.",
+      "de": "Ich stelle die Schale hin, drehe mich um, und sie ist leer. Die Kinder, $name. Die Vögel sitzen noch oben. So beleidigt habe ich noch keinen Vogel gesehen."
+    }
+  },
+  "the-oldest-crocodile": {
+    "story": {
+      "en": "There's a thick old log beside the reed boat. I used to tie the boat to it as a girl, and so did my mother. Yesterday the log yawned.\n\nThat's the Oldest Crocodile, $name. It was here before the pool was. We've always gotten along, but now nobody dares go near the boat. Would you drive it off? Politely, if you can.",
+      "de": "Neben dem Schilfboot liegt ein alter Stamm. Daran machte ich als Mädchen das Boot fest, und meine Mutter auch. Gestern hat der Stamm gegähnt.\n\nDas ist das älteste Krokodil, $name. Es war schon vor dem Teich hier. Wir kamen gut aus, aber ans Boot traut sich jetzt keiner. Vertreibst du das alte Tier? Höflich, wenn es geht."
+    },
+    "closing": {
+      "en": "We have a post for the boat now, $name. Nice and straight. I still wished it a good morning.\n\nThe children are learning to swim there, as I did. Only the pool still has a pinch of salt in it, and I know no cure for that. I told the post. At least it doesn't yawn.",
+      "de": "Für das Boot haben wir jetzt einen Pfosten, $name. Guten Morgen habe ich ihm trotzdem gesagt.\n\nDie Kinder lernen dort schwimmen wie ich früher. Nur eine Prise Salz ist noch im Teich, und dagegen weiß ich nichts. Das erzähle ich dem Pfosten. Der gähnt wenigstens nicht."
+    }
+  },
+  "viators-lost-load": {
+    "story": {
+      "en": "Viator lost four bales of cloth on the way, and he says he doesn't mind. He's said so eleven times today.\n\nAt night I hear him counting, $name. He always stops four too soon. They must be by the old caravan road in the Desert. Take them to him, and say you tripped over them. Or he'll have to thank me, and he hates that.",
+      "de": "Viator hat unterwegs vier Ballen Tuch verloren, und er sagt, das macht ihm nichts. Heute schon elfmal.\n\nNachts höre ich ihn zählen, $name. Immer hört er vier zu früh auf. Sie liegen wohl an der alten Karawanenstraße in der Wüste. Bring sie ihm und sag, du bist darüber gestolpert. Sonst muss er mir danken. Das hasst er."
+    },
+    "closing": {
+      "en": "You tripped over them. Over all four. Fontana thought that up, didn't she? Don't answer, $name. Just tell me whether she needs lamp oil. I have too much of it. As of today.",
+      "de": "Gestolpert bist du. Über alle vier. Das hat sich Fontana ausgedacht. Sag nichts, $name. Sag mir nur, ob sie Lampenöl braucht. Ich habe zu viel davon. Seit heute."
+    }
+  },
+  "the-lamp-that-was-shared": {
+    "story": {
+      "en": "When summer's Heart tore, our temple went dark, $name. We couldn't save the light. So we split it, a flame each, and whoever we met on the road got some. That's how it came to you.\n\nThree lamps still mark the way. Viator has given me the oil. Given! He must like you. Would you light them? You carry the fire already.",
+      "de": "Als das Herz des Sommers zerriss, wurde unser Tempel dunkel, $name. Retten konnten wir das Licht nicht. Wir teilten es, jedem eine Flamme, und wer uns begegnete, bekam etwas ab. So kam es zu dir.\n\nDrei Lampen stehen noch am Weg. Viator hat mir Öl geschenkt. Geschenkt! Er mag dich wohl. Zündest du sie an? Feuer hast du ja."
+    },
+    "closing": {
+      "en": "Up in the Lamp Loft every family has its lamp. One always stood dark, because nobody had come home to it. Now they're all asking me whose it is, $name. Yours, I said.",
+      "de": "Oben im Lampenboden hat jede Familie ihre Lampe. Eine blieb immer dunkel, weil keiner zu ihr heimkam. Jetzt fragen mich alle, wem sie gehört, $name. Dir, habe ich gesagt."
+    }
+  },
+  "what-the-salt-keeps": {
+    "story": {
+      "en": "...The salt kept them. Their faces. Their bundles. I rake around them. ...This morning four places were empty, $name.\n\n...There is water under the salt now. They heard it. They went on, as if they had only rested. ...Drive them off, so that they lie down again. They have walked this way once. ...Once is enough.",
+      "de": "...Das Salz hat sie bewahrt. Ihre Gesichter. Ihre Bündel. Ich reche um sie herum. ...Heute früh waren vier Plätze leer, $name.\n\n...Unter dem Salz ist jetzt Wasser. Das hörten sie. Sie gingen weiter wie nach einer Rast. ...Vertreib sie, damit sie wieder liegen. Den Weg sind sie schon einmal gegangen. ...Einmal reicht."
+    },
+    "closing": {
+      "en": "...All four places are full again. ...One of them lay down the other way around, $name. ...I let him.",
+      "de": "...Alle vier Plätze sind wieder voll. ...Einer hat sich andersherum hingelegt, $name. ...Ich habe ihn gelassen."
+    }
+  },
+  "names-under-the-salt": {
+    "story": {
+      "en": "...Four stones lie around me. The salt grows over them. I have hands of stone, $name. When I wipe, the letters come off, too.\n\n...You do it. Gently. There is a name under the salt on each of them. ...On one there are two.",
+      "de": "...Vier Steine liegen um mich herum. Das Salz wächst darüber. Ich habe Hände aus Stein, $name. Wenn ich wische, gehen die Buchstaben mit ab.\n\n...Mach du es. Sachte. Auf jedem steht ein Name unter dem Salz. ...Auf einem stehen zwei."
+    },
+    "closing": {
+      "en": "...Marina. Remus. Nerus. ...And here, Velia and Stella. They quarreled, it says. About who had less. ...One stone, $name. So it can't have been so bad.",
+      "de": "...Marina. Remus. Nerus. ...Und hier, Velia und Stella. Sie stritten, steht da, wer weniger hatte. ...Ein Stein, $name. So schlimm war es also nicht."
+    }
+  },
+  "quills-for-the-reckoning": {
+    "story": {
+      "en": "...I say the names every evening. Yesterday one was missing. I stood here until it was dark. ...Marina. It was Marina.\n\n...They have to go in a book, $name. I have a book. I have no quill. The vultures have some. ...Bring me four. I press hard.",
+      "de": "...Jeden Abend sage ich die Namen auf. Gestern fehlte einer. Ich stand hier, bis es dunkel war. ...Marina. Es war Marina.\n\n...Sie müssen in ein Buch, $name. Ein Buch habe ich. Eine Feder nicht. Die Geier haben welche. ...Bring mir vier. Ich drücke fest auf."
+    },
+    "closing": {
+      "en": "...The first quill is broken already. ...But look, $name. Marina. ...It's crooked. She won't mind.",
+      "de": "...Die erste Feder ist schon zerbrochen. ...Aber sieh mal, $name. Marina. ...Es ist krumm. Sie nimmt es mir nicht übel."
+    }
+  },
+  "until-it-fades": {
+    "story": {
+      "en": "...There is a lake in the north. Blue, with waves. Four pairs of boots stand beside it. They didn't want to get them wet. ...It isn't there, $name.\n\n...You don't believe me. Nobody does. Stand in the middle of it, and wait until it fades. ...You can keep your boots on.",
+      "de": "...Im Norden liegt ein See. Blau, mit Wellen. Daneben stehen vier Paar Stiefel. Die sollten nicht nass werden. ...Es gibt ihn nicht, $name.\n\n...Du glaubst mir nicht. Das tut keiner. Stell dich mitten hinein und warte, bis er verschwindet. ...Die Stiefel kannst du anbehalten."
+    },
+    "closing": {
+      "en": "...Dry? ...Yes. I stood in it, too, $name. A whole day. ...It is a beautiful lake.",
+      "de": "...Trocken? ...Ja. Ich stand auch darin, $name. Einen ganzen Tag. ...Es ist ein schöner See."
+    }
+  },
+  "the-traveler-who-is-not-there": {
+    "story": {
+      "en": "...Somebody waves, out in the east. I don't like visitors, $name. So I looked at my rake until he was gone. ...He isn't gone.\n\n...You can see the salt through him. There are four like that. Travelers walk toward them and never arrive. ...Drive them off. Today, please. ...I'm getting used to him.",
+      "de": "...Da winkt einer, im Osten. Ich mag keinen Besuch, $name. Also sah ich auf meinen Rechen, bis er weg war. ...Er ist nicht weg.\n\n...Man sieht das Salz durch ihn hindurch. Vier sind es von der Sorte. Reisende gehen auf sie zu und kommen nie an. ...Vertreib sie. Heute noch. ...Ich gewöhne mich an ihn."
+    },
+    "closing": {
+      "en": "...Nobody waves now. ...That's good. ...You could, $name. When you go. ...Once.",
+      "de": "...Jetzt winkt keiner mehr. ...Das ist gut. ...Du könntest, $name. Wenn du gehst. ...Einmal."
+    }
+  },
+  "follow-no-water": {
+    "story": {
+      "en": "...South-east of here stands a pillar of salt. From there they saw the sea for the last time. ...A line. Then only white.\n\n...It is a grave, $name, all the way there. Strike nothing. Go and stand by the pillar. ...It is twenty steps from here. I have never walked them.",
+      "de": "...Im Südosten steht eine Säule aus Salz. Von dort sahen sie zum letzten Mal das Meer. ...Einen Strich. Dann nur noch Weiß.\n\n...Es ist ein Grab, $name, der ganze Weg. Kämpfe nicht. Geh hin und stell dich an die Säule. ...Es sind zwanzig Schritte von hier. Ich bin sie nie gegangen."
+    },
+    "closing": {
+      "en": "...And? ...A line? Blue? ...Not so loud, $name. They'll hear you.",
+      "de": "...Und? ...Ein Strich? Blau? ...Nicht so laut, $name. Sie hören dich."
+    }
+  },
+  "the-first-to-lie-down": {
+    "story": {
+      "en": "...One is missing from my book. He walked in front. When he was tired, he lay down. The others thought it was a rest, and lay down beside him. ...All of them, $name.\n\n...Now he is up again, in the south-east. He walks up and down. He wants them to go on. ...Drive him off. He couldn't have known.",
+      "de": "...In meinem Buch fehlt einer. Er ging voran. Als er müde war, legte er sich hin. Die anderen dachten, es ist eine Rast, und legten sich dazu. ...Alle, $name.\n\n...Jetzt ist er wieder auf, im Südosten. Er geht hin und her. Er will, dass sie weitergehen. ...Vertreib ihn. Er konnte es ja nicht wissen."
+    },
+    "closing": {
+      "en": "...Nobody knew his name. So I wrote: Lay down first. ...I crossed that out, $name. ...Now it says: Walked in front.\n\n...They walked after the sea. Nobody walked after them. ...Now they are all in the book. ...He is on the first page. ...The others come behind him.",
+      "de": "...Seinen Namen wusste keiner. Ich schrieb: Legte sich als Erster hin. ...Das habe ich durchgestrichen, $name. ...Jetzt steht da: Ging voran.\n\n...Sie liefen dem Meer nach. Ihnen lief keiner nach. ...Jetzt sind alle im Buch. ...Er ganz vorn. ...Die anderen hinterher."
+    }
+  },
+  "the-last-lamp": {
+    "story": {
+      "en": "Come closer, but breathe to the side, please. This is all that's left of summer's light. It once filled a house.\n\nIn the nave below, four lamps are out, and somebody is singing in the dark. If I slip on the stairs, it's all gone. But a flame can be shared, $name. Would you take some down? I'd so like to see who it is.",
+      "de": "Komm näher, aber atme bitte zur Seite. Mehr ist vom Licht des Sommers nicht übrig. Früher füllte es ein Haus.\n\nIn der Chorhalle unten sind vier Lampen aus, und im Dunkeln singt jemand. Falle ich auf der Treppe, ist alles weg. Aber eine Flamme kann man teilen, $name. Trägst du etwas hinab? Ich wüsste gern, wer das ist."
+    },
+    "closing": {
+      "en": "There's light on the stairs. I went down four steps, $name, and listened. The one with the deep voice always came in too early. He still does.",
+      "de": "Auf der Treppe ist Licht. Vier Stufen bin ich hinunter, $name, und habe gelauscht. Der mit der tiefen Stimme hat früher schon immer zu früh eingesetzt. Das tut er heute noch."
+    }
+  },
+  "the-song-below": {
+    "story": {
+      "en": "They are our cantors, $name. When the temple sank, nobody told them to stop. So they sing the sea home, always the same verse. I caught myself humming it while I swept. That evening the water stood one step higher.\n\nDrive off four of them for me. I've tried asking. But nobody in that choir ever heard a word I said.",
+      "de": "Es sind unsere Kantoren, $name. Als der Tempel sank, sagte ihnen keiner, dass Schluss ist. Also singen sie das Meer nach Hause, immer dieselbe Strophe. Beim Fegen summte ich mit. Abends stand das Wasser eine Stufe höher.\n\nVertreib vier von ihnen. Gebeten habe ich sie schon. Aber im Chor hat mich noch nie einer gehört."
+    },
+    "closing": {
+      "en": "How quiet it is. I sat down on the stairs and waited for the water to sink, $name. Then I moved up a step. And then another.",
+      "de": "Ist das still. Ich habe mich auf die Treppe gesetzt und gewartet, dass das Wasser sinkt, $name. Dann bin ich eine Stufe höher gerückt. Und dann noch eine."
+    }
+  },
+  "turn-the-mirrors": {
+    "story": {
+      "en": "The first mirror catches the sun and throws it to the second. That one throws it to the third, and the third lays it on the doorstep. That was our people's light in the morning, without a fire.\n\nNow they're all askew, $name. The levers take two hands, and one of mine is always around the flame. Would you lend me yours?",
+      "de": "Der erste Spiegel fängt die Sonne und wirft sie zum zweiten. Der wirft sie zum dritten, und der legt sie auf die Schwelle. So hatte unser Volk morgens Licht, ohne Feuer.\n\nJetzt stehen sie alle schief, $name. Für die Hebel braucht man zwei Hände, und eine von meinen ist immer an der Flamme. Leihst du mir deine?"
+    },
+    "closing": {
+      "en": "The sun is on the doorstep again, $name. My flame has gone quite pale beside it. I think it's jealous.",
+      "de": "Die Sonne liegt wieder auf der Schwelle, $name. Meine Flamme ist ganz blass geworden. Ich glaube, sie ist eifersüchtig."
+    }
+  },
+  "disks-for-the-door": {
+    "story": {
+      "en": "The psalm is clear. As long as four sun disks sit in the wall, the door stays open. About Sun Scarabs it says nothing. They come at night and roll one away.\n\nSo I run after them in the dark, one hand around the flame. I'd love four spare ones, $name. Would you take them from the scarabs? They've never asked me, either.",
+      "de": "Der Psalm ist klar: Solange vier Sonnenscheiben in der Wand sitzen, bleibt die Tür offen. Von Sonnenskarabäen steht da nichts. Die kommen nachts und rollen eine weg.\n\nUnd ich renne im Dunkeln hinterher, eine Hand an der Flamme. Ich hätte so gern vier als Vorrat, $name. Nimmst du sie ihnen ab? Mich fragen sie ja auch nie."
+    },
+    "closing": {
+      "en": "I heard them at the door again last night. I stayed in bed, $name. Let them roll.\n\nSince our people left, I've kept one hand around the flame. Now four lamps burn below, and if mine goes out, they'll share. So I had both hands free. I didn't know where to put them.",
+      "de": "Heute Nacht waren sie wieder an der Tür. Ich blieb liegen, $name. Sollen sie doch rollen.\n\nSeit unser Volk fort ist, war eine Hand immer an der Flamme. Jetzt brennen unten vier Lampen, und geht meine aus, geben sie etwas ab. Da hatte ich beide Hände frei. Wohin damit?"
+    }
+  },
+  "bronze-that-still-walks": {
+    "story": {
+      "en": "Three Bronze Sentinels walk around the temple. Let nobody in but the keeper, they were told. That was before my time. I'm the keeper, $name.\n\nI've shown them the lamp. I've shown them the stole. They raise their spears, and I run. Would you drive them off? Just once, I'd like to walk through my own door.",
+      "de": "Drei Bronzewächter gehen um den Tempel. Nur die Hüterin darf hinein, hat man ihnen gesagt. Das war vor meiner Zeit. Die Hüterin bin ich, $name.\n\nIch habe ihnen die Lampe gezeigt. Ich habe ihnen die Stola gezeigt. Sie heben den Speer, und ich renne. Vertreibst du sie? Ich möchte einmal ganz langsam durch meine Tür gehen."
+    },
+    "closing": {
+      "en": "I went in, $name. Quite slowly. Then out again, and in once more. Nobody wanted to know who I was. It was almost a pity.",
+      "de": "Ich bin hineingegangen, $name. Ganz langsam. Dann hinaus und noch einmal hinein. Keiner wollte wissen, wer ich bin. Beinahe schade."
+    }
+  },
+  "wet-psalms": {
+    "story": {
+      "en": "When our people left, there was no time to show me how this house is kept. It's all in the psalms, $name. They sang it so as not to forget. I only know the refrain.\n\nThe cantors in the nave still clutch their books. Soaked, but the ink held. Would you bring me three? I must have been doing something wrong for years.",
+      "de": "Als unser Volk ging, war keine Zeit, mir das Haus zu erklären. Alles steht in den Psalmen, $name. Man sang es, um es nicht zu vergessen. Ich kann nur den Kehrvers.\n\nDie Kantoren in der Chorhalle halten ihre noch fest. Ganz nass, aber die Tinte hielt. Bringst du mir drei? Irgendetwas mache ich bestimmt seit Jahren falsch."
+    },
+    "closing": {
+      "en": "The first one is about polishing gold. So is the second, only slower. But the third, $name! Here, read this line. It's about the door.",
+      "de": "Im ersten geht es ums Goldputzen. Im zweiten auch, nur langsamer. Aber der dritte, $name! Hier, lies mal die Zeile. Da geht es um die Tür."
+    }
+  },
+  "the-first-sentinel": {
+    "story": {
+      "en": "The First Sentinel stood here before there was a door. They built one behind him, so that he'd have something to guard. He takes it very seriously.\n\nNow he has left his plinth and walks rounds in the north-west. I've told him he may rest, $name. I can't say it louder, because of the flame. Drive him off for me, please.",
+      "de": "Der erste Wächter stand schon hier, als es noch keine Tür gab. Die baute man hinter ihn, damit er etwas zu bewachen hat. Er nimmt das sehr ernst.\n\nJetzt ist er vom Sockel gestiegen und geht im Nordwesten seine Runden. Ich habe ihm gesagt, er darf ruhen, $name. Lauter kann ich nicht, wegen der Flamme. Vertreib ihn bitte."
+    },
+    "closing": {
+      "en": "I've swept his plinth, $name. All but the two places where he stood. They didn't need it.",
+      "de": "Ich habe seinen Sockel gefegt, $name. Nur die zwei Stellen nicht, wo er stand. Die hatten es nicht nötig."
+    }
+  },
+  "light-for-the-shore": {
+    "story": {
+      "en": "The cantors are silent, and the sea still comes. So they never called it. It's Aestas. The way to her runs along the shore, past Nauta.\n\nHe doesn't trust any light, $name. One lied to him once. Take him some of mine. Don't fall, or it goes out. And hold it up for a moment when you get there. It has never seen the sea.",
+      "de": "Die Kantoren schweigen, und das Meer kommt trotzdem. Sie haben es also nie gerufen. Es ist Aestas. Zu ihr geht es die Küste entlang, an Nauta vorbei.\n\nDer traut keinem Licht, $name. Eins hat ihn belogen. Bring ihm etwas von meinem. Fall nicht, sonst geht es aus. Und heb es dort kurz hoch. Es kennt das Meer noch nicht."
+    },
+    "closing": {
+      "en": "I walked all the way around it, $name. No rocks behind it. No surf. It's just a light. I'd forgotten there was such a thing.",
+      "de": "Ich bin einmal ganz darum herumgegangen, $name. Keine Felsen dahinter. Keine Brandung. Einfach nur ein Licht. So etwas hatte ich ganz vergessen."
+    }
+  },
+  "where-the-tide-stopped": {
+    "story": {
+      "en": "The tide came as far as our ship and stopped. There she lies, in three pieces, and the Wreckers have moved in. Yesterday one of them walked past in our bosun's good coat. I'd already raised my hand.\n\nShe's still our ship, $name. Drive off five of them. They can keep the coat. I just don't want to wave at it again.",
+      "de": "Bis an unser Schiff kam die Flut, dann blieb sie stehen. Da liegt es, in drei Teilen, und Strandräuber sind eingezogen. Gestern trug einer den Mantel von unserem Bootsmann. Ich hob schon die Hand.\n\nEs ist immer noch unser Schiff, $name. Vertreib fünf. Den Mantel können sie behalten. Ich will ihm nur nicht wieder winken."
+    },
+    "closing": {
+      "en": "They lost the coat. This morning it was lying on the bow, $name. Folded, the sleeves tucked in. No Wrecker folds a coat like that. Our bosun did.",
+      "de": "Den Mantel haben sie verloren. Heute früh lag er am Bug, $name. Zusammengelegt, die Ärmel nach innen. So macht das kein Strandräuber. So machte das der Bootsmann."
+    }
+  },
+  "false-lights": {
+    "story": {
+      "en": "From behind, these lanterns are shuttered boxes. From the sea, each one is a harbor, with warm windows and supper on the table. That's how we saw them, the night we ran aground.\n\nFour are still burning, $name. There's a red rope on each. Pull it, and it's dark. I can't go near them. I know they're lying. My feet don't.",
+      "de": "Von hinten sind diese Laternen zugeklappte Kästen. Vom Meer aus ist jede ein Hafen, mit Fenstern und Abendessen. So sahen wir sie, in jener Nacht.\n\nVier brennen noch, $name. An jeder hängt ein rotes Seil. Zieh daran, dann ist es dunkel. Ich darf nicht in die Nähe. Ich weiß, dass sie lügen. Meine Füße wissen es nicht."
+    },
+    "closing": {
+      "en": "I watched them go out, one after another, $name. At the last one I looked down. I was standing in the sea up to my ankles.",
+      "de": "Ich habe zugesehen, wie sie ausgingen, eine nach der anderen, $name. Bei der letzten sah ich an mir hinunter. Ich stand bis zu den Knöcheln im Meer."
+    }
+  },
+  "claws-in-the-keel": {
+    "story": {
+      "en": "Crack. Then nothing for a while. Then crack. It goes on like that all night. The Reef Crabs are taking our ship apart, plank by plank, and they have time.\n\nI've scrubbed every one of those planks, $name. When it cracks, I know which one it was. Bring me four of their pincers. Let's see how they get on without them.",
+      "de": "Knack. Dann eine Weile nichts. Dann knack. So geht das die ganze Nacht. Die Riffkrabben zerlegen unser Schiff, Planke für Planke, und sie haben Zeit.\n\nIch habe jede dieser Planken geschrubbt, $name. Wenn es knackt, weiß ich, welche es war. Bring mir vier von ihren Scheren. Mal sehen, wie sie ohne zurechtkommen."
+    },
+    "closing": {
+      "en": "Not one crack, all night. So I nailed a plank back on, $name. She won't sail again because of that. But this morning it was still there.",
+      "de": "Kein Knacken, die ganze Nacht. Da habe ich eine Planke wieder angenagelt, $name. Davon schwimmt das Schiff auch nicht wieder. Aber heute früh war sie noch dran."
+    }
+  },
+  "what-the-hold-held": {
+    "story": {
+      "en": "Our three sea chests are still in the hold. I made it as far as the hole in the bow. You can see our table from there, $name. One place is laid, with a plate and a spoon, and the candle is burning.\n\nI think it's my place. So I can't go in. Would you search the chests? I don't even know what I'm hoping for.",
+      "de": "Unsere drei Seekisten stehen noch im Laderaum. Ich kam bis zum Loch im Bug. Von da sieht man unseren Tisch, $name. Ein Platz ist gedeckt, mit Teller und Löffel, und die Kerze brennt.\n\nIch glaube, es ist meiner. Da kann ich nicht hinein. Durchsuchst du die Kisten? Ich weiß nicht einmal, worauf ich hoffe."
+    },
+    "closing": {
+      "en": "Dry! On that ship even the bread was wet, $name, and this they kept dry. Three layers of oilcloth. Let me open it. I know whose knots those are.",
+      "de": "Trocken! Auf dem Schiff war sogar das Brot nass, $name, und das hier haben sie trocken gehalten. Dreimal in Öltuch gewickelt. Lass mich das aufmachen. Ich weiß, wessen Knoten das sind."
+    }
+  },
+  "the-crew-comes-home": {
+    "story": {
+      "en": "At night all eighteen come up out of the surf, dripping wet, and go on working. They haul in ropes that aren't there. One of them scrubs the deck, under water.\n\nOn a ship you work until the next watch comes, $name. The next watch was me. But I was already swimming. Drive off four of them, and say Nauta has taken over.",
+      "de": "Nachts kommen alle achtzehn aus der Brandung, triefend nass, und arbeiten weiter. Sie holen Taue ein, die es nicht gibt. Einer schrubbt das Deck, unter Wasser.\n\nAn Bord arbeitet man, bis die nächste Wache kommt, $name. Die war ich. Aber ich schwamm schon. Vertreib vier von ihnen und sag, Nauta hat übernommen."
+    },
+    "closing": {
+      "en": "I stood my watch, $name, up by the bow, until morning. Then I called out: All quiet on board. Nobody contradicted me.\n\nSo I went into the hold and sat down at my place. I'd always taken it for a reproach. But on board, you lay a place for whoever is still on watch.",
+      "de": "Ich habe meine Wache gehalten, $name, am Bug, bis zum Morgen. Dann rief ich: Alles ruhig an Bord. Keiner widersprach.\n\nDa ging ich in den Laderaum und setzte mich an meinen Platz. Für mich war er immer ein Vorwurf. Aber an Bord deckt man für den mit, der noch Wache hat."
+    }
+  },
+  "the-lantern-captain": {
+    "story": {
+      "en": "I saw the light first that night. Harbor, I shouted, and they all clapped me on the back. Eighteen hands, $name. I can still feel every one.\n\nIt was the Lantern Captain's. His four lanterns are out now, so he's making new ones, just west of here. Drive him off. I can't. He'd hold up his lantern, and I'd be happy again.",
+      "de": "Ich sah das Licht in jener Nacht zuerst. Hafen, rief ich, und alle klopften mir auf die Schulter. Achtzehn Hände, $name. Ich spüre noch jede.\n\nEs gehörte dem Laternenkapitän. Seine vier Laternen sind aus, jetzt macht er neue, gleich im Westen. Vertreib ihn. Ich kann es nicht. Er hält eine hoch, und ich freue mich wieder."
+    },
+    "closing": {
+      "en": "I've kept my hands over my eyes the whole time, $name. Is his lantern out? Really out? Then I'm going to look now.",
+      "de": "Ich habe mir die ganze Zeit die Augen zugehalten, $name. Ist seine Laterne aus? Wirklich aus? Dann sehe ich jetzt hin."
+    }
+  },
+  "the-last-dry-path": {
+    "story": {
+      "en": "The water has turned. It stood still so long, and now it's creeping up the sand again. One path is still dry, east along the beach.\n\nAt the end of it, near Aestas, stands a child. Litora. In a good wind I can hear her counting the waves. Go to her while you can, $name. I've left people behind by the water once before.",
+      "de": "Das Wasser kehrt um. So lange stand es still, jetzt kriecht es wieder herauf. Ein Pfad ist noch trocken, am Strand nach Osten.\n\nAn seinem Ende, bei Aestas, steht ein Kind. Litora. Bei gutem Wind höre ich sie die Wellen zählen. Geh zu ihr, solange es noch geht, $name. Ich habe schon einmal Leute am Wasser zurückgelassen."
+    },
+    "closing": {
+      "en": "You count for a moment, $name, my nose itches. No, you missed one! It doesn't matter. I was counting, too, in secret.",
+      "de": "Zähl du mal kurz, $name, mir juckt die Nase. Nein, du hast eine ausgelassen! Macht nichts. Ich habe heimlich mitgezählt."
+    }
+  },
+  "white-horses": {
+    "story": {
+      "en": "I make a stroke for every wave, and for every five I put down a shell. The board is full, so now I write in the sand.\n\nBut there are horses in the big waves, $name. They gallop right across my numbers, and then I have to remember everything again. Will you drive off four? I'm not allowed to. I'm only allowed to wait.",
+      "de": "Für jede Welle mache ich einen Strich, und für fünf lege ich eine Muschel hin. Das Brett ist voll, jetzt schreibe ich im Sand weiter.\n\nAber in den Wellen sind Pferde, $name. Die galoppieren mitten über meine Zahlen, und dann muss ich mir alles noch mal merken. Vertreibst du vier? Ich darf das nicht. Ich darf nur warten."
+    },
+    "closing": {
+      "en": "I've written it all out again, $name. At eight hundred and three I drew four horses. So I'll still know later why it's smudged there.",
+      "de": "Ich habe alles noch mal hingeschrieben, $name. Bei achthundertdrei habe ich vier Pferde gemalt. Damit ich später noch weiß, warum es da so verwischt ist."
+    }
+  },
+  "stakes-against-the-sea": {
+    "story": {
+      "en": "The grown-ups put four stakes in the sand, so that you can tell how far the sea has come. The horses knocked three of them over.\n\nNow I can see the sea, $name, but I can't say where it is. If somebody asks, I have to point. Would you set them up again? I've tried. I can lift the red cloth.",
+      "de": "Die Großen haben vier Pfähle in den Sand gesteckt, damit man weiß, wie weit das Meer schon ist. Drei haben die Pferde umgeworfen.\n\nJetzt sehe ich das Meer, $name, aber ich kann nicht sagen, wo es ist. Wenn einer fragt, muss ich hinzeigen. Stellst du sie wieder auf? Ich habe es probiert. Das rote Tuch kann ich hochheben."
+    },
+    "closing": {
+      "en": "It's come up by one hand since yesterday, $name. By my hand. If we measure with yours, it's less. Let's measure with yours.",
+      "de": "Seit gestern ist es um eine Hand gestiegen, $name. Um meine Hand. Wenn wir mit deiner messen, ist es weniger. Wir messen mit deiner."
+    }
+  },
+  "soothing-aestas": {
+    "story": {
+      "en": "I know what's wrong with Aestas. When I don't want to go to bed, I'm thirsty. Then there's something under the bed. She says the day isn't over. It's the same thing, $name. She thinks there won't be another one.\n\nWhen the wave comes, some of the sand stays dry. Stand there, then get away quickly, that's where the water runs back. When she makes it noon, turn around and run. Properly, not backward.\n\nTake friends. Tell her there's one tomorrow. And if something golden falls in the sand, may I have it? For when it gets dark. I'm not scared. Just in case.",
+      "de": "Ich weiß, was Aestas hat. Wenn ich nicht ins Bett will, habe ich Durst. Dann ist was unterm Bett. Und sie sagt, der Tag ist nicht vorbei. Das ist dasselbe, $name. Sie denkt, danach kommt keiner mehr.\n\nKommt die Welle, bleibt ein Stück Sand trocken. Stell dich da hin, und danach schnell weg, da läuft das Wasser zurück. Macht sie es Mittag, dreh dich um und renn. Richtig, nicht rückwärts.\n\nNimm Freunde mit. Sag ihr, morgen kommt wieder einer. Wenn etwas Goldenes in den Sand fällt, darf ich das haben? Für wenn es dunkel wird. Ich habe keine Angst. Nur falls."
+    },
+    "closing": {
+      "en": "It's warm, $name. But I'm not. I have little bumps all over my arms. Are they supposed to be there?\n\nThe sun went down every day. But it stayed hot, so it didn't count.\n\nOh! That's it! That's the evening! Hold my shells, I have to run! Every one is five waves!",
+      "de": "Der ist ja warm, $name. Aber ich nicht. Ich habe lauter kleine Hubbel auf den Armen. Muss das so sein?\n\nDie Sonne ging jeden Tag unter. Aber es blieb heiß, das galt nicht.\n\nOh! Das ist er! Das ist der Abend! Halt mal meine Muscheln, ich muss los! Jede ist fünf Wellen!"
+    }
+  },
+  "the-evening-goes-west": {
+    "story": {
+      "en": "I told everyone, and I was fast, $name. But the evening was faster. It went right past me, off to the west, and it didn't look back once.\n\nOver in autumn nobody knows it's coming! Nuntius is from there, he stands by the bounty board in Edaria. That's too far for me. Will you run the rest? You have to lean forward.",
+      "de": "Ich habe es allen gesagt, und ich war schnell, $name. Aber der Abend war schneller. Er ist an mir vorbei, nach Westen, und hat nicht zurückgeguckt.\n\nDrüben im Herbst weiß das noch keiner! Nuntius ist von da, er steht in Edaria an der Kopfgeldtafel. Mir ist das zu weit. Läufst du weiter? Man muss sich nach vorn lehnen."
+    },
+    "closing": {
+      "en": "So I'm the first to know, again. Usually I enjoy that, $name. But your evening went out by the west gate. And out there, something has been waiting for it to get dark.",
+      "de": "Dann weiß ich es also wieder als Erster. Sonst freut mich das, $name. Aber dein Abend ist zum Westtor hinaus. Und da draußen hat etwas darauf gewartet, dass es dunkel wird."
+    }
+  },
+  "the-first-green": {
+    "story": {
+      "en": "I've been sweeping since before breakfast, and this road looks as if I hadn't started. I blamed the wind. What wind, $name?\n\nThe petals get up by themselves. Five Petal Wisps are drifting around north and south of the road. Drive them off for me. I have one good hand, and it's holding the broom.",
+      "de": "Seit vor dem Frühstück fege ich, und die Straße sieht aus, als hätte ich nie angefangen. Der Wind, dachte ich. Welcher Wind, $name?\n\nDie Blüten stehen von selbst auf. Fünf Blütenirrlichter treiben nördlich und südlich der Straße herum. Vertreib sie. Ich habe nur eine gute Hand, und die hält den Besen."
+    },
+    "closing": {
+      "en": "All five? Then come and look at this, $name. I had six heaps this morning. Now I have five and a bare spot.",
+      "de": "Alle fünf? Dann sieh dir das mal an, $name. Heute Morgen hatte ich sechs Haufen. Jetzt habe ich fünf und eine kahle Stelle."
+    }
+  },
+  "undo-my-sweeping": {
+    "story": {
+      "en": "They come out of my own heaps, $name. And the neater I pile one, the sooner it gets up. What I sweep with my left hand is so crooked, it stays put.\n\nSo spread the five good ones out again, on both sides of the road. You'll have to kneel. I'll look the other way. That was my whole morning.",
+      "de": "Die kommen aus meinen eigenen Haufen, $name. Und je ordentlicher einer ist, desto eher steht er auf. Was ich mit links fege, ist so schief, das bleibt liegen.\n\nAlso verstreu mir die fünf guten wieder, links und rechts der Straße. Knien musst du dafür. Ich sehe solange weg. Das war mein ganzer Vormittag."
+    },
+    "closing": {
+      "en": "Dreadful, $name. As if nobody had swept here in years. And look, nothing is moving. I haven't been this pleased with a mess since I was six.",
+      "de": "Furchtbar sieht das aus, $name. Als hätte hier jahrelang keiner gefegt. Und schau, es rührt sich nichts. So gefreut hat mich eine Unordnung zuletzt, als ich sechs war."
+    }
+  },
+  "hares-on-the-road": {
+    "story": {
+      "en": "The hares used to lie right on the road, flat as stones, and you walked around them. Now they lie beside it and wait for an ankle. Mostly mine.\n\nBring me three Hare's Feet, $name. They bring luck, people say, though not to the hares. I'll tie them to my broom. It could use some.",
+      "de": "Früher lagen die Hasen mitten auf der Straße, platt wie Steine, und man ging um sie herum. Jetzt liegen sie daneben und warten auf einen Knöchel. Meistens auf meinen.\n\nBring mir drei Hasenpfoten, $name. Die bringen Glück, heißt es, nur den Hasen nicht. Ich binde sie an den Besen. Der kann es brauchen."
+    },
+    "closing": {
+      "en": "Hold the handle. One, two, three, and a good tight knot. Now watch, my first lucky sweep! Ow. No, I'm fine, I only tripped over the broom. So that was the luck, $name.",
+      "de": "Halt mal den Stiel. Eins, zwei, drei, und ein fester Knoten. So, jetzt fege ich mit Glück! Au. Nein, nichts passiert, nur über den Besen gestolpert. Das war dann wohl das Glück, $name."
+    }
+  },
+  "a-word-to-the-orchards": {
+    "story": {
+      "en": "A few wisps are a small thing. That petals get up at all is not. Pomaria should hear it from somebody who saw it.\n\nShe keeps the Orchards. Follow the road east, $name, through the Bee Fields, until it smells of apples. I can't leave. One day without sweeping, and nobody finds this road again.",
+      "de": "Ein paar Irrlichter sind eine Kleinigkeit. Dass Blüten überhaupt aufstehen, ist keine. Das soll Pomaria von jemandem hören, der es gesehen hat.\n\nSie hütet die Obstgärten. Immer nach Osten, $name, durch die Bienenfelder, bis es nach Äpfeln riecht. Ich kann nicht weg. Sonst findet die Straße keiner mehr."
+    },
+    "closing": {
+      "en": "Verna sent you, $name? All this way? She never sends anybody for small things. The last time, it was about a fire.",
+      "de": "Verna schickt dich, $name? Den ganzen Weg? Wegen einer Kleinigkeit schickt sie keinen. Beim letzten Mal ging es um ein Feuer."
+    }
+  },
+  "ribbons-for-the-pole": {
+    "story": {
+      "en": "That pole by the road was all ribbons once, ready for the spring dance. Everyone had already argued about the music. Then the year woke in the middle of the night, and nobody came.\n\nNow the hares line their hollows with my ribbons. Get me five back, $name, and drive off two hares, or they'll steal them again.",
+      "de": "Der Bänderbaum an der Straße war fertig für den Frühlingstanz. Über die Musik hatten sich schon alle gestritten. Dann wachte mitten in der Nacht das Jahr auf, und keiner kam.\n\nJetzt polstern die Hasen ihre Mulden mit meinen Bändern. Hol mir fünf, $name, und vertreib zwei Hasen, sonst holen sie sie wieder."
+    },
+    "closing": {
+      "en": "Those need a wash. And this one is chewed right in two, $name. Never mind. One half goes on the pole, the other around my wrist. It hurts less in yellow.",
+      "de": "Die müssen erst mal gewaschen werden. Und das hier ist glatt durchgebissen, $name. Macht nichts. Eine Hälfte kommt an den Baum, die andere um mein Handgelenk. In Gelb tut es weniger weh."
+    }
+  },
+  "where-the-petals-go": {
+    "story": {
+      "en": "All my life I've swept here, $name, and never asked where the petals want to go. Today I stood still and watched. They all drift the same way.\n\nIt starts at the old swing, north of the road. Wait there until the next ones come by. Then stay behind them, past the flower cart, until they lie still.",
+      "de": "Mein Leben lang fege ich hier, $name, und habe nie gefragt, wohin die Blüten wollen. Heute sah ich mal zu. Sie treiben alle in eine Richtung.\n\nEs fängt an der alten Schaukel an, nördlich der Straße. Warte da, bis die nächsten kommen. Dann bleib hinter ihnen, am Blumenkarren vorbei, bis sie liegen bleiben."
+    },
+    "closing": {
+      "en": "The dry well? I go past it every day, $name. They lie around it in a ring, so neat that I took it for my own work. And not one has ever fallen in.",
+      "de": "Der trockene Brunnen? An dem gehe ich jeden Tag vorbei, $name. Da liegen sie im Kreis, so rund, dass ich dachte, das war ich. Und hineingefallen ist noch keine."
+    }
+  },
+  "dress-the-pole": {
+    "story": {
+      "en": "The ribbons are dry, $name. They should go back up before the hares hear about it. That takes two hands and a good stretch. I have one hand, and I never grew very tall.\n\nThere won't be any dancing this year. But a bare pole looks as if nobody had ever wanted it. Will you tie them on for me?",
+      "de": "Die Bänder sind trocken, $name. Sie sollten hinauf, bevor die Hasen davon hören. Dazu braucht man zwei Hände und muss sich strecken. Ich habe nur eine, und groß bin ich auch nicht.\n\nGetanzt wird dieses Jahr nicht mehr. Aber so kahl sieht der Baum aus, als wollte ihn keiner. Bindest du sie mir an?"
+    },
+    "closing": {
+      "en": "There. Now all it needs is somebody to dance around it. Don't look at me like that, $name. My hand hurts. Yes, I know people dance with their feet. Later.",
+      "de": "So. Jetzt fehlt nur noch jemand, der darum herumtanzt. Sieh mich nicht so an, $name. Mir tut die Hand weh. Ja, ich weiß, dass man mit den Füßen tanzt. Später."
+    }
+  },
+  "what-the-well-breathes": {
+    "story": {
+      "en": "I put my ear to the dry well, $name. I wanted to know what's down there. Now I'd rather not.\n\nThere's air in it. It goes in, and after a long, long while it comes out again. Maybe I was only tired. Stand beside it for twenty breaths, without a sound, and tell me what you heard. I won't say it first.",
+      "de": "Ich habe das Ohr an den trockenen Brunnen gelegt, $name. Ich wollte wissen, was da unten ist. Jetzt lieber nicht mehr.\n\nDa ist Luft drin. Die geht hinein, und erst nach langer Zeit wieder heraus. Vielleicht war ich nur müde. Stell dich zwanzig Atemzüge daneben, ganz leise, und sag du mir, was du hörst."
+    },
+    "closing": {
+      "en": "So slow? Like somebody asleep? Then I know whose petals these are, $name. And I kept sweeping them up and wondered why they wouldn't stay down.\n\nThey had somewhere to go. From today I'll only sweep the road. And I've tied a cloth around the broom. It scrapes so.",
+      "de": "So langsam? Wie im Schlaf? Dann weiß ich, wessen Blüten das sind, $name. Und ich fege sie zusammen und wundere mich, dass sie nicht liegen bleiben.\n\nDie wollten irgendwohin. Ab heute fege ich nur noch die Straße. Und der Besen hat ein Tuch um. Der kratzt so."
+    }
+  },
+  "petals-for-the-pillows": {
+    "story": {
+      "en": "What I sweep off the road has to go somewhere, and not on a heap, we've seen what comes of that. Quieta at the inn stuffs her pillows with it.\n\nThis basket is for her, $name, only the whitest ones. Take it along when you're next in town. They lie quite still in there. I sat beside it for an hour.",
+      "de": "Was ich von der Straße fege, muss ja irgendwohin. Bloß nicht auf einen Haufen, das hatten wir schon. Quieta im Gasthaus stopft ihre Kissen damit.\n\nDer Korb hier ist für sie, $name, nur die weißesten. Nimm ihn mit, wenn du mal in der Stadt bist. Die liegen ganz still. Ich saß eine Stunde daneben."
+    },
+    "closing": {
+      "en": "Verna's petals! Put them down here, $name, not so near the fire. Everyone who wakes in my beds says it smells of spring. Now you know what you were lying on. Her meadow.",
+      "de": "Vernas Blüten! Stell sie hierher, $name, nicht so nah ans Feuer. Wer in meinen Betten aufwacht, sagt immer, es rieche nach Frühling. Jetzt weißt du, worauf du gelegen hast. Auf ihrer Wiese."
+    }
+  },
+  "stones-for-their-feet": {
+    "story": {
+      "en": "Bees drink, $name. Nobody ever thinks of that. And they can't swim. Without flat stones in the water, I'm fishing them out with a spoon.\n\nThe mantises knocked the stones out of all three baths. They're lying right beside them. Put them back in? Dry side up. Nobody likes cold feet.",
+      "de": "Bienen trinken, $name. Daran denkt nie jemand. Und schwimmen können sie nicht. Ohne flache Steine im Wasser fische ich morgens Bienen heraus.\n\nDie Mantiden haben die Steine aus allen drei Tränken gestoßen. Sie liegen gleich daneben. Legst du sie wieder hinein? Die trockene Seite nach oben. Kalte Füße mag keiner."
+    },
+    "closing": {
+      "en": "Did you see, $name? You weren't even up again, and one had already landed. I counted along, and I got to forty before she'd had enough. So thirsty. And I only ever listened to how they hum.",
+      "de": "Hast du gesehen, $name? Du standest noch nicht wieder, da saß schon eine darauf. Bis vierzig habe ich gezählt, so lange trank sie. Solchen Durst. Und ich horche immer nur aufs Summen."
+    }
+  },
+  "tell-the-bees": {
+    "story": {
+      "en": "When somebody leaves a house, someone has to tell the bees, $name, or they leave, too. My queen flew north one night, and I never said a word to them. I was ashamed.\n\nWould you? At the three hives they still live in. Go up close and whisper: She isn't coming back. But Mellita is still here.",
+      "de": "Wenn jemand fortgeht, muss man es den Bienen sagen, $name, sonst gehen sie auch. Meine Königin flog eines Nachts nach Norden, und ich habe geschwiegen. Ich habe mich geschämt.\n\nMachst du es, an den drei Stöcken, in denen sie noch wohnen? Geh nah heran und flüstere: Sie kommt nicht wieder. Aber Mellita ist noch da."
+    },
+    "closing": {
+      "en": "At the third hive they went quiet? They did that when I told them about my father, too, $name. For a whole evening. And in the morning every one of them was still there.",
+      "de": "Am dritten Stock wurden sie still? Das haben sie bei meinem Vater auch gemacht, $name. Einen ganzen Abend lang. Und am Morgen waren sie alle noch da."
+    }
+  },
+  "touch-me-not": {
+    "story": {
+      "en": "The oldest one wasn't with the others, $name. She has stood still for so long that the clover grew up around her. I call her Touch-Me-Not, like the plant that bursts when you brush it.\n\nGo straight south, almost to the wood. Look for clover that doesn't sway, with eight pairs of wings in it. Drive her off.",
+      "de": "Die Älteste war nicht dabei, $name. Sie steht schon so lange still, dass der Klee um sie hochgewachsen ist. Ich nenne sie Rührmichnichtan, wie die Pflanze, die platzt, wenn man sie streift.\n\nGeh immer nach Süden, fast bis zum Wald. Such Klee, der nicht mitschwingt, mit acht Paar Flügeln darin. Vertreib sie."
+    },
+    "closing": {
+      "en": "So there's a hole in the clover now, just her size? Then I'll mow around it, $name. And around the wings. Somebody ought to know there were eight.",
+      "de": "Dann ist im Klee jetzt ein Loch, genau so groß wie sie? Da mähe ich drum herum, $name. Um die Flügel auch. Irgendwer soll wissen, dass es acht waren."
+    }
+  },
+  "room-for-whoever-comes": {
+    "story": {
+      "en": "Down by the road stand my father's four old hives, each its own color, so that no bee got the door wrong. Now the wax moths have spun them shut.\n\nBrush them out, $name. No, I have no bees for them. You don't sweep a room because somebody is coming. You sweep it so that somebody can.",
+      "de": "Unten an der Straße stehen Vaters vier alte Stöcke, jeder in seiner Farbe, damit sich keine Biene in der Tür irrt. Jetzt haben die Wachsmotten sie zugesponnen.\n\nBürste sie aus, $name. Nein, ich habe keine Bienen dafür. Man fegt eine Stube nicht, weil einer kommt. Man fegt sie, damit einer kommen kann."
+    },
+    "closing": {
+      "en": "Four open doors, $name. Now it looks as if somebody lives there. I just caught myself going past them on tiptoe, so as not to wake anybody.",
+      "de": "Vier offene Türen, $name. Jetzt sieht es aus, als wohnte da jemand. Eben bin ich auf Zehenspitzen vorbeigegangen, um keinen zu wecken."
+    }
+  },
+  "last-years-honey": {
+    "story": {
+      "en": "This is my very last jar, $name, from when there was still enough. Pomaria gets one every spring, for the first bread. Just follow the road east.\n\nBoth arms around it. If you fall, you'll bring me a bag of glass, and there's no second jar. Well. One more always turns up. But don't tell her that.",
+      "de": "Das ist mein allerletztes Glas, $name, von damals, als es noch genug gab. Pomaria bekommt jeden Frühling eins, für das erste Brot. Immer die Straße nach Osten.\n\nNimm es in beide Arme. Fällst du, bringst du mir Scherben, und ein zweites gibt es nicht. Na ja. Eins findet sich immer noch. Aber verrat ihr das nicht."
+    },
+    "closing": {
+      "en": "Her very last jar? That's the sixth one by now, $name. Every year I believe her, and every year I spread it so thin that you can see the bread. And by noon the jar is empty.",
+      "de": "Ihr allerletztes Glas? Das ist jetzt schon das sechste, $name. Jedes Jahr glaube ich es ihr und streiche so dünn, dass man das Brot noch sieht. Und mittags ist das Glas leer."
+    }
+  },
+  "let-them-land": {
+    "story": {
+      "en": "That's my father's coat out there in the clover. I hung it up for the ones that stayed. It still smells of him. They crawl in at the collar and out at the sleeves.\n\nStand beside it for twenty breaths, $name, and do nothing. No, really nothing. I want to know whether they still land on somebody new.",
+      "de": "Das da draußen im Klee ist Vaters Mantel. Ich habe ihn für die aufgehängt, die geblieben sind. Er riecht noch nach ihm. Am Kragen kriechen sie hinein, am Ärmel wieder heraus.\n\nStell dich zwanzig Atemzüge daneben, $name, und tu nichts. Nein, wirklich nichts. Ich will wissen, ob sie noch auf jemand Neuem landen."
+    },
+    "closing": {
+      "en": "Don't move, $name. There's still one in your hair. No, leave it. It's decided.\n\nSince the queen left, they only land on my father's coat. It keeps still. I run from hive to hive and worry. Nobody can land on that. Move over a little. I'll stand with you.",
+      "de": "Nicht bewegen, $name. Da sitzt noch eine in deinem Haar. Nein, lass sie. Das ist entschieden.\n\nSeit die Königin fort ist, landen sie nur auf Vaters Mantel. Der hält still. Ich renne herum und sorge mich. Auf so jemandem landet keine. Rück mal. Ich stelle mich dazu."
+    }
+  },
+  "a-stronger-rope": {
+    "story": {
+      "en": "Nettles make the strongest cord there is, $name. My old rope was hemp. It's lying by the bed, chewed through. Mice, I suppose.\n\nThe Nettle Sprites are full of good fiber. Bring me six of their barbs, with some stalk on, and I'll twist a new one. What for? For something that won't stay where I put it.",
+      "de": "Aus Nesseln wird das stärkste Seil, das es gibt, $name. Mein altes war aus Hanf. Es liegt am Bett, durchgebissen. Mäuse, nehme ich an.\n\nDie Nesselwichte sind voll guter Fasern. Bring mir sechs von ihren Dornen, mit etwas Stängel dran, dann drehe ich ein neues. Wozu? Für etwas, das nicht da bleibt, wo es soll."
+    },
+    "closing": {
+      "en": "Now we'll see. Hold this end, $name. I'll put the loop around my wrist, and you pull. Harder. No, harder than that. Good. And now let's try it on the tree.",
+      "de": "Mal sehen. Halt das Ende, $name. Ich lege mir die Schlinge ums Handgelenk, und du ziehst. Fester. Nein, noch fester. Gut. Und jetzt versuchen wir es am Baum."
+    }
+  },
+  "where-the-boots-stop": {
+    "story": {
+      "en": "My boots are gone, $name. Last night they stood by the bed. This morning there are only prints leading away, just my size. So somebody put them on and walked off.\n\nFollow the tracks from the bed, all the way to the end. I'd go myself, but my feet hurt. As if I'd been running all night.",
+      "de": "Meine Stiefel sind weg, $name. Gestern Abend standen sie am Bett. Heute früh führen da nur Spuren fort, genau meine Größe. Also ist einer darin losgelaufen.\n\nGeh den Spuren nach, vom Bett bis ganz ans Ende. Ich ginge ja selbst, aber mir tun die Füße weh. Als wäre ich die ganze Nacht gerannt."
+    },
+    "closing": {
+      "en": "Set down side by side, toes in line? That's how I do it, $name. And after that? Where did the tracks... No. Don't tell me. I'll go and get the boots myself. Tomorrow.",
+      "de": "Nebeneinander hingestellt, die Spitzen auf einer Höhe? So mache ich das auch, $name. Und danach? Wo führten die... Nein. Sag es mir nicht. Die Stiefel hole ich mir selbst. Morgen."
+    }
+  },
+  "the-stag-in-bloom": {
+    "story": {
+      "en": "There's a stag in my wood, in blossom to the last tine. You watch it and forget your work, $name. Then it lowers its head, and you remember.\n\nIt makes its round south of here, past the tree it has scraped bare. Whatever falls off its antlers takes root, faster than I can cut. Drive it off.",
+      "de": "In meinem Wald geht ein Hirsch um, voller Blüten bis in die Sprossen. Man sieht ihm nach und vergisst die Arbeit, $name. Dann senkt er den Kopf, und sie fällt einem wieder ein.\n\nEr zieht südlich von hier vorbei, am Baum, den er kahl gescheuert hat. Was ihm vom Geweih fällt, schlägt Wurzeln. Vertreib ihn."
+    },
+    "closing": {
+      "en": "Where it last stood, something's coming up already. I went there with the axe, but it has two leaves, $name. You don't chop two leaves. I'll wait. And then it'll be too late, as always.",
+      "de": "Wo er zuletzt stand, kommt schon etwas hoch. Ich ging mit der Axt hin, aber es hat zwei Blätter, $name. Auf zwei Blätter haut man nicht. Ich warte. Und dann ist es zu spät, wie immer."
+    }
+  },
+  "spring-the-traps": {
+    "story": {
+      "en": "I set three iron traps for whatever walks here at night. Good ones, $name. There's a red rag beside each, so that nobody I know steps in.\n\nNow I want them sprung. All three, and before it gets dark. Use a stick, not your hand. And don't ask why. I've changed my mind, that's all.",
+      "de": "Drei Eisenfallen habe ich aufgestellt, für das, was hier nachts umgeht. Gute Fallen, $name. Neben jeder hängt ein roter Lappen, damit keiner hineintritt, den ich kenne.\n\nJetzt sollen sie zu. Alle drei, und bevor es dunkel wird. Nimm einen Stock, nicht die Hand. Und frag nicht. Ich habe es mir anders überlegt."
+    },
+    "closing": {
+      "en": "All three, $name? Good. I sleep barefoot, you see, and sometimes at night I... Iron rusts. That's what I meant to say. A pity about the good iron.",
+      "de": "Alle drei, $name? Gut. Ich schlafe nämlich barfuß, und manchmal bin ich nachts... Eisen rostet. Das wollte ich sagen. Schade um das gute Eisen."
+    }
+  },
+  "the-burr": {
+    "story": {
+      "en": "One of the sprites has taken to me, $name. It has my left glove, my spoon, a button, and one sock of every pair, all in a row, its favorites first.\n\nIt only wants to be near me. But it's a nettle, and wherever I sit down, it sat there before me. Drive the Burr off, east of here in the ring of nettles.",
+      "de": "Einer von den Wichten hat einen Narren an mir gefressen, $name. Er hat meinen linken Handschuh, den Löffel, einen Knopf und lauter einzelne Socken, alles in einer Reihe.\n\nEr will nur bei mir sein. Aber er ist eine Nessel, und wo ich mich hinsetze, saß er schon. Vertreib mir die Klette. Östlich von hier, im Nesselring."
+    },
+    "closing": {
+      "en": "I went to get my glove, $name. It was lying right beside the hollow where that thing sleeps. So I put it back. I only need the right one for the axe anyway.",
+      "de": "Ich wollte mir meinen Handschuh holen, $name. Er lag gleich neben der Kuhle, in der das Ding schläft. Da habe ich ihn wieder hingelegt. Für die Axt brauche ich sowieso nur den rechten."
+    }
+  },
+  "felled-three-springs-ago": {
+    "story": {
+      "en": "There's a cherry lying west of here. I cut it down three springs ago, $name. Nobody told it. It lies there and blooms, and now it's putting up shoots.\n\nWood like that makes a tree that won't give up. Cut three shoots and take them to Sarcina in the Orchards. I have enough of that kind around me.",
+      "de": "Westlich von hier liegt ein Kirschbaum. Den habe ich vor drei Frühlingen gefällt, $name. Gesagt hat es ihm keiner. Er blüht, und jetzt treibt er auch noch aus.\n\nAus solchem Holz wird ein Baum, der nicht aufgibt. Schneide drei Triebe ab und bring sie Sarcina in den Obstgärten. Ich habe hier genug von der Sorte."
+    },
+    "closing": {
+      "en": "From Lupinus? Cut down, and still in bloom? These go right at the front, $name. A tree that doesn't know when it's beaten. I have customers like that, too. They're my best.",
+      "de": "Von Lupinus? Gefällt, und blüht trotzdem? Die kommen ganz nach vorn, $name. Ein Baum, der nicht merkt, wann er verloren hat. Solche Kunden habe ich auch. Das sind die besten."
+    }
+  },
+  "what-walks-at-night": {
+    "story": {
+      "en": "Something walks my wood at night. Two of them, down in the south-west, $name. They keep to my paths, as if they had cleared them themselves.\n\nI don't want iron in their feet, so the traps had to go. Just drive them off. They only come after dark, so don't stand around. Do something else, and come back then.",
+      "de": "Nachts geht etwas um in meinem Wald. Zwei Stück, $name, unten im Südwesten. Sie bleiben auf meinen Pfaden, als hätten sie die selbst geschlagen.\n\nIch will kein Eisen in ihren Füßen, deshalb mussten die Fallen weg. Vertreib sie nur. Sie kommen erst im Dunkeln. Steh nicht so lange herum. Komm dann wieder."
+    },
+    "closing": {
+      "en": "What, my hands? Scratches, $name. From the nettles. The one on my chin, too. Tall nettles this year. Sit down. You look as if you hadn't slept all night, either.",
+      "de": "Was, an den Händen? Kratzer, $name. Von den Nesseln. Der am Kinn auch. Hohe Nesseln dieses Jahr. Setz dich. Du siehst aus, als hättest du auch die ganze Nacht nicht geschlafen."
+    }
+  },
+  "somebody-to-keep-watch": {
+    "story": {
+      "en": "The new rope holds. I've tried it on everything I own, $name. It isn't the rope.\n\nIt's only that nobody has ever stood beside that bed. I'm not asking for a whole night. Twenty breaths. You stand there, and I shut my eyes. Just listen to whether I'm breathing. And if anything happens, run.",
+      "de": "Das neue Seil hält. Ich habe es an allem ausprobiert, was ich habe, $name. Am Seil liegt es nicht.\n\nEs ist nur so, dass an dem Bett noch nie einer gestanden hat. Ich will ja keine ganze Nacht. Zwanzig Atemzüge. Du stehst da, und ich mache die Augen zu. Hör nur, ob ich atme. Und wenn etwas ist, lauf."
+    },
+    "closing": {
+      "en": "I got to the fourth breath, $name, and then I was gone. And the rope's whole.\n\nMy knots got better and better, and I still lay awake to hear if they held. I never thought of asking somebody. Be out of my wood by dusk, same as ever. But tomorrow at noon I'll be tired again.",
+      "de": "Bis zum vierten Atemzug kam ich, $name, dann war ich weg. Und das Seil ist heil.\n\nDie Knoten wurden besser, und ich lag wach und horchte, ob sie halten. Gefragt habe ich nie jemanden. Bei Dämmerung bist du aus meinem Wald, wie immer. Aber morgen Mittag bin ich wieder müde."
+    }
+  },
+  "moss-for-the-pipes": {
+    "story": {
+      "en": "...Four of the hollow trees hum by themselves, $name. ...The wax has made pipes of them, and the wind plays. ...All day. All night. ...One is a little flat. That is the worst one.\n\n...Moss helps. Stuff it in deep, all four. ...I have tried lying on the other ear. It hums there, too.",
+      "de": "...Vier hohle Bäume summen von allein, $name. ...Das Wachs hat Pfeifen aus ihnen gemacht, und der Wind spielt. ...Den ganzen Tag. Die ganze Nacht. ...Eine ist etwas zu tief. Das ist die schlimmste.\n\n...Moos hilft. Stopf es tief hinein, in alle vier. ...Ich lag auch schon auf dem anderen Ohr. Da summt es auch."
+    },
+    "closing": {
+      "en": "...Four trees are still now, $name. ...I lay down and listened. ...Something hums on. ...That was never the wind. ...It comes from under the mound.",
+      "de": "...Vier Bäume sind jetzt still, $name. ...Ich habe mich hingelegt und gelauscht. ...Etwas summt weiter. ...Das war nie der Wind. ...Es kommt aus dem Hügel."
+    }
+  },
+  "the-one-who-sleeps": {
+    "story": {
+      "en": "...Somebody is sitting east of the mound, $name. ...Big. Eyes shut. ...For four days now. I have watched from here the whole time. ...Not once has he turned over.\n\n...I am jealous. ...Go and see who it is. ...Quietly. If he wakes up, he will be as tired as I am.",
+      "de": "...Östlich vom Hügel sitzt einer, $name. ...Groß. Augen zu. ...Seit vier Tagen schon. Ich sehe von hier die ganze Zeit hin. ...Kein einziges Mal hat er sich umgedreht.\n\n...Ich bin neidisch. ...Geh hin und sieh nach, wer das ist. ...Leise. Wacht er auf, ist er so müde wie ich."
+    },
+    "closing": {
+      "en": "...Me? ...Out of wax, $name? ...They build what they see. And they see me every day. ...And he sleeps? ...Properly? ...How does he do that?",
+      "de": "...Ich? ...Aus Wachs, $name? ...Sie bauen, was sie sehen. Und mich sehen sie jeden Tag. ...Und er schläft? ...So richtig? ...Wie macht er das?"
+    }
+  },
+  "the-sculptor": {
+    "story": {
+      "en": "...One of the golems builds no walls. It builds people, $name. ...Six heads stand in its yard, to the southwest. No faces. Only noses. ...Mine. The sixth is good.\n\n...Now it has begun somebody new. Legs first. ...They wear your boots. ...Drive the Sculptor off, before it gets to your face.",
+      "de": "...Einer der Golems baut keine Wände. Er baut Leute, $name. ...In seinem Hof im Südwesten stehen sechs Köpfe. Keine Gesichter. Nur Nasen. ...Meine. Die sechste ist gut.\n\n...Jetzt hat er jemand Neues begonnen. Erst die Beine. ...Sie tragen deine Stiefel. ...Vertreib den Bildhauer, bevor er zum Gesicht kommt."
+    },
+    "closing": {
+      "en": "...The wax one stays, $name. ...He sleeps for both of us. ...But I have looked at those noses. ...Is it really that big?",
+      "de": "...Der aus Wachs bleibt, $name. ...Er schläft für uns beide. ...Aber ich habe mir die Nasen angesehen. ...Ist sie wirklich so groß?"
+    }
+  },
+  "wax-for-my-ears": {
+    "story": {
+      "en": "...Down in the combs, where it drips from the walls, the wax is warm, $name. ...Warm wax fits any ear. ...I have tried wool. It itches, and you still hear everything.\n\n...Bring me three lumps. One for each ear. ...And one because one always falls out.",
+      "de": "...Unten in den Waben, wo es von den Wänden tropft, ist das Wachs warm, $name. ...Warmes Wachs passt in jedes Ohr. ...Wolle habe ich versucht. Sie kratzt, und man hört trotzdem alles.\n\n...Bring mir drei Klumpen. Einen für jedes Ohr. ...Und einen, weil immer einer herausfällt."
+    },
+    "closing": {
+      "en": "...What? ...What did you say, $name? ...Good.",
+      "de": "...Was? ...Was hast du gesagt, $name? ...Gut."
+    }
+  },
+  "she-was-mellitas": {
+    "story": {
+      "en": "...Mellita comes to the edge of her fields every evening, $name, and listens up this way. ...She never asks. ...The queen was hers once. ...Somebody should tell her.\n\n...I would go. But it is far. ...And she would want to talk. ...You are better at that.",
+      "de": "...Mellita kommt jeden Abend an den Rand ihrer Felder, $name, und horcht hier herauf. ...Sie fragt nie. ...Die Königin war einmal ihre. ...Jemand sollte es ihr sagen.\n\n...Ich würde gehen. Aber es ist weit. ...Und sie will dann reden. ...Das kannst du besser."
+    },
+    "closing": {
+      "en": "I thought so, $name. It got so still up there. She hatched in the third hive from the left. I dabbed a white dot on her back with a straw, as one does. It'll have worn off by now.",
+      "de": "Ich dachte es mir, $name. Es ist so still da oben. Geschlüpft ist sie im dritten Stock von links. Ich habe ihr mit einem Halm einen weißen Punkt auf den Rücken getupft. Der ist längst ab."
+    }
+  },
+  "the-third-pillow": {
+    "story": {
+      "en": "...The wax one sits there without a pillow, $name. ...He sleeps. But I can see it in his neck. Tomorrow he will be sorry.\n\n...I have three. I lie on all of them, and well on none. ...Take this one. It comes from the far north. ...Put it behind his head. Gently. ...One of us is asleep.",
+      "de": "...Der aus Wachs sitzt da ohne Kissen, $name. ...Er schläft. Aber ich sehe es seinem Nacken an. Morgen wird er es bereuen.\n\n...Ich habe drei. Ich liege auf allen, und auf keinem gut. ...Nimm das hier. Es kommt aus dem hohen Norden. ...Leg es ihm hinter den Kopf. Sachte. ...Einer von uns schläft gerade."
+    },
+    "closing": {
+      "en": "...I lay down on the two that are left. ...Something was missing, $name. ...The crick in my neck.\n\n...First it was the drones. Then the trees. ...I envied somebody made of wax. ...And it was the pillow. ...I carried it here from the north. ...On my back.",
+      "de": "...Ich legte mich auf die zwei, die übrig sind. ...Etwas fehlte, $name. ...Das Ziehen im Nacken.\n\n...Erst waren es die Drohnen. Dann die Bäume. ...Einen aus Wachs habe ich beneidet. ...Und es war das Kissen. ...Ich habe es aus dem Norden hergetragen. ...Auf dem Rücken."
+    }
+  },
+  "the-one-with-your-name": {
+    "story": {
+      "en": "We plant a tree here for everyone who comes through the Library, $name. Nobody tells them. They'd only feel watched.\n\nLast night the wind laid four of the young ones flat. I heard them go, one by one. Tie them to their stakes, would you? And read the tags. The smallest is the newest.",
+      "de": "Für jeden, der durch die Bibliothek kommt, pflanzen wir hier einen Baum, $name. Verraten tun wir es ihm nicht. Er käme sich beobachtet vor.\n\nLetzte Nacht hat der Wind vier junge umgelegt. Ich habe jeden gehört. Bindest du sie an die Pfähle? Und lies dabei die Schilder. Der kleinste ist der neueste."
+    },
+    "closing": {
+      "en": "You found it, then. $name. It's crooked. They all are, the first year. It'll stand on its own by the time you do.",
+      "de": "Du hast ihn also gefunden. $name. Er ist schief. Das sind sie alle im ersten Jahr. Bis du fest auf den Beinen stehst, steht er auch allein."
+    }
+  },
+  "a-hat-they-respect": {
+    "story": {
+      "en": "That scarecrow wears my old hat, $name, and the crows know I've never hit anybody in it. They've built a nest in the brim. I can hear them settling in.\n\nThree of their own feathers on it, that would tell another story. Bring them to me. And don't ask nicely. I've tried.",
+      "de": "Die Vogelscheuche trägt meinen alten Hut, $name, und die Krähen wissen, dass ich noch nie jemanden gehauen habe. Sie haben ein Nest hineingebaut. Ich höre, wie sie sich einrichten.\n\nDrei von ihren eigenen Federn daran, das sähe anders aus. Bring sie mir. Und bitte nicht höflich darum. Das habe ich versucht."
+    },
+    "closing": {
+      "en": "They sat and looked at it for an hour, $name. Then one of them brought it a present. My scarecrow has a button now. I don't think they took it the way I meant it.",
+      "de": "Eine Stunde lang saßen sie da und schauten, $name. Dann brachte eine Krähe ihr ein Geschenk. Meine Vogelscheuche hat jetzt einen Knopf. So war das eigentlich nicht gemeint."
+    }
+  },
+  "twelve-at-table": {
+    "story": {
+      "en": "In the evening we all eat together, at the long table by the road. Twelve people, $name, and eight spoons. You should hear it. Eight slurp, four sigh.\n\nCrows like what glitters. The other four lie in their nests, out in the rows. Find them, would you? The last four always get cold soup.",
+      "de": "Abends essen wir alle zusammen, am langen Tisch an der Straße. Zwölf Leute, $name, und acht Löffel. Das müsstest du hören. Acht schlürfen, vier seufzen.\n\nKrähen mögen, was glitzert. Die anderen vier liegen in ihren Nestern, draußen in den Reihen. Findest du sie mir? In der zweiten Runde ist die Suppe immer kalt."
+    },
+    "closing": {
+      "en": "Four spoons! But one of them isn't ours, $name. It says Inn of Edaria on the back. Hear how still it is at the table? Nobody wants to look at anybody.",
+      "de": "Vier Löffel! Nur ist einer davon nicht unserer, $name. Hinten steht Gasthaus Edaria darauf. Hörst du, wie still es am Tisch ist? Keiner sieht den anderen an."
+    }
+  },
+  "silverbeak": {
+    "story": {
+      "en": "One crow does the stealing, $name, and the rest do the shouting. So nobody looks at him. We call him Silverbeak.\n\nHe has hung a dead apple tree full of it, far down in the southeast. Thimbles, spoons, half a mirror. When it's windy I hear the key to my press up there. My only one. Drive him off.",
+      "de": "Eine der Krähen stiehlt, $name, und die anderen schreien. So sieht keiner zu ihr hin. Silberschnabel heißt der Vogel.\n\nGanz im Südosten hat er einen toten Apfelbaum vollgehängt. Fingerhüte, Löffel, ein halber Spiegel. Bei Wind höre ich da oben den Schlüssel zu meiner Presse. Meinen einzigen. Vertreib den Dieb."
+    },
+    "closing": {
+      "en": "The key was on the lowest branch, $name? Where anybody could reach it? I've stood under that tree and scolded. It's as if he'd meant to give it back.",
+      "de": "Am untersten Ast hing der Schlüssel, $name? Wo jeder herankommt? Und ich stand unter dem Baum und habe geschimpft. Als hätte er ihn zurückgeben wollen."
+    }
+  },
+  "the-empty-chair": {
+    "story": {
+      "en": "Count the chairs at the long table, $name. Thirteen. There are twelve of us. The last one is for whoever comes next, and nobody has for a good while.\n\nCome and be next. Twenty breaths will do. You needn't say anything clever. And if you hear whispering behind a door, that's only the others.",
+      "de": "Zähl mal die Stühle am langen Tisch, $name. Dreizehn. Wir sind zwölf. Der letzte ist für den, der als Nächstes kommt, und es kam schon lange keiner.\n\nKomm und sei der Nächste. Zwanzig Atemzüge reichen. Du musst nichts Kluges sagen. Und wenn hinter einer Tür geflüstert wird, das sind nur die anderen."
+    },
+    "closing": {
+      "en": "How does it sit, $name? It wobbles, I can hear it. Nobody could ever tell us. Nobody ever sat on it.\n\nFor a long time it was twelve people, eight spoons, one empty chair. Now the spoons are back, and the chair is yours. So we need a new empty one. The wood is ordered.",
+      "de": "Wie sitzt es sich, $name? Ich höre ihn wackeln. Gesagt hat uns das keiner, es saß ja nie einer darauf.\n\nLange waren es zwölf Leute, acht Löffel, ein leerer Stuhl. Jetzt sind die Löffel da, und der Stuhl ist deiner. Wir brauchen einen neuen leeren. Das Holz ist bestellt."
+    }
+  },
+  "what-the-thaw-carries": {
+    "story": {
+      "en": "North of here the meltwater runs, $name, and newts climb out of it. Rivus the ferryman writes that he doesn't need any help. In letters that shake. I can hear his teeth in every line.\n\nThe queen is gone, so your hands are free. Drive off five newts, then ask for Rivus. And don't say I worry.",
+      "de": "Im Norden läuft das Schmelzwasser, $name, und Molche klettern heraus. Rivus, der Fährmann, schreibt, er brauche keine Hilfe. In zittrigen Buchstaben. Ich höre in jeder Zeile seine Zähne.\n\nDie Königin ist fort, du hast die Hände frei. Vertreib fünf Molche, dann frag nach Rivus. Und kein Wort, dass ich mich sorge."
+    },
+    "closing": {
+      "en": "My writing shook? That's the cold, $name. The ink froze, and then the pen froze to my glove. No, I really don't need any help. But since you're here...",
+      "de": "Meine Schrift hat gezittert? Das ist die Kälte, $name. Erst fror die Tinte ein, dann die Feder am Handschuh fest. Nein, Hilfe brauche ich wirklich keine. Aber wo du schon da bist..."
+    }
+  },
+  "toads-at-the-ford": {
+    "story": {
+      "en": "Toads woke in the slush on the north bank, $name. They sit where people used to walk, and they don't move aside. I'd tell them so myself. But have you seen that ice?\n\nDrive off three. Any three will do. The big one, down in the ford, is another matter. We'll talk about that one another time.",
+      "de": "Am Nordufer sind im Schneematsch Kröten aufgewacht, $name. Sie sitzen, wo früher Leute gingen, und rücken nicht zur Seite. Ich würde es ihnen ja selbst sagen. Aber hast du das Eis gesehen?\n\nVertreib drei. Ganz egal, welche. Die Dicke unten in der Furt ist eine andere Sache. Über die reden wir ein andermal."
+    },
+    "closing": {
+      "en": "I crossed over this morning, $name. As far as the middle. Then the big one in the ford looked at me, and I remembered that I had something to do over here.",
+      "de": "Heute Morgen bin ich hinüber, $name. Bis zur Mitte. Dann hat mich die Dicke aus der Furt angesehen, und mir fiel ein, dass ich hier noch etwas zu tun hatte."
+    }
+  },
+  "shirts-that-stand": {
+    "story": {
+      "en": "I hung out my washing at noon, $name. By evening it was standing by itself. Four shirts, arms out, stiff as boards. At night I can see them from my bed.\n\nWould you take them down? I'd do it, but then I'd have to turn my back on three of them. That isn't fear. I'm only cold.",
+      "de": "Mittags habe ich meine Wäsche aufgehängt, $name. Abends stand sie von allein. Vier Hemden, Arme weit offen, steif wie Bretter. Nachts sehe ich sie vom Bett aus.\n\nNimmst du sie ab? Ich täte es ja, aber dann müsste ich dreien davon den Rücken zudrehen. Angst ist das nicht. Mir ist nur kalt."
+    },
+    "closing": {
+      "en": "They're standing around my stove now, thawing, $name. One of them has already sat down. I've put a blanket over his knees.",
+      "de": "Jetzt stehen sie um meinen Ofen und tauen, $name. Eins hat sich schon hingesetzt. Dem habe ich eine Decke umgelegt."
+    }
+  },
+  "before-the-ice-lets-go": {
+    "story": {
+      "en": "Newt eggs froze in here last autumn, $name, and slept. Now the ice is letting go. Come near one, and it feels your warmth and stirs. Then you have twelve breaths, and after that a newt.\n\nBreak three. They lie in threes, some across the water, some in the reeds by the trail to the trolls.",
+      "de": "Letzten Herbst sind hier Molcheier eingefroren, $name, und schliefen. Jetzt lässt das Eis los. Kommst du einem nah, spürt es deine Wärme und regt sich. Dann bleiben dir zwölf Atemzüge, danach hast du einen Molch.\n\nZerbrich drei. Sie liegen zu dritt, drüben hinter dem Wasser und im Schilf am Pfad zu den Trollen."
+    },
+    "closing": {
+      "en": "Hold it up to the light, $name. Half a shell, and clear as a window. I drink out of the other half. The tea goes cold in it, but at least you can watch it happen.",
+      "de": "Halt sie mal ins Licht, $name. Eine halbe Schale, klar wie ein Fenster. Aus der anderen Hälfte trinke ich. Der Tee wird kalt darin, aber wenigstens sieht man dabei zu."
+    }
+  },
+  "what-winter-forgot": {
+    "story": {
+      "en": "When winter left, it forgot three blocks of ice on the bank, $name. There's something in each of them. A lantern. A trout in the middle of its leap. A child's sled.\n\nLook into all three for me. I've done it too often to trust my eyes. And tell me one thing. That lantern. Is it really burning?",
+      "de": "Als der Winter ging, hat er am Ufer drei Eisblöcke vergessen, $name. In jedem steckt etwas. Eine Laterne. Eine Forelle mitten im Sprung. Ein Kinderschlitten.\n\nSieh für mich in alle drei hinein. Ich habe es so oft getan, dass ich meinen Augen nicht mehr traue. Und sag mir eins. Die Laterne. Brennt die wirklich?"
+    },
+    "closing": {
+      "en": "It is? I was hoping somebody would say no, $name. I blew at it once. From out here, through the ice. It flickered.",
+      "de": "Sie brennt? Ich hatte gehofft, einer sagt Nein, $name. Einmal habe ich gepustet. Von draußen, durch das Eis. Da hat sie geflackert."
+    }
+  },
+  "break-the-ferry-free": {
+    "story": {
+      "en": "My ferry froze to the bank when the newts came, $name, and I let it. As long as a ferry is stuck, nobody asks why the ferryman doesn't cross. He doesn't have to say it. That's what's good about ice.\n\nToday I'd like it loose. Three lumps, along the bank. Only loose! I'm not going anywhere.",
+      "de": "Meine Fähre fror am Ufer fest, als die Molche kamen, $name, und ich ließ sie. Solange eine Fähre festsitzt, fragt keiner, warum der Fährmann nicht hinüberfährt. Er muss es nicht sagen. Das ist das Gute am Eis.\n\nHeute soll sie wieder frei sein. Drei Klumpen, am Ufer entlang. Nur frei! Ich fahre nirgendwohin."
+    },
+    "closing": {
+      "en": "It's rocking, $name. There, the planks are knocking. I'd forgotten what that sounds like. You go on ahead. I'll just stand here for a bit. My eyes are only running from the cold.",
+      "de": "Sie schaukelt, $name. Da, die Planken klopfen. Ich wusste gar nicht mehr, wie das klingt. Geh ruhig schon. Ich bleibe noch ein bisschen stehen. Mir tränen nur die Augen von der Kälte."
+    }
+  },
+  "the-toll-taker": {
+    "story": {
+      "en": "The biggest toad sits in the old ford, $name, and takes something off everyone who wants to cross. A boot, a hat, a cartwheel. It all lies in a neat heap on the far side. He never eats any of it. I call him the Toll-Taker.\n\nDrive him off. I've paid, too. With my good hat, the one without holes.",
+      "de": "Die größte Kröte sitzt in der alten Furt, $name, und nimmt jedem etwas ab, der hinüberwill. Einen Stiefel, einen Hut, ein Wagenrad. Drüben liegt alles ordentlich gestapelt. Gefressen hat sie nichts davon. Ich nenne sie den Zöllner.\n\nVertreib ihn. Ich habe auch bezahlt. Mit meinem guten Hut, dem ohne Löcher."
+    },
+    "closing": {
+      "en": "My good hat! It's only a little damp, $name. I've left one boot lying there for the next toad, so that he won't have to begin with nothing.",
+      "de": "Mein guter Hut! Nur ein bisschen feucht, $name. Einen Stiefel habe ich liegen lassen, für die nächste Kröte. Damit sie nicht bei null anfangen muss."
+    }
+  },
+  "somebody-rings-back": {
+    "story": {
+      "en": "You ring once, $name. And whoever wants to be fetched from the far bank rings back. That's how it always was.\n\nNobody has since winter, so I've stopped ringing. As long as you don't ask, nobody owes you an answer. You do it. Once. Then stay by the bell for twenty breaths and listen. My ears are frozen.",
+      "de": "Einmal läuten, $name. Und wer drüben geholt werden will, läutet zurück. So war das immer.\n\nSeit dem Winter hat das keiner getan, da ließ ich es auch. Wer nicht fragt, dem ist keiner eine Antwort schuldig. Läute du. Einmal. Dann bleib zwanzig Atemzüge stehen und horch. Mir sind die Ohren zugefroren."
+    },
+    "closing": {
+      "en": "So it rang back. Faintly, yes. There's no bell on that bank, $name. I've looked.\n\nBut whoever rings wants to be fetched. I let the ferry freeze so that I'd never have to cross again. Now it's rocking, and somebody is waiting. ...I'll just see whether it floats.",
+      "de": "Es hat zurückgeläutet. Leise, ja. Drüben hängt keine Glocke, $name. Ich habe nachgesehen.\n\nAber wer läutet, will geholt werden. Ich ließ die Fähre einfrieren, damit ich nie mehr hinübermuss. Jetzt schaukelt sie, und da wartet einer. ...Ich sehe mal, ob sie schwimmt."
+    }
+  },
+  "a-snowball-for-lentus": {
+    "story": {
+      "en": "That snowman by the trail is the last one of the winter, $name. There's just enough left of him for one good snowball. Here, I've pressed it hard.\n\nLentus sits over at the Hive, in all that warmth, and he's a Sopor. They're used to better. Run! If you fall, all you'll bring him is a wet glove.",
+      "de": "Der Schneemann am Pfad ist der letzte vom Winter, $name. Für einen guten Schneeball reicht er gerade noch. Hier, ich habe ihn fest gedrückt.\n\nDrüben am Bienenstock sitzt Lentus in der ganzen Wärme, und er ist ein Sopor. Die sind Besseres gewohnt. Lauf! Fällst du, bringst du ihm bloß einen nassen Handschuh."
+    },
+    "closing": {
+      "en": "...Cold. ...Cold! ...It smells of home, $name. ...I will put it under the pillow. ...Do not tell me how long it lasts.",
+      "de": "...Kalt. ...Kalt! ...Er riecht nach zu Hause, $name. ...Den lege ich unter das Kissen. ...Sag mir nicht, wie lange er hält."
+    }
+  },
+  "woken-too-early": {
+    "story": {
+      "en": "Moss Trolls sleep until the frost is out of the ground, $name. This year the birds started too early, and now they're all up. They aren't angry. They're tired, the way a child is at midnight.\n\nDrive four of them back to bed. They'll swing at you. Don't take it to heart. It's only the hour.",
+      "de": "Moostrolle schlafen, bis der Frost aus dem Boden ist, $name. Dieses Jahr haben die Vögel zu früh angefangen, und jetzt sind alle auf den Beinen. Böse sind sie nicht. Nur müde, wie ein Kind um Mitternacht.\n\nVertreib vier, zurück ins Bett. Sie werden nach dir schlagen. Nimm es nicht schwer. Das ist die Uhrzeit."
+    },
+    "closing": {
+      "en": "Listen, $name. The last one's still grumbling. They grumble three times before they sleep, and after the second nobody may move. ...There. Now you can scratch your nose.",
+      "de": "Horch, $name. Der Letzte brummt noch. Dreimal brummen sie, bis sie schlafen, und nach dem zweiten Mal darf sich keiner rühren. ...So. Jetzt darfst du dich an der Nase kratzen."
+    }
+  },
+  "no-more-soup": {
+    "story": {
+      "en": "Nobody falls asleep while something smells this good. Three kettles are on the boil here, $name, day and night. Stones, river weed, and one onion. They pass the onion around.\n\nPut out the fires under all three. They'll complain. Let them. Complaining makes you tired, too.",
+      "de": "Solange es so gut riecht, schläft keiner ein. Drei Kessel kochen hier, $name, Tag und Nacht. Steine, Flusskraut und eine Zwiebel. Die Zwiebel geben sie reihum.\n\nLösch die Feuer unter allen dreien. Sie werden sich beschweren. Lass sie nur. Beschweren macht auch müde."
+    },
+    "closing": {
+      "en": "I tasted it first, $name. Somebody had to. It wants salt, but otherwise... Never mind. Out is out. I might have waited one more spoonful.",
+      "de": "Vorher habe ich gekostet, $name. Einer musste das tun. Es fehlt Salz, aber sonst... Lassen wir das. Aus ist aus. Einen Löffel hätte ich noch warten können."
+    }
+  },
+  "tusks-for-the-bridge": {
+    "story": {
+      "en": "Do you hear the bridge? The west one, $name. The raiders tramp across it all day long, and at every creak somebody sits bolt upright in bed.\n\nNothing makes better pegs than troll tusk. Bring me three from the Troll Raiders, and I'll peg it tight. They grow back. The tusks, I mean.",
+      "de": "Hörst du die Brücke? Die im Westen, $name. Den ganzen Tag trampeln die Plünderer darüber, und bei jedem Knarren sitzt irgendwer senkrecht im Bett.\n\nNichts gibt bessere Zapfen als Trollhauer. Bring mir drei von den Trollplünderern, dann zapfe ich sie fest. Die wachsen nach. Die Hauer, meine ich."
+    },
+    "closing": {
+      "en": "Three pegs, $name, and not a creak out of it. A good, quiet bridge. Only now you can hear the raiders walking on it.",
+      "de": "Drei Zapfen, $name, und sie knarrt nicht mehr. Eine brave, stille Brücke. Nur hört man jetzt die Plünderer, die darauf gehen."
+    }
+  },
+  "rushes-for-quiet-feet": {
+    "story": {
+      "en": "Where I come from, when somebody lies ill, the neighbors strew straw on the street, so that the carts go by softly. It works for trolls, too, $name. It takes more.\n\nRoll out a bundle of rushes at each end of both bridges. All four are lying there. I cut them. Don't ask about my back.",
+      "de": "Bei uns streuen die Nachbarn Stroh auf die Straße, wenn jemand krank liegt, damit die Karren leise fahren. Bei Trollen geht das auch, $name. Man braucht nur mehr.\n\nRoll an beiden Enden der zwei Brücken je ein Bündel Binsen aus. Alle vier liegen schon da. Geschnitten habe ich sie. Frag nicht nach meinem Rücken."
+    },
+    "closing": {
+      "en": "Did you see that, $name? One of them stopped halfway and looked down at his feet. Then he went back and walked across again. On tiptoe, I think. It's hard to tell.",
+      "de": "Hast du das gesehen, $name? Einer blieb mittendrauf stehen und sah auf seine Füße. Dann ging er zurück und noch einmal hinüber. Auf Zehenspitzen, glaube ich. Man sieht es ihnen schlecht an."
+    }
+  },
+  "bring-him-to-bed": {
+    "story": {
+      "en": "There's a bed ready in the southeast, $name. Turf, moss, a curtain of reeds. I dug it for the one on the east bank. For days he's walked right past it, too tired to see it.\n\nHe won't go in alone, but he'll follow you. So go in, and mind that he keeps up. Nobody gets hit on the way to bed.",
+      "de": "Im Südosten steht ein Bett bereit, $name. Torf, Moos, ein Vorhang aus Schilf. Ich habe es für den am Ostufer gegraben. Seit Tagen läuft er vorbei, zu müde für alles.\n\nAllein geht er nicht hinein, aber dir geht er nach. Also geh voraus, und sieh zu, dass er mitkommt. Auf dem Weg ins Bett wird keiner gehauen."
+    },
+    "closing": {
+      "en": "He turned around three times first, $name, like a dog. Now he's lying down, and he's holding on to the curtain with one hand. It stays closed, then. He can keep it.",
+      "de": "Dreimal hat er sich erst im Kreis gedreht, $name, wie ein Hund. Jetzt liegt er, und mit einer Hand hält er den Vorhang fest. Dann bleibt der eben zu. Er kann ihn haben."
+    }
+  },
+  "the-one-who-never-woke": {
+    "story": {
+      "en": "Come closer, $name. Not so loud. One of them never woke at all. The smallest. It's in the Reed Cradle, over in the east, and the raiders stamp past under the window.\n\nGo in and stay by the cradle until it has breathed twenty times. Then drive off two raiders outside, so that nobody stamps.",
+      "de": "Komm näher, $name. Leiser. Einer ist gar nicht erst aufgewacht. Der Kleinste. Er liegt in der Schilfwiege, drüben im Osten, und die Plünderer stampfen dort am Fenster vorbei.\n\nGeh hinein und bleib an der Wiege, bis er zwanzigmal geatmet hat. Dann vertreib draußen zwei Plünderer, damit keiner mehr stampft."
+    },
+    "closing": {
+      "en": "It smiled, you say? They do that, $name. It doesn't mean anything. It's only the belly. ...Tell me again how it smiled.",
+      "de": "Gelächelt hat er, sagst du? Das machen sie, $name. Es bedeutet nichts. Das ist nur der Bauch. ...Erzähl noch mal, wie er gelächelt hat."
+    }
+  },
+  "a-bear-in-three-pieces": {
+    "story": {
+      "en": "The little one had a wooden bear, $name, as long as your arm. The raiders played catch with it until it was three pieces. They're lying in the Horn Watch, at the Net Menders', and in the Smoke Kitchen. Nobody's home.\n\nWhen it wakes up, the bear has to be there. Trolls have few rules. That's one.",
+      "de": "Der Kleine hatte einen Holzbären, $name, so lang wie dein Arm. Die Plünderer spielten Fangen, bis es drei Teile waren. Sie liegen in der Hornwacht, bei den Netzflickern und in der Räucherküche. Zu Hause ist da keiner.\n\nWacht der Kleine auf, muss der Bär da sein. Viele Regeln haben Trolle nicht. Das ist eine."
+    },
+    "closing": {
+      "en": "I've pegged it together, $name. One leg is on backward. It'll never notice. I'll just look into the cradle. ...It has noticed.",
+      "de": "Ich habe ihn zusammengezapft, $name. Ein Bein sitzt verkehrt herum. Das merkt der Kleine nie. Ich sehe nur kurz in die Wiege. ...Er hat es gemerkt."
+    }
+  },
+  "the-chieftain": {
+    "story": {
+      "en": "That leaves their chieftain, $name. He won't lie down before all the others do. He sits by his hall in the north, drags his chair after the shade, and props his eyes open with two fingers.\n\nNobody here is as tired. Somebody will have to make him. It won't be gentle, I'm afraid. He's quick.",
+      "de": "Bleibt noch ihr Häuptling, $name. Er legt sich nicht hin, bevor alle anderen liegen. Im Norden sitzt er neben seiner Halle, zieht den Stuhl dem Schatten nach und hält sich mit zwei Fingern die Augen auf.\n\nSo müde wie er ist hier keiner. Einer muss ihn zwingen. Sanft wird das nicht, fürchte ich. Er ist flink."
+    },
+    "closing": {
+      "en": "He went by himself, $name, upright, and took his chair along.\n\nSpring woke them all too soon, and he wouldn't lie down before the last of them did. By then he was too tired to be cross with me. I covered him up. It took all my blankets, and his feet still stick out.",
+      "de": "Er ging von allein, $name, aufrecht, und nahm den Stuhl mit.\n\nDer Frühling hat alle zu früh geweckt, und er wollte nicht liegen, bevor der Letzte lag. Da war er sogar zum Schimpfen zu müde. Alle meine Decken habe ich über ihn gelegt. Die Füße sehen immer noch heraus."
+    }
+  },
+  "the-winter-song": {
+    "story": {
+      "en": "There's a song they're sung to sleep with, $name. I know the beginning. Snow, snow, and something about a mountain. It ought to last three nights, and I'm done after two lines.\n\nVetus, in the ruin south of here, writes down what people forget. Ask him for the words. Not for the tune.",
+      "de": "Es gibt ein Lied, mit dem man sie in den Schlaf singt, $name. Den Anfang kann ich. Schnee, Schnee und etwas mit einem Berg. Es dauert drei Nächte, und ich bin nach zwei Zeilen fertig.\n\nVetus, in der Ruine südlich von hier, schreibt auf, was die Leute vergessen. Frag ihn nach den Worten. Nicht nach der Melodie."
+    },
+    "closing": {
+      "en": "The winter song? I have it, $name. Forty verses. In thirty-nine of them it snows. I'll send it with the next one who goes north. Until then I'll be humming it. My thanks to Lucilla.",
+      "de": "Das Winterlied? Habe ich, $name. Vierzig Strophen. In neununddreißig davon schneit es. Ich gebe es dem Nächsten mit, der nach Norden geht. Bis dahin summe ich es. Meinen Dank an Lucilla."
+    }
+  },
+  "the-strangled-town": {
+    "story": {
+      "en": "This town ended in a single spring, $name. I'm writing its history. Thorn Wardens hold what's left of it, and wherever a Bud Shaman stands with them, the green grows fastest. Yesterday it ate my second chapter.\n\nDrive off four wardens and two shamans. I need room to write.",
+      "de": "Diese Stadt endete in einem einzigen Frühling, $name. Ich schreibe ihre Geschichte. Dornenwächter halten, was übrig ist, und wo ein Knospenschamane bei ihnen steht, wächst das Grün am schnellsten. Gestern fraß es mein zweites Kapitel.\n\nVertreib vier Wächter und zwei Schamanen. Ich brauche Platz zum Schreiben."
+    },
+    "closing": {
+      "en": "For once I could read the whole street sign, $name. Lime Street. There was never a lime tree here. Somebody had a sense of humor.",
+      "de": "Endlich konnte ich das Straßenschild ganz lesen, $name. Lindenstraße. Eine Linde gab es hier nie. Da hatte jemand Humor."
+    }
+  },
+  "names-on-the-doors": {
+    "story": {
+      "en": "I've drawn a plan of the town, $name, and it's full of holes. House, corner, no name. House, no name. The signs still hang by the doors, under the ivy. One might be a loaf of bread, one a quill. But I don't write down guesses.\n\nCut the ivy off all four signs, so that I can write in ink.",
+      "de": "Ich habe einen Plan der Stadt gezeichnet, $name, und er ist voller Löcher. Haus, Ecke, kein Name. Haus, kein Name. Die Schilder hängen noch an den Türen, unter dem Efeu. Eins könnte ein Brot sein, eins eine Feder. Aber Vermutungen schreibe ich nicht auf.\n\nSchneide den Efeu von allen vieren. Dann nehme ich Tinte."
+    },
+    "closing": {
+      "en": "Baker, dyer, scrivener, herbalist. Now it's a street, $name. This morning it was stones.",
+      "de": "Bäcker, Färber, Schreiber, Kräuterfrau. Jetzt ist es eine Straße, $name. Heute Morgen waren es Steine."
+    }
+  },
+  "the-watch-goes-round": {
+    "story": {
+      "en": "The town kept a night watch, $name. Three stones, a number cut into each, and at each the watchman called the hour.\n\nStand at all three, and tell me what one sees. One is by the street, two are behind the houses. From those you look up the lane where two Thorn Wardens walk. Don't call the hour.",
+      "de": "Die Stadt hatte eine Nachtwache, $name. Drei Steine, in jeden eine Zahl gehauen, und an jedem rief der Wächter die Stunde.\n\nStell dich an alle drei, und sag mir, was man sieht. Einer steht an der Straße, zwei hinter den Häusern. Von dort blickt man auf den Weg, den zwei Dornenwächter gehen. Ruf keine Stunde."
+    },
+    "closing": {
+      "en": "The same corners every time, $name, at a walk, and never out of turn? Vines don't do that. That is a rota. ...I'll underline it.",
+      "de": "Immer dieselben Ecken, $name, im Schritt, und keiner fällt aus der Reihe? So etwas tun Ranken nicht. Das ist ein Dienstplan. ...Das unterstreiche ich."
+    }
+  },
+  "the-lamplighters-round": {
+    "story": {
+      "en": "There's an account on the scrivener's wall, $name. Lamps lit by Vesper. Every evening. Paid until midsummer. Then the town was gone, and it wasn't even summer yet.\n\nPaid is paid, so the round ought to be finished. Four old lamps still stand along the street. Light them for her.",
+      "de": "An der Wand des Schreibers steht eine Rechnung, $name. Laternen angezündet von Vesper. Jeden Abend. Bezahlt bis Mittsommer. Dann war die Stadt fort, und es war noch nicht einmal Sommer.\n\nBezahlt ist bezahlt. Die Runde gehört zu Ende gebracht. Vier alte Laternen stehen noch an der Straße. Zünde sie für Vesper an."
+    },
+    "closing": {
+      "en": "I've put a tick beside it, $name. In the old account, in the old hand. I practiced. Nobody will be able to tell.",
+      "de": "Ich habe einen Haken gesetzt, $name. In die alte Rechnung, in der alten Handschrift. Ich habe geübt. Man sieht keinen Unterschied."
+    }
+  },
+  "moths-at-the-lamps": {
+    "story": {
+      "en": "Light brings moths, $name. By day they hang in the old arcade in the southeast, folded, like coats somebody left there. Nothing wakes them. After dark they fly at the lantern posts, and their dust gets into my ink.\n\nThree will do. Don't stand about for it. Go on, and come back after dark.",
+      "de": "Licht zieht Motten an, $name. Bei Tag hängen sie in der alten Arkade im Südosten, gefaltet wie Mäntel, die einer vergessen hat. Nichts weckt sie. Im Dunkeln fliegen sie an die Laternen, und ihr Staub gerät mir in die Tinte.\n\nDrei genügen. Warte nicht darauf. Geh weiter und komm bei Nacht wieder."
+    },
+    "closing": {
+      "en": "There was a letter folded under one of the wings, $name. From the lamplighter. Back soon, it says. Nothing else. No date. The date is the first thing one learns to write.",
+      "de": "Unter einem der Flügel steckte ein Brief, $name. Von der Laternenanzünderin. Bin gleich zurück, steht darin. Mehr nicht. Kein Datum. Das Datum lernt man als Erstes."
+    }
+  },
+  "supper-for-four": {
+    "story": {
+      "en": "One house still has its table laid, $name. Across the street, to the southwest. Four places, the soup gone to moss, violets in the bowls. In all my years I've never gone in. Somebody would have to say good evening.\n\nWould you? Stay at the table for twenty breaths, and tell me what's missing.",
+      "de": "In einem Haus ist noch der Tisch gedeckt, $name. Über die Straße, im Südwesten. Vier Plätze, die Suppe zu Moos geworden, Veilchen in den Schalen. In all den Jahren bin ich nie hineingegangen. Jemand müsste Guten Abend sagen.\n\nWürdest du? Bleib zwanzig Atemzüge am Tisch, und dann sag mir, was fehlt."
+    },
+    "closing": {
+      "en": "Nothing's missing? No chair knocked over, no spoon on the floor? Then they didn't run, $name. ...I'll have to cross out a chapter.",
+      "de": "Nichts fehlt? Kein Stuhl umgeworfen, kein Löffel am Boden? Dann sind sie nicht gerannt, $name. ...Ich muss ein Kapitel streichen."
+    }
+  },
+  "pages-for-the-town-book": {
+    "story": {
+      "en": "If they didn't run, $name, then somebody wrote something down on the last day. People do. I should know.\n\nThree cupboards here still have their doors. The baker's, the scrivener's, the herbalist's. Search them, under the shelf paper, too. That's where one puts what one doesn't say aloud.",
+      "de": "Wenn sie nicht gerannt sind, $name, dann hat am letzten Tag jemand etwas aufgeschrieben. Das tun Leute. Ich muss es wissen.\n\nDrei Schränke haben hier noch Türen. Beim Bäcker, beim Schreiber, bei der Kräuterfrau. Durchsuch sie, und sieh unter das Schrankpapier. Dorthin legt man, was man nicht laut sagen will."
+    },
+    "closing": {
+      "en": "Three pages, three hands, one sentence. My feet are cold, and I don't want to go in. ...Look at the wardens, $name. They didn't leave. They took root.",
+      "de": "Drei Seiten, drei Handschriften, ein Satz. Meine Füße sind kalt, und ich will nicht hinein. ...Sieh dir die Wächter an, $name. Sie sind nicht fort. Sie haben Wurzeln geschlagen."
+    }
+  },
+  "the-green-mayor": {
+    "story": {
+      "en": "The council's chair stands in the southwest, $name, and one of them sits in it. When somebody comes, he gets up. Slowly, a hand on the armrest.\n\nThe last entry in the town book is the council's: The mayor says it will pass. Drive the Green Mayor off. It would be kind to let him go home.",
+      "de": "Im Südwesten steht der Stuhl des Rates, $name, und einer von ihnen sitzt darauf. Kommt jemand, steht er auf. Langsam, eine Hand auf der Lehne.\n\nDer letzte Eintrag im Stadtbuch ist vom Rat: Der Bürgermeister sagt, es geht vorbei. Danach kommt nichts. Vertreib den Grünen Bürgermeister. Er tagt schon viel zu lange."
+    },
+    "closing": {
+      "en": "He bowed, you say, $name. Then I'll write: The council rose.\n\nWhen I came, this town broke off in the middle of a sentence. The table laid, the soup not touched. Now there's a period after it. A small one. I've been looking at it for quite a while.",
+      "de": "Verneigt hat er sich also, $name. Dann schreibe ich: Der Rat erhob sich.\n\nAls ich kam, brach diese Stadt mitten im Satz ab. Der Tisch gedeckt, die Suppe nicht angerührt. Jetzt steht ein Punkt dahinter. Ein kleiner. Ich sehe ihn schon eine ganze Weile an."
+    }
+  },
+  "strangled-paths": {
+    "story": {
+      "en": "I cut a notch for every path I cut through this, $name. All but the last are crossed out. Grown shut. And at the end of the old ones the Strangler Vines sit and wait, because people still follow old marks.\n\nDrive off three. Along the old paths, never at the road. That one I keep clear.",
+      "de": "Für jeden Pfad, den ich hier schlage, mache ich eine Kerbe, $name. Alle bis auf die letzte sind durchgestrichen. Zugewachsen. Und am Ende der alten hocken die Würgranken und warten, weil Leute immer noch alten Zeichen folgen.\n\nVertreib drei. An den alten Pfaden, nie am Weg. Den halte ich frei."
+    },
+    "closing": {
+      "en": "One of them had a hat on, $name? Straw, with a red band? I know that hat. Stay on the road, I told him. What road, he said.",
+      "de": "Eine hatte einen Hut auf, $name? Stroh, mit rotem Band? Den kenne ich. Bleib auf dem Weg, habe ich ihm gesagt. Welcher Weg, hat er gesagt."
+    }
+  },
+  "turn-them-back": {
+    "story": {
+      "en": "Every evening I turn my waymarks toward the road, $name, and every morning they point into the green. Four posts, a red band, a painted hand. No wind does that. And there are no tracks but mine.\n\nTurn all four back. But look where they point first. I want to hear it from somebody who isn't me.",
+      "de": "Jeden Abend drehe ich meine Wegzeichen zum Weg, $name, und jeden Morgen zeigen sie ins Grüne. Vier Pfosten, rotes Band, gemalte Hand. Wind macht so etwas nicht. Und Spuren sind da nur meine.\n\nDreh alle vier zurück. Aber sieh vorher hin, wohin sie zeigen. Ich will es von einem hören, der nicht ich ist."
+    },
+    "closing": {
+      "en": "North? All four, $name? ...To the Heart. And I thought it wanted to lose us in here. It isn't losing anybody. It's calling somebody.",
+      "de": "Nach Norden? Alle vier, $name? ...Zum Herzen. Und ich dachte, es will uns in die Irre führen. Das führt keinen in die Irre. Das ruft jemanden."
+    }
+  },
+  "into-the-bloom": {
+    "story": {
+      "en": "The way to Ver needs marks that the jungle doesn't grow over, $name. I've tried paint. I've tried nails. I've tried a bell. All it leaves alone is plumes, and I've never found out why.\n\nBring me four, off the Plume Wardens. They walk in pairs, on both sides of the road, but never on it.",
+      "de": "Der Weg zu Ver braucht Zeichen, über die der Dschungel nicht wächst, $name. Farbe habe ich versucht. Nägel. Eine Glocke. In Ruhe lässt er nur Federbüsche, und warum, weiß ich bis heute nicht.\n\nBring mir vier, von den Federwächtern. Sie gehen zu zweit, zu beiden Seiten des Weges, aber nie darauf."
+    },
+    "closing": {
+      "en": "Good plumes, $name. They'll hold. I've walked it to the end myself, once. Afterward I didn't say a word for three days. ...No. You go and look.",
+      "de": "Gute Federn, $name. Die halten. Einmal bin ich selbst bis ans Ende gegangen. Danach habe ich drei Tage kein Wort gesagt. ...Nein. Geh und sieh es dir an."
+    }
+  },
+  "yesterdays-path": {
+    "story": {
+      "en": "My first path, my fourth, my ninth, $name. I know exactly where I put the posts. In open ground, with room on every side.\n\nFind all three, one east of my camp, one to the south, one up beyond the big bud. Then tell me where they are now. I have a feeling I'm the only one here who stays put.",
+      "de": "Mein erster Pfad, mein vierter, mein neunter, $name. Ich weiß genau, wo ich die Pfosten gesetzt habe. Auf freiem Boden.\n\nFinde alle drei, einen östlich von meinem Lager, einen im Süden, einen hinter der großen Knospe. Und sag mir, wo sie jetzt sind. Ich glaube, hier bleibt keiner an seinem Platz außer mir."
+    },
+    "closing": {
+      "en": "In a trunk? So deep that only the tip looks out? ...I set that one last spring, $name. Last spring. That makes one, and before that... No. Never mind.",
+      "de": "In einem Stamm? So tief, dass nur die Spitze herausschaut? ...Den habe ich letzten Frühling gesetzt, $name. Letzten Frühling. Das ist einer, und davor... Nein. Lassen wir das."
+    }
+  },
+  "a-drink-for-the-bud": {
+    "story": {
+      "en": "In the bend of the road stands a bud, $name, taller than you. It's been about to open since I came here. Every day I walk past and say good morning.\n\nThe Strangler Vines drink something that makes them bloom overnight. Bring me two of their nectaries. I'd like to give the bud a little. No reason.",
+      "de": "In der Biegung des Weges steht eine Knospe, $name, größer als du. Seit ich hier bin, geht sie gleich auf. Ich komme jeden Tag vorbei und sage Guten Morgen.\n\nDie Würgranken trinken etwas, davon blühen sie über Nacht. Bring mir zwei von ihren Nektarkelchen. Ich möchte der Knospe etwas abgeben. Einfach so."
+    },
+    "closing": {
+      "en": "Smell that, $name. Rain, and something fresh out of the oven. This cup is for the bud. The other one I'm putting by. No, not for me.",
+      "de": "Riech mal, $name. Regen, und etwas frisch aus dem Ofen. Dieser Kelch ist für die Knospe. Den anderen hebe ich auf. Nein, nicht für mich."
+    }
+  },
+  "up-to-the-elbow": {
+    "story": {
+      "en": "The big pitcher plants take whatever falls in, $name, and sleepers fall in. Most of them climb back out. What they had with them stays.\n\nThree are full. Search them, right down to the bottom. Roll up your sleeve. And if one swallows while you're in there, hold still. It doesn't mean you.",
+      "de": "Die großen Kannenpflanzen nehmen, was hineinfällt, $name, und Schläfer fallen hinein. Die meisten klettern wieder heraus. Was sie dabeihatten, bleibt.\n\nDrei sind voll. Durchsuch sie, bis ganz auf den Grund. Ärmel hoch. Und wenn eine schluckt, während du drin bist, halt still. Sie meint nicht dich."
+    },
+    "closing": {
+      "en": "A whistle. A compass that points at you, $name. And a boot, a left one. ...That's mine. Ninth path. I hopped home and told everybody it was a bet.",
+      "de": "Eine Pfeife. Ein Kompass, der auf dich zeigt, $name. Und ein Stiefel, ein linker. ...Das ist meiner. Neunter Pfad. Ich bin nach Hause gehüpft und habe allen gesagt, es war eine Wette."
+    }
+  },
+  "the-long-embrace": {
+    "story": {
+      "en": "Up in the northeast one of the vines has woven a bower, $name. Green, soft, and warm inside. Three packs hang beside it, nice and tidy. It holds on to whoever lies down, and it means well. That's the worst of it.\n\nI call it the Long Embrace. Drive it off. And don't sit down first.",
+      "de": "Oben im Nordosten hat eine der Ranken eine Laube geflochten, $name. Grün, weich und warm darin. Drei Rucksäcke hängen ordentlich daneben. Sie hält jeden fest, der sich hinlegt, und sie meint es gut. Das ist das Schlimme.\n\nIch nenne sie die Lange Umarmung. Vertreib sie. Und setz dich vorher nicht hin."
+    },
+    "closing": {
+      "en": "The bower is still warm, $name. I've hung a sign on it. No, it says. ...For one word I stood there a good long time.",
+      "de": "Die Laube ist noch warm, $name. Ich habe ein Schild hingehängt. Nein, steht darauf. ...Für ein einziges Wort stand ich ganz schön lange da."
+    }
+  },
+  "it-opens-once": {
+    "story": {
+      "en": "So, $name. This is the nectar. Pour it out at the foot of the great bud, all of it. Then step back and look up.\n\nI'm staying here by the road. No, you go. A thing like that opens once. Somebody ought to have seen it who can tell me about it afterward. I'd only stand there and howl. I know myself.",
+      "de": "So, $name. Das ist der Nektar. Gieß ihn an den Fuß der großen Knospe, alles. Dann tritt zurück und sieh nach oben.\n\nIch bleibe hier am Weg. Nein, geh du. So etwas öffnet sich einmal. Das sollte jemand gesehen haben, der mir hinterher davon erzählen kann. Ich stünde nur da und würde heulen. Ich kenne mich."
+    },
+    "closing": {
+      "en": "I saw it from here after all, $name. As big as a house. No, that's only the dust.\n\nEvery path I cut grows shut behind me. And for a year this bud was just about to open. Now it has, and it stays open. I'm cutting a notch for that. This one I won't cross out.",
+      "de": "Ich habe es doch von hier gesehen, $name. Groß wie ein Haus. Nein, das ist nur Staub.\n\nJeder Pfad, den ich schlage, wächst wieder zu. Ein Jahr lang stand diese Knospe kurz davor. Jetzt ist sie offen und bleibt es. Dafür kommt eine Kerbe hin. Die streiche ich nicht durch."
+    }
+  },
+  "supper-for-custos": {
+    "story": {
+      "en": "Custos has kept watch up at the Heart ever since it tore, $name, and he forgets to eat. I know, because my pots come back full. I've tried more salt. I've tried less.\n\nTake him this one, straight up the road. And stand there until he's at least looked at it. Whoever falls with it has made soup.",
+      "de": "Custos hält oben am Herzen Wache, seit es zerrissen ist, $name, und vergisst zu essen. Ich weiß das, weil meine Töpfe voll zurückkommen. Mehr Salz habe ich versucht. Weniger auch.\n\nBring ihm den hier, immer den Weg hinauf. Und bleib stehen, bis er wenigstens hingesehen hat. Wer damit hinfällt, hat Suppe gemacht."
+    },
+    "closing": {
+      "en": "Is it evening already? Look, $name, there's still a plate from yesterday. With a snail on it. ...Two spoons, then. ...Oh. She salts it. Nobody ever told me.",
+      "de": "Ist denn schon Abend? Sieh mal, $name, da steht noch ein Teller von gestern. Mit einer Schnecke darauf. ...Zwei Löffel also. ...Oh. Sie salzt ja. Das hat mir nie einer gesagt."
+    }
+  },
+  "those-who-only-came-to-look": {
+    "story": {
+      "en": "They came to look at her, $name. One does. One stays a little longer, and a little longer still, and in the end one stands among the flowers and doesn't know that one isn't a flower. Their shoes stand by the road, so as not to wake her.\n\nDrive off four Bloom Thralls. As gently as you can.",
+      "de": "Sie wollten sie nur ansehen, $name. Das will man eben. Man bleibt ein wenig länger und noch ein wenig, und am Ende steht man zwischen den Blumen und weiß nicht, dass man keine ist. Ihre Schuhe stehen am Weg. Die haben sie ausgezogen, um sie nicht zu wecken.\n\nVertreib vier Blütenknechte. So sanft es geht."
+    },
+    "closing": {
+      "en": "One of them came past me just now, $name, barefoot. He asked how long he'd been standing there. Since this morning, I said. ...It was a very long morning.",
+      "de": "Einer kam eben an mir vorbei, $name, barfuß. Wie lange er da gestanden habe, wollte er wissen. Seit heute Morgen, habe ich gesagt. ...Es war ein sehr langer Morgen."
+    }
+  },
+  "three-first-things": {
+    "story": {
+      "en": "What do you bring somebody who has forgotten how spring begins, $name? Not flowers. She has far too many of those. The small things from before. A crocus. An empty nest. A stone the sun has lain on.\n\nThere are three bare stones around her clearing. I sweep them every day. Lay one on each. And softly.",
+      "de": "Was bringt man jemandem, der vergessen hat, wie der Frühling anfängt, $name? Keine Blumen. Davon hat sie viel zu viele. Das Kleine von vorher. Einen Krokus. Ein leeres Nest. Einen Stein, auf dem die Sonne lag.\n\nUm ihre Lichtung liegen drei kahle Steine. Ich fege sie jeden Tag. Leg auf jeden eins davon. Und leise."
+    },
+    "closing": {
+      "en": "She turned her head, $name. No, no, she isn't awake. She only turned it over. ...Toward the crocus.",
+      "de": "Sie hat den Kopf gedreht, $name. Nein, nein, wach ist sie nicht. Nur gedreht hat sie ihn. ...Zum Krokus hin."
+    }
+  },
+  "soothing-ver": {
+    "story": {
+      "en": "Ver keeps spring's memory, $name, and every time she starts up, something out there wakes too soon. The petals, the bees, the trolls. Nobody sleeps, because she can't.\n\nShe can't be beaten, only soothed. She flings her buds. Stand in each as it opens, or thorns rise. Stay out of the close air around her, and when the bloom spreads, stand in its middle.\n\nTake friends. When she's quiet, she lets a Heartbloom fall. Bring it to me, so that next spring knows how to begin.",
+      "de": "Ver bewahrt das Gedächtnis des Frühlings, $name, und jedes Mal, wenn sie hochschreckt, wird draußen etwas zu früh wach. Die Blüten, die Bienen, die Trolle. Keiner schläft, weil sie es nicht kann.\n\nBesiegen kann man sie nicht, nur besänftigen. Sie wirft ihre Knospen. Steh in jeder, wenn sie aufgeht, sonst wachsen Dornen. Meide die enge Luft um sie. Breitet sich die Blüte aus, steh in der Mitte.\n\nNimm Freunde mit. Ist sie still, fällt eine Herzblüte. Bring sie mir, damit der Frühling weiß, wie er anfängt."
+    },
+    "closing": {
+      "en": "Don't worry, $name, she's breathing. You just have to wait longer for it now.\n\nI've breathed along for years. Short and quick, as if she kept waking with a start, and each time something out there woke, too.\n\nIn. ...There. And out. Sit down. The next one takes a while.",
+      "de": "Keine Sorge, $name, sie atmet. Man muss jetzt nur länger darauf warten.\n\nSeit Jahren atme ich mit. Kurz und hastig ging das, als schreckte sie immer wieder hoch, und jedes Mal wurde draußen etwas wach.\n\nEin. ...Da. Und aus. Setz dich. Bis sie wieder Luft holt, dauert es."
+    }
+  },
+  "the-warmth-goes-south": {
+    "story": {
+      "en": "What she held on to so tightly, she's letting go of now, $name. Do you feel it going past us? Down the road, through the Jungle, south. It isn't in any hurry.\n\nSomebody ought to hear of it before she feels it. Unda, at Edaria's south gate. Tell her it's on its way. You may still get there first.",
+      "de": "Was sie so festgehalten hat, lässt sie jetzt los, $name. Spürst du, wie es an uns vorbeizieht? Den Weg hinunter, durch den Dschungel und weiter nach Süden. Eilig hat es das nicht.\n\nEine soll es hören, bevor sie es spürt. Unda, am Südtor von Edaria. Sag ihr, dass es unterwegs ist. Vielleicht bist du schneller."
+    },
+    "closing": {
+      "en": "So that's what it was! This morning I opened every shutter, $name, before I was even awake. I thought I'd only dreamed the warm part.",
+      "de": "Das war es also! Heute Morgen habe ich alle Läden aufgemacht, $name, noch halb im Schlaf. Ich dachte, das Warme hätte ich nur geträumt."
+    }
+  }
+}

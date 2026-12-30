@@ -1,5 +1,5 @@
 import { heldQuest, mayShare, questComplete, turnInExperience } from '@somnio/core';
-import type { QuestLog, QuestOrBountyId } from '@somnio/core';
+import type { ActiveQuest, QuestLog, QuestOrBountyId } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 import { t } from '@/i18n';
 import { element, setHidden, smallButton } from './dom';
@@ -9,8 +9,8 @@ import type { Countdown } from './questText';
 /**
  * The Quest log window's contents: how many quests the player holds against the log's room, and each
  * as a card (`questCard`) with how far it has come, where to turn in one that is done, how long a
- * bounty has left, and what it pays. Each has a way to give it up, and each but a trial a way to share
- * it. Opened from the menu, the sheet, the tracker's "+N more" and its heading left alone, and L, like
+ * bounty has left, and what it pays. Each has a Give up, which asks first (`GiveUpCard`), and each but
+ * a trial a way to share it. Opened from the menu, the sheet, the tracker's "+N more" and its heading left alone, and L, like
  * the other windows.
  */
 export class QuestLogList {
@@ -20,16 +20,24 @@ export class QuestLogList {
   private readonly list: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly onShare: (questId: QuestOrBountyId) => void;
-  private readonly onAbandon: (questId: QuestOrBountyId) => void;
+  private readonly onGiveUp: (held: ActiveQuest) => void;
   /** Names the carrier, by its id, that a done quest is turned in at. */
   private readonly carrierName: (carrierId: string) => string;
+  private readonly onFocusGone: () => void;
   private countdowns: Countdown[] = [];
   private shown: string | undefined;
 
-  constructor(onShare: (questId: QuestOrBountyId) => void, onAbandon: (questId: QuestOrBountyId) => void, carrierName: (carrierId: string) => string) {
+  /** `onFocusGone` takes the keyboard on where the quest whose button held it has left the log. */
+  constructor(
+    onShare: (questId: QuestOrBountyId) => void,
+    onGiveUp: (held: ActiveQuest) => void,
+    carrierName: (carrierId: string) => string,
+    onFocusGone: () => void,
+  ) {
     this.onShare = onShare;
-    this.onAbandon = onAbandon;
+    this.onGiveUp = onGiveUp;
     this.carrierName = carrierName;
+    this.onFocusGone = onFocusGone;
     this.count = element('span', { className: 'hud-quests__count' });
     const head = element('p', { className: 'hud-quests__head', children: [element('span', { text: t('Your quests') }), this.count] });
     this.list = element('div', { className: 'hud-list hud-list--quests fantasy-scroll', attributes: { role: 'list' } });
@@ -57,6 +65,8 @@ export class QuestLogList {
     this.count.textContent = questLogCount(entries.length);
     setHidden(this.empty, entries.length > 0);
     this.countdowns = [];
+    const { activeElement } = document;
+    const focused = activeElement !== null && this.list.contains(activeElement) ? activeElement.getAttribute('aria-label') : null;
     this.list.replaceChildren(
       ...entries.map(({ held, returnTo }) => {
         const said = heldQuest(held);
@@ -67,8 +77,9 @@ export class QuestLogList {
           share.setAttribute('aria-label', t('Share %@ with dreamers near you', title));
           actions.push(share);
         }
-        const giveUp = smallButton(t('Give up'), () => this.onAbandon(held.questId), 'danger');
-        // A bounty's title names only its land, so its Give up also says what it asks, as the board's does.
+        const giveUp = smallButton(t('Give up'), () => this.onGiveUp(held), 'danger');
+        giveUp.setAttribute('aria-haspopup', 'dialog');
+        // A bounty's title names only its land, so its Give up also says what it asks, as the board's buttons do.
         giveUp.setAttribute('aria-label', held.definition === undefined ? t('Give up %@', title) : t('Give up %1$@. %2$@', title, questAsks(said)));
         actions.push(giveUp);
         const turnsAtMs = runsOutAt(held);
@@ -91,7 +102,19 @@ export class QuestLogList {
         return entry;
       }),
     );
+    if (focused !== null) this.focusButton((action) => action.getAttribute('aria-label') === focused);
     this.tick(wallMs);
+  }
+
+  /** Gives the keyboard to a quest's Give up. */
+  focusGiveUp(questId: QuestOrBountyId): void {
+    this.focusButton((action) => action.matches(`[data-quest="${questId}"] .fantasy-button--danger`));
+  }
+
+  private focusButton(wanted: (action: HTMLButtonElement) => boolean): void {
+    const action = [...this.list.querySelectorAll('button')].find(wanted);
+    if (action === undefined) this.onFocusGone();
+    else action.focus();
   }
 
   /** How long each bounty held has left, which moves with time rather than with a frame from the server. */

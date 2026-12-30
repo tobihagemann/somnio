@@ -1,15 +1,115 @@
 {
   "blockers": [
     {
-      "depth": 6.51,
-      "id": "barrier-0",
+      "depth": 0.1,
+      "id": "edge-gap-1",
+      "width": 0.975,
+      "x": -1.855,
+      "yaw": 101,
+      "z": 36.784
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-2",
+      "width": 0.807,
+      "x": -0.025,
+      "yaw": 137,
+      "z": 38.34
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-3",
+      "width": 0.914,
+      "x": 4.208,
+      "yaw": 6,
+      "z": 38.991
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-4",
+      "width": 0.629,
+      "x": 16.082,
+      "yaw": 14,
+      "z": 35.45
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-5",
+      "width": 0.89,
+      "x": 19.081,
+      "yaw": 163,
+      "z": 35.203
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-6",
+      "width": 0.62,
+      "x": 23.882,
+      "yaw": 155,
+      "z": 35.564
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-7",
+      "width": 0.926,
+      "x": 31.649,
+      "yaw": 167,
+      "z": 36.968
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-8",
+      "width": 0.923,
+      "x": 36.86,
+      "yaw": 38,
+      "z": 37.587
+    },
+    {
+      "depth": 0.1,
+      "id": "edge-gap-9",
+      "width": 0.948,
+      "x": 40.49,
+      "yaw": 161,
+      "z": 33.459
+    },
+    {
+      "depth": 5,
+      "id": "edge-back-1",
+      "width": 15.4,
+      "x": 14.2,
+      "z": 35.8
+    },
+    {
+      "depth": 1.7,
+      "id": "edge-back-2",
       "width": 40.96,
       "x": 0,
-      "z": 34.45
+      "z": 39.1
+    },
+    {
+      "depth": 1.5,
+      "id": "edge-back-3",
+      "width": 4.9,
+      "x": 5.9,
+      "z": 37.6
+    },
+    {
+      "depth": 5.4,
+      "id": "edge-back-4",
+      "width": 2.26,
+      "x": 38.7,
+      "z": 33.7
+    },
+    {
+      "depth": 2,
+      "id": "edge-back-5",
+      "width": 19.1,
+      "x": 13.2,
+      "z": 37.1
     }
   ],
   "ground": {
-    "backgroundMaterialId": "petal-meadow",
+    "backgroundMaterialId": "ruin-moss",
     "marks": [
       {
         "id": "gen-road-east",
@@ -188,6 +288,14 @@
             {
               "x": 40.184,
               "z": 20.48
+            },
+            {
+              "x": 40.184,
+              "z": 20.46
+            },
+            {
+              "x": 40.184,
+              "z": 20.44
             }
           ],
           "radius": 1.6
@@ -942,118 +1050,692 @@
             }
           ]
         }
+      },
+      {
+        "id": "trodden-herbalist",
+        "materialId": "dirt-path",
+        "opacity": 0.85,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 32,
+              "z": 9.4
+            },
+            {
+              "x": 33.4,
+              "z": 8.9
+            }
+          ],
+          "radius": 0.8
+        }
+      },
+      {
+        "id": "market-cobbles",
+        "materialId": "cobble-town",
+        "opacity": 0.9,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 37.6,
+              "z": 22.6
+            },
+            {
+              "x": 37.6,
+              "z": 24.6
+            },
+            {
+              "x": 36.8,
+              "z": 29
+            }
+          ],
+          "radius": 1.7
+        }
+      },
+      {
+        "id": "trodden-doorframe",
+        "materialId": "dirt-path",
+        "opacity": 0.88,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.7,
+              "z": 19
+            },
+            {
+              "x": 20.641,
+              "z": 18.581
+            },
+            {
+              "x": 20.561,
+              "z": 17.985
+            },
+            {
+              "x": 20.5,
+              "z": 17.4
+            },
+            {
+              "x": 20.471,
+              "z": 16.889
+            },
+            {
+              "x": 20.462,
+              "z": 16.389
+            },
+            {
+              "x": 20.48,
+              "z": 15.9
+            },
+            {
+              "x": 20.51,
+              "z": 15.396
+            },
+            {
+              "x": 20.567,
+              "z": 14.904
+            },
+            {
+              "x": 20.7,
+              "z": 14.5
+            },
+            {
+              "x": 21.095,
+              "z": 14.075
+            },
+            {
+              "x": 21.6,
+              "z": 13.9
+            },
+            {
+              "x": 21.993,
+              "z": 14.033
+            },
+            {
+              "x": 22.407,
+              "z": 14.3
+            },
+            {
+              "x": 22.7,
+              "z": 14.5
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "trodden-vetus",
+        "materialId": "dirt-path",
+        "opacity": 0.88,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.9,
+              "z": 14.9
+            },
+            {
+              "x": 23.2,
+              "z": 15.6
+            }
+          ],
+          "radius": 0.95
+        }
+      },
+      {
+        "id": "round-1",
+        "materialId": "dirt-path",
+        "opacity": 0.88,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 5,
+              "z": 4.9
+            },
+            {
+              "x": 5.278,
+              "z": 4.858
+            },
+            {
+              "x": 5.659,
+              "z": 4.791
+            },
+            {
+              "x": 6.113,
+              "z": 4.716
+            },
+            {
+              "x": 6.607,
+              "z": 4.648
+            },
+            {
+              "x": 7.113,
+              "z": 4.604
+            },
+            {
+              "x": 7.6,
+              "z": 4.6
+            },
+            {
+              "x": 8.008,
+              "z": 4.643
+            },
+            {
+              "x": 8.428,
+              "z": 4.726
+            },
+            {
+              "x": 8.858,
+              "z": 4.831
+            },
+            {
+              "x": 9.293,
+              "z": 4.943
+            }
+          ],
+          "radius": 0.42
+        }
+      },
+      {
+        "id": "round-2",
+        "materialId": "dirt-path",
+        "opacity": 0.82,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 9.293,
+              "z": 4.943
+            },
+            {
+              "x": 9.731,
+              "z": 5.045
+            },
+            {
+              "x": 10.168,
+              "z": 5.119
+            },
+            {
+              "x": 10.6,
+              "z": 5.15
+            },
+            {
+              "x": 11.036,
+              "z": 5.127
+            },
+            {
+              "x": 11.48,
+              "z": 5.062
+            },
+            {
+              "x": 11.928,
+              "z": 4.97
+            }
+          ],
+          "radius": 0.3
+        }
+      },
+      {
+        "id": "round-3",
+        "materialId": "dirt-path",
+        "opacity": 0.88,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 12.37,
+              "z": 4.867
+            },
+            {
+              "x": 12.801,
+              "z": 4.769
+            },
+            {
+              "x": 13.213,
+              "z": 4.691
+            },
+            {
+              "x": 13.6,
+              "z": 4.65
+            },
+            {
+              "x": 14.119,
+              "z": 4.638
+            },
+            {
+              "x": 14.622,
+              "z": 4.655
+            },
+            {
+              "x": 15.084,
+              "z": 4.703
+            },
+            {
+              "x": 15.485,
+              "z": 4.784
+            },
+            {
+              "x": 15.8,
+              "z": 4.9
+            },
+            {
+              "x": 16.113,
+              "z": 5.204
+            },
+            {
+              "x": 16.231,
+              "z": 5.602
+            },
+            {
+              "x": 16.25,
+              "z": 6
+            },
+            {
+              "x": 16.239,
+              "z": 6.398
+            },
+            {
+              "x": 16.128,
+              "z": 6.796
+            },
+            {
+              "x": 15.8,
+              "z": 7.1
+            },
+            {
+              "x": 15.445,
+              "z": 7.194
+            },
+            {
+              "x": 14.98,
+              "z": 7.23
+            },
+            {
+              "x": 14.454,
+              "z": 7.244
+            },
+            {
+              "x": 13.911,
+              "z": 7.272
+            }
+          ],
+          "radius": 0.44
+        }
+      },
+      {
+        "id": "round-4",
+        "materialId": "dirt-path",
+        "opacity": 0.82,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 13.911,
+              "z": 7.272
+            },
+            {
+              "x": 13.4,
+              "z": 7.35
+            },
+            {
+              "x": 13,
+              "z": 7.47
+            },
+            {
+              "x": 12.6,
+              "z": 7.626
+            },
+            {
+              "x": 12.2,
+              "z": 7.8
+            },
+            {
+              "x": 11.8,
+              "z": 7.974
+            }
+          ],
+          "radius": 0.3
+        }
+      },
+      {
+        "id": "round-5",
+        "materialId": "dirt-path",
+        "opacity": 0.88,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 11.8,
+              "z": 7.974
+            },
+            {
+              "x": 11.4,
+              "z": 8.13
+            },
+            {
+              "x": 11,
+              "z": 8.25
+            },
+            {
+              "x": 10.51,
+              "z": 8.349
+            },
+            {
+              "x": 10.011,
+              "z": 8.418
+            },
+            {
+              "x": 9.517,
+              "z": 8.464
+            },
+            {
+              "x": 9.042,
+              "z": 8.489
+            },
+            {
+              "x": 8.6,
+              "z": 8.5
+            },
+            {
+              "x": 8.108,
+              "z": 8.47
+            },
+            {
+              "x": 7.663,
+              "z": 8.397
+            },
+            {
+              "x": 7.236,
+              "z": 8.325
+            },
+            {
+              "x": 6.8,
+              "z": 8.3
+            },
+            {
+              "x": 6.318,
+              "z": 8.389
+            },
+            {
+              "x": 5.816,
+              "z": 8.55
+            },
+            {
+              "x": 5.355,
+              "z": 8.661
+            },
+            {
+              "x": 5,
+              "z": 8.6
+            }
+          ],
+          "radius": 0.42
+        }
+      },
+      {
+        "id": "round-6",
+        "materialId": "dirt-path",
+        "opacity": 0.84,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 4.771,
+              "z": 8.3
+            },
+            {
+              "x": 4.634,
+              "z": 7.837
+            },
+            {
+              "x": 4.568,
+              "z": 7.306
+            },
+            {
+              "x": 4.55,
+              "z": 6.8
+            },
+            {
+              "x": 4.61,
+              "z": 6.288
+            },
+            {
+              "x": 4.747,
+              "z": 5.738
+            },
+            {
+              "x": 4.898,
+              "z": 5.244
+            },
+            {
+              "x": 5,
+              "z": 4.9
+            }
+          ],
+          "radius": 0.32
+        }
+      },
+      {
+        "id": "round-stop-1",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 5,
+              "z": 4.9
+            },
+            {
+              "x": 5,
+              "z": 5.1
+            }
+          ],
+          "radius": 0.82
+        }
+      },
+      {
+        "id": "round-stop-2",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 15.8,
+              "z": 4.9
+            },
+            {
+              "x": 16.027,
+              "z": 4.702
+            }
+          ],
+          "radius": 0.74
+        }
+      },
+      {
+        "id": "round-stop-3",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 15.8,
+              "z": 7.1
+            },
+            {
+              "x": 15.611,
+              "z": 7.292
+            }
+          ],
+          "radius": 0.68
+        }
+      },
+      {
+        "id": "round-stop-4",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 8.6,
+              "z": 8.5
+            },
+            {
+              "x": 8.53,
+              "z": 8.318
+            }
+          ],
+          "radius": 0.78
+        }
+      },
+      {
+        "id": "round-stop-5",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 5,
+              "z": 8.6
+            },
+            {
+              "x": 5.247,
+              "z": 8.769
+            }
+          ],
+          "radius": 0.72
+        }
       }
     ]
   },
   "kind": "outdoor",
   "monsterSpawns": [
     {
-      "depth": 3.4,
-      "eliteChance": 0.1,
+      "depth": 3.6,
       "id": "wardens-north",
       "kind": "thorn-warden",
       "maxAlive": 2,
       "width": 4,
-      "x": 24.3,
-      "z": 5.2
+      "x": 20.6,
+      "z": 4.7
     },
     {
       "depth": 2.2,
-      "eliteChance": 0.1,
       "id": "shaman-north",
       "kind": "bud-shaman",
       "maxAlive": 1,
       "width": 2.2,
-      "x": 25.2,
-      "z": 5.6
+      "x": 21.5,
+      "z": 5.4
     },
     {
       "depth": 4,
-      "eliteChance": 0.1,
       "id": "wardens-south",
       "kind": "thorn-warden",
       "maxAlive": 2,
-      "width": 5.6,
-      "x": 17.6,
+      "width": 4.8,
+      "x": 18,
       "z": 29.4
     },
     {
       "depth": 2.4,
-      "eliteChance": 0.1,
       "id": "shaman-south",
       "kind": "bud-shaman",
       "maxAlive": 1,
       "width": 2.4,
-      "x": 19.6,
-      "z": 29.8
+      "x": 19.2,
+      "z": 30.2
     },
     {
-      "depth": 6.2,
-      "eliteChance": 0.1,
+      "depth": 4,
       "id": "wardens-east",
       "kind": "thorn-warden",
       "maxAlive": 2,
-      "width": 5.6,
-      "x": 30.2,
-      "z": 23.6
+      "width": 4.6,
+      "x": 26,
+      "z": 27.4
     },
     {
-      "depth": 2.5,
-      "eliteChance": 0.1,
+      "depth": 2.4,
       "id": "shaman-east",
       "kind": "bud-shaman",
       "maxAlive": 1,
-      "width": 2.5,
-      "x": 31.8,
-      "z": 25.2
+      "width": 2.4,
+      "x": 27.1,
+      "z": 28.2
     },
     {
-      "depth": 0.9,
-      "eliteChance": 0.1,
+      "depth": 4.4,
+      "eliteChance": 0.03,
       "id": "wardens-street",
       "kind": "thorn-warden",
       "maxAlive": 2,
       "route": [
         {
           "x": 0.4,
-          "z": 0.45
+          "z": 0.3
         },
         {
-          "x": 5.4,
-          "z": 0.45
+          "x": 11.2,
+          "z": 0.3
+        },
+        {
+          "x": 11.2,
+          "z": 2.5
+        },
+        {
+          "x": 4,
+          "z": 3.9
+        },
+        {
+          "x": 0.4,
+          "z": 4
         }
       ],
-      "width": 5.8,
-      "x": 8.4,
-      "z": 19.6
+      "width": 11.6,
+      "x": 4.6,
+      "z": 4.6
     },
     {
-      "depth": 2.6,
-      "eliteChance": 0.1,
-      "hours": "night",
-      "id": "moths-south-lamp",
-      "kind": "lantern-moth",
-      "maxAlive": 3,
-      "width": 4,
-      "x": 18.2,
-      "z": 22.6
+      "depth": 1.3,
+      "id": "green-mayor",
+      "kind": "thorn-warden",
+      "maxAlive": 1,
+      "named": "green-mayor",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 5.1,
+      "z": 29.9
     },
     {
-      "depth": 4.3,
-      "eliteChance": 0.1,
+      "depth": 3,
+      "eliteChance": 0.03,
       "hours": "night",
-      "id": "moths-east-lamp",
+      "id": "moths-roost",
       "kind": "lantern-moth",
       "maxAlive": 3,
-      "width": 3,
-      "x": 32.4,
-      "z": 14.5
+      "width": 2.4,
+      "x": 33,
+      "z": 28.1
     }
   ],
   "npcs": [
     {
       "characterModelId": "dreamer-umbrae",
       "dialog": [
+        {
+          "text": "Nothing grew here last night, $name. I wrote it down: Nothing. My finest sentence in years.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        },
         {
           "text": "I write down what this town was, before the vines forget it for good."
         },
@@ -1064,20 +1746,6 @@
           }
         },
         {
-          "text": "Thorn Wardens hold the street, and Bud Shamans make them grow. Drive them off.",
-          "when": {
-            "quest": "the-strangled-town",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Four wardens and two shamans, $name. They stand in bands along the street.",
-          "when": {
-            "quest": "the-strangled-town",
-            "state": "held"
-          }
-        },
-        {
           "text": "Past here the bloom runs wilder still. Semita guides folk through the Jungle.",
           "when": {
             "quest": "the-strangled-town",
@@ -1085,16 +1753,58 @@
           }
         },
         {
-          "text": "At night, moths come to the broken lamps and glow like eyes. Drive four off.",
+          "text": "Four wardens and two shamans, $name. Behind the houses, on both sides of the street.",
           "when": {
-            "quest": "moths-at-the-lamps",
-            "state": "offered"
+            "quest": "the-strangled-town",
+            "state": "held"
           }
         },
         {
-          "text": "Four moths, $name, round the lamps, and only after dark.",
+          "text": "Two signs to the west of me, $name, two to the east. All on this side of the street.",
+          "when": {
+            "quest": "names-on-the-doors",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One across the street in the west, $name. Two over here, beside the baker's and the dyer's.",
+          "when": {
+            "quest": "the-watch-goes-round",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Two on this side of the street, $name, and two across it.",
+          "when": {
+            "quest": "the-lamplighters-round",
+            "state": "held"
+          }
+        },
+        {
+          "text": "At the lantern posts by the arcade, $name, in the southeast. Only after dark.",
           "when": {
             "quest": "moths-at-the-lamps",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The house to the southwest, $name. Say good evening. Somebody ought to.",
+          "when": {
+            "quest": "supper-for-four",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The baker is in the west, $name, the scrivener right here, the herbalist in the northeast.",
+          "when": {
+            "quest": "pages-for-the-town-book",
+            "state": "held"
+          }
+        },
+        {
+          "text": "In the southwest corner, $name. If the chair is empty, wait. The council always sat late.",
+          "when": {
+            "quest": "the-green-mayor",
             "state": "held"
           }
         }
@@ -1139,206 +1849,10 @@
   },
   "placements": [
     {
-      "id": "p0",
-      "modelId": "ruin-rampart-a",
-      "x": 2.56,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p1",
-      "modelId": "ruin-wall-a",
-      "x": 2.56,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p2",
-      "modelId": "ruin-rampart-c",
-      "x": 7.68,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p3",
-      "modelId": "ruin-wall-c",
-      "x": 7.68,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p4",
-      "modelId": "ruin-rampart-b",
-      "x": 12.8,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p5",
-      "modelId": "ruin-wall-b",
-      "x": 12.8,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p6",
-      "modelId": "ruin-rampart-a",
-      "x": 17.92,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p7",
-      "modelId": "ruin-wall-a",
-      "x": 17.92,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p8",
-      "modelId": "ruin-rampart-c",
-      "x": 23.04,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p9",
-      "modelId": "ruin-wall-c",
-      "x": 23.04,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p10",
-      "modelId": "ruin-rampart-c",
-      "x": 28.16,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p11",
-      "modelId": "ruin-wall-b",
-      "x": 28.16,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p12",
-      "modelId": "ruin-rampart-b",
-      "x": 33.28,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p13",
-      "modelId": "ruin-wall-a",
-      "x": 33.28,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p14",
-      "modelId": "ruin-rampart-a",
-      "x": 38.4,
-      "yaw": 180,
-      "z": 39.6
-    },
-    {
-      "id": "p15",
-      "modelId": "ruin-wall-c",
-      "x": 38.4,
-      "yaw": 180,
-      "z": 37.31
-    },
-    {
-      "id": "p16",
-      "modelId": "ruin-rampart-c",
-      "x": 5.12,
-      "yaw": 178,
-      "z": 35.42
-    },
-    {
-      "id": "p17",
-      "modelId": "ruin-rampart-b",
-      "x": 10.24,
-      "yaw": 182,
-      "z": 35.42
-    },
-    {
-      "id": "p18",
-      "modelId": "ruin-rampart-a",
-      "x": 15.36,
-      "yaw": 178,
-      "z": 35.42
-    },
-    {
-      "id": "p19",
-      "modelId": "ruin-rampart-b",
-      "x": 20.48,
-      "yaw": 182,
-      "z": 35.42
-    },
-    {
-      "id": "p20",
-      "modelId": "ruin-rampart-a",
-      "x": 25.6,
-      "yaw": 178,
-      "z": 35.42
-    },
-    {
-      "id": "p21",
-      "modelId": "ruin-rampart-c",
-      "x": 30.82,
-      "yaw": 182,
-      "z": 35.42
-    },
-    {
-      "id": "p22",
-      "modelId": "ruin-rampart-a",
-      "x": 36.19,
-      "yaw": 178,
-      "z": 35.42
-    },
-    {
       "id": "remember",
       "modelId": "ruin-doorframe",
       "x": 20.48,
       "z": 15.92
-    },
-    {
-      "id": "p24",
-      "modelId": "ruin-lamp-a",
-      "x": 14.28,
-      "yaw": 10,
-      "z": 17.81
-    },
-    {
-      "id": "p25",
-      "modelId": "ruin-lamp-b",
-      "x": 25.69,
-      "yaw": 7,
-      "z": 18.19
-    },
-    {
-      "id": "p26",
-      "modelId": "ruin-lamp-c",
-      "x": 20.18,
-      "yaw": 172,
-      "z": 23.25
-    },
-    {
-      "id": "p27",
-      "modelId": "ruin-lamp-a",
-      "x": 7.16,
-      "yaw": 176,
-      "z": 23.04
-    },
-    {
-      "id": "p28",
-      "modelId": "ruin-lamp-b",
-      "x": 34.67,
-      "yaw": 14,
-      "z": 17.87
     },
     {
       "id": "p29",
@@ -1532,857 +2046,6 @@
       "z": 5.98
     },
     {
-      "id": "p58",
-      "modelId": "ruin-wall-b",
-      "x": 9.34,
-      "yaw": 90,
-      "z": 12.58
-    },
-    {
-      "id": "p59",
-      "modelId": "ruin-truss-b",
-      "x": 17.61,
-      "yaw": 86,
-      "z": 12.19
-    },
-    {
-      "id": "p60",
-      "modelId": "ruin-wall-c",
-      "x": 23.21,
-      "yaw": 91,
-      "z": 12.81
-    },
-    {
-      "id": "p61",
-      "modelId": "ruin-rubble-a",
-      "x": 23.51,
-      "yaw": 8,
-      "z": 16.62
-    },
-    {
-      "id": "p62",
-      "modelId": "ruin-truss-a",
-      "x": 16.61,
-      "yaw": 157,
-      "z": 24.95
-    },
-    {
-      "id": "p63",
-      "modelId": "ruin-wall-a",
-      "x": 20.75,
-      "yaw": 146,
-      "z": 26.8
-    },
-    {
-      "id": "p64",
-      "modelId": "ruin-rampart-b",
-      "x": 26.18,
-      "yaw": 175,
-      "z": 25.55
-    },
-    {
-      "id": "p65",
-      "modelId": "ruin-rubble-b",
-      "x": 29.86,
-      "yaw": 155,
-      "z": 23.98
-    },
-    {
-      "id": "p66",
-      "modelId": "ruin-wall-a",
-      "x": 25.3456,
-      "yaw": -12,
-      "z": 23.5021
-    },
-    {
-      "id": "p67",
-      "modelId": "ruin-rampart-c",
-      "x": 5.2961,
-      "yaw": -12,
-      "z": 31.0772
-    },
-    {
-      "id": "p68",
-      "modelId": "ruin-truss-b",
-      "x": 19.7196,
-      "yaw": 7,
-      "z": 30.8273
-    },
-    {
-      "id": "p69",
-      "modelId": "ruin-truss-a",
-      "x": 15.4277,
-      "yaw": 175,
-      "z": 32.2537
-    },
-    {
-      "id": "p70",
-      "modelId": "ruin-truss-a",
-      "x": 32.4002,
-      "yaw": 175,
-      "z": 32.2418
-    },
-    {
-      "id": "p71",
-      "modelId": "ruin-wall-c",
-      "x": 38.6101,
-      "yaw": 175,
-      "z": 29.3774
-    },
-    {
-      "id": "p72",
-      "modelId": "ruin-rampart-a",
-      "x": 34.4161,
-      "yaw": 270,
-      "z": 25.8723
-    },
-    {
-      "id": "p73",
-      "modelId": "ruin-rampart-c",
-      "x": 25.6113,
-      "yaw": 270,
-      "z": 29.4438
-    },
-    {
-      "id": "p74",
-      "modelId": "ruin-truss-a",
-      "x": 1.3549,
-      "yaw": 270,
-      "z": 29.7584
-    },
-    {
-      "id": "p75",
-      "modelId": "ruin-truss-b",
-      "x": 39.0427,
-      "yaw": -12,
-      "z": 26.273
-    },
-    {
-      "id": "p76",
-      "modelId": "ruin-truss-b",
-      "x": 3.1594,
-      "yaw": 175,
-      "z": 7.0637
-    },
-    {
-      "id": "p77",
-      "modelId": "ruin-truss-a",
-      "x": 6.1103,
-      "yaw": 7,
-      "z": 7.7728
-    },
-    {
-      "id": "p78",
-      "modelId": "ruin-truss-b",
-      "x": 33.1547,
-      "z": 2.3901
-    },
-    {
-      "id": "p79",
-      "modelId": "ruin-truss-b",
-      "x": 6.5187,
-      "yaw": 90,
-      "z": 3.4745
-    },
-    {
-      "id": "p80",
-      "modelId": "ruin-truss-b",
-      "x": 17.6433,
-      "yaw": 175,
-      "z": 3.5769
-    },
-    {
-      "id": "p81",
-      "modelId": "ruin-wall-c",
-      "x": 3.0195,
-      "yaw": 175,
-      "z": 1.8417
-    },
-    {
-      "id": "p82",
-      "modelId": "ruin-wall-b",
-      "x": 37.1385,
-      "z": 1.769
-    },
-    {
-      "id": "p83",
-      "modelId": "ruin-wall-c",
-      "x": 13.6449,
-      "z": 1.9927
-    },
-    {
-      "id": "p84",
-      "modelId": "ruin-wall-b",
-      "x": 26.5782,
-      "yaw": 7,
-      "z": 6.6472
-    },
-    {
-      "id": "p85",
-      "modelId": "ruin-wall-a",
-      "x": 25.1947,
-      "yaw": 90,
-      "z": 2.1657
-    },
-    {
-      "id": "p86",
-      "modelId": "ruin-truss-b",
-      "x": 11.0552,
-      "yaw": 90,
-      "z": 5.5898
-    },
-    {
-      "id": "p87",
-      "modelId": "ruin-truss-a",
-      "x": 22.7494,
-      "yaw": 7,
-      "z": 2.1943
-    },
-    {
-      "id": "p88",
-      "modelId": "ruin-truss-b",
-      "x": 16.0708,
-      "yaw": 7,
-      "z": 6.6242
-    },
-    {
-      "id": "p89",
-      "modelId": "ruin-wall-c",
-      "x": 22.3004,
-      "yaw": 175,
-      "z": 7.471
-    },
-    {
-      "id": "p90",
-      "modelId": "ruin-rubble-a",
-      "x": 14.5231,
-      "z": 22.8179
-    },
-    {
-      "id": "p91",
-      "modelId": "ruin-rubble-a",
-      "x": 27.6138,
-      "yaw": 11,
-      "z": 29.7643
-    },
-    {
-      "id": "p92",
-      "modelId": "ruin-rubble-b",
-      "x": 36.3606,
-      "yaw": 157,
-      "z": 32.2468
-    },
-    {
-      "id": "p93",
-      "modelId": "ruin-rubble-a",
-      "x": 39.4882,
-      "z": 14.7192
-    },
-    {
-      "id": "p94",
-      "modelId": "ruin-rubble-b",
-      "x": 12.6817,
-      "z": 32.2644
-    },
-    {
-      "id": "p95",
-      "modelId": "ruin-rubble-a",
-      "x": 12.1255,
-      "z": 16.6022
-    },
-    {
-      "id": "p96",
-      "modelId": "ruin-rubble-a",
-      "x": 26.9456,
-      "yaw": 157,
-      "z": 2.2425
-    },
-    {
-      "id": "p97",
-      "modelId": "ruin-rubble-b",
-      "x": 8.2049,
-      "yaw": 88,
-      "z": 8.5129
-    },
-    {
-      "id": "p98",
-      "modelId": "ruin-rubble-b",
-      "x": 30.0565,
-      "z": 27.8987
-    },
-    {
-      "id": "p99",
-      "modelId": "ruin-rubble-b",
-      "x": 2.4046,
-      "yaw": 11,
-      "z": 26.042
-    },
-    {
-      "id": "p100",
-      "modelId": "ruin-rubble-a",
-      "x": 2.223,
-      "yaw": 157,
-      "z": 23.3272
-    },
-    {
-      "id": "p101",
-      "modelId": "ruin-rubble-a",
-      "x": 23.4805,
-      "yaw": 88,
-      "z": 9.2206
-    },
-    {
-      "id": "p102",
-      "modelId": "ruin-rubble-a",
-      "x": 8.3653,
-      "yaw": 11,
-      "z": 1.1677
-    },
-    {
-      "id": "p103",
-      "modelId": "ruin-rubble-b",
-      "x": 22.2419,
-      "z": 5.4516
-    },
-    {
-      "id": "p104",
-      "modelId": "ruin-rubble-a",
-      "x": 5.0987,
-      "yaw": 88,
-      "z": 24.2567
-    },
-    {
-      "id": "p105",
-      "modelId": "ruin-ivy-a",
-      "x": 2.9839,
-      "z": 5.4728
-    },
-    {
-      "id": "p106",
-      "modelId": "ruin-ivy-a",
-      "x": 37.7942,
-      "yaw": 90,
-      "z": 16.6949
-    },
-    {
-      "id": "p107",
-      "modelId": "ruin-ivy-a",
-      "x": 0.8265,
-      "yaw": 177,
-      "z": 10.8223
-    },
-    {
-      "id": "p108",
-      "modelId": "ruin-ivy-a",
-      "x": 35.8736,
-      "yaw": 90,
-      "z": 37.3908
-    },
-    {
-      "id": "p109",
-      "modelId": "ruin-ivy-b",
-      "x": 16.9524,
-      "yaw": 177,
-      "z": 30.0015
-    },
-    {
-      "id": "p110",
-      "modelId": "ruin-ivy-c",
-      "x": 3.8774,
-      "z": 28.3184
-    },
-    {
-      "id": "p111",
-      "modelId": "ruin-ivy-c",
-      "x": 29.3913,
-      "yaw": 8,
-      "z": 1.9383
-    },
-    {
-      "id": "p112",
-      "modelId": "ruin-ivy-a",
-      "x": 13.1049,
-      "yaw": 90,
-      "z": 3.3706
-    },
-    {
-      "id": "p113",
-      "modelId": "ruin-ivy-a",
-      "x": 39.8587,
-      "yaw": 90,
-      "z": 16.9568
-    },
-    {
-      "id": "p114",
-      "modelId": "ruin-ivy-c",
-      "x": 20.0902,
-      "z": 9.2119
-    },
-    {
-      "id": "p115",
-      "modelId": "ruin-ivy-c",
-      "x": 28.6694,
-      "yaw": 8,
-      "z": 33.6937
-    },
-    {
-      "id": "p116",
-      "modelId": "ruin-ivy-c",
-      "x": 18.0119,
-      "z": 33.2126
-    },
-    {
-      "id": "p117",
-      "modelId": "ruin-ivy-b",
-      "x": 32.4252,
-      "yaw": 90,
-      "z": 24.3231
-    },
-    {
-      "id": "p118",
-      "modelId": "ruin-ivy-c",
-      "x": 24.2593,
-      "z": 33.3573
-    },
-    {
-      "id": "p119",
-      "modelId": "ruin-ivy-a",
-      "x": 24.4737,
-      "yaw": 8,
-      "z": 4.8637
-    },
-    {
-      "id": "p120",
-      "modelId": "ruin-ivy-a",
-      "x": 7.8127,
-      "yaw": 177,
-      "z": 33.0672
-    },
-    {
-      "id": "p121",
-      "modelId": "ruin-ivy-c",
-      "x": 28.4143,
-      "yaw": 177,
-      "z": 31.4483
-    },
-    {
-      "id": "p122",
-      "modelId": "ruin-ivy-b",
-      "x": 26.0074,
-      "yaw": 177,
-      "z": 8.33
-    },
-    {
-      "id": "p123",
-      "modelId": "ruin-ivy-c",
-      "x": 21.5837,
-      "yaw": 8,
-      "z": 11.6358
-    },
-    {
-      "id": "p124",
-      "modelId": "ruin-ivy-c",
-      "x": 35.524,
-      "yaw": 177,
-      "z": 30.349
-    },
-    {
-      "id": "p125",
-      "modelId": "ruin-ivy-a",
-      "x": 0.9338,
-      "yaw": 8,
-      "z": 4.2093
-    },
-    {
-      "id": "p126",
-      "modelId": "ruin-ivy-a",
-      "x": 33.149,
-      "yaw": 177,
-      "z": 13.5501
-    },
-    {
-      "id": "p127",
-      "modelId": "ruin-ivy-a",
-      "x": 32.3584,
-      "yaw": 177,
-      "z": 28.1846
-    },
-    {
-      "id": "p128",
-      "modelId": "ruin-ivy-b",
-      "x": 38.9021,
-      "yaw": 90,
-      "z": 21.2551
-    },
-    {
-      "id": "p129",
-      "modelId": "ruin-ivy-b",
-      "x": 35.9861,
-      "yaw": 90,
-      "z": 23.1953
-    },
-    {
-      "id": "p130",
-      "modelId": "ruin-ivy-c",
-      "x": 6.5137,
-      "yaw": 177,
-      "z": 21.6617
-    },
-    {
-      "id": "p131",
-      "modelId": "ruin-ivy-b",
-      "x": 5.663,
-      "z": 33.7182
-    },
-    {
-      "id": "p132",
-      "modelId": "ruin-ivy-c",
-      "x": 22.2739,
-      "yaw": 8,
-      "z": 23.1434
-    },
-    {
-      "id": "p133",
-      "modelId": "ruin-ivy-c",
-      "x": 6.7406,
-      "yaw": 8,
-      "z": 19.8877
-    },
-    {
-      "id": "p134",
-      "modelId": "ruin-ivy-c",
-      "x": 17.895,
-      "yaw": 90,
-      "z": 27.1518
-    },
-    {
-      "id": "p135",
-      "modelId": "ruin-ivy-c",
-      "x": 33.1091,
-      "z": 16.0645
-    },
-    {
-      "id": "p136",
-      "modelId": "ruin-ivy-c",
-      "x": 8.1751,
-      "z": 3.4263
-    },
-    {
-      "id": "p137",
-      "modelId": "ruin-ivy-a",
-      "x": 39.7396,
-      "yaw": 90,
-      "z": 8.0226
-    },
-    {
-      "id": "p138",
-      "modelId": "ruin-ivy-a",
-      "x": 27.1688,
-      "z": 27.9591
-    },
-    {
-      "id": "p139",
-      "modelId": "ruin-ivy-a",
-      "x": 40.3169,
-      "yaw": 90,
-      "z": 10.9376
-    },
-    {
-      "id": "p140",
-      "modelId": "ruin-ivy-c",
-      "x": 30.4435,
-      "yaw": 8,
-      "z": 29.7098
-    },
-    {
-      "id": "p141",
-      "modelId": "ruin-ivy-b",
-      "x": 10.6853,
-      "yaw": 8,
-      "z": 1.1677
-    },
-    {
-      "id": "p142",
-      "modelId": "ruin-ivy-a",
-      "x": 1.4422,
-      "z": 35.7982
-    },
-    {
-      "id": "p143",
-      "modelId": "ruin-ivy-a",
-      "x": 36.6058,
-      "z": 25.2818
-    },
-    {
-      "id": "p144",
-      "modelId": "ruin-ivy-a",
-      "x": 28.0729,
-      "yaw": 90,
-      "z": 21.3906
-    },
-    {
-      "id": "p145",
-      "modelId": "ruin-ivy-c",
-      "x": 40.2538,
-      "yaw": 90,
-      "z": 23.8401
-    },
-    {
-      "id": "p146",
-      "modelId": "ruin-ivy-b",
-      "x": 24.0758,
-      "yaw": 90,
-      "z": 28.1188
-    },
-    {
-      "id": "p147",
-      "modelId": "ruin-ivy-c",
-      "x": 22.8465,
-      "yaw": 8,
-      "z": 31.06
-    },
-    {
-      "id": "p148",
-      "modelId": "ruin-ivy-a",
-      "x": 39.0782,
-      "z": 33.3841
-    },
-    {
-      "id": "p149",
-      "modelId": "ruin-ivy-c",
-      "x": 17.3981,
-      "yaw": 8,
-      "z": 1.4125
-    },
-    {
-      "id": "p150",
-      "modelId": "ruin-ivy-a",
-      "x": 21.206,
-      "z": 29.1611
-    },
-    {
-      "id": "p151",
-      "modelId": "ruin-ivy-c",
-      "x": 6.775,
-      "z": 26.1401
-    },
-    {
-      "id": "p152",
-      "modelId": "ruin-ivy-b",
-      "x": 36.5592,
-      "yaw": 8,
-      "z": 3.361
-    },
-    {
-      "id": "p153",
-      "modelId": "ruin-ivy-c",
-      "x": 9.1935,
-      "z": 22.5024
-    },
-    {
-      "id": "p154",
-      "modelId": "ruin-ivy-a",
-      "x": 15.9219,
-      "yaw": 90,
-      "z": 27.4964
-    },
-    {
-      "id": "p155",
-      "modelId": "ruin-ivy-a",
-      "x": 37.3774,
-      "z": 14.46
-    },
-    {
-      "id": "p156",
-      "modelId": "ruin-ivy-b",
-      "x": 19.2704,
-      "yaw": 90,
-      "z": 6.4835
-    },
-    {
-      "id": "p157",
-      "modelId": "ruin-ivy-b",
-      "x": 39.8994,
-      "yaw": 90,
-      "z": 5.1145
-    },
-    {
-      "id": "p158",
-      "modelId": "ruin-ivy-b",
-      "x": 36.5545,
-      "yaw": 8,
-      "z": 27.2085
-    },
-    {
-      "id": "p159",
-      "modelId": "ruin-ivy-b",
-      "x": 9.9871,
-      "z": 16.2815
-    },
-    {
-      "id": "p160",
-      "modelId": "ruin-ivy-b",
-      "x": 34.9001,
-      "z": 14.076
-    },
-    {
-      "id": "p161",
-      "modelId": "ruin-ivy-c",
-      "x": 6.477,
-      "yaw": 177,
-      "z": 28.933
-    },
-    {
-      "id": "p162",
-      "modelId": "ruin-ivy-a",
-      "x": 21.9949,
-      "z": 18.4347
-    },
-    {
-      "id": "p163",
-      "modelId": "ruin-ivy-c",
-      "x": 13.803,
-      "z": 5.0627
-    },
-    {
-      "id": "p164",
-      "modelId": "ruin-ivy-b",
-      "x": 29.3389,
-      "yaw": 8,
-      "z": 8.9356
-    },
-    {
-      "id": "p165",
-      "modelId": "ruin-ivy-a",
-      "x": 16.8034,
-      "z": 16.9511
-    },
-    {
-      "id": "p166",
-      "modelId": "ruin-ivy-b",
-      "x": 27.6511,
-      "z": 4.0015
-    },
-    {
-      "id": "p167",
-      "modelId": "ruin-ivy-a",
-      "x": 15.4169,
-      "z": 0.7273
-    },
-    {
-      "id": "p168",
-      "modelId": "ruin-ivy-a",
-      "x": 3.734,
-      "yaw": 90,
-      "z": 8.8625
-    },
-    {
-      "id": "p169",
-      "modelId": "ruin-ivy-a",
-      "x": 18.0913,
-      "z": 22.4613
-    },
-    {
-      "id": "p170",
-      "modelId": "ruin-ivy-c",
-      "x": 19.9713,
-      "yaw": 177,
-      "z": 3.2259
-    },
-    {
-      "id": "p171",
-      "modelId": "ruin-ivy-b",
-      "x": 25.0927,
-      "yaw": 90,
-      "z": 21.3688
-    },
-    {
-      "id": "p172",
-      "modelId": "ruin-ivy-a",
-      "x": 1.5228,
-      "yaw": 177,
-      "z": 33.4387
-    },
-    {
-      "id": "p173",
-      "modelId": "ruin-ivy-b",
-      "x": 29.6379,
-      "yaw": 177,
-      "z": 6.3645
-    },
-    {
-      "id": "p174",
-      "modelId": "ruin-ivy-c",
-      "x": 17.5959,
-      "yaw": 90,
-      "z": 14.7383
-    },
-    {
-      "id": "p175",
-      "modelId": "ruin-ivy-c",
-      "x": 31.0541,
-      "z": 26.4626
-    },
-    {
-      "id": "p176",
-      "modelId": "ruin-ivy-c",
-      "x": 3.425,
-      "yaw": 8,
-      "z": 33.4339
-    },
-    {
-      "id": "p177",
-      "modelId": "ruin-ivy-c",
-      "x": 39.4577,
-      "z": 3.4801
-    },
-    {
-      "id": "p178",
-      "modelId": "ruin-ivy-a",
-      "x": 36.3735,
-      "yaw": 90,
-      "z": 17.0684
-    },
-    {
-      "id": "p179",
-      "modelId": "ruin-ivy-a",
-      "x": 37.8604,
-      "z": 23.3865
-    },
-    {
-      "id": "p180",
-      "modelId": "ruin-ivy-a",
-      "x": 10.8426,
-      "yaw": 177,
-      "z": 18.0117
-    },
-    {
-      "id": "p181",
-      "modelId": "ruin-ivy-a",
-      "x": 19.8158,
-      "z": 33.8053
-    },
-    {
-      "id": "p182",
-      "modelId": "ruin-ivy-c",
-      "x": 10.3806,
-      "z": 32.5475
-    },
-    {
-      "id": "p183",
-      "modelId": "ruin-ivy-a",
-      "x": 32.5048,
-      "yaw": 90,
-      "z": 30.2946
-    },
-    {
-      "id": "p184",
-      "modelId": "ruin-ivy-a",
-      "x": 39.9719,
-      "yaw": 90,
-      "z": 31.2248
-    },
-    {
       "id": "gap-breadoven",
       "modelId": "ruin-breach",
       "x": 5.37,
@@ -2397,26 +2060,14 @@
     {
       "id": "p187",
       "modelId": "flour-sacks",
-      "x": 5.77,
-      "z": 12.76
-    },
-    {
-      "id": "p188",
-      "modelId": "apple-crate",
-      "x": 6.28,
-      "z": 12.82
+      "x": 5.52,
+      "z": 12.72
     },
     {
       "id": "p189",
       "modelId": "barrel",
-      "x": 7.045,
-      "z": 13.21
-    },
-    {
-      "id": "p190",
-      "modelId": "ruin-ivy-b",
-      "x": 4.25,
-      "z": 14.61
+      "x": 7.02,
+      "z": 14.55
     },
     {
       "id": "gap-dyer",
@@ -2445,13 +2096,6 @@
       "x": 15.0222,
       "yaw": -12,
       "z": 10.8413
-    },
-    {
-      "id": "p195",
-      "modelId": "ruin-ivy-a",
-      "x": 11.8275,
-      "yaw": -12,
-      "z": 11.6344
     },
     {
       "id": "gap-scrivener",
@@ -2486,12 +2130,6 @@
       "z": 12.59
     },
     {
-      "id": "p201",
-      "modelId": "ruin-ivy-c",
-      "x": 25.83,
-      "z": 13.65
-    },
-    {
       "id": "gap-herbalist",
       "modelId": "ruin-breach",
       "x": 35.36,
@@ -2501,7 +2139,7 @@
     {
       "id": "p203",
       "modelId": "jar-shelf",
-      "x": 35.24,
+      "x": 34.45,
       "yaw": 360,
       "z": 6.78
     },
@@ -2509,16 +2147,16 @@
       "elevation": 0.84251,
       "id": "p204",
       "modelId": "bottles",
-      "x": 35.09,
+      "x": 34.3,
       "yaw": 360,
       "z": 6.78
     },
     {
       "id": "p205",
       "modelId": "wood-fern-a",
-      "x": 34.45,
+      "x": 34.05,
       "yaw": 270,
-      "z": 7.39
+      "z": 10.5
     },
     {
       "id": "p206",
@@ -2528,48 +2166,11 @@
       "z": 7.5
     },
     {
-      "id": "p207",
-      "modelId": "ruin-ivy-b",
-      "x": 34.82,
-      "yaw": 270,
-      "z": 9.93
-    },
-    {
-      "id": "p208",
-      "modelId": "berry-basket",
-      "x": 35.96,
-      "yaw": 270,
-      "z": 7.16
-    },
-    {
       "id": "gap-lastsupper",
       "modelId": "ruin-breach",
       "x": 11.69,
       "yaw": 180,
       "z": 27.1
-    },
-    {
-      "id": "p210",
-      "modelId": "round-table",
-      "x": 12.93,
-      "yaw": 180,
-      "z": 27.25
-    },
-    {
-      "elevation": 0.4321,
-      "id": "p211",
-      "modelId": "mug",
-      "x": 12.83,
-      "yaw": 180,
-      "z": 27.37
-    },
-    {
-      "elevation": 0.4321,
-      "id": "p212",
-      "modelId": "berry-basket",
-      "x": 13.08,
-      "yaw": 180,
-      "z": 27.17
     },
     {
       "id": "p213",
@@ -2579,151 +2180,11 @@
       "z": 28.33
     },
     {
-      "id": "p214",
-      "modelId": "ruin-ivy-a",
-      "x": 10.44,
-      "yaw": 180,
-      "z": 26.7
-    },
-    {
-      "id": "p215",
-      "modelId": "stool",
-      "x": 12.93,
-      "yaw": 360,
-      "z": 26.59
-    },
-    {
-      "id": "south-wall-rubble-1",
-      "modelId": "ruin-rubble-b",
-      "x": 7.6,
-      "yaw": 172,
-      "z": 33.35
-    },
-    {
-      "id": "south-wall-ivy-1",
-      "modelId": "ruin-ivy-b",
-      "x": 8.3,
-      "yaw": 40,
-      "z": 32.5
-    },
-    {
-      "id": "south-wall-rampart-1",
-      "modelId": "ruin-rampart-c",
-      "x": 28.3,
-      "yaw": 98,
-      "z": 33.2
-    },
-    {
-      "id": "south-wall-rubble-2",
-      "modelId": "ruin-rubble-a",
-      "x": 28.6,
-      "yaw": 64,
-      "z": 30.55
-    },
-    {
-      "id": "south-wall-ivy-2",
-      "modelId": "ruin-ivy-c",
-      "x": 29.2,
-      "yaw": 120,
-      "z": 31.7
-    },
-    {
-      "id": "south-wall-ivy-3",
-      "modelId": "ruin-ivy-a",
-      "x": 27.6,
-      "yaw": 300,
-      "z": 32.3
-    },
-    {
-      "id": "south-wall-rubble-3",
-      "modelId": "ruin-rubble-a",
-      "x": 12.3,
-      "yaw": 4,
-      "z": 33.75
-    },
-    {
-      "id": "south-wall-rubble-4",
-      "modelId": "ruin-rubble-a",
-      "x": 15.7,
-      "yaw": 178,
-      "z": 33.75
-    },
-    {
-      "id": "south-wall-rubble-5",
-      "modelId": "ruin-rubble-b",
-      "x": 19.5,
-      "yaw": 96,
-      "z": 32.9
-    },
-    {
-      "id": "south-wall-ivy-4",
-      "modelId": "ruin-ivy-c",
-      "x": 20.3,
-      "yaw": 200,
-      "z": 31.9
-    },
-    {
-      "id": "south-wall-rubble-6",
-      "modelId": "ruin-rubble-a",
-      "x": 32.6,
-      "yaw": 182,
-      "z": 33.75
-    },
-    {
-      "id": "south-wall-rubble-7",
-      "modelId": "ruin-rubble-a",
-      "x": 37,
-      "yaw": 3,
-      "z": 33.75
-    },
-    {
       "id": "south-wall-rampart-2",
       "modelId": "ruin-rampart-b",
       "x": 39.9,
       "yaw": 90,
       "z": 32
-    },
-    {
-      "id": "south-wall-ivy-5",
-      "modelId": "ruin-ivy-b",
-      "x": 39.4,
-      "yaw": 70,
-      "z": 30.6
-    },
-    {
-      "id": "south-wall-rubble-8",
-      "modelId": "ruin-rubble-b",
-      "x": 3.6,
-      "yaw": 90,
-      "z": 33.1
-    },
-    {
-      "id": "south-wall-rubble-9",
-      "modelId": "ruin-rubble-a",
-      "x": 24.2,
-      "yaw": 176,
-      "z": 33.75
-    },
-    {
-      "id": "south-wall-ivy-6",
-      "modelId": "ruin-ivy-a",
-      "x": 24.6,
-      "yaw": 20,
-      "z": 32.9
-    },
-    {
-      "id": "south-wall-rubble-10",
-      "modelId": "ruin-rubble-b",
-      "x": 1.42,
-      "yaw": 357,
-      "z": 35.1
-    },
-    {
-      "id": "south-wall-rubble-11",
-      "modelId": "ruin-rubble-a",
-      "x": 17.95,
-      "yaw": 183,
-      "z": 35.05
     },
     {
       "id": "way-post-1",
@@ -2753,6 +2214,682 @@
       "x": 29.28,
       "yaw": 180,
       "z": 18.085
+    },
+    {
+      "id": "watch-stone-a-1",
+      "modelId": "watch-stone-a",
+      "x": 8.539,
+      "yaw": 8,
+      "z": 22.703
+    },
+    {
+      "id": "watch-stone-b-1",
+      "modelId": "watch-stone-b",
+      "x": 8.989,
+      "yaw": 352,
+      "z": 14.605
+    },
+    {
+      "id": "watch-stone-c-1",
+      "modelId": "watch-stone-c",
+      "x": 18.047,
+      "yaw": 10,
+      "z": 14.201
+    },
+    {
+      "id": "council-chair-1",
+      "modelId": "council-chair",
+      "x": 5.908,
+      "yaw": 8,
+      "z": 31.059
+    },
+    {
+      "id": "council-bush-a-1",
+      "modelId": "council-bush-a",
+      "x": 4.45,
+      "yaw": 125,
+      "z": 32.374
+    },
+    {
+      "id": "council-bush-b-1",
+      "modelId": "council-bush-b",
+      "x": 5.391,
+      "yaw": 165,
+      "z": 33.032
+    },
+    {
+      "id": "council-bush-a-2",
+      "modelId": "council-bush-a",
+      "x": 6.687,
+      "yaw": 200,
+      "z": 33.045
+    },
+    {
+      "id": "council-bush-b-2",
+      "modelId": "council-bush-b",
+      "x": 7.632,
+      "yaw": 240,
+      "z": 32.391
+    },
+    {
+      "id": "market-arcade-1",
+      "modelId": "market-arcade",
+      "x": 37.991,
+      "z": 27.074
+    },
+    {
+      "id": "packed-cart-1",
+      "modelId": "packed-cart",
+      "x": 20.553,
+      "yaw": 14,
+      "z": 9.476
+    },
+    {
+      "id": "supper-setting-1",
+      "modelId": "supper-setting",
+      "x": 12.6,
+      "z": 27.2
+    },
+    {
+      "id": "ruin-lamp-a-1",
+      "modelId": "ruin-lamp-a",
+      "x": 14.276,
+      "yaw": 10,
+      "z": 17.811
+    },
+    {
+      "id": "ruin-lamp-b-1",
+      "modelId": "ruin-lamp-b",
+      "x": 25.686,
+      "yaw": 7,
+      "z": 18.19
+    },
+    {
+      "id": "ruin-lamp-c-1",
+      "modelId": "ruin-lamp-c",
+      "x": 20.211,
+      "yaw": 172,
+      "z": 23.254
+    },
+    {
+      "id": "ruin-lamp-a-2",
+      "modelId": "ruin-lamp-a",
+      "x": 7.164,
+      "yaw": 176,
+      "z": 23.6
+    },
+    {
+      "id": "house-sign-baker-1",
+      "modelId": "house-sign-baker",
+      "x": 8.673,
+      "z": 16.501
+    },
+    {
+      "id": "house-sign-dyer-1",
+      "modelId": "house-sign-dyer",
+      "x": 16.385,
+      "z": 14.7
+    },
+    {
+      "id": "house-sign-scrivener-1",
+      "modelId": "house-sign-scrivener",
+      "x": 29.867,
+      "z": 16.502
+    },
+    {
+      "id": "house-sign-herbalist-1",
+      "modelId": "house-sign-herbalist",
+      "x": 33.486,
+      "z": 11.898
+    },
+    {
+      "id": "town-cupboard-1",
+      "modelId": "town-cupboard",
+      "x": 6.18,
+      "z": 12.72
+    },
+    {
+      "id": "town-cupboard-2",
+      "modelId": "town-cupboard",
+      "x": 27.1,
+      "z": 12.78
+    },
+    {
+      "id": "town-cupboard-3",
+      "modelId": "town-cupboard",
+      "x": 35.5,
+      "z": 7.05
+    },
+    {
+      "id": "ruin-lamp-b-lit-1",
+      "modelId": "ruin-lamp-b-lit",
+      "x": 36.1,
+      "yaw": 200,
+      "z": 32.2
+    },
+    {
+      "id": "ruin-lamp-b-lit-2",
+      "modelId": "ruin-lamp-b-lit",
+      "x": 33.4,
+      "yaw": 20,
+      "z": 26.6
+    },
+    {
+      "id": "ruin-truss-b-1",
+      "modelId": "ruin-truss-b",
+      "x": 17.4,
+      "yaw": 86,
+      "z": 11.3
+    },
+    {
+      "id": "ruin-truss-a-1",
+      "modelId": "ruin-truss-a",
+      "x": 35.4,
+      "yaw": 177,
+      "z": 5.35
+    },
+    {
+      "id": "ruin-truss-a-2",
+      "modelId": "ruin-truss-a",
+      "x": 16.1,
+      "yaw": 88,
+      "z": 27.4
+    },
+    {
+      "id": "ruin-wall-a-1",
+      "modelId": "ruin-wall-a",
+      "x": 27.3,
+      "z": 1.6
+    },
+    {
+      "id": "ruin-wall-c-1",
+      "modelId": "ruin-wall-c",
+      "x": 34.3,
+      "z": 1.6
+    },
+    {
+      "id": "ruin-rubble-a-1",
+      "modelId": "ruin-rubble-a",
+      "x": 24.6,
+      "yaw": 11,
+      "z": 1.7
+    },
+    {
+      "id": "ruin-rubble-a-2",
+      "modelId": "ruin-rubble-a",
+      "x": 36.9,
+      "yaw": 176,
+      "z": 1.7
+    },
+    {
+      "id": "ruin-rubble-b-1",
+      "modelId": "ruin-rubble-b",
+      "x": 16.7,
+      "yaw": 64,
+      "z": 30.4
+    },
+    {
+      "id": "ruin-rubble-b-2",
+      "modelId": "ruin-rubble-b",
+      "x": 25.3,
+      "yaw": 118,
+      "z": 29.4
+    },
+    {
+      "id": "ruin-rubble-a-5",
+      "modelId": "ruin-rubble-a",
+      "x": 20.2,
+      "yaw": 38,
+      "z": 4.1
+    },
+    {
+      "id": "ruin-ivy-a-1",
+      "modelId": "ruin-ivy-a",
+      "x": 3.4,
+      "z": 15.7
+    },
+    {
+      "id": "ruin-ivy-b-1",
+      "modelId": "ruin-ivy-b",
+      "x": 7.9,
+      "yaw": 90,
+      "z": 11.6
+    },
+    {
+      "id": "ruin-ivy-c-1",
+      "modelId": "ruin-ivy-c",
+      "x": 11.3,
+      "yaw": 8,
+      "z": 13.3
+    },
+    {
+      "id": "ruin-ivy-a-2",
+      "modelId": "ruin-ivy-a",
+      "x": 15.6,
+      "yaw": 90,
+      "z": 9.7
+    },
+    {
+      "id": "ruin-ivy-b-2",
+      "modelId": "ruin-ivy-b",
+      "x": 24.5,
+      "yaw": 177,
+      "z": 12.4
+    },
+    {
+      "id": "ruin-ivy-c-2",
+      "modelId": "ruin-ivy-c",
+      "x": 29,
+      "yaw": 8,
+      "z": 15.8
+    },
+    {
+      "id": "ruin-ivy-a-3",
+      "modelId": "ruin-ivy-a",
+      "x": 36.9,
+      "yaw": 90,
+      "z": 10.7
+    },
+    {
+      "id": "ruin-ivy-b-3",
+      "modelId": "ruin-ivy-b",
+      "x": 34.1,
+      "yaw": 8,
+      "z": 6.4
+    },
+    {
+      "id": "ruin-ivy-c-3",
+      "modelId": "ruin-ivy-c",
+      "x": 9.7,
+      "yaw": 177,
+      "z": 25.7
+    },
+    {
+      "id": "ruin-ivy-a-4",
+      "modelId": "ruin-ivy-a",
+      "x": 13.7,
+      "z": 28.9
+    },
+    {
+      "id": "ruin-ivy-b-4",
+      "modelId": "ruin-ivy-b",
+      "x": 21.6,
+      "yaw": 8,
+      "z": 15.9
+    },
+    {
+      "id": "ruin-ivy-c-4",
+      "modelId": "ruin-ivy-c",
+      "x": 4.7,
+      "z": 30.2
+    },
+    {
+      "id": "ruin-ivy-a-5",
+      "modelId": "ruin-ivy-a",
+      "x": 7.2,
+      "yaw": 90,
+      "z": 30.8
+    },
+    {
+      "id": "ruin-ivy-b-5",
+      "modelId": "ruin-ivy-b",
+      "x": 35.8,
+      "yaw": 8,
+      "z": 27.4
+    },
+    {
+      "id": "ruin-ivy-a-6",
+      "modelId": "ruin-ivy-a",
+      "x": 40.1,
+      "z": 27.3
+    },
+    {
+      "id": "edge-heap-b-1",
+      "modelId": "ruin-heap-b",
+      "x": 2.3,
+      "yaw": 12,
+      "z": 36.1
+    },
+    {
+      "id": "edge-rampart-b-1",
+      "modelId": "ruin-rampart-b",
+      "x": 2.7,
+      "yaw": 163,
+      "z": 39.3
+    },
+    {
+      "id": "edge-rubble-a-1",
+      "modelId": "ruin-rubble-a",
+      "x": 5.9,
+      "yaw": 66,
+      "z": 38.3
+    },
+    {
+      "id": "edge-gable-1",
+      "modelId": "ruin-gable",
+      "x": 8.9,
+      "yaw": 171,
+      "z": 37.6
+    },
+    {
+      "id": "edge-ivy-b-1",
+      "modelId": "ruin-ivy-b",
+      "x": 11.4,
+      "yaw": 30,
+      "z": 36.2
+    },
+    {
+      "id": "edge-truss-a-1",
+      "modelId": "ruin-truss-a",
+      "x": 12.3,
+      "yaw": 118,
+      "z": 39.4
+    },
+    {
+      "id": "edge-wood-fern-b-1",
+      "modelId": "wood-fern-b",
+      "x": 7.6,
+      "yaw": 40,
+      "z": 36
+    },
+    {
+      "id": "edge-cellar-1",
+      "modelId": "ruin-cellar",
+      "x": 15.1,
+      "yaw": 14,
+      "z": 36.2
+    },
+    {
+      "id": "edge-heap-a-1",
+      "modelId": "ruin-heap-a",
+      "x": 16.8,
+      "yaw": 65,
+      "z": 39.4
+    },
+    {
+      "id": "edge-wood-fern-a-1",
+      "modelId": "wood-fern-a",
+      "x": 12.9,
+      "yaw": 200,
+      "z": 37.4
+    },
+    {
+      "id": "edge-wall-b-1",
+      "modelId": "ruin-wall-b",
+      "x": 19.9,
+      "yaw": 74,
+      "z": 37.1
+    },
+    {
+      "id": "edge-rubble-b-1",
+      "modelId": "ruin-rubble-b",
+      "x": 21.2,
+      "yaw": 152,
+      "z": 35.6
+    },
+    {
+      "id": "edge-ivy-a-1",
+      "modelId": "ruin-ivy-a",
+      "x": 18.2,
+      "yaw": 100,
+      "z": 37.3
+    },
+    {
+      "id": "edge-bloom-tree-b-1",
+      "modelId": "bloom-tree-b",
+      "x": 22.6,
+      "yaw": 40,
+      "z": 38.9
+    },
+    {
+      "id": "edge-rampart-c-1",
+      "modelId": "ruin-rampart-c",
+      "x": 25.6,
+      "yaw": 205,
+      "z": 38.9
+    },
+    {
+      "id": "edge-heap-b-2",
+      "modelId": "ruin-heap-b",
+      "x": 26.9,
+      "yaw": 350,
+      "z": 36
+    },
+    {
+      "id": "edge-wood-fern-b-2",
+      "modelId": "wood-fern-b",
+      "x": 24.1,
+      "yaw": 120,
+      "z": 36.4
+    },
+    {
+      "id": "edge-wall-c-1",
+      "modelId": "ruin-wall-c",
+      "x": 30.4,
+      "yaw": 167,
+      "z": 36.4
+    },
+    {
+      "id": "edge-heap-a-2",
+      "modelId": "ruin-heap-a",
+      "x": 30.6,
+      "yaw": 130,
+      "z": 39.3
+    },
+    {
+      "id": "edge-ivy-c-1",
+      "modelId": "ruin-ivy-c",
+      "x": 28.6,
+      "yaw": 10,
+      "z": 37.7
+    },
+    {
+      "id": "edge-wood-fern-a-2",
+      "modelId": "wood-fern-a",
+      "x": 32.6,
+      "yaw": 300,
+      "z": 35.6
+    },
+    {
+      "id": "edge-gable-2",
+      "modelId": "ruin-gable",
+      "x": 35.2,
+      "yaw": 187,
+      "z": 38.9
+    },
+    {
+      "id": "edge-cellar-2",
+      "modelId": "ruin-cellar",
+      "x": 35.7,
+      "yaw": 349,
+      "z": 35.9
+    },
+    {
+      "id": "edge-rubble-a-2",
+      "modelId": "ruin-rubble-a",
+      "x": 38.2,
+      "yaw": 115,
+      "z": 37.2
+    },
+    {
+      "id": "edge-truss-b-1",
+      "modelId": "ruin-truss-b",
+      "x": 32.9,
+      "yaw": 70,
+      "z": 37.9
+    },
+    {
+      "id": "edge-rubble-b-2",
+      "modelId": "ruin-rubble-b",
+      "x": 5.7,
+      "yaw": 14,
+      "z": 35.3
+    },
+    {
+      "id": "edge-rubble-a-3",
+      "modelId": "ruin-rubble-a",
+      "x": 11.9,
+      "yaw": 352,
+      "z": 35.1
+    },
+    {
+      "id": "edge-rubble-b-3",
+      "modelId": "ruin-rubble-b",
+      "x": 17.9,
+      "yaw": 8,
+      "z": 35.3
+    },
+    {
+      "id": "edge-rubble-a-4",
+      "modelId": "ruin-rubble-a",
+      "x": 22.9,
+      "yaw": 196,
+      "z": 35.3
+    },
+    {
+      "id": "edge-rubble-a-5",
+      "modelId": "ruin-rubble-a",
+      "x": 29,
+      "yaw": 24,
+      "z": 35.3
+    },
+    {
+      "id": "edge-rubble-b-4",
+      "modelId": "ruin-rubble-b",
+      "x": 32.7,
+      "yaw": 171,
+      "z": 35.2
+    },
+    {
+      "id": "edge-heap-b-3",
+      "modelId": "ruin-heap-b",
+      "x": 39.3,
+      "yaw": 78,
+      "z": 39.6
+    },
+    {
+      "id": "edge-rampart-a-1",
+      "modelId": "ruin-rampart-a",
+      "x": 39.2,
+      "yaw": 97,
+      "z": 35.3
+    },
+    {
+      "id": "edge-ivy-b-2",
+      "modelId": "ruin-ivy-b",
+      "x": 37.6,
+      "yaw": 60,
+      "z": 34.9
+    },
+    {
+      "id": "edge-wood-fern-b-3",
+      "modelId": "wood-fern-b",
+      "x": 37.2,
+      "z": 39.6
+    },
+    {
+      "id": "ruin-heap-a-1",
+      "modelId": "ruin-heap-a",
+      "x": 29.1,
+      "yaw": 70,
+      "z": 25
+    },
+    {
+      "id": "ruin-ivy-b-6",
+      "modelId": "ruin-ivy-b",
+      "x": 21.4,
+      "yaw": 40,
+      "z": 3.3
+    },
+    {
+      "id": "ruin-ivy-c-5",
+      "modelId": "ruin-ivy-c",
+      "x": 15.4,
+      "yaw": 120,
+      "z": 31.7
+    },
+    {
+      "id": "street-front-1",
+      "modelId": "ruin-wall-c",
+      "x": 9.5,
+      "yaw": 356,
+      "z": 18
+    },
+    {
+      "id": "street-front-1-rubble",
+      "modelId": "ruin-rubble-a",
+      "x": 11.8,
+      "yaw": 96,
+      "z": 16.9
+    },
+    {
+      "id": "street-front-2",
+      "modelId": "ruin-wall-a",
+      "x": 17.5,
+      "yaw": 5,
+      "z": 17.8
+    },
+    {
+      "id": "street-front-2-rubble",
+      "modelId": "ruin-rubble-a",
+      "x": 15.2,
+      "yaw": 81,
+      "z": 16.3
+    },
+    {
+      "id": "round-green-1",
+      "modelId": "ruin-ivy-c",
+      "x": 3.5,
+      "yaw": 20,
+      "z": 3.9
+    },
+    {
+      "id": "round-green-2",
+      "modelId": "ruin-ivy-a",
+      "x": 17.4,
+      "yaw": 75,
+      "z": 4.2
+    },
+    {
+      "id": "round-green-3",
+      "modelId": "wood-fern-b",
+      "x": 17.2,
+      "z": 7.9
+    },
+    {
+      "id": "round-green-4",
+      "modelId": "ruin-ivy-b",
+      "x": 8.4,
+      "yaw": 350,
+      "z": 10
+    },
+    {
+      "id": "round-green-5",
+      "modelId": "wood-fern-a",
+      "x": 3.6,
+      "yaw": 60,
+      "z": 9.6
+    },
+    {
+      "id": "round-green-6",
+      "modelId": "wood-fern-b",
+      "x": 11,
+      "yaw": 140,
+      "z": 6.6
+    },
+    {
+      "id": "round-green-7",
+      "modelId": "wood-fern-a",
+      "x": 13.1,
+      "yaw": 10,
+      "z": 6
+    },
+    {
+      "id": "edge-rubble-a-6",
+      "modelId": "ruin-rubble-a",
+      "x": 13.22,
+      "yaw": 28,
+      "z": 37.54
     }
   ],
   "sights": [
@@ -2780,10 +2917,107 @@
       "id": "signpost",
       "placement": "way-post-1",
       "title": "Signpost"
+    },
+    {
+      "id": "council-chair",
+      "line": "The armrests are worn, and lately.",
+      "placement": "council-chair-1",
+      "title": "The council's chair"
+    },
+    {
+      "id": "packed-cart",
+      "line": "Two coats, one pan, a birdcage. The knot was never undone.",
+      "placement": "packed-cart-1",
+      "title": "A packed cart"
+    },
+    {
+      "id": "laid-table",
+      "line": "Four spoons, all straight. They meant to come back to it.",
+      "placement": "supper-setting-1",
+      "title": "A laid table"
     }
   ],
   "size": {
     "depth": 40.96,
     "width": 40.96
-  }
+  },
+  "things": [
+    {
+      "doneModelId": "ruin-lamp-a-lit",
+      "group": "street-lamps",
+      "id": "ruin-lamp-a-1",
+      "placement": "ruin-lamp-a-1",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "ruin-lamp-b-lit",
+      "group": "street-lamps",
+      "id": "ruin-lamp-b-1",
+      "placement": "ruin-lamp-b-1",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "ruin-lamp-c-lit",
+      "group": "street-lamps",
+      "id": "ruin-lamp-c-1",
+      "placement": "ruin-lamp-c-1",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "ruin-lamp-a-lit",
+      "group": "street-lamps",
+      "id": "ruin-lamp-a-2",
+      "placement": "ruin-lamp-a-2",
+      "verb": "light"
+    },
+    {
+      "doneModelId": "house-sign-baker-clear",
+      "group": "house-signs",
+      "id": "house-sign-baker-1",
+      "placement": "house-sign-baker-1",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "house-sign-dyer-clear",
+      "group": "house-signs",
+      "id": "house-sign-dyer-1",
+      "placement": "house-sign-dyer-1",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "house-sign-scrivener-clear",
+      "group": "house-signs",
+      "id": "house-sign-scrivener-1",
+      "placement": "house-sign-scrivener-1",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "house-sign-herbalist-clear",
+      "group": "house-signs",
+      "id": "house-sign-herbalist-1",
+      "placement": "house-sign-herbalist-1",
+      "verb": "cut"
+    },
+    {
+      "doneModelId": "town-cupboard-open",
+      "group": "town-pages",
+      "id": "town-cupboard-1",
+      "placement": "town-cupboard-1",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "town-cupboard-open",
+      "group": "town-pages",
+      "id": "town-cupboard-2",
+      "placement": "town-cupboard-2",
+      "verb": "search"
+    },
+    {
+      "doneModelId": "town-cupboard-open",
+      "group": "town-pages",
+      "id": "town-cupboard-3",
+      "placement": "town-cupboard-3",
+      "verb": "search"
+    }
+  ]
 }

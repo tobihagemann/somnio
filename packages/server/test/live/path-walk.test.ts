@@ -35,7 +35,7 @@ import { StubCharacterRepository, StubSessionRepository } from '../support/stubR
  */
 
 const REGISTRY = parseModelRegistry(registryJSON);
-const RADIUS = SOMNIO_CONSTANTS.playerRadius;
+const RADIUS = SOMNIO_CONSTANTS.playerSlimRadius;
 const TICK_MS = 100;
 
 /** A server over the committed world holding one character at `at` in `spaceId`, and a token that resumes it. */
@@ -71,7 +71,7 @@ async function join(client: TestClient, token: string): Promise<HeldSpace> {
   const frames = await settle(client);
   const sectors: SectorView[] = frames.flatMap((frame) => (frame.tag === 'sector' ? [frame.payload.sector] : []));
   const npcs = frames.flatMap((frame) =>
-    frame.tag === 'entity' && frame.payload.kind === 'npc' ? [{ x: frame.payload.x, z: frame.payload.z, radius: frame.payload.radius }] : [],
+    frame.tag === 'entity' && frame.payload.kind === 'npc' ? [{ x: frame.payload.x, z: frame.payload.z, radius: RADIUS }] : [],
   );
   const collision = buildSpaceCollision({ id: entered.target.payload.spaceId, sectors }, REGISTRY);
   return { collision, rasters: sectors.map((sector) => rasterizeWalkable(walkRasterInputs(collision, sector))), npcs };
@@ -113,21 +113,21 @@ describe('a client walking found paths over a live socket', () => {
     {
       name: 'round the townhall',
       space: OUTDOOR_SPACE_ID,
-      // Edaria's four townsfolk, Verna in Blossom Meadow past the east gate, Flammea and the four sleepers past the south gate, and Faenia in Early Summer.
-      npcs: 11,
+      // Edaria's fourteen townsfolk outdoors, Verna in Blossom Meadow past the east gate, Flammea and the four sleepers past the south gate, and Faenia in Early Summer.
+      npcs: 21,
       route: [
-        { x: 31.5, z: 2 },
+        { x: 31.6, z: 3 },
         { x: 38, z: 9.5 },
       ],
     },
     {
       name: 'round Libus in the Library and back',
       space: 'EdariaLibrary',
-      npcs: 1,
+      npcs: 3,
       route: [
-        { x: 2.7, z: 4.4 },
-        { x: 6.5, z: 6 },
-        { x: 3.45, z: 2.4 },
+        { x: 3.9, z: 4.75 },
+        { x: 8, z: 4.6 },
+        { x: 4.9, z: 2.2 },
       ],
     },
   ])(

@@ -1,11 +1,12 @@
 import type { EditorShell } from './editorShell';
+import { findFlicker, type Flicker } from './flicker';
 import { takeMapPictures } from './mapPictures';
 import type { EditorSelection } from './selection';
 import { issueMessages } from './surroundings';
 
 /**
  * Introspection surface for automated verification, following `src/debugApi.ts`'s shape:
- * everything here but `takeMapPictures` is a getter over state the editor already holds,
+ * everything here but `takeMapPictures` and `findFlicker` is a getter over state the editor already holds,
  * because the WebGL canvas is opaque to a DOM-driving agent. Installed
  * unconditionally — the editor page exists only under `vite dev`, so there is no
  * production build to gate.
@@ -26,6 +27,8 @@ interface SomnioEditorDebugAPI {
   cameraScale(): number;
   /** Takes the maps' pictures of the committed sectors named, or of all, one after another. */
   takeMapPictures(names?: readonly string[]): Promise<void>;
+  /** Looks for what flickers in the committed sectors named, or in all, one after another, and tells each find. */
+  findFlicker(tell: (found: Flicker) => void, names?: readonly string[]): Promise<void>;
 }
 
 function makeEditorDebugAPI(shell: EditorShell): SomnioEditorDebugAPI {
@@ -41,6 +44,7 @@ function makeEditorDebugAPI(shell: EditorShell): SomnioEditorDebugAPI {
     placeholderObjectCount: () => shell.scene._placeholderObjectCount(),
     cameraScale: () => shell.camera.framing.scale,
     takeMapPictures,
+    findFlicker,
   };
 }
 

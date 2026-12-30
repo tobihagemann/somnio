@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { MONSTER_KINDS, bundledModelRegistry } from '@somnio/core';
+import { MONSTER_KINDS, NIGHTMARE_WANDER, bundledModelRegistry } from '@somnio/core';
+import type { Gait, Pose } from '@somnio/protocol';
 import { WorldScene } from '@/scene/worldScene';
-import { CLIP_FRAMES_PER_SECOND, IDLE_GESTURE_EVERY_SECONDS, IDLE_SKIP_SECONDS, loopShare } from '@/scene/animation';
+import {
+  CLIP_FRAMES_PER_SECOND,
+  CLIP_TRANSITION_DURATION,
+  IDLE_GESTURE_EVERY_SECONDS,
+  IDLE_SKIP_SECONDS,
+  MOTION_GRACE_WINDOW,
+  REST_GESTURE,
+  loopShare,
+} from '@/scene/animation';
 import { clientEntity } from './helpers/worldFixture';
 import { entityStateOf } from './helpers/entityState';
 import { stubModelAssets } from './helpers/modelAssets';
 
 /**
- * How a nightmare's loops are drawn among others of its kind: each starting at its own share of the
- * loop, so a flight of them never moves in step, and the calm gesture its `Idle` carries coming now
- * and then rather than on every loop.
+ * How the loops of bodies side by side are drawn: each starting at its own share of the loop, so a flight
+ * of nightmares or a square full of people never moves in step, and the calm gesture an `Idle` carries, and
+ * the big one a nightmare's model carries beside it, coming now and then rather than on every loop.
  */
 
 const REGISTRY = bundledModelRegistry();
@@ -145,14 +154,82 @@ describe("a nightmare's loops", () => {
 
     expect(drawnAt(world, 'monster:4')).toBeCloseTo(startOf(1) + FRAME, 6);
   });
+});
 
-  it("starts an NPC's loop from its beginning", () => {
-    const world = scene();
-    world.placeEntity(sprite('npc:Glade/first', 'npc'));
-    world.placeEntity(sprite('npc:Glade/second', 'npc'));
+describe("dreamers' and persons' loops", () => {
+  const LOOPS = ['Idle', 'Combat_Idle', 'Walking_A', 'Sit_Floor_Idle', 'Laugh'];
+  const DOWN_SECONDS = 1;
+  const at = { x: 10, z: 10 };
+
+  /** A scene whose bodies carry `LOOPS`, each with the loop's own time on the `clock` bone, and a way down to the floor. */
+  function square(): WorldScene {
+    const clock = (name: string, seconds: number): THREE.AnimationClip =>
+      new THREE.AnimationClip(name, seconds, [new THREE.VectorKeyframeTrack('clock.position', [0, seconds], [0, 0, 0, seconds, 0, 0])]);
+    const clips = [...LOOPS.map((name) => clock(name, LOOP_SECONDS)), clock('Sit_Floor_Down', DOWN_SECONDS)];
+    return new WorldScene(stubModelAssets({ character: () => body(), clipsFor: () => clips }), REGISTRY, 1, false, () => 0);
+  }
+
+  function dreamer(id: string, characterModelId: string, pose?: Pose): ReturnType<typeof clientEntity> {
+    return clientEntity({ id, characterModelId, position: at, ...(pose === undefined ? {} : { posture: { pose } }) });
+  }
+
+  it('start each at its own share of the standing loop, whatever their models', () => {
+    const world = square();
+    world.placeEntity(dreamer('self', 'dreamer-vigils'));
+    world.placeEntity(dreamer('peer', 'dreamer-sopors'));
+    world.placeEntity(clientEntity({ id: 'npc:Glade/first', kind: 'npc', characterModelId: 'memor', position: at }));
+    world.placeEntity(sprite('monster:1'));
     world.tick(FRAME);
 
-    expect([drawnAt(world, 'npc:Glade/first'), drawnAt(world, 'npc:Glade/second')]).toEqual([expect.closeTo(FRAME, 6), expect.closeTo(FRAME, 6)]);
+    ['self', 'peer', 'npc:Glade/first'].forEach((id, index) => expect(drawnAt(world, id), id).toBeCloseTo(loopShare(index) * LOOP_SECONDS + FRAME, 6));
+    expect(drawnAt(world, 'monster:1')).toBeCloseTo(FRAME, 6);
+  });
+
+  it('start each at its own share of the stance of a fight', () => {
+    const world = square();
+    world.placeEntity(dreamer('self', 'dreamer-vigils'));
+    world.placeEntity({ ...dreamer('peer', 'dreamer-vigils'), kind: 'peer' });
+    world.tick(FRAME);
+    world.updatePosture('peer', { attacking: true });
+    world.tick(FRAME);
+
+    const { action } = entityStateOf(world, 'peer');
+    expect([action!.getClip().name, action!.time]).toEqual(['Combat_Idle', expect.closeTo(loopShare(1) * LOOP_SECONDS + FRAME, 6)]);
+  });
+
+  it('set out on a gait from its beginning', () => {
+    const world = square();
+    for (const id of ['self', 'peer']) world.placeEntity(dreamer(id, 'dreamer-vigils'));
+    world.tick(FRAME);
+    for (const id of ['self', 'peer']) world.updatePosition(id, { x: 10.1, z: 10 }, 90, 90);
+    world.tick(FRAME);
+
+    for (const id of ['self', 'peer']) {
+      const { action } = entityStateOf(world, id);
+      expect([action!.getClip().name, action!.time]).toEqual(['Walking_A', expect.closeTo(FRAME, 6)]);
+    }
+  });
+
+  it('hold a pose each at its own share, both come upon in it and gone down into it', () => {
+    const world = square();
+    for (const id of ['self', 'peer', 'third']) world.placeEntity(dreamer(id, 'dreamer-vigils', id === 'third' ? undefined : 'sitting'));
+    world.tick(FRAME);
+    ['self', 'peer'].forEach((id, index) => expect(drawnAt(world, id), id).toBeCloseTo(loopShare(index) * LOOP_SECONDS + FRAME, 6));
+
+    world.updatePosture('third', { pose: 'sitting' });
+    while (entityStateOf(world, 'third').action!.getClip().name !== 'Sit_Floor_Idle') world.tick(FRAME);
+    expect(entityStateOf(world, 'third').action!.time).toBeCloseTo(loopShare(2) * LOOP_SECONDS + FRAME, 6);
+  });
+
+  it('begin a laugh taken in view from its start, which its marks and its voice follow', () => {
+    const world = square();
+    for (const id of ['self', 'peer']) world.placeEntity(dreamer(id, 'dreamer-vigils'));
+    world.tick(FRAME);
+    world.updatePosture('peer', { pose: 'laughing' });
+    world.tick(FRAME);
+
+    const { action } = entityStateOf(world, 'peer');
+    expect([action!.getClip().name, action!.time]).toEqual(['Laugh', expect.closeTo(FRAME, 6)]);
   });
 });
 
@@ -219,6 +296,161 @@ describe('the calm gesture an Idle carries', () => {
 
     expect(again).toEqual(one);
     expect(other).not.toEqual(one);
+  });
+});
+
+describe('the big gesture of a nightmare at rest', () => {
+  const GESTURE_SECONDS = 72 / CLIP_FRAMES_PER_SECOND;
+  const { beginsSeconds, everySeconds, apartSeconds } = REST_GESTURE;
+  const HOME = { x: 10, z: 10 };
+  /** A stroll of a second, and the shortest a nightmare stands between two. */
+  const STROLL_SECONDS = 1;
+  const STAND_SECONDS = NIGHTMARE_WANDER.everySeconds.min;
+  const ROUND_SECONDS = STROLL_SECONDS + STAND_SECONDS;
+
+  /** Sprites that carry the big gesture, or not, in the middle of the view. */
+  function glade(ids: readonly string[], { carries = true, focus = HOME } = {}): WorldScene {
+    const names = ['Walking_A', 'Running_A', 'HitReact', 'Punch', ...(carries ? ['Idle_Gesture'] : [])];
+    const clips = [idle(), ...names.map((name) => new THREE.AnimationClip(name, name === 'Idle_Gesture' ? GESTURE_SECONDS : 1, []))];
+    const world = new WorldScene(stubModelAssets({ character: () => body(), clipsFor: () => clips }), REGISTRY, 1, false, () => 0);
+    for (const id of ids) world.placeEntity({ ...sprite(id), gait: 'walk' });
+    world.frameShot(focus, 7);
+    return world;
+  }
+
+  const shows = (world: WorldScene, id: string): boolean => entityStateOf(world, id).action?.getClip().name === 'Idle_Gesture';
+
+  /** Moves a sprite one frame on its way along x, at the gait. */
+  function stride(world: WorldScene, id: string, gait: Gait = 'walk'): void {
+    const { x, z } = entityStateOf(world, id).position;
+    world.updateGait(id, gait);
+    world.updatePosition(id, { x: x > HOME.x + 1 ? HOME.x : x + 0.01, z }, 90, 90);
+  }
+
+  /** Runs `seconds`, each frame first as `before` has it, and answers when each sprite's gesture began. */
+  function begun(world: WorldScene, ids: readonly string[], seconds: number, before: (at: number) => void = () => {}): { id: string; at: number }[] {
+    const starts: { id: string; at: number }[] = [];
+    const was = new Set<string>();
+    for (let frame = 1; frame * FRAME <= seconds; frame++) {
+      before(frame * FRAME);
+      world.tick(FRAME);
+      for (const id of ids) {
+        if (!shows(world, id)) was.delete(id);
+        else if (!was.has(id)) {
+          was.add(id);
+          starts.push({ id, at: frame * FRAME });
+        }
+      }
+    }
+    return starts;
+  }
+
+  /** Strolls each sprite for a second and stands it for six, over and over, as `NIGHTMARE_WANDER` does at its shortest. */
+  const strolling = (world: WorldScene, ids: readonly string[]) => (at: number) => {
+    if (at % ROUND_SECONDS < STROLL_SECONDS) for (const id of ids) stride(world, id);
+  };
+
+  /** A glade whose one sprite has just begun its gesture. */
+  function showing(): WorldScene {
+    const world = glade(['monster:1']);
+    const stroll = strolling(world, ['monster:1']);
+    for (let frame = 1; !shows(world, 'monster:1'); frame++) {
+      expect(frame * FRAME).toBeLessThan(200);
+      stroll(frame * FRAME);
+      world.tick(FRAME);
+    }
+    return world;
+  }
+
+  it('begins a second after a stroll, ends before the next, and is due again 30 to 60 s after it ended', () => {
+    const world = glade(['monster:1']);
+    const starts = begun(world, ['monster:1'], 600, strolling(world, ['monster:1'])).map(({ at }) => at);
+
+    expect(starts.length).toBeGreaterThanOrEqual(600 / (GESTURE_SECONDS + everySeconds.max + ROUND_SECONDS) - 1);
+    for (const at of starts) expect((at % ROUND_SECONDS) - STROLL_SECONDS).toBeCloseTo(beginsSeconds, 1);
+    expect(beginsSeconds + GESTURE_SECONDS).toBeLessThan(STAND_SECONDS);
+    for (const [index, at] of starts.slice(1).entries()) {
+      const rest = at - starts[index]! - GESTURE_SECONDS;
+      expect(rest).toBeGreaterThanOrEqual(everySeconds.min - FRAME);
+      expect(rest).toBeLessThanOrEqual(everySeconds.max + ROUND_SECONDS);
+    }
+  });
+
+  it('plays once and hands back to the calm loop', () => {
+    const world = showing();
+    for (let elapsed = 0; elapsed < GESTURE_SECONDS + CLIP_TRANSITION_DURATION; elapsed += FRAME) world.tick(FRAME);
+
+    expect(entityStateOf(world, 'monster:1').action!.getClip().name).toBe('Idle');
+    expect(entityStateOf(world, 'monster:1').oneShot).toBeUndefined();
+  });
+
+  it('is shown by one in view every 8 s at most, whoever it is', () => {
+    const ids = Array.from({ length: 8 }, (_, index) => `monster:${index + 1}`);
+    const world = glade(ids);
+    // Each stands and strolls on its own time.
+    const starts = begun(world, ids, 300, (at) => ids.forEach((id, index) => strolling(world, [id])(at + index * 0.9))).map(({ at }) => at);
+
+    expect(starts.length).toBeGreaterThan(10);
+    for (const [index, at] of starts.slice(1).entries()) expect(at - starts[index]!).toBeGreaterThanOrEqual(apartSeconds - FRAME / 2);
+  });
+
+  it('never begins out of view, nor on a model without the clip', () => {
+    const away = glade(['monster:1'], { focus: { x: 40, z: 40 } });
+    const bare = glade(['monster:1'], { carries: false });
+
+    expect(begun(away, ['monster:1'], 200, strolling(away, ['monster:1']))).toEqual([]);
+    expect(begun(bare, ['monster:1'], 200, strolling(bare, ['monster:1']))).toEqual([]);
+  });
+
+  it('comes to one that never strolls once it has stood longer than a stroller stands', () => {
+    const [first] = begun(glade(['monster:1']), ['monster:1'], NIGHTMARE_WANDER.everySeconds.max + everySeconds.max + 1);
+
+    expect(first!.at).toBeGreaterThanOrEqual(NIGHTMARE_WANDER.everySeconds.max);
+  });
+
+  it.each([
+    ['a blow', 'HitReact', (world: WorldScene) => world.showBlow('monster:9', 'monster:1', true)],
+    ['its own strike', 'Punch', (world: WorldScene) => world.showBlow('monster:1', 'monster:9', true)],
+    ['a chase', 'Running_A', (world: WorldScene) => stride(world, 'monster:1', 'run')],
+    ['its notice of a dreamer', 'Idle', (world: WorldScene) => world.showNotice('monster:1')],
+  ])('is cut by %s at once, gone over the usual crossfade', (label, takes, cut) => {
+    const world = showing();
+    world.placeEntity({ ...sprite('monster:9'), position: { x: 10.8, z: 10 } });
+    for (let frame = 0; frame < 30; frame++) world.tick(FRAME);
+    expect(shows(world, 'monster:1')).toBe(true);
+    const gesture = entityStateOf(world, 'monster:1').action!;
+
+    cut(world);
+    world.tick(FRAME);
+    expect(shows(world, 'monster:1')).toBe(false);
+    // A blow's hit-pause holds the crossfade.
+    const { mixer } = entityStateOf(world, 'monster:1');
+    const cutAt = mixer!.time;
+    while (mixer!.time < cutAt + CLIP_TRANSITION_DURATION + FRAME) {
+      if (label === 'a chase') cut(world);
+      world.tick(FRAME);
+    }
+    expect(gesture.getEffectiveWeight()).toBe(0);
+    while (entityStateOf(world, 'monster:1').action!.getClip().name !== takes) {
+      expect(mixer!.time).toBeLessThan(cutAt + 1);
+      world.tick(FRAME);
+    }
+  });
+
+  it('never comes in a fight, nor on the stand after a chase until it has lasted longer than a stroller stands', () => {
+    const world = glade(['monster:1', 'monster:9']);
+    const blows = begun(world, ['monster:1'], 120, (at) => {
+      if (at % 3 < FRAME) world.showBlow('monster:9', 'monster:1', true);
+    });
+    expect(blows).toEqual([]);
+
+    world.removeEntity('monster:9');
+    expect(begun(world, ['monster:1'], 2)).toEqual([]);
+    const chased = begun(world, ['monster:1'], 20, (at) => {
+      if (at < 1) stride(world, 'monster:1', 'run');
+    });
+    expect(chased[0]!.at).toBeGreaterThanOrEqual(1 + NIGHTMARE_WANDER.everySeconds.max - FRAME);
+    expect(chased[0]!.at).toBeLessThanOrEqual(1 + NIGHTMARE_WANDER.everySeconds.max + MOTION_GRACE_WINDOW + 2 * FRAME);
   });
 });
 

@@ -1,5 +1,5 @@
 import type { Door, Locale, Service } from '@somnio/protocol';
-import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_SEEN_GROUND, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal } from '@somnio/core';
+import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_SEEN_GROUND, NO_STATS, OUTDOOR_SPACE_ID, fullPools, headingFromCardinal, rectOutline } from '@somnio/core';
 import type { Character, DialogStep, Inventory, ModelRegistry, MonsterSpawn, ObjectModelRule, Point, Sector, SectorNPC } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from '../../../core/test/support/worldFixture.ts';
@@ -53,7 +53,8 @@ export const SEATED_REGISTRY: ModelRegistry = {
       id: 'chair',
       model: prop('Chair'),
       footprint: { width: 0.4, depth: 0.4 },
-      colliders: [{ x: -0.2, z: -0.2, width: 0.4, depth: 0.4 }],
+      solidity: 'solid',
+      colliders: [rectOutline({ x: -0.2, z: -0.2, width: 0.4, depth: 0.4 })],
       walkSurfaces: [],
       doors: [],
       seats: [{ x: 0, z: 0.05, y: 0.2, facing: 0, open: ['front', 'left', 'right'], turns: [] }],
@@ -62,7 +63,8 @@ export const SEATED_REGISTRY: ModelRegistry = {
       id: 'stool',
       model: prop('Stool'),
       footprint: { width: 0.3, depth: 0.3 },
-      colliders: [{ x: -0.15, z: -0.15, width: 0.3, depth: 0.3 }],
+      solidity: 'solid',
+      colliders: [rectOutline({ x: -0.15, z: -0.15, width: 0.3, depth: 0.3 })],
       walkSurfaces: [],
       doors: [],
       seats: [{ x: 0, z: 0, y: 0.2, facing: 0, open: ['front', 'back', 'left', 'right'], turns: [1, 2, 3] }],
@@ -71,7 +73,8 @@ export const SEATED_REGISTRY: ModelRegistry = {
       id: 'bench',
       model: prop('Bench'),
       footprint: { width: 0.8, depth: 0.4 },
-      colliders: [{ x: -0.4, z: -0.2, width: 0.8, depth: 0.4 }],
+      solidity: 'solid',
+      colliders: [rectOutline({ x: -0.4, z: -0.2, width: 0.8, depth: 0.4 })],
       walkSurfaces: [],
       doors: [],
       seats: [
@@ -83,6 +86,7 @@ export const SEATED_REGISTRY: ModelRegistry = {
       id: 'cushion',
       model: prop('Cushion'),
       footprint: { width: 0.4, depth: 0.4 },
+      solidity: 'soft',
       colliders: [],
       walkSurfaces: [],
       doors: [],
@@ -188,8 +192,8 @@ export interface AttachPlayerOptions {
   spaceId?: string;
   outbox?: ConnectionOutbox;
   worldSeconds?: number;
-  /** What the character differs in from a fresh one: its people, its pools, what it has grown into, its quests, and the ground it explored. */
-  character?: Partial<Pick<Character, 'people' | 'energy' | 'progression' | 'quests' | 'seen'>>;
+  /** What the character differs in from a fresh one: its id, as of one who comes back, its people, its pools, what it has grown into, its quests, and the ground it explored. */
+  character?: Partial<Pick<Character, 'id' | 'people' | 'energy' | 'progression' | 'quests' | 'seen'>>;
   inventory?: Inventory;
   /** The language NPCs speak to the player in; English unless given. */
   locale?: Locale;

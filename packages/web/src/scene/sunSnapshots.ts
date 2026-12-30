@@ -29,11 +29,15 @@ export const CAPTURE_MERGE_LAYER = 10;
  * Called per added subtree rather than once over the scene, because models resolve asynchronously. A
  * single sweep would miss every model still to come, and those are exactly the props whose missing
  * shadows read as floating.
+ *
+ * What pours (`modelWater.ts`) casts none. Light goes through it, a snapshot would hold its shadow still,
+ * and three compiles a depth program of its own for a caster with `alphaToCoverage`.
  */
 export function enableShadows(root: THREE.Object3D, layer: number): void {
   root.traverse((object) => {
-    if (!(object as THREE.Mesh).isMesh) return;
-    object.castShadow = true;
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    object.castShadow = ![mesh.material].flat().some((material) => material.alphaToCoverage);
     object.receiveShadow = true;
     object.layers.enable(layer);
   });

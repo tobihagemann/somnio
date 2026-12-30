@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { composeSectors } from '../scripts/compose/composeSectors.ts';
-import { CORRIDOR, LANDS } from '../scripts/compose/rules.ts';
+import { CORRIDOR, LANDS, TREE_SHAPES } from '../scripts/compose/rules.ts';
 import type { LandRules, SownLand } from '../scripts/compose/rules.ts';
-import { distance, distanceToRect } from '../src/geometry.ts';
+import { distance, distanceToRect, rectContains } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
 import { bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
-import { sectorPointInSpace, spawnArea } from '../src/sector.ts';
+import { sectorPointInSpace, sectorRect, spawnArea } from '../src/sector.ts';
 import type { Placement } from '@somnio/protocol';
 import type { Sector } from '../src/sector.ts';
 import { writeSectorFile } from '../src/sectorFile.ts';
-import { nearestOnLine, routes } from './support/composedLands.ts';
+import { hiddenBy, nearestOnLine, routes } from './support/composedLands.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 
-/** The lands strewn with low growth, the rows and plots any land may be set with, and a land dressed before its neighbors were built. */
+/** The lands strewn with low growth and what trees stand in it, the rows and plots any land may be set with, and a land dressed before its neighbors were built. */
 
 const registry = bundledModelRegistry();
 const committed: readonly Sector[] = loadSectorFixtures();
@@ -52,6 +52,39 @@ describe('a sown land', () => {
       judged += 1;
     }
     expect(judged).toBeGreaterThan(10);
+  });
+});
+
+describe('the trees of a sown land', () => {
+  const treed = sownLands.flatMap((land) => {
+    const models = new Set(land.sown.flatMap((growth) => (growth.trees === true ? growth.models : [])));
+    return models.size === 0 ? [] : [[land.sector, land, models] as const];
+  });
+
+  it.each(treed)('hide next to none of the spawn areas, clearings, and roads of %s', (name, land, models) => {
+    const sector = sectorOf(committed, name);
+    const trees = generated(sector)
+      .filter(({ modelId }) => models.has(modelId))
+      .map((placement) => ({ ...sectorPointInSpace(sector, placement), shape: TREE_SHAPES[placement.modelId]! }));
+    expect(trees.length).toBeGreaterThan(10);
+    const hidden = hiddenBy(trees);
+    const areas = sector.monsterSpawns.map((spawn) => spawnArea(sector, spawn));
+    const ways = routes([sector]);
+    const seen = { cells: 0, hidden: 0 };
+    const rect = sectorRect(sector);
+    for (let x = rect.x + 0.125; x < rect.x + rect.width; x += 0.25) {
+      for (let z = rect.z + 0.125; z < rect.z + rect.depth; z += 0.25) {
+        const point = { x, z };
+        const open =
+          areas.some((area) => rectContains(area, point)) ||
+          land.clearings.some((clearing) => distance(point, clearing) <= clearing.radius) ||
+          ways.some(({ points, radius }) => nearestOnLine(points, point) <= radius);
+        if (!open) continue;
+        seen.cells += 1;
+        if (hidden(point)) seen.hidden += 1;
+      }
+    }
+    expect(seen.hidden / seen.cells).toBeLessThanOrEqual(0.01);
   });
 });
 

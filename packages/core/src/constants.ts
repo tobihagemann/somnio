@@ -1,7 +1,13 @@
 /** The game's fixed numbers. Lengths are meters. */
 export const SOMNIO_CONSTANTS = {
+  /** How wide a dreamer is to another dreamer and to a nightmare: in contact, reach, strikes, and abilities. */
   playerRadius: 0.3,
+  /** How wide a dreamer is to what stands still, the world and the NPCs, and an NPC to a dreamer who walks by: as deep as the largest head as drawn, so a dreamer passes where they look able to and no head goes into a wall they face. */
+  playerSlimRadius: 0.2,
+  /** How wide an NPC is to a nightmare and to a dreamer's Shade. */
   npcRadius: 0.3,
+  /** A dreamer's height: what stands no lower than this over the floor is over their head. */
+  bodyHeight: 0.87,
   /** How much narrower than the body the path between two reported positions is sampled. */
   pathTolerance: 0.01,
   /** The largest rise or drop between two walk surfaces a body takes in one step. */

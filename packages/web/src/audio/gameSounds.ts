@@ -48,7 +48,7 @@ interface MomentCue {
 export class GameSounds implements SceneSoundSink {
   readonly footsteps: FootstepSounds;
   readonly movements: SoundRegistry['movements'];
-  private readonly engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>;
+  private readonly engine: Pick<SoundEngine, 'play' | 'prewarm' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>;
   private readonly registry: SoundRegistry;
   private readonly subjectOf: (entityId: string) => SoundSubject | undefined;
   private readonly now: () => number;
@@ -56,7 +56,7 @@ export class GameSounds implements SceneSoundSink {
   private readonly criedAt = new Map<string, number>();
 
   constructor(
-    engine: Pick<SoundEngine, 'play' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>,
+    engine: Pick<SoundEngine, 'play' | 'prewarm' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>,
     registry: SoundRegistry,
     subjectOf: (entityId: string) => SoundSubject | undefined,
     now: () => number = () => performance.now(),
@@ -77,7 +77,7 @@ export class GameSounds implements SceneSoundSink {
     }
     const cues = this.momentCues(event);
     // A boss does not cry out at a blow over a cue of its own.
-    if (cues.some(({ cueId }) => cueId.startsWith('boss-'))) this.keepCry(event.entityId, this.now() + event.landsIn * 1000);
+    if (event.kind !== 'blowFlung' && cues.some(({ cueId }) => cueId.startsWith('boss-'))) this.keepCry(event.entityId, this.now() + event.landsIn * 1000);
     let first: VoiceHandle | undefined;
     for (const { cueId, after = 0, until, gainDb, fromStart = event.fromStart === true } of cues) {
       const voice = this.engine.play(cueId, {
@@ -94,6 +94,10 @@ export class GameSounds implements SceneSoundSink {
 
   chamberChanged(boss: BossKindId, moment: 'rockfall' | 'tide', at: Point): void {
     this.engine.play(`boss-${boss}-${moment}`, { at, fromStart: true });
+  }
+
+  prewarm(cues: readonly CueId[]): void {
+    this.engine.prewarm(cues);
   }
 
   handled(cue: CueId, from: { subject: string } | { at: Point }, landsIn: number): VoiceHandle {
@@ -127,16 +131,7 @@ export class GameSounds implements SceneSoundSink {
     if (event.kind === 'fall') {
       const kind = this.subjectOf(event.entityId)?.monsterKind;
       const sounds = kind === undefined || !isMonsterKindId(kind) ? undefined : this.registry.falls[kind];
-      return (
-        sounds?.map(({ cue, at, until, gain }) => ({
-          cueId: cue,
-          after: at * event.fallSeconds,
-          // A body with no fall clip cuts nothing, so its cries are not cut away as they start.
-          ...(until === undefined || event.fallSeconds === 0 ? {} : { until: until * event.fallSeconds }),
-          ...(gain === 0 ? {} : { gainDb: gain }),
-          fromStart: false,
-        })) ?? plain
-      );
+      return sounds?.map(({ cue, at }) => ({ cueId: cue, after: at * event.fallSeconds, fromStart: false })) ?? plain;
     }
     if (event.kind === 'call') {
       const cast = this.bossCue(event.entityId, (boss) => `boss-${boss}-call-cast`);
@@ -177,6 +172,8 @@ export class GameSounds implements SceneSoundSink {
         return ['ability-dream-bolt-flight'];
       case 'boltImpact':
         return ['ability-dream-bolt-impact'];
+      case 'blowFlung':
+        return this.flungCues(event.entityId);
       case 'telegraph':
         return this.bossCue(event.entityId, (boss) => `boss-${boss}-${event.telegraph}-cast`);
       case 'strike':
@@ -226,6 +223,11 @@ export class GameSounds implements SceneSoundSink {
         return [`action-${event.turn}-${kind}`];
       }
     }
+  }
+
+  /** A boss with buds flings its blow as a bud leaves its hand, and any other as it strikes in reach. */
+  private flungCues(entityId: string): CueId[] {
+    return this.bossCue(entityId, (boss) => (rotationMoves(boss)?.buds === undefined ? `creature-${boss}-attack` : `boss-${boss}-bud`));
   }
 
   /**

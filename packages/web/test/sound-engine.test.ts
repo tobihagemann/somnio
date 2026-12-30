@@ -2,7 +2,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { SoundRegistry } from '@somnio/core';
 import { falloff, hearing } from '@/audio/hearing';
 import type { Listener } from '@/audio/hearing';
-import { SoundEngine } from '@/audio/soundEngine';
+import { BUTTON_CUES, SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS, levelGain, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { SoundSettings } from '@/audio/soundSettings';
 import { FakeAudioContext, serveAudioPack, only } from './helpers/fakeAudio';
@@ -480,7 +480,7 @@ describe('SoundEngine gate', () => {
   it('sounds a button before login too, once the context runs, from a decode asked for ahead', async () => {
     const { engine, context, asked } = await engineWith({ registry: WITH_BUTTONS, prewarm: false, running: false });
     engine.setLive(false);
-    engine.prewarmButtons();
+    engine.prewarm(BUTTON_CUES);
     await vi.waitFor(() => expect(context.decoded).toHaveLength(2));
     expect(asked).toEqual(['/assets/Audio/audio.json', '/assets/Audio/ui-press.mp3', '/assets/Audio/ui-release.mp3']);
     expect(engine.play('ui-press').status).toBe('skipped');

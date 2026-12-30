@@ -17,8 +17,8 @@ export interface RowsShown {
 
 /** How far a row may reach past an edge and still count as whole, in px, since layout rounds. */
 const SLACK = 0.75;
-/** How long a list lies still before its scroll counts as at rest, in ms. */
-const REST_MS = 150;
+/** How long a list or a box lies still before its scroll counts as at rest, in ms. */
+export const REST_MS = 150;
 
 /**
  * The whole rows that a list scrolled to `scrolled` shows in `room` px: from the one nearest its top on, or
@@ -65,7 +65,7 @@ export function keepRowsWhole(list: HTMLElement): () => void {
 }
 
 /** Where each row of each piece of text under `node` is drawn. */
-function textRects(node: HTMLElement): DOMRect[] {
+export function textRects(node: HTMLElement): DOMRect[] {
   const rects: DOMRect[] = [];
   const range = document.createRange();
   const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);

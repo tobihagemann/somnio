@@ -141,6 +141,7 @@ import {
   reposed,
   sameSeat,
   samePlacement,
+  slidesTo,
   seatExit,
   seatOf,
   specRefusal,
@@ -149,6 +150,7 @@ import {
   straightLegClear,
   sureStepped,
   swingFreed,
+  trialRole,
   turnInExperience,
   turnInGrant,
   turnedFacing,
@@ -1274,6 +1276,7 @@ export class GameplaySession {
         this.onSightTapped?.(on.sightId);
         return;
       case 'seat':
+        if (on.sightId !== undefined) this.onSightTapped?.(on.sightId);
         this.pressSeat(on.seat);
         return;
       case 'door':
@@ -1572,7 +1575,7 @@ export class GameplaySession {
    * A press on a place to sit. The player's own place does nothing, and so does any place while they
    * cannot act, during a leap, while a door's answer is pending, or while they drag a body. A place
    * another body holds, or one whose every entry passes a place another body holds, is refused where
-   * the player stands: the walk under way stops, and the place shows it is taken. Seated on another place of the same seat, the
+   * the player stands: the walk under way stops, and the place shows it is taken. Seated on the place beside it on the same seat, the
    * player slides to it. Drawn standing within `SEAT_TOLERANCE` of an entry that reaches the place,
    * they sit at once. Otherwise they walk onto the entry that reaches it with the shortest path, the
    * press ring under the place, and sit once they arrive standing there. Where no path reaches an
@@ -1593,7 +1596,7 @@ export class GameplaySession {
       return;
     }
     const standingAt = entryAt(seat, self.position);
-    const slides = sitting !== undefined && samePlacement(sitting, ref) && this.seatEntry !== undefined;
+    const slides = this.seatEntry !== undefined && slidesTo(this.seatOf(sitting), seat);
     if (slides || (!this.posedOrDrawnPosed && standingAt !== undefined && entries.includes(standingAt))) {
       this.takeSeat(ref, slides ? undefined : standingAt);
       return;
@@ -2682,7 +2685,7 @@ export class GameplaySession {
               held: this.heldBy.has(target.id),
               holding: holders.has(target.id),
             },
-      clearLine: (from, to) => collision !== undefined && isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerRadius, npcs),
+      clearLine: (from, to) => collision !== undefined && isLegalMove(collision, from, to, SOMNIO_CONSTANTS.playerSlimRadius, npcs),
     };
   }
 
@@ -3662,6 +3665,9 @@ export class GameplaySession {
         this.tellFreeFacing(message.payload);
         return;
       }
+      case 'blowFlung':
+        this.controller.renderSurface.showBlowFlung(message.payload.attackerId, message.payload.targetId, message.payload.seconds);
+        return;
       case 'raising':
         this.handleRaising(message.payload);
         return;
@@ -3919,7 +3925,7 @@ export class GameplaySession {
    * quest taken on says only that, however far it has come. When it is the shared quest the player
    * took, the chat also says who shared it. That take is forgotten once said, or, never said, once a
    * frame arrives after its seconds to answer ran out, since the server then refused it. The chat
-   * says the hidden places found among those lines, never which.
+   * says the hidden places of a trial found among those lines, never which.
    */
   private announceQuests(before: QuestLog, after: QuestLog): void {
     if (this.takenOffer !== undefined && this.now() >= this.takenOffer.endsAtMs) this.takenOffer = undefined;
@@ -3943,7 +3949,7 @@ export class GameplaySession {
       for (const [index, line] of objectiveLines(heldQuest(held), held.progress).entries()) {
         const { objectives, done, goal } = line;
         if (done <= lines[index]!.done) continue;
-        if (objectives.length > 1 && objectives.every(({ kind }) => kind === 'reach'))
+        if (trialRole(held.questId) !== undefined && objectives.every(({ kind }) => kind === 'reach'))
           this.controller.appendChat({ kind: 'placeFound', found: done, total: goal });
         this.tellQuestNews({ kind: 'progress', held, line });
       }

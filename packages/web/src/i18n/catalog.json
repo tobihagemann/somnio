@@ -111,6 +111,10 @@
     "en": "%1$@ of %2$@ experience to level %3$@.",
     "de": "%1$@ von %2$@ Erfahrung bis Stufe %3$@."
   },
+  "%1$@ of %2$@ steps": {
+    "en": "%1$@ of %2$@ steps",
+    "de": "%1$@ von %2$@ Schritten"
+  },
   "%1$@ says from the %2$@, \"%3$@\"": {
     "en": "%1$@ says from the %2$@, \"%3$@\"",
     "de": "%1$@ sagt aus dem %2$@: „%3$@“"
@@ -123,8 +127,8 @@
     "en": "%1$@ sold for %2$@c.",
     "de": "%1$@ für %2$@c verkauft."
   },
-  "%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterwards whether to become a %2$@.": {
-    "en": "%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterwards whether to become a %2$@.",
+  "%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterward whether to become a %2$@.": {
+    "en": "%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterward whether to become a %2$@.",
     "de": "%1$@ nimmt auf, wer eine Prüfung besteht. Sie verpflichtet dich zu nichts: Du entscheidest danach, ob du %2$@ wirst."
   },
   "%1$@ took on %2$@.": {
@@ -795,14 +799,6 @@
     "en": "Some of the characters and props",
     "de": "Einige Figuren und Objekte"
   },
-  "The Ghost, and how the Wolf moves": {
-    "en": "The Ghost, and how the Wolf moves",
-    "de": "Das Gespenst und die Bewegungen des Wolfs"
-  },
-  "The model behind the Boar": {
-    "en": "The model behind the Boar",
-    "de": "Die Vorlage für den Keiler"
-  },
   "Sound effects": {
     "en": "Sound effects",
     "de": "Soundeffekte"
@@ -1295,13 +1291,37 @@
     "en": "Give up %@",
     "de": "%@ aufgeben"
   },
-  "Give up that trial": {
-    "en": "Give up that trial",
-    "de": "Diese Prüfung abbrechen"
+  "Give Up Quest": {
+    "en": "Give Up Quest",
+    "de": "Quest aufgeben"
   },
-  "Give up the trial": {
-    "en": "Give up the trial",
-    "de": "Prüfung abbrechen"
+  "Give Up Bounty": {
+    "en": "Give Up Bounty",
+    "de": "Kopfgeld aufgeben"
+  },
+  "Give Up Trial": {
+    "en": "Give Up Trial",
+    "de": "Prüfung aufgeben"
+  },
+  "Your progress on \"%@\" will be lost.": {
+    "en": "Your progress on \"%@\" will be lost.",
+    "de": "Dein Fortschritt bei „%@“ geht verloren."
+  },
+  "Give up \"%@\"?": {
+    "en": "Give up \"%@\"?",
+    "de": "„%@“ aufgeben?"
+  },
+  "You can take it again from %@.": {
+    "en": "You can take it again from %@.",
+    "de": "Du kannst sie bei %@ wieder annehmen."
+  },
+  "You can take it again from %@ until it runs out.": {
+    "en": "You can take it again from %@ until it runs out.",
+    "de": "Bis es verfällt, kannst du es bei %@ wieder annehmen."
+  },
+  "You can take it again at the bounty board until it runs out.": {
+    "en": "You can take it again at the bounty board until it runs out.",
+    "de": "Bis es verfällt, kannst du es an der Kopfgeldtafel wieder annehmen."
   },
   "Goes after the dreamer who challenged it.": {
     "en": "Goes after the dreamer who challenged it.",
@@ -1530,6 +1550,26 @@
   "Mystic Tower": {
     "en": "Mystic Tower",
     "de": "Turm der Mystiker"
+  },
+  "Red House": {
+    "en": "Red House",
+    "de": "Rotes Haus"
+  },
+  "Domed House": {
+    "en": "Domed House",
+    "de": "Kuppelhaus"
+  },
+  "Pointed House": {
+    "en": "Pointed House",
+    "de": "Spitzes Haus"
+  },
+  "Turf House": {
+    "en": "Turf House",
+    "de": "Torfhaus"
+  },
+  "Narrow House": {
+    "en": "Narrow House",
+    "de": "Schmales Haus"
   },
   "Mystics only": {
     "en": "Mystics only",
@@ -2127,6 +2167,18 @@
     "en": "Take %1$@. %2$@",
     "de": "%1$@ annehmen. %2$@"
   },
+  "New": {
+    "en": "New",
+    "de": "Neu"
+  },
+  "Done": {
+    "en": "Done",
+    "de": "Erledigt"
+  },
+  "Given by %@": {
+    "en": "Given by %@",
+    "de": "Quest von %@"
+  },
   "Take": {
     "en": "Take",
     "de": "Annehmen"
@@ -2299,8 +2351,8 @@
     "en": "Warding",
     "de": "Schutzzauber"
   },
-  "Watch out, nightmares about!": {
-    "en": "Watch out, nightmares about!",
+  "Watch out, nightmares around!": {
+    "en": "Watch out, nightmares around!",
     "de": "Vorsicht, hier spuken Albträume!"
   },
   "Wave": {
@@ -2347,10 +2399,6 @@
     "en": "You cannot strike while you hold this quest.",
     "de": "Solange du diese Quest hast, kannst du nicht zuschlagen."
   },
-  "You did what %@ asked.": {
-    "en": "You did what %@ asked.",
-    "de": "Du hast getan, was %@ verlangt hat."
-  },
   "You draw %@ back into the dream.": {
     "en": "You draw %@ back into the dream.",
     "de": "Du holst %@ in den Traum zurück."
@@ -2363,9 +2411,9 @@
     "en": "You have fallen",
     "de": "Du bist kampfunfähig"
   },
-  "You hold another master's trial. One trial at a time.": {
-    "en": "You hold another master's trial. One trial at a time.",
-    "de": "Du legst schon die Prüfung eines anderen Meisters ab. Nur eine Prüfung zur Zeit."
+  "You hold another master's trial. One trial at a time. You can give it up in your quest log.": {
+    "en": "You hold another master's trial. One trial at a time. You can give it up in your quest log.",
+    "de": "Du legst schon die Prüfung eines anderen Meisters ab. Nur eine Prüfung zur Zeit. Du kannst sie in deinem Questlog aufgeben."
   },
   "You let go and wake, weakened.": {
     "en": "You let go and wake, weakened.",
@@ -2383,8 +2431,8 @@
     "en": "You own %@c.",
     "de": "Du besitzt %@c."
   },
-  "You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterwards.": {
-    "en": "You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterwards.",
+  "You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterward.": {
+    "en": "You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterward.",
     "de": "Du hast die Prüfung bestanden. Nimmst du an, bist du für immer %@. Das lässt sich nicht rückgängig machen, und die anderen Meister lehren dich danach nicht mehr."
   },
   "You reached level %@.": {
@@ -3827,12 +3875,12 @@
     "en": "Who drops it",
     "de": "Wer es fallen lässt"
   },
-  "You are too slow walking backward. Press %@ to turn round, then run.": {
-    "en": "You are too slow walking backward. Press %@ to turn round, then run.",
+  "You are too slow walking backward. Press %@ to turn around, then run.": {
+    "en": "You are too slow walking backward. Press %@ to turn around, then run.",
     "de": "Rückwärts bist du zu langsam. Drück %@, um dich umzudrehen, und lauf."
   },
-  "You are too slow walking backward. Tap the lock to turn round, then run.": {
-    "en": "You are too slow walking backward. Tap the lock to turn round, then run.",
+  "You are too slow walking backward. Tap the lock to turn around, then run.": {
+    "en": "You are too slow walking backward. Tap the lock to turn around, then run.",
     "de": "Rückwärts bist du zu langsam. Tipp auf das Schloss, um dich umzudrehen, und lauf."
   }
 }

@@ -135,6 +135,10 @@ const interiorSector: SectorView = {
   sights: [],
 };
 
+/** A room with no roof, which the sky lights in place of a brightness of its own. */
+const openSkySector: SectorView = { ...interiorSector, sky: true };
+delete openSkySector.brightness;
+
 /** Every tag must appear, so a new message cannot ship without a fixture. */
 export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'login', message: { tag: 'login', payload: { email: 'info@example.com', password: 'hunter2' } } },
@@ -254,6 +258,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   { name: 'sector-interior', message: { tag: 'sector', payload: { sector: interiorSector, outdoorDoorIds: ['exit'] } } },
+  { name: 'sector-open-sky', message: { tag: 'sector', payload: { sector: openSkySector, outdoorDoorIds: ['exit'] } } },
   {
     name: 'entity',
     message: {
@@ -930,6 +935,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   },
   { name: 'blow-told-absorbed', message: { tag: 'blow', payload: { attackerId: 'monster:7', targetId: PLAYER_ID, hit: true, amount: 0, absorbed: 9 } } },
   { name: 'blow-told-parried', message: { tag: 'blow', payload: { attackerId: 'monster:7', targetId: PLAYER_ID, hit: false, avoided: 'parry' } } },
+  { name: 'blowFlung', message: { tag: 'blowFlung', payload: { attackerId: 'monster:7', targetId: PLAYER_ID, seconds: 0.94 } } },
   { name: 'ability', message: { tag: 'ability', payload: { entityId: PLAYER_ID, abilityId: 'lunge', targetId: 'monster:7' } } },
   { name: 'ability-dream-bolt', message: { tag: 'ability', payload: { entityId: PLAYER_ID, abilityId: 'dream-bolt', targetId: 'monster:7' } } },
   {

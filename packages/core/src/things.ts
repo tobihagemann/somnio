@@ -1,10 +1,11 @@
 import { SOMNIO_PROTOCOL_CONSTANTS, requireEntityIds } from '@somnio/protocol';
 import type { SectorView, Thing, ThingAlso, ThingVerb } from '@somnio/protocol';
+import { outlineShape } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
-import { objectModel } from './modelRegistry.ts';
+import { groundOutlines, objectModel } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
-import { heldQuest, isQuestId, objectiveGoal, quest } from './quests.ts';
+import { heldQuest, isQuestId, objectiveGoal, objectiveOpen, quest } from './quests.ts';
 import type { ActiveQuest, QuestLog, QuestObjective } from './quests.ts';
 import type { ReachTarget } from './reach.ts';
 import { sectorPointInSpace } from './sector.ts';
@@ -36,7 +37,7 @@ export const HANDLING: Record<ThingVerb, { seconds: number; kneels?: true }> = {
 /** How near a dreamer's center has to come to what a thing's model takes up on the ground: at arm's length from it. */
 export const HANDLE_REACH_METERS = 0.7;
 
-/** How near a walk steps up to it: as near as a body comes to what blocks it. */
+/** How near a walk steps up to it, though a body could come nearer to what blocks it (`playerSlimRadius`). */
 const HANDLE_STANCE_METERS = SOMNIO_CONSTANTS.playerRadius + 0.05;
 
 /** Every placement the thing changes once done, its own first, each with the model it is drawn as then and when its change sets out. */
@@ -45,8 +46,8 @@ export function thingChanges({ placement, doneModelId, also = [] }: Thing): Thin
 }
 
 /**
- * A thing by its id, where it stands in its sector's space, and as what a dreamer reaches for: what
- * its model blocks there, or its footprint where it blocks nothing.
+ * A thing by its id, where it stands in its sector's space, and as what a dreamer reaches for: the
+ * ground its model takes up there (`groundOutlines`).
  */
 export interface PlacedThing extends ReachTarget {
   id: string;
@@ -67,9 +68,12 @@ export function placedThings(sector: SectorView, registry: ModelRegistry): Place
     if (placement === undefined) return [];
     const position = sectorPointInSpace(sector, placement);
     const rule = objectModel(registry, placement.modelId);
-    const { width, depth } = rule?.footprint ?? { width: 0, depth: 0 };
-    const extent = rule !== undefined && rule.colliders.length > 0 ? rule.colliders : [{ x: -width / 2, z: -depth / 2, width, depth }];
-    const reached = { transform: { ...position, yaw: placement.yaw }, extent, reach: HANDLE_REACH_METERS, stance: HANDLE_STANCE_METERS };
+    const reached = {
+      transform: { ...position, yaw: placement.yaw },
+      extent: rule === undefined ? [] : groundOutlines(rule).map(outlineShape),
+      reach: HANDLE_REACH_METERS,
+      stance: HANDLE_STANCE_METERS,
+    };
     return [{ id: thingId(sector.name, thing.id), sector: sector.name, thing, position, ...reached }];
   });
 }
@@ -95,7 +99,7 @@ export function thingStanding(log: QuestLog, sector: string, thing: Thing): Thin
       if (!asksFor(objective, sector, thing)) continue;
       const met = (held.progress[index] ?? 0) >= objectiveGoal(objective);
       if (thing.verb === undefined ? met : held.handled?.includes(id) === true) done = true;
-      else if (thing.verb !== undefined && !met) return 'open';
+      else if (thing.verb !== undefined && objectiveOpen(held, index)) return 'open';
     }
   }
   if (done) return 'done';
@@ -114,7 +118,7 @@ export function withHandled(log: QuestLog, sector: string, thing: Thing): QuestL
     let counted = false;
     const progress = heldQuest(held).objectives.map((objective, index) => {
       const before = held.progress[index] ?? 0;
-      if (objective.kind !== 'handle' || !asksFor(objective, sector, thing) || before >= objectiveGoal(objective)) return before;
+      if (objective.kind !== 'handle' || !asksFor(objective, sector, thing) || !objectiveOpen(held, index)) return before;
       counted = true;
       return before + 1;
     });

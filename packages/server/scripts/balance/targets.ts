@@ -39,11 +39,7 @@ const MARGIN_STANDARD_ERRORS = 2;
  * Healer wins every fight of spring.
  */
 const BASELINE_SHARES: Readonly<Record<string, number>> = {
-  'Orchards: stony orchard-crow, fighter': 0.91,
   'Orchards: shielded orchard-crow, fighter': 0.98,
-  'Orchards: stony orchard-crow, mystic': 0.99,
-  'ThawRivers: stony melt-newt, fighter': 0.88,
-  'ThawRivers: stony melt-newt, mystic': 0.98,
   'ThawRivers: stony mud-toad, fighter': 0.92,
   'TrollVillage: stony moss-troll, fighter': 0.99,
   'Jungle: stony plume-warden, fighter': 0.93,
@@ -53,7 +49,7 @@ const BASELINE_SHARES: Readonly<Record<string, number>> = {
   'VersHeart: ver, fighter': 0.99,
 };
 
-/** The lands the minutes a land is held to leave out: Ver's Heart holds Ver's quest alone, so its minutes are her fight's. */
+/** The lands the minutes a land is held to leave out: Ver's Heart gives only four quests, so most of its minutes are her fight's. */
 export const UNTIMED_LANDS: ReadonlySet<string> = new Set(['VersHeart']);
 
 const SEASONS_SOLO = SCENARIOS.filter(({ land, party }) => land !== OLDER_LANDS && party.length === 1);
@@ -61,9 +57,9 @@ const SEASONS_SOLO = SCENARIOS.filter(({ land, party }) => land !== OLDER_LANDS 
 /** Each number the balance is held to, with its band. */
 export const BALANCE_TARGETS = {
   /** The minutes a lone dreamer spends in each of spring's lands. */
-  landMinutes: { min: 20, max: 40, source: 'Docs/WORLD.md', tested: true },
+  landMinutes: { min: 10, max: 25, source: 'Docs/WORLD.md', tested: true },
   /** The hours of a lone dreamer's whole route through spring. */
-  springHours: { min: 3, max: 5, source: 'Docs/WORLD.md', tested: true },
+  springHours: { min: 2, max: 3.5, source: 'Docs/WORLD.md', tested: true },
   /** A lone dreamer's level at the end of spring, a fraction for the way to the next. */
   springLevel: { min: 6.5, max: 8, source: OWNER, tested: true },
   /** How many levels from the level of a land's fights a lone dreamer reaches it at. */

@@ -321,7 +321,7 @@ describe('the sun snapshots', () => {
   });
 
   it('follows a clock running faster than twice the pace of the world however its frames are paced, and one gap of a whole span', () => {
-    // The splash's time-lapse: 15 world hours in 8 real seconds.
+    // A time-lapse, a little slower than the splash's: 15 world hours in 8 real seconds.
     const lapse = (15 * 3600) / 8;
     for (const hz of [60, 144, 240, 360]) expect(outrunsSnapshots(lapse / hz, 1 / hz)).toBe(true);
     expect(outrunsSnapshots(lapse * 0.003, 0.003)).toBe(true);

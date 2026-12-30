@@ -32,7 +32,7 @@
       "maxAlive": 2,
       "width": 1.6,
       "x": 18.4,
-      "z": 1.1
+      "z": 1.6
     },
     {
       "depth": 1.6,
@@ -268,9 +268,9 @@
     {
       "id": "cave-wall-low-a-9",
       "modelId": "cave-wall-low-a",
-      "x": 21.12,
-      "yaw": 180,
-      "z": 9.215
+      "x": 24.575,
+      "yaw": 270,
+      "z": 4.48
     },
     {
       "id": "cave-wall-b-5",
@@ -281,9 +281,9 @@
     {
       "id": "cave-wall-low-b-9",
       "modelId": "cave-wall-low-b",
-      "x": 22.4,
-      "yaw": 180,
-      "z": 9.218
+      "x": 24.578,
+      "yaw": 270,
+      "z": 5.76
     },
     {
       "id": "cave-wall-a-6",
@@ -303,7 +303,7 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 0.64
+      "z": 0.642
     },
     {
       "id": "cave-wall-low-b-11",
@@ -352,14 +352,14 @@
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 5.76
+      "z": 5.762
     },
     {
       "id": "cave-wall-b-8",
       "modelId": "cave-wall-b",
       "x": -0.279,
       "yaw": 90,
-      "z": 7.04
+      "z": 7.042
     },
     {
       "id": "cave-wall-low-a-12",
@@ -409,8 +409,8 @@
     {
       "id": "cave-pier-low-2",
       "modelId": "cave-pier-low",
-      "x": 24.644,
-      "z": 3.84
+      "x": 20.48,
+      "z": 9.284
     },
     {
       "id": "cave-pier-4",
@@ -421,8 +421,8 @@
     {
       "id": "cave-pier-low-3",
       "modelId": "cave-pier-low",
-      "x": 24.644,
-      "z": 6.4
+      "x": 23.04,
+      "z": 9.284
     },
     {
       "id": "cave-pier-5",
@@ -433,9 +433,8 @@
     {
       "id": "exit",
       "modelId": "cave-threshold",
-      "x": 24.57,
-      "yaw": 90,
-      "z": 5.12
+      "x": 21.76,
+      "z": 9.21
     },
     {
       "id": "passage",
@@ -470,14 +469,14 @@
       "modelId": "sleeping-hollow",
       "x": 19.2,
       "yaw": 345,
-      "z": 2
+      "z": 2.5
     },
     {
       "id": "spilt-sun-c-2",
       "modelId": "spilt-sun-c",
       "x": 20.15,
       "yaw": 20,
-      "z": 2.72
+      "z": 3.22
     },
     {
       "id": "sleeping-hollow-2",

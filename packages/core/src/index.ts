@@ -15,6 +15,7 @@ export * from './seats.ts';
 export * from './emotes.ts';
 export * from './moves.ts';
 export * from './collision.ts';
+export * from './gaps.ts';
 export * from './reach.ts';
 export * from './pathfinding.ts';
 export * from './worldEntity.ts';

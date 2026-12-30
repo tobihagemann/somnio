@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { relativeDirection, speedMultiplier } from '../src/gait.ts';
-import { EDGE_TOLERANCE, clamp, distance, modelToWorld, rectContains, rectDistance, rectsOverlap, worldToModel } from '../src/geometry.ts';
+import { EDGE_TOLERANCE, clamp, distance, modelToWorld, nearestPoints, rectContains, rectDistance, rectsOverlap, worldToModel } from '../src/geometry.ts';
 
 describe('rects', () => {
   const rect = { x: 2, z: 3, width: 4, depth: 5 };
@@ -25,6 +25,34 @@ describe('rects', () => {
     expect(rectDistance(rect, { x: 5, z: 7, width: 4, depth: 5 })).toBe(0);
     expect(rectDistance(rect, { x: 8, z: 3, width: 4, depth: 5 })).toBe(2);
     expect(rectDistance(rect, { x: 9, z: 12, width: 1, depth: 1 })).toBe(5);
+  });
+});
+
+describe('two outlines', () => {
+  const box = (x: number, z: number, width: number, depth: number) => [
+    { x, z },
+    { x, z: z + depth },
+    { x: x + width, z: z + depth },
+    { x: x + width, z },
+  ];
+
+  it('come nearest each other between a corner and a side, a side and a corner, or a point and either', () => {
+    const slanted = [
+      { x: 5, z: 2 },
+      { x: 6, z: 3 },
+      { x: 7, z: 2 },
+      { x: 6, z: 1 },
+    ];
+    expect(nearestPoints(slanted, box(0, 0, 4, 4))).toEqual({ from: { x: 5, z: 2 }, to: { x: 4, z: 2 }, apart: 1 });
+    expect(nearestPoints(box(0, 0, 4, 4), slanted)).toEqual({ from: { x: 4, z: 2 }, to: { x: 5, z: 2 }, apart: 1 });
+    expect(nearestPoints([{ x: 7, z: 8 }], box(0, 0, 4, 4))).toEqual({ from: { x: 7, z: 8 }, to: { x: 4, z: 4 }, apart: 5 });
+  });
+
+  it('are not apart where they touch, or cross with every corner of each far from the other', () => {
+    expect(nearestPoints(box(0, 0, 4, 4), box(4, 1, 2, 2)).apart).toBe(0);
+    expect(nearestPoints(box(0, 4, 9, 1), box(4, 0, 1, 9)).apart).toBe(0);
+    const ends = (a: [number, number], b: [number, number]) => [a, b].map(([x, z]) => ({ x, z }));
+    expect(nearestPoints(ends([0, 0], [4, 4]), ends([0, 4], [4, 0]))).toEqual({ from: { x: 2, z: 2 }, to: { x: 2, z: 2 }, apart: 0 });
   });
 });
 

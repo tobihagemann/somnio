@@ -11,6 +11,7 @@ import {
   collectsTrophy,
   drivesOff,
   forbidsStriking,
+  leadsAsked,
   markerFor,
   mayAccept,
   mayShare,
@@ -38,15 +39,17 @@ import {
 import type { CarrierMark, QuestCarrier, QuestId, QuestLog, QuestObjective, SharedQuest } from '../src/quests.ts';
 import { bountyIdOf } from '../src/bounties.ts';
 import type { Bounty } from '../src/bounties.ts';
-import { buildSpaceCollision, canStand, npcBodies } from '../src/collision.ts';
+import { buildSpaceCollision, canStand, npcsInWalk } from '../src/collision.ts';
 import { rectContains } from '../src/geometry.ts';
-import { LAND_TABLE } from '../src/lands.ts';
+import { LAND_TABLE, keeperOf } from '../src/lands.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
+import { isEggKindId } from '../src/monsterKinds.ts';
 import { fixtureCarrierId, npcEntityId, sectorPointInSpace, sectorRect } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
 import { PEOPLES } from '../src/people.ts';
 import { NOBODY } from './support/questReader.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
+import { QUESTS_BEFORE, QUESTS_SINCE, SPRING_BUILT } from './support/committedQuests.ts';
 import { outdoorSector } from './support/worldFixture.ts';
 
 function ofRole(role: Progression['role']): typeof NOBODY {
@@ -88,6 +91,42 @@ describe('the quest table', () => {
     expect(quest('newcomer-errand').objectives.length).toBe(5);
   });
 
+  /**
+   * Progress counts by an objective's place in the quest. So one more or less refuses the login of whoever holds it,
+   * another order, kind, or name credits the wrong deed, and a higher goal opens a finished objective again.
+   */
+  it('asks of whoever holds a committed quest what it always asked, in the same order, and never more of it', () => {
+    const asked = (objective: QuestObjective): string => {
+      switch (objective.kind) {
+        case 'driveOff': {
+          const named = objective.named ?? objective.monsterKind ?? 'any';
+          return `driveOff ${objective.sector === undefined ? named : `${objective.sector}/${named}`}`;
+        }
+        case 'collect':
+          return `collect ${objective.monsterKind}`;
+        case 'lead':
+          return `lead ${objective.sector}/${objective.monsterKind}`;
+        case 'handle':
+          return `handle ${objective.sector}/${objective.things}`;
+        case 'visit':
+          return `visit ${objective.carrier}`;
+        case 'reach':
+        case 'stay':
+          return `${objective.kind} ${objective.sector}`;
+        case 'mend':
+          return 'mend any';
+      }
+    };
+    const pinned = { ...QUESTS_BEFORE, ...QUESTS_SINCE };
+    expect(QUEST_IDS.toSorted()).toEqual(Object.keys(pinned).toSorted());
+    const changed = QUEST_IDS.flatMap((questId) => {
+      const [now, then] = [quest(questId).objectives, pinned[questId]!];
+      const same = now.length === then.length && now.every((objective, index) => then[index]!.startsWith(`${asked(objective)} `));
+      return same && now.every((objective, index) => objectiveGoal(objective) <= Number(then[index]!.split(' ').at(-1))) ? [] : [questId];
+    });
+    expect(changed).toEqual([]);
+  });
+
   /** Spring lies past the east gate, so each of its lands lies east of Edaria's square. */
   it("sends the Healers' and the Mystics' trials into spring's lands alone, each place one a dreamer can stand at inside its land", () => {
     const spring = ['BlossomMeadow', 'Hive', 'BeeFields', 'BlossomWood', 'ThawRivers', 'Orchards', 'TrollVillage', 'OvergrownRuin', 'VersHeart', 'Jungle'];
@@ -106,7 +145,7 @@ describe('the quest table', () => {
       const land = byName.get(objective.sector)!;
       const center = sectorPointInSpace(land, objective.place);
       expect(
-        [spring.includes(land.name), objective.place.radius, rectContains(sectorRect(land), center), canStand(collision, center, npcBodies(space))],
+        [spring.includes(land.name), objective.place.radius, rectContains(sectorRect(land), center), canStand(collision, center, npcsInWalk(space))],
         land.name,
       ).toEqual([true, 3, true, true]);
     }
@@ -181,7 +220,14 @@ describe('the quest table', () => {
   /** A fall takes back only what was done, so a load lost on the way has to be taken up again where it was given. */
   it('has a dreamer who carries something without a fall take it up first, at whom they take the quest on', () => {
     const carried = QUEST_IDS.filter((questId) => quest(questId).withoutFalling === true && quest(questId).turnIn !== quest(questId).giver);
-    expect(carried).toEqual(['bread-before-dark', 'water-for-the-road', 'light-for-the-shore']);
+    expect(carried).toEqual([
+      'last-years-honey',
+      'a-snowball-for-lentus',
+      'supper-for-custos',
+      'bread-before-dark',
+      'water-for-the-road',
+      'light-for-the-shore',
+    ]);
     for (const questId of carried) {
       const { giver, turnIn } = quest(questId);
       const taken = advancedQuests(withAccepted(NO_QUESTS, questId), visiting(giver));
@@ -208,7 +254,7 @@ describe('the quest table', () => {
         const stands = steps.some((x) =>
           steps.some((z) => {
             const point = sectorPointInSpace(land, { x: place.x + x, z: place.z + z });
-            return rectContains(sectorRect(land), point) && canStand(collision, point, npcBodies(space));
+            return rectContains(sectorRect(land), point) && canStand(collision, point, npcsInWalk(space));
           }),
         );
         expect(stands, `${questId} at (${place.x}, ${place.z}) of ${land.name}`).toBe(true);
@@ -218,10 +264,10 @@ describe('the quest table', () => {
 
   /**
    * A dreamer of the people, holding the role or none, takes on every quest they may, turns each in,
-   * and goes on until nothing more opens.
+   * and goes on until nothing more opens, from the quests turned in `before`.
    */
-  function playedThrough(people: (typeof PEOPLES)[number], role: Progression['role']): QuestId[] {
-    const done: QuestId[] = [];
+  function playedThrough(people: (typeof PEOPLES)[number], role: Progression['role'], before: readonly QuestId[] = []): QuestId[] {
+    const done = [...before];
     for (;;) {
       const open = QUEST_IDS.filter((questId) => mayAccept(questId, { ...NO_QUESTS, done }, { ...NOBODY, role, people }));
       if (open.length === 0) return done;
@@ -236,6 +282,30 @@ describe('the quest table', () => {
     }
     const reached = new Set(PEOPLES.flatMap((people) => [undefined, ...ROLES].flatMap((role) => playedThrough(people, role))));
     expect(QUEST_IDS.filter((questId) => !reached.has(questId))).toEqual([]);
+  });
+
+  it('opens every quest that came with a land laid out anew to a dreamer who had finished all there was before', () => {
+    const before = Object.keys(QUESTS_BEFORE) as QuestId[];
+    const since = PEOPLES.flatMap((people) => [undefined, ...ROLES].flatMap((role) => playedThrough(people, role, before)));
+    expect(Object.keys(QUESTS_SINCE).filter((questId) => !since.includes(questId as QuestId))).toEqual([]);
+  });
+
+  it.each(SPRING_BUILT)("gives %s seven to nine quests, Ver's Heart three to five, of changing kinds, one of them more than a fight or a walk", (land) => {
+    const keeper = keeperOf(land);
+    const given = QUEST_IDS.filter((questId) => quest(questId).giver === keeper);
+    const [least, most] = land === 'VersHeart' ? [3, 5] : [7, 9];
+    expect(given.length).toBeGreaterThanOrEqual(least);
+    expect(given.length).toBeLessThanOrEqual(most);
+    const objectives = given.flatMap((questId) => quest(questId).objectives);
+    expect(objectives.filter((objective) => 'count' in objective && objective.count > 8)).toEqual([]);
+    const special = objectives.filter(
+      (objective) =>
+        ['handle', 'stay', 'lead'].includes(objective.kind) ||
+        (objective.kind === 'driveOff' && objective.monsterKind !== undefined && isEggKindId(objective.monsterKind)),
+    );
+    expect(special.length).toBeGreaterThan(0);
+    const first = given.map((questId) => quest(questId).objectives[0]!.kind);
+    expect(first.filter((kind, index) => kind === first[index - 1])).toEqual([]);
   });
 
   /** Every quest a quest needs turned in before it, through each one's own needs. */
@@ -284,10 +354,26 @@ describe('the quest table', () => {
     }
   });
 
-  it('has a quest at every keeper for a dreamer who comes there first, but at the Heart of spring', () => {
+  it('has a quest at every keeper for a dreamer who comes there first', () => {
     const keepers = new Set(Object.values(LAND_TABLE).map(({ keeper }) => keeper));
     const silent = [...keepers].filter((keeper) => !QUEST_IDS.some((questId) => quest(questId).giver === keeper && mayAccept(questId, NO_QUESTS, NOBODY)));
-    expect(silent).toEqual(['npc:VersHeart/custos']);
+    expect(silent).toEqual([]);
+  });
+
+  it('keeps as many ordinary nightmares of a kind as a quest asks for, so nobody waits for one to come back or needs the named one', () => {
+    const spawns = loadSectorFixtures().flatMap(({ name, monsterSpawns }) =>
+      monsterSpawns.filter((spawn) => spawn.named === undefined).map(({ kind, maxAlive }) => ({ sector: name, kind, maxAlive })),
+    );
+    const short = QUEST_IDS.flatMap((questId) =>
+      quest(questId).objectives.flatMap((objective) => {
+        if ((objective.kind !== 'driveOff' && objective.kind !== 'collect') || objective.monsterKind === undefined) return [];
+        const sector = objective.kind === 'driveOff' ? objective.sector : undefined;
+        const standing = spawns.filter((spawn) => spawn.kind === objective.monsterKind && (sector === undefined || spawn.sector === sector));
+        const alive = standing.reduce((sum, { maxAlive }) => sum + maxAlive, 0);
+        return alive < objective.count ? [`${questId} asks for ${objective.count} of ${objective.monsterKind}, ${alive} stand`] : [];
+      }),
+    );
+    expect(short).toEqual([]);
   });
 
   it('keeps and pays a quest held from before it needed another', () => {
@@ -298,8 +384,8 @@ describe('the quest table', () => {
     expect(markerFor({ id: quest('the-fattest-rat').turnIn }, held, NOBODY)).toBe('turnIn');
   });
 
-  it('offers Half-Remembered to a Vigil alone once A Word to the Orchards is turned in, needed by no other quest, each place one a dreamer can stand at inside its land', () => {
-    const sent: QuestLog = { active: [], done: ['a-word-to-the-orchards'], bounties: [] };
+  it('offers Half-Remembered to a Vigil alone once The Empty Chair is turned in, needed by no other quest, each place one a dreamer can stand at inside its land', () => {
+    const sent: QuestLog = { active: [], done: ['the-empty-chair'], bounties: [] };
     expect(PEOPLES.filter((people) => mayAccept('half-remembered', sent, { ...NOBODY, people }))).toEqual(['vigils']);
     expect(mayAccept('half-remembered', NO_QUESTS, { ...NOBODY, people: 'vigils' })).toBe(false);
     expect(QUEST_IDS.filter((questId) => neededQuests(quest(questId).needs ?? {}).includes('half-remembered'))).toEqual([]);
@@ -310,7 +396,7 @@ describe('the quest table', () => {
       if (objective.kind !== 'reach' || objective.place === undefined) throw new Error('Half-Remembered is no longer a round of places');
       const land = outdoor.find((sector) => sector.name === objective.sector)!;
       const center = sectorPointInSpace(land, objective.place);
-      expect([rectContains(sectorRect(land), center), canStand(collision, center, npcBodies(space))], land.name).toEqual([true, true]);
+      expect([rectContains(sectorRect(land), center), canStand(collision, center, npcsInWalk(space))], land.name).toEqual([true, true]);
     }
   });
 
@@ -493,11 +579,39 @@ describe('progress', () => {
     expect(advancedQuests(log, () => -1).active.map((held) => held.progress)).toEqual([[0, 0, 0], [0]]);
   });
 
+  it('counts nothing toward an objective of a quest in order before those ahead of it are met', () => {
+    const progress = (from: number[]) => advancedQuests(holding(['somebody-rings-back', from]), (_objective, done) => done + 1).active[0]!.progress;
+    expect([progress([0, 0]), progress([1, 0])]).toEqual([
+      [1, 0],
+      [1, 1],
+    ]);
+  });
+
   it('collects a trophy only while a held quest still lacks some of its kind', () => {
     expect(collectsTrophy(holding(['cracked-skulls', [2]]), 'skeleton-warrior')).toBe(true);
     expect(collectsTrophy(holding(['cracked-skulls', [2]]), 'skeleton-minion')).toBe(false);
     expect(collectsTrophy(holding(['cracked-skulls', [3]]), 'skeleton-warrior')).toBe(false);
     expect(collectsTrophy(NO_QUESTS, 'skeleton-warrior')).toBe(false);
+  });
+
+  it('collects a trophy and leads a nightmare for a quest in order only once the objectives before that are met', () => {
+    const { objectives } = quest('the-swollen-comb');
+    const goal = objectiveGoal(objectives[0]!);
+    const [lead] = quest('show-it-your-back').objectives;
+    const inOrder = (first: number): QuestLog => holding(['the-swollen-comb', [first, 0]]);
+    try {
+      Object.assign(quest('the-swollen-comb'), { inOrder: true });
+      expect([0, goal].map((first) => collectsTrophy(inOrder(first), 'wax-golem'))).toEqual([false, true]);
+      quest('the-swollen-comb').objectives = [objectives[0]!, lead!];
+      expect([0, goal].map((first) => leadsAsked(inOrder(first)))).toEqual([[], ['dust-rhino']]);
+    } finally {
+      quest('the-swollen-comb').objectives = objectives;
+      delete quest('the-swollen-comb').inOrder;
+    }
+  });
+
+  it('asks for no nightmare a quest has had led where it wants it', () => {
+    expect([0, 1].map((led) => leadsAsked(holding(['show-it-your-back', [led]])))).toEqual([['dust-rhino'], []]);
   });
 
   it("names each kind's trophy, and none of a kind this build does not know", () => {
@@ -549,11 +663,27 @@ describe('the lines a quest is said in', () => {
       ['Mend 60 health on other dreamers.', 22, 60],
     ]);
     expect(objectiveLines(quest('cracked-skulls'), []).map(({ done, goal }) => [done, goal])).toEqual([[0, 3]]);
+    // Held from a time when the quest asked for four.
+    expect(objectiveLines(quest('moths-at-the-lamps'), [4]).map(({ done, goal }) => [done, goal])).toEqual([[3, 3]]);
   });
 
   it("merge a run said by one line into how many of it are met, as a trial's hidden places", () => {
     const [places] = objectiveLines(quest('mystic-trial'), [1, 0, 1]);
     expect([objectiveLines(quest('mystic-trial'), [1, 0, 1]).length, places!.done, places!.goal, places!.objectives.length]).toEqual([1, 2, 3, 3]);
+  });
+});
+
+describe('a line a quest is said in', () => {
+  const open = (questId: QuestId, progress: number[]): boolean[] => objectiveLines(quest(questId), progress).map((line) => line.open);
+
+  it('is open until it is met, and in a quest in order not before those ahead of it are met', () => {
+    expect([open('restless-graves', [3]), open('restless-graves', [4])]).toEqual([[true], [false]]);
+    expect(open('newcomer-errand', [1, 1, 1, 0, 0])).toEqual([false, false, true, true]);
+    expect([open('somebody-rings-back', [0, 0]), open('somebody-rings-back', [1, 0]), open('somebody-rings-back', [1, 20])]).toEqual([
+      [true, false],
+      [false, true],
+      [false, false],
+    ]);
   });
 });
 
@@ -589,7 +719,8 @@ describe('the marker over a carrier', () => {
     const fighter = ofRole('fighter');
     const verna = { id: quest('word-for-memor-fighter').turnIn };
     expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [0]])), fighter)).toBe('turnIn');
-    expect(markerFor(verna, vernasDone(NO_QUESTS), fighter)).toBeUndefined();
+    // With her first quests done, she has the next to offer once the word is handed in.
+    expect(markerFor(verna, vernasDone(NO_QUESTS), fighter)).toBe('offer');
     expect(markerFor(verna, vernasDone(holding(['word-for-memor-fighter', [1]])), fighter)).toBe('turnIn');
     expect(
       markerFor(memor, { ...holding(['word-for-memor-fighter', [1]]), done: ['restless-graves', 'cracked-skulls', 'into-the-crypt'] }, fighter),
@@ -608,7 +739,7 @@ describe('the marker over a carrier', () => {
     // A visit still owed to Mercus is not one asking at Libus counts.
     expect(markerFor(libus, holding(['newcomer-errand', [0, 1, 1, 1, 1]]), NOBODY)).toBe('inProgress');
     expect(markerFor(libus, errandDone, NOBODY)).toBe('offer');
-    expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY)).toBeUndefined();
+    expect(markerFor(verna, vernasDone(NO_QUESTS), NOBODY)).toBe('offer');
     const sent: QuestLog = vernasDone({ active: [{ questId: 'east-of-the-gate', progress: [0] }], done: ['newcomer-errand'], bounties: [] });
     // Speaking to Verna is all that is left, and the turn-in counts it, so she asks for the turn-in already.
     expect([markerFor(libus, sent, NOBODY), markerFor(verna, sent, NOBODY)]).toEqual([undefined, 'turnIn']);

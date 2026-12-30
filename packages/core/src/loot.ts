@@ -74,7 +74,8 @@ export function throwLanding(collision: SpaceCollision, from: Point, heading: He
     const length = (meters * index) / count;
     const point = pointAhead(from, heading, length);
     if (!isClear(collision, point, DROP_RADIUS)) break;
-    if (length > PICKUP_REACH && !isLegalMove(collision, from, pointAhead(from, heading, length - PICKUP_REACH), SOMNIO_CONSTANTS.playerRadius, npcs)) break;
+    if (length > PICKUP_REACH && !isLegalMove(collision, from, pointAhead(from, heading, length - PICKUP_REACH), SOMNIO_CONSTANTS.playerSlimRadius, npcs))
+      break;
     landing = point;
   }
   return landing;

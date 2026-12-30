@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { modelToWorld } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
+import { bundledModelRegistry } from '../src/modelRegistry.ts';
+import { placedSeats } from '../src/seats.ts';
 import type { MonsterSpawn, Sector, SectorNPC } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID, WorldError, buildWorld, doorContains, doorOpenAt, neighborSectors, outdoorDoorIds, resolveDoor, sectorAt } from '../src/world.ts';
 import { TEST_REGISTRY, interiorSector, outdoorSector } from './support/worldFixture.ts';
@@ -65,14 +67,14 @@ describe('buildWorld', () => {
 
   it('throws on a spawn an NPC stands on, and accepts one in contact with it', () => {
     const start = (npcX: number): Sector => interiorSector('Start', { spawn: { x: 5, z: 5, facing: 0 }, npcs: [guide(npcX, 5)] });
-    expect(() => buildWorld([start(5.5)], TEST_REGISTRY)).toThrow(/spawn of sector Start/);
-    expect(() => buildWorld([start(5.6)], TEST_REGISTRY)).not.toThrow();
+    expect(() => buildWorld([start(5.3)], TEST_REGISTRY)).toThrow(/spawn of sector Start/);
+    expect(() => buildWorld([start(5.4)], TEST_REGISTRY)).not.toThrow();
   });
 
   it('judges a spawn against an NPC where its sector puts it in the space', () => {
     const spawn = { x: 5, z: 5, facing: 0 };
-    const east = (overrides: Partial<Sector> = {}): Sector => outdoorSector('East', { x: 20, z: 0 }, { npcs: [guide(5.5, 5)], ...overrides });
-    // East's guide stands at (25.5, 5) in the space: on East's spawn at (25, 5), and nowhere near West's at (5, 5).
+    const east = (overrides: Partial<Sector> = {}): Sector => outdoorSector('East', { x: 20, z: 0 }, { npcs: [guide(5.3, 5)], ...overrides });
+    // East's guide stands at (25.3, 5) in the space: on East's spawn at (25, 5), and nowhere near West's at (5, 5).
     expect(() => buildWorld([outdoorSector('West', { x: 0, z: 0 }), east({ spawn })], TEST_REGISTRY)).toThrow(/spawn of sector East/);
     expect(() => buildWorld([outdoorSector('West', { x: 0, z: 0 }, { spawn }), east()], TEST_REGISTRY)).not.toThrow();
   });
@@ -111,7 +113,7 @@ describe('buildWorld', () => {
   });
 
   it('reports a door whose arrival point an NPC stands on, and its counterpart with it', () => {
-    const sectors = [town(), room({ npcs: [guide(5.4, 9.1)] })];
+    const sectors = [town(), room({ npcs: [guide(5.3, 9.1)] })];
     expect(buildWorld(sectors, TEST_REGISTRY).issues).toEqual([
       { sector: 'Town', record: 'door', id: 'to-room', message: 'target door "exit" in Room is inert' },
       { sector: 'Room', record: 'door', id: 'exit', message: 'the arrival point (5.00, 9.10) is not clear' },
@@ -196,10 +198,23 @@ describe('buildWorld', () => {
     expect([issueCount(0.61), issueCount(0.594)]).toEqual([0, 2]);
   });
 
+  it('reports a seated NPC on no place of a seat, as when its chair was moved from under it, and the second of two on one', () => {
+    const registry = bundledModelRegistry();
+    const kitchen = (chairX: number, ...npcs: SectorNPC[]): Sector =>
+      interiorSector('Kitchen', { placements: [{ id: 'chair-1', modelId: 'chair', x: chairX, z: 5, yaw: 90, elevation: 0 }], npcs });
+    const issues = (sector: Sector): string[] => buildWorld([sector], registry).issues.map((issue) => `${issue.record} ${issue.id}: ${issue.message}`);
+    const [seat] = placedSeats(kitchen(5), registry);
+    const sitter = (id: string): SectorNPC => ({ ...guide(seat!.point.x, 5), id, pose: 'seated' });
+
+    expect(issues(kitchen(5, sitter('cook')))).toEqual([]);
+    expect(issues(kitchen(5.5, sitter('cook')))).toEqual([`npc cook: is seated at (${seat!.point.x}, 5), on no seat's place`]);
+    expect(issues(kitchen(5, sitter('cook'), sitter('maid')))).toEqual(['npc maid: is seated on "chair-1", where "cook" sits already']);
+  });
+
   it("reports an NPC's outfit no client draws: any on a model of its own, else each piece neither a hand nor its body draws, an NPC-only piece only in its row's slot", () => {
     const registry = {
       ...TEST_REGISTRY,
-      handModels: [{ id: 'sword' as const, stem: 'HandSword' }],
+      handModels: [{ id: 'sword' as const, stem: 'HandSword', carry: 'blade' as const }],
       npcWear: [{ id: 'apron', slot: 'chest' as const, covers: [], wear: { default: 'WearApron' } }],
     };
     const issues = (npc: SectorNPC): string[] =>

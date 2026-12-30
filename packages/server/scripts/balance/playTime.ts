@@ -25,6 +25,7 @@ import {
   hourOfDay,
   isBossKindId,
   isBroodKindId,
+  isQuestId,
   isSetTier,
   killExperience,
   landCell,
@@ -36,6 +37,7 @@ import {
   nightmareExperience,
   npcEntityId,
   objectiveGoal,
+  objectiveOpen,
   placedFixtures,
   quest,
   questComplete,
@@ -87,8 +89,13 @@ import { WAKE_SECTOR } from '../../src/sectors/sectorCache.ts';
  * an elite, counts by its chance.
  */
 
-/** How long a stop at a carrier takes, for the few lines its quests are told in and the presses that take them or turn them in. An estimate, since nothing measures reading. */
-const CARRIER_SECONDS = 15;
+/**
+ * How long a stop at a carrier takes: the presses and a line or two, and each quest's story read as it is taken on
+ * and its closing words as it is turned in. A story runs to about 59 words and closing words to 29, read at 238
+ * words a minute, the usual figure for reading silently. An estimate, since nothing measures our players. A bounty
+ * tells no story.
+ */
+const CARRIER_SECONDS = { stop: 10, story: 15, closing: 6 };
 /** How long a fallen dreamer lies before they stand in the inn: to see that nobody comes and press to wake. An estimate, as above. */
 const WAKE_SECONDS = 10;
 /** How many nightmares the dreamer meets on the way for each one a quest asks for. */
@@ -645,7 +652,7 @@ class Journey {
 
   private unmet(): { held: ActiveQuest; objective: QuestObjective }[] {
     return this.log.active.flatMap((held) =>
-      heldQuest(held).objectives.flatMap((objective, index) => ((held.progress[index] ?? 0) < objectiveGoal(objective) ? [{ held, objective }] : [])),
+      heldQuest(held).objectives.flatMap((objective, index) => (objectiveOpen(held, index) ? [{ held, objective }] : [])),
     );
   }
 
@@ -698,7 +705,9 @@ class Journey {
     for (const bounty of this.bountiesOffered(carrier)) this.log = withAcceptedBounty(this.log, bounty);
     const taken = this.log.active.slice(before.length).map(({ questId }) => questId);
     this.log = advancedQuests(this.log, (objective, progress) => (this.hopeless(objective) ? objectiveGoal(objective) : progress));
-    this.spend({ kind: 'carrier', land: this.route.landOf(this.spot.sector), seconds: CARRIER_SECONDS, carrier, turnedIn, taken });
+    const told = (questIds: readonly ActiveQuest['questId'][]): number => questIds.filter(isQuestId).length;
+    const seconds = CARRIER_SECONDS.stop + CARRIER_SECONDS.story * told(taken) + CARRIER_SECONDS.closing * told(turnedIn.map(({ questId }) => questId));
+    this.spend({ kind: 'carrier', land: this.route.landOf(this.spot.sector), seconds, carrier, turnedIn, taken });
   }
 
   /** Whether the dreamer can drive off none of the nightmares the objective asks for. The route goes on as if it were met, so that the lands after it are measured too. */

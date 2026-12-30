@@ -118,12 +118,13 @@ describe('an endurance run', () => {
 });
 
 describe("Ver's fight", () => {
-  it('has every bud she flings tended as it fills', () => {
+  it('has every bud she flings tended as it fills, by one who fights from where they fall', () => {
     const outcomes: string[] = [];
 
     simulateFight({
       encounter: { kindId: 'ver' },
-      party: [BUILDS.healer[6]],
+      party: [BUILDS.mystic[6]],
+      conduct: 'afar',
       seed: 1,
       watch: ({ message }) => {
         if (message.tag === 'budOutcome') outcomes.push(message.payload.outcome);

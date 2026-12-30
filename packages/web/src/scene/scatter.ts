@@ -1,5 +1,6 @@
 import {
   SOMNIO_CONSTANTS,
+  centeredRect,
   clamp,
   distance,
   fbm,
@@ -350,7 +351,7 @@ function plantPoints({ sector, registry }: ScatterInputs): Scatter['plants'] {
     if (rule?.yields === undefined) continue;
     const { width, depth } = rule.footprint;
     const transform = { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw };
-    const rect = { x: -width / 2, z: -depth / 2, width, depth };
+    const rect = centeredRect(rule.footprint);
     const reach = Math.ceil(Math.hypot(width, depth) / 2 / YIELD_CELL_METERS) + 1;
     const [column, row] = [Math.round(transform.x / YIELD_CELL_METERS), Math.round(transform.z / YIELD_CELL_METERS)];
     for (let j = row - reach; j <= row + reach; j += 1) {
@@ -372,10 +373,7 @@ function blockingObstacles(inputs: ScatterInputs): Obstacle[] {
     return sector.placements.flatMap((placement) => {
       const rule = objectModel(inputs.registry, placement.modelId);
       if (rule === undefined || !isObstacle(rule)) return [];
-      const { width, depth } = rule.footprint;
-      return [
-        { transform: { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw }, rect: { x: -width / 2, z: -depth / 2, width, depth } },
-      ];
+      return [{ transform: { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw }, rect: centeredRect(rule.footprint) }];
     });
   });
 }

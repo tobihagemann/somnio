@@ -29,7 +29,17 @@ describe('isValidSectorName', () => {
 });
 
 describe('validationMessage', () => {
-  const base = { name: 'Room', kind: 'outdoor', width: 20, depth: 20, originX: 0, originZ: 0, brightness: 100, backgroundMaterialId: 'grass' } as const;
+  const base = {
+    name: 'Room',
+    kind: 'outdoor',
+    width: 20,
+    depth: 20,
+    originX: 0,
+    originZ: 0,
+    sky: false,
+    brightness: 100,
+    backgroundMaterialId: 'grass',
+  } as const;
 
   it.each([
     ['a valid outdoor sector', {}, undefined],
@@ -63,6 +73,7 @@ describe('SectorForm', () => {
       depth: 30.72,
       originX: 5.12,
       originZ: -30.72,
+      sky: false,
       brightness: 100,
       backgroundMaterialId: 'cobble-town',
     } as const;
@@ -70,15 +81,21 @@ describe('SectorForm', () => {
     expect(form.values()).toEqual(values);
   });
 
-  it('asks for an origin outdoors and a brightness in an interior, following the kind picker', () => {
+  it('asks for an origin outdoors and for the sky or a brightness in an interior, following the kind picker and the sky', () => {
     const form = new SectorForm(() => {});
     const hidden = (label: string): boolean => rowOf(form, label).classList.contains('hidden');
-    expect([hidden('Origin X (m)'), hidden('Origin Z (m)'), hidden('Light')]).toEqual([false, false, true]);
+    const rows = (): boolean[] => ['Origin X (m)', 'Origin Z (m)', 'Open sky', 'Light'].map(hidden);
+    expect(rows()).toEqual([false, false, true, true]);
     const kind = rowOf(form, 'Kind').querySelector('select')!;
     kind.value = 'interior';
     kind.dispatchEvent(new Event('change'));
-    expect([hidden('Origin X (m)'), hidden('Origin Z (m)'), hidden('Light')]).toEqual([true, true, false]);
-    expect(form.values().kind).toBe('interior');
+    expect(rows()).toEqual([true, true, false, false]);
+    expect(form.values()).toMatchObject({ kind: 'interior', sky: false });
+    const sky = rowOf(form, 'Open sky').querySelector('input')!;
+    sky.checked = true;
+    sky.dispatchEvent(new Event('change'));
+    expect(rows()).toEqual([true, true, false, true]);
+    expect(form.values().sky).toBe(true);
   });
 
   it('clamps a hand-typed brightness to a whole percentage', () => {

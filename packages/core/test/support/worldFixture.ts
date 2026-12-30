@@ -1,3 +1,4 @@
+import { rectOutline } from '../../src/geometry.ts';
 import { parseModelRegistry } from '../../src/modelRegistry.ts';
 import { PEOPLES } from '../../src/people.ts';
 import type { Sector } from '../../src/sector.ts';
@@ -46,7 +47,7 @@ const prop = (stem: string) => ({ stem, expectedClips: [] });
 /**
  * `hall` is shaped like the townhall, door side +X: a body, a porch along its front, and a stair
  * run cut into the porch's edge, so the landing and the three treads share the porch's height or
- * step down from it. `box` blocks by its footprint, `rug` never blocks, and `door` is the interior
+ * step down from it. `box` blocks over its footprint, `rug` lies flat, and `door` is the interior
  * door, opening toward -Z.
  */
 export const TEST_REGISTRY = parseModelRegistry({
@@ -56,20 +57,39 @@ export const TEST_REGISTRY = parseModelRegistry({
   ],
   peoples: PEOPLES.map((people) => ({ people, model: 'hero', scale: [1, 1, 1] })),
   objectModels: [
-    { id: 'box', model: prop('Box'), footprint: { width: 2, depth: 1 } },
-    { id: 'rug', model: prop('Rug'), footprint: { width: 2, depth: 1 }, colliders: [] },
-    { id: 'board', model: prop('Board'), footprint: { width: 1, depth: 0.5 }, colliders: [], points: 90 },
-    { id: 'door', model: prop('Door'), footprint: { width: 1.92, depth: 0.19 }, colliders: [], doors: [{ id: 'main', x: 0, z: 0, facing: 180, width: 1.54 }] },
-    { id: 'dais', model: prop('Dais'), footprint: { width: 2, depth: 2 }, colliders: [], walkSurfaces: [{ x: -1, z: -1, width: 2, depth: 2, height: 0.2 }] },
-    { id: 'stage', model: prop('Stage'), footprint: { width: 2, depth: 2 }, colliders: [], walkSurfaces: [{ x: -1, z: -1, width: 2, depth: 2, height: 0.25 }] },
+    { id: 'box', model: prop('Box'), footprint: { width: 2, depth: 1 }, colliders: [rectOutline({ x: -1, z: -0.5, width: 2, depth: 1 })] },
+    { id: 'rug', model: prop('Rug'), footprint: { width: 2, depth: 1 }, solidity: 'flat' },
+    { id: 'board', model: prop('Board'), footprint: { width: 1, depth: 0.5 }, solidity: 'aloft', points: 90 },
+    {
+      id: 'door',
+      model: prop('Door'),
+      footprint: { width: 1.92, depth: 0.19 },
+      solidity: 'flat',
+      doors: [{ id: 'main', x: 0, z: 0, facing: 180, width: 1.54 }],
+    },
+    {
+      id: 'dais',
+      model: prop('Dais'),
+      footprint: { width: 2, depth: 2 },
+      solidity: 'ground',
+      walkSurfaces: [{ x: -1, z: -1, width: 2, depth: 2, height: 0.2 }],
+    },
+    {
+      id: 'stage',
+      model: prop('Stage'),
+      footprint: { width: 2, depth: 2 },
+      solidity: 'ground',
+      walkSurfaces: [{ x: -1, z: -1, width: 2, depth: 2, height: 0.25 }],
+    },
     {
       id: 'hall',
       model: prop('Hall'),
       footprint: { width: 7.68, depth: 7.05 },
+      solidity: 'ground',
       colliders: [
         { x: -3.9, z: -3.5, width: 5.32, depth: 7 },
         { x: 1.42, z: -3.5, width: 1.08, depth: 3.23 },
-      ],
+      ].map(rectOutline),
       walkSurfaces: [
         { x: 1.42, z: -0.27, width: 1, depth: 3.62, height: 1.03 },
         { x: 2.42, z: 0.04, width: 0.4, depth: 1.72, height: 1.03 },

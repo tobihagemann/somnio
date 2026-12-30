@@ -18,28 +18,20 @@
           "kind": "stroke",
           "points": [
             {
-              "x": 20.48,
-              "z": 0.325
+              "x": 20.6,
+              "z": 1.44
             },
             {
-              "x": 20.55,
-              "z": 0.84
+              "x": 20.675,
+              "z": 2.34
             },
             {
-              "x": 20.62,
-              "z": 1.68
+              "x": 20.75,
+              "z": 3.24
             },
             {
-              "x": 20.69,
-              "z": 2.52
-            },
-            {
-              "x": 20.76,
-              "z": 3.36
-            },
-            {
-              "x": 20.83,
-              "z": 4.2
+              "x": 20.825,
+              "z": 4.14
             },
             {
               "x": 20.9,
@@ -355,11 +347,15 @@
         }
       },
       {
-        "id": "gen-street-north-south",
+        "id": "gen-street-south",
         "materialId": "cobble-town",
         "shape": {
           "kind": "stroke",
           "points": [
+            {
+              "x": 20.533,
+              "z": 0.776
+            },
             {
               "x": 20.48,
               "z": 0.776
@@ -580,24 +576,10 @@
           }
         },
         {
-          "text": "What walks there with its eyes shut is only the poppy. Drive it out of four, so they can lie still.",
-          "when": {
-            "quest": "the-red-sleep",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four sleepers, $name. They're slow, and they never look. They find you all the same.",
           "when": {
             "quest": "the-red-sleep",
             "state": "held"
-          }
-        },
-        {
-          "text": "Four more lie out there, still themselves. Each has a bell beside the bed. Ring it softly.",
-          "when": {
-            "quest": "wake-them-gently",
-            "state": "offered"
           }
         },
         {
@@ -608,24 +590,10 @@
           }
         },
         {
-          "text": "The crickets have scythes for legs and mow whatever stands. We stand. Bring me four shanks.",
-          "when": {
-            "quest": "crickets-in-the-cut",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Four shanks, $name. Look north and west, wherever it suddenly goes quiet.",
           "when": {
             "quest": "crickets-in-the-cut",
             "state": "held"
-          }
-        },
-        {
-          "text": "One of them is louder than my bell, and proud of it. We call him Old Rasp.",
-          "when": {
-            "quest": "the-loudest-cricket",
-            "state": "offered"
           }
         },
         {
@@ -643,13 +611,6 @@
           }
         },
         {
-          "text": "Those you woke ask after their friends. Three fires went cold out here. Look at each for me?",
-          "when": {
-            "quest": "three-cold-hearths",
-            "state": "offered"
-          }
-        },
-        {
           "text": "One close by, north-east. One far east, one far south, $name. Stand there a moment.",
           "when": {
             "quest": "three-cold-hearths",
@@ -657,17 +618,10 @@
           }
         },
         {
-          "text": "Nobody there? Then they got up by themselves. I'll call that good news, $name.",
+          "text": "The ones by the three fires got up by themselves, $name. I'll call that good news.",
           "when": {
             "quest": "three-cold-hearths",
             "state": "done"
-          }
-        },
-        {
-          "text": "Now they all want to go home. Reach the far cairn without a single blow, and I'll send them after.",
-          "when": {
-            "quest": "do-not-lie-down",
-            "state": "offered"
           }
         },
         {
@@ -675,13 +629,6 @@
           "when": {
             "quest": "do-not-lie-down",
             "state": "held"
-          }
-        },
-        {
-          "text": "Right through the poppies, and still awake! In Edaria some can't sleep. Cut five tall ones for Sana?",
-          "when": {
-            "quest": "red-for-sana",
-            "state": "offered"
           }
         },
         {

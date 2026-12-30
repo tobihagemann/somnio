@@ -21,6 +21,8 @@ const SUBJECTS: Record<string, SoundSubject> = {
   wolf: { kind: 'monster', monsterKind: 'wolf', people: undefined, mainHand: undefined, offHand: undefined },
   ghost: { kind: 'monster', monsterKind: 'ghost', people: undefined, mainHand: undefined, offHand: undefined },
   sunmane: { kind: 'monster', monsterKind: 'sunmane', people: undefined, mainHand: undefined, offHand: undefined },
+  ver: { kind: 'monster', monsterKind: 'ver', people: undefined, mainHand: undefined, offHand: undefined },
+  aestas: { kind: 'monster', monsterKind: 'aestas', people: undefined, mainHand: undefined, offHand: undefined },
   'hive-queen': { kind: 'monster', monsterKind: 'hive-queen', people: undefined, mainHand: undefined, offHand: undefined },
   necromancer: { kind: 'monster', monsterKind: 'necromancer', people: undefined, mainHand: undefined, offHand: undefined },
   minion: { kind: 'monster', monsterKind: 'skeleton-minion', people: undefined, mainHand: undefined, offHand: undefined },
@@ -52,6 +54,7 @@ function bound() {
         voices.push(voice);
         return voice;
       },
+      prewarm: () => {},
       audible: () => true,
       silenceSpace: () => {
         left.spaces += 1;
@@ -144,6 +147,16 @@ describe('the sounds of combat', () => {
     expect(cues(landing('swordsman', 'sunmane', 'hit'))).toEqual(['hit-blade-flesh']);
     clock.ms = 6000;
     expect(cues(landing('swordsman', 'sunmane', 'hit'))).toEqual(['hit-blade-flesh', 'creature-sunmane-hurt']);
+  });
+
+  it('sounds a thorn Ver flings as her bud leaves her hand, and has her cry out over it at a blow', () => {
+    const { cues } = bound();
+    expect(cues({ kind: 'blowFlung', entityId: 'ver', landsIn: 0.37 })).toEqual(['boss-ver-bud']);
+    expect(cues(landing('swordsman', 'ver', 'hit'))).toContain('creature-ver-hurt');
+  });
+
+  it('sounds a spark Aestas flings as her strike in reach', () => {
+    expect(bound().cues({ kind: 'blowFlung', entityId: 'aestas', landsIn: 0.37 })).toEqual(['creature-aestas-attack']);
   });
 
   it('hears a Shade by its own body: its punch, its hurt on an ethereal body, its spectral blow, and its fall, but no aggro', () => {
@@ -273,22 +286,18 @@ describe('the sounds of combat', () => {
     ]);
   });
 
-  it("plays a nightmare's fall as its kind's falls say, each cue landing at its fraction of the fall clip and cut at its own, and a body with no fall clip cuts nothing", () => {
+  it("plays a nightmare's fall as its kind's falls say, each cue landing at its fraction of the fall clip, and one with none as it starts, whole", () => {
     const { sounds, played, cuts } = bound();
     sounds.sound({ kind: 'fall', entityId: 'warden', landsIn: 0.1, fromStart: true, fallSeconds: 0.8 });
     expect(played).toEqual([
-      ['drop-thorn-spear', { landsIn: expect.closeTo(0.1 + 0.3158 * 0.8, 9) as number, subject: 'warden' }],
-      ['creature-thorn-warden-death', { landsIn: expect.closeTo(0.1 + 0.5789 * 0.8, 9) as number, subject: 'warden' }],
+      ['creature-thorn-warden-death', { landsIn: 0.1, subject: 'warden' }],
+      ['drop-thorn-spear', { landsIn: expect.closeTo(0.1 + 0.271 * 0.8, 9) as number, subject: 'warden' }],
+      ['drop-thorn-shield', { landsIn: expect.closeTo(0.1 + 0.333 * 0.8, 9) as number, subject: 'warden' }],
     ]);
     played.length = 0;
-    sounds.sound({ kind: 'fall', entityId: 'guard', landsIn: 0, fromStart: true, fallSeconds: 1.25 });
-    expect(played).toEqual([
-      ['creature-hive-guard-death', { landsIn: expect.closeTo(0.2184 * 1.25, 9) as number, subject: 'guard' }],
-      ['wing-hive-guard-death', { landsIn: 0, gainDb: -16, subject: 'guard' }],
-    ]);
-    expect(cuts).toEqual([['wing-hive-guard-death', expect.closeTo(0.2667 * 1.25, 9) as number]]);
-    sounds.sound({ kind: 'fall', entityId: 'guard', landsIn: 0, fromStart: true, fallSeconds: 0 });
-    expect(cuts).toHaveLength(1);
+    sounds.sound({ kind: 'fall', entityId: 'guard', landsIn: 0.1, fromStart: true, fallSeconds: 1.25 });
+    expect(played).toEqual([['creature-hive-guard-death', { landsIn: 0.1, fromStart: true, subject: 'guard' }]]);
+    expect(cuts).toEqual([]);
   });
 
   it("casts a boss's call from its summon clip's start until the call lands", () => {

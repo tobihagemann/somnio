@@ -181,6 +181,9 @@ describe('login handler over Postgres', () => {
       'quests',
       'seenGround',
       'cooldowns',
+      // Whoever is in the room: Libus and the Library's two guests.
+      'entity',
+      'entity',
       'entity',
     ]);
   });

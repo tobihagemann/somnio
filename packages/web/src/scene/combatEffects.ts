@@ -70,6 +70,8 @@ import type { OneShot } from './animation';
 import { EVERYWHERE, KEEP_TO_FLOOR_GLSL, keptToFloor } from './floorBounds';
 import { BloomLook, NoonLook, WailLook } from './deadlyMoves';
 import type { DeadlyLook } from './deadlyMoves';
+import { FlungMesh, flungShape, isFlungKind } from './flungBlows';
+import type { FlungKind } from './flungBlows';
 import { Sea } from './sea';
 import type { BeachMoves } from './sea';
 import { AURA_PULSE_SECONDS } from './eliteAuras';
@@ -194,6 +196,8 @@ export type CombatSound = { entityId: string; landsIn: number; fromStart?: true 
   | { kind: 'raised' }
   | { kind: 'boltFlight' }
   | { kind: 'boltImpact' }
+  /** A boss's flung blow leaving it. */
+  | { kind: 'blowFlung' }
   | { kind: 'telegraph'; telegraph: TelegraphKind }
   | { kind: 'strike'; telegraph: TelegraphKind }
   | { kind: 'notice' }
@@ -311,6 +315,8 @@ export const EFFECT_POOL_SIZES = {
   combatText: COMBAT_TEXT_POOL_SIZE,
   shells: 6,
   bolts: 4,
+  /** Of each kind of blow a boss flings. */
+  flung: 4,
   orbs: 8,
   moonGlows: 16,
   cracks: 4,
@@ -375,6 +381,8 @@ const SWING_LANDING: Landing = { pauseMs: 60, shakeMeters: 0.04, sparkScale: 1, 
 const CLEAVE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.06, sparkScale: 1.25, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** Moonstrike's blow, a little heavier than a swing, in the Moonstone's light. */
 const MOON_LANDING: Landing = { pauseMs: 75, shakeMeters: 0.05, sparkScale: 1.2, flashSeconds: 0.18, knockMeters: 0.1, color: MOONLIGHT };
+/** A flung blow's strike, in the color of what was flung. */
+const FLUNG_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.035, sparkScale: 0.85, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 const STRIKE_LANDING: Landing = { pauseMs: 45, shakeMeters: 0.035, sparkScale: 0.7, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
 /** A blow on a braced or warded dreamer: the brace or the ward takes it, and only the striker pauses. */
 const SHIELDED_LANDING: Landing = { pauseMs: 50, shakeMeters: 0.02, sparkScale: 0.8, flashSeconds: FLASH_SECONDS, knockMeters: KNOCK_METERS };
@@ -655,9 +663,13 @@ const SHELL_CRACK_SHARE = 0.14;
 const SHELL_SPENT_SECONDS = 0.3;
 /** How high on its caster a bolt leaves, as a share of their standing height, and how far in front. */
 const BOLT_HAND = 0.62;
+const BOLT_REACH_OUT = 0.35;
 /** The bone the Healer's off hand holds the Moonstone at, as `GLTFLoader` names `handslot.l`. */
 const MOONSTONE_BONE = 'handslotl';
-const BOLT_REACH_OUT = 0.35;
+/** How far a flung blow glances off whom it missed, in meters: `aside` of the way it came, and up and down again to `sinks` below where it met them. */
+const FLUNG_PAST = { meters: 2.2, aside: 1.6, rises: 1, sinks: 0.7 } as const;
+/** How long a flung blow's end is waited for once it should have struck. */
+const FLUNG_WAIT_SECONDS = 1;
 const BOLT_TRAIL_METERS = 1.6;
 /** How high over the straight line a bolt arcs at its middle. */
 const BOLT_ARC_METERS = 0.06;
@@ -1009,6 +1021,16 @@ interface MoonlitBlow {
   sent: boolean;
 }
 
+/** A boss's blow in flight. */
+interface FlungBlowLook {
+  attackerId: string;
+  targetId: string;
+  /** When it arrives, on the effects' clock. */
+  arrivesAt: number;
+  /** Set once its `blow` landed it: whether it hit. */
+  ended: { hit: boolean } | undefined;
+}
+
 interface PendingCleave {
   atMs: number;
   heading: Heading;
@@ -1290,6 +1312,7 @@ export class CombatEffects {
   private readonly textOrigin = new THREE.Vector3();
   private readonly shells: EffectPool<THREE.Mesh>;
   private readonly bolts: EffectPool<THREE.Mesh>;
+  private readonly flungMeshes: Record<FlungKind, EffectPool<FlungMesh>>;
   private readonly orbs: EffectPool<THREE.Mesh>;
   /** The Moonstone's glints and flares and the motes drawn into it: orbs too, which carry no mend. */
   private readonly moonGlows: EffectPool<THREE.Mesh>;
@@ -1325,6 +1348,8 @@ export class CombatEffects {
   private readonly lunges = new Map<string, Lunge>();
   private readonly chopWaits = new Set<ChopWait>();
   private readonly cleaves = new Map<string, PendingCleave>();
+  /** The blows bosses flung that have not landed, in the order they were flung. */
+  private flung: FlungBlowLook[] = [];
   private readonly moonstrikes = new Map<string, PendingMoonstrike>();
   /** Each Moonblade's last blow that landed, by their id, until the `mend` frames of whom it mends have arrived, at the next tick at most. */
   private readonly moonlitBlows = new Map<string, MoonlitBlow>();
@@ -1469,6 +1494,10 @@ export class CombatEffects {
     this.screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
     this.shells = this.pool(shellMesh, EFFECT_POOL_SIZES.shells);
     this.bolts = this.pool(boltMesh, EFFECT_POOL_SIZES.bolts);
+    this.flungMeshes = {
+      ver: this.pool(() => new FlungMesh('ver'), EFFECT_POOL_SIZES.flung),
+      aestas: this.pool(() => new FlungMesh('aestas'), EFFECT_POOL_SIZES.flung),
+    };
     this.orbs = this.pool(orbMesh, EFFECT_POOL_SIZES.orbs);
     this.moonGlows = this.pool(orbMesh, EFFECT_POOL_SIZES.moonGlows);
     this.cracks = this.pool(crackMesh, EFFECT_POOL_SIZES.cracks);
@@ -1558,6 +1587,11 @@ export class CombatEffects {
    */
   blow(attackerId: string, targetId: string, hit: boolean, evaded: boolean, hand?: 'offHand', edgeMends = 0, told?: BlowTold): void {
     if (this.stalled(this.host.now())) return;
+    const flung = this.takeFlung(attackerId, targetId);
+    if (flung !== undefined) {
+      this.landFlung(attackerId, targetId, hit, flung, blowText(attackerId, targetId, hit, evaded, told, this.host.playerId(), false));
+      return;
+    }
     const cleaveDelay = this.cleaveDelay(attackerId, targetId);
     const hits = hit ? targetId : undefined;
     const flinches = this.host.body(targetId)?.posture?.pose === undefined;
@@ -1597,6 +1631,86 @@ export class CombatEffects {
     const text = blowText(attackerId, targetId, hit, evaded, told, this.host.playerId(), false);
     this.after(strikeIn, () => this.land(attackerId, targetId, hit, text, strikes ? STRIKE_LANDING : SWING_LANDING, flinches), hits);
     if (hit && edgeMends > 0) this.moonlight(attackerId, targetId, 'edge', edgeMends, strikeIn);
+  }
+
+  /**
+   * A boss flung its blow at the target: it swings as for a strike in reach, and what it flings leaves it as
+   * the clip strikes (`launchFlung`), arriving `seconds` after the throw, as the server lands it. The `blow`
+   * that then comes lands it (`landFlung`), and with none it goes as it arrives.
+   */
+  blowFlung(attackerId: string, targetId: string, seconds: number): void {
+    if (this.stalled(this.host.now())) return;
+    const strikeIn = Math.min(seconds, strikeDelay(this.host.playOneShot(attackerId, 'swing'), this.host.body(attackerId)?.characterModelId));
+    const flung: FlungBlowLook = { attackerId, targetId, arrivesAt: this.clock + seconds, ended: undefined };
+    this.flung.push(flung);
+    this.emit({ kind: 'blowFlung', entityId: attackerId, landsIn: strikeIn });
+    this.after(strikeIn, () => this.launchFlung(flung, Math.max(1e-3, seconds - strikeIn)));
+  }
+
+  /** The oldest blow the attacker flung at the target that has not landed, which counts as landed from now on. Those whose end never came are dropped. */
+  private takeFlung(attackerId: string, targetId: string): FlungBlowLook | undefined {
+    this.flung = this.flung.filter(({ arrivesAt }) => this.clock < arrivesAt + FLUNG_WAIT_SECONDS);
+    const flung = this.flung.find((blow) => blow.attackerId === attackerId && blow.targetId === targetId);
+    this.flung = this.flung.filter((blow) => blow !== flung);
+    return flung;
+  }
+
+  /** A flung blow lands as it is drawn arriving, at once where it has: it strikes, or flies on past whom it missed. */
+  private landFlung(attackerId: string, targetId: string, hit: boolean, flung: FlungBlowLook, text: CombatText | undefined): void {
+    const flinches = this.host.body(targetId)?.posture?.pose === undefined;
+    const kind = this.host.body(attackerId)?.characterModelId;
+    const landing = isFlungKind(kind) ? { ...FLUNG_LANDING, color: flungShape(kind).color } : FLUNG_LANDING;
+    const land = (): void => {
+      flung.ended = { hit };
+      this.land(attackerId, targetId, hit, text, landing, flinches);
+    };
+    this.after(flung.arrivesAt - this.clock, land, hit ? targetId : undefined);
+  }
+
+  /**
+   * What a boss flung flies from its bone to the target's chest in `flightSeconds`, near straight, following
+   * them as they move. Struck home, only its streak runs on into the body. One that missed glances off to the
+   * side, up and then to the ground, as it fades.
+   */
+  private launchFlung(flung: FlungBlowLook, flightSeconds: number): void {
+    const attacker = this.host.body(flung.attackerId);
+    const kind = attacker?.characterModelId;
+    if (attacker === undefined || !isFlungKind(kind) || this.host.body(flung.targetId) === undefined) return;
+    const from = boneAt(attacker, flungShape(kind).bone, new THREE.Vector3());
+    const aim = new THREE.Vector3();
+    const head = new THREE.Vector3();
+    const tail = new THREE.Vector3();
+    /** Where on its way it is at a share of it, past 1 beyond whom it missed. */
+    const along = (share: number, meters: number, out: THREE.Vector3): THREE.Vector3 => {
+      out.lerpVectors(from, aim, share);
+      if (share <= 1) return out.setY(out.y + Math.sin(Math.PI * share) * BOLT_ARC_METERS);
+      const past = ((share - 1) * meters) / FLUNG_PAST.meters;
+      // To the side that lies away from the camera, so it is seen coming off the body rather than through it.
+      const [x, z] = [aim.z - from.z, from.x - aim.x];
+      const aside = ((x * TOWARD_CAMERA.x + z * TOWARD_CAMERA.z > 0 ? -1 : 1) * FLUNG_PAST.aside * past) / meters;
+      out.x += x * aside;
+      out.z += z * aside;
+      return out.setY(aim.y + FLUNG_PAST.rises * Math.sin(Math.PI * past) - FLUNG_PAST.sinks * past * past);
+    };
+    const mesh = this.flungMeshes[kind].take();
+    this.animate(mesh, (elapsed) => {
+      const missed = flung.ended?.hit === false;
+      const at = this.host.body(flung.targetId)?.node.position;
+      if (at !== undefined && !missed) aim.set(at.x, at.y + CHEST_HEIGHT * 0.8, at.z);
+      const meters = Math.max(from.distanceTo(aim), 1e-3);
+      const end = missed ? 1 + FLUNG_PAST.meters / meters : 1;
+      const flown = elapsed / flightSeconds;
+      const share = Math.min(end, flown);
+      const trailed = flown - FlungMesh.streakShare(meters);
+      along(share, meters, head);
+      along(clamp(trailed, 0, share), meters, tail);
+      mesh.draw(head, tail, elapsed, {
+        alpha: missed ? 1 - clamp((share - 1) / (end - 1), 0, 1) ** 2 : 1,
+        struck: !missed && flown >= 1,
+        still: this.reducedMotion,
+      });
+      return trailed < end;
+    });
   }
 
   /**
@@ -2121,11 +2235,11 @@ export class CombatEffects {
     this.emit({ kind: 'feed', entityId: bossId, landsIn });
   }
 
-  /** A nightmare stirred, as it began a fight or set off after the leader of the pack that stirred it: it cries out, and a boss wakes. */
-  notice(monsterId: string): void {
+  /** A nightmare stirred, as it began a fight or set off after the leader of the pack that stirred it: it cries out, and a boss wakes. The Lantern Moth's `Wake` is its letting go of the arch it slept under, so its notice plays none. */
+  notice(monsterId: string, boss: boolean): void {
     if (this.stalled(this.host.now())) return;
     this.emit({ kind: 'notice', entityId: monsterId, landsIn: 0, fromStart: true });
-    if (!this.holdsMove(monsterId)) this.host.playOneShot(monsterId, 'wake');
+    if (boss && !this.holdsMove(monsterId)) this.host.playOneShot(monsterId, 'wake');
   }
 
   /** An egg breaks open by itself, heard where it lay. */
@@ -2561,6 +2675,7 @@ export class CombatEffects {
     this.poolsOfLight.clear();
     for (const [id, bud] of this.buds) this.dropBud(id, bud);
     this.fullBlooms.clear();
+    this.flung = [];
     this.pulled = undefined;
     this.waved.clear();
     this.crashes.clear();
@@ -2598,7 +2713,7 @@ export class CombatEffects {
   /**
    * Ends what a stall left queued or in flight, so none of it plays on the tab's return: the work
    * still queued unrun (a blow, sweep, or wave still to land), and every arc, ring, spark, mote,
-   * bolt, orb, crack, dome, line of the floating text, trail, lunge, stagger, flash, hit-pause, lift,
+   * bolt, flung blow, orb, crack, dome, line of the floating text, trail, lunge, stagger, flash, hit-pause, lift,
    * and shake under way. The marks, a channel's beam and stream, a raise's ring, a ward's shell, a
    * binding's runes and tethers, a Pool of Light's rings, a telegraph's area, a bud, and a fight
    * state's motes, glow, and sprigs stay, because they last as long as the server says, as an outline
@@ -2610,6 +2725,7 @@ export class CombatEffects {
    */
   private dropInFlight(): void {
     this.scheduled = [];
+    this.flung = [];
     this.chopWaits.clear();
     const kept = new Set<THREE.Object3D>([
       ...this.marks.items,
@@ -3840,14 +3956,20 @@ export class CombatEffects {
     return caster === undefined ? 0 : clamp(alongLine(look, caster.node.position) / lineLength(look.area), 0, 1);
   }
 
-  /** Whether a dreamer drawn standing stands in the bud's circle, which would open it if it filled now. */
+  /** Whether a dreamer drawn standing stands in the bud's circle, which would open it if it filled now, and in no area about to strike, which says to leave. */
   private tended(look: TelegraphLook): boolean {
     const radius = TELEGRAPHS.bud.area.radius;
     for (const [, body] of this.host.bodies()) {
       if (!isDreamer(body) || body.condition === 'fallen') continue;
-      if (distance(body.node.position, look) <= radius) return true;
+      const at = body.node.position;
+      if (distance(at, look) <= radius && !this.struckSoonAt(at)) return true;
     }
     return false;
+  }
+
+  /** Whether a move that harms is under way over the point. */
+  private struckSoonAt(point: Point): boolean {
+    return [...this.telegraphs.values()].some((look) => TELEGRAPHS[look.kind].damage > 0 && telegraphCovers(look.area, look, point));
   }
 
   /**
@@ -4018,7 +4140,7 @@ export class CombatEffects {
   /**
    * Draws each bud flung: hidden until it leaves its boss's hand, flying to its point, then growing
    * through its model's `Idle` so the clip ends as it fills, its swell sounding once over the last of
-   * that for the first of a flight. An outcome plays its clip on (`budOutcome`), and the bud goes once
+   * that for the first of a flight, from its landing at the earliest. An outcome plays its clip on (`budOutcome`), and the bud goes once
    * a flower has been held or a burst has run out. One whose boss is driven off or gone before its
    * outcome, or whose outcome never comes, goes. Under reduced motion it lands at once, with no
    * flight.
@@ -4036,7 +4158,7 @@ export class CombatEffects {
         this.dropBud(id, bud);
         continue;
       }
-      if (bud.first && !bud.swelled && outcome === undefined) {
+      if (bud.first && !bud.swelled && outcome === undefined && now >= bud.landsAtMs) {
         const swellSeconds = this.budIdleSeconds(bud);
         const fillsIn = (bud.fillsAtMs - now) / 1000;
         if (fillsIn <= swellSeconds) {
@@ -6472,9 +6594,14 @@ function boltMesh(): THREE.Mesh {
   return mesh;
 }
 
-/** Where the body holds the Moonstone: its off hand's bone, read as a rope reads a hand, or as high as a bolt leaves a body without it. */
+/** Where the body holds the Moonstone: its off hand's bone. */
 function moonstoneAt(body: EffectBody, out: THREE.Vector3): THREE.Vector3 {
-  const bone = body.modelHolder.getObjectByName(MOONSTONE_BONE);
+  return boneAt(body, MOONSTONE_BONE, out);
+}
+
+/** Where the body's bone is, read as a rope reads a hand, or as high as a bolt leaves a body without it. */
+function boneAt(body: EffectBody, name: string, out: THREE.Vector3): THREE.Vector3 {
+  const bone = body.modelHolder.getObjectByName(name);
   if (bone === undefined) return out.set(body.node.position.x, body.node.position.y + body.headHeight * BOLT_HAND, body.node.position.z);
   bone.updateWorldMatrix(true, false);
   return bone.getWorldPosition(out);
@@ -6904,7 +7031,7 @@ const DOME_MATERIAL = new THREE.ShaderMaterial({
  * radius `uHalf.x`, a ring of it from `uInner` out, its middle left clear, or with `uLine` a
  * rectangle along the grid's x. It draws a faint fill to its edges, a firmer rim `uRim` meters wide
  * that `uBeat` brightens, and its fill, brighter, out to `uFill` of the way across it from its middle,
- * its inner edge, or its first end, with a line at its front, so the area says at a glance how near
+ * a ring's outer edge, or its first end, with a line at its front, so the area says at a glance how near
  * its strike is. With `uSweep` a circle fills round like a clock's hand from its north instead, as a
  * bud's does. `uFlash` brightens the whole area as it strikes. A line is cut away up to `uPassed` of the way
  * along it. With `uLanes` a line is a beach, cut lengthwise into so many lanes. Only those whose bit of `uMask`
@@ -6950,7 +7077,8 @@ const TELEGRAPH_MATERIAL = new THREE.ShaderMaterial({
         float away = length(p);
         inside = uInner > 0.0 ? min(uHalf.x - away, away - uInner) : uHalf.x - away;
         span = uHalf.x - uInner;
-        across = (away - uInner) / span;
+        // A ring fills from its edge in, toward its safe middle.
+        across = uInner > 0.0 ? (uHalf.x - away) / span : away / span;
         if (uSweep > 0.5) {
           span = max(6.2831853 * away, 0.001);
           across = fract(atan(p.x, p.y) / 6.2831853 + 1.0);

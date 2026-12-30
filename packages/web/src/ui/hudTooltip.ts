@@ -168,6 +168,8 @@ export class HUDTooltip {
   /** Whether something of the world has a tip to show, behind a HUD part's that came up after it or not. */
   private worldTip = false;
   private shown: string | undefined;
+  /** What the tip said with Shift held when its width was last fitted, so one that only moves is not measured again. */
+  private fitted: string | undefined;
   /** Whether Shift is held, which a tip may read to show more. */
   private shift = false;
   /** A finger's press on a part, before it has been held long enough to show the part's tip. */
@@ -304,7 +306,7 @@ export class HUDTooltip {
   /**
    * Follows what the shown tip's part says now, touching the tip only when that changed, and hides
    * it once the part is gone or hidden. It is placed by the height of what it says with Shift held,
-   * so Shift only moves its bottom edge, and each tip beside it stands on the side away from its part,
+   * and as wide as that needs, so Shift only moves its bottom edge, and each tip beside it stands on the side away from its part,
    * the second beyond the first, top level with it.
    */
   refresh(nowMs: number): void {
@@ -324,6 +326,9 @@ export class HUDTooltip {
     setHidden(this.root, false);
     const tall = this.shift ? tip : source(nowMs, true);
     this.root.replaceChildren(...tipNodes(tall));
+    const said = JSON.stringify(tall);
+    if (said !== this.fitted) fitWidth(this.root);
+    this.fitted = said;
     const tallHeight = this.root.offsetHeight;
     this.root.replaceChildren(...tipNodes(tip));
     placeTip(this.root, anchor, this.container, tallHeight);
@@ -332,6 +337,7 @@ export class HUDTooltip {
       setHidden(root, beside === undefined);
       if (beside === undefined) return;
       root.replaceChildren(element('p', { className: 'hud-tip__worn', text: beside.caption }), ...tipNodes(beside.tip));
+      fitWidth(root);
       if (index === 0) placeAside(root, this.root, anchor, this.container);
       else placeBeyond(root, this.besideRoots[index - 1]!, this.root, this.container);
     });
@@ -386,6 +392,27 @@ export class HUDTooltip {
     }
     return undefined;
   }
+}
+
+/**
+ * Narrows a shown tip to its text. A box whose text wraps stays as wide as it may be, however short its
+ * lines come out, so this finds the least width at which it grows no taller and nothing sticks out.
+ */
+function fitWidth(node: HTMLElement): void {
+  // Past the narrowest the box may be, a word or a line that never wraps would run over its padding.
+  node.style.width = 'min-content';
+  let tight = node.offsetWidth;
+  node.style.width = '';
+  // `offsetWidth` rounds, and a line that lost a fraction of a pixel would wrap.
+  let fits = node.offsetWidth + 1;
+  const height = node.offsetHeight;
+  while (fits - tight > 1) {
+    const width = Math.floor((fits + tight) / 2);
+    node.style.width = `${width}px`;
+    if (node.offsetHeight > height) tight = width;
+    else fits = width;
+  }
+  node.style.width = `${fits}px`;
 }
 
 /**

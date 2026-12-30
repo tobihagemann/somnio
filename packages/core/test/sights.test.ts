@@ -163,7 +163,6 @@ describe('the committed sights', () => {
     expect(arms.length).toBe(ways.length);
   });
 
-  // The town's streets ring it, so each of them leads to every land and none has a land of its own: its post stands by hand.
   it('name, at every fork where three ways or more each lead to a land no other does, a land of each', () => {
     const forks = new Set<string>();
     const unnamed = new Set<string>();

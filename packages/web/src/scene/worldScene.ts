@@ -37,6 +37,7 @@ import {
   gaitMetersPerSecond,
   groundHeightAt,
   groundSlopeAt,
+  carryOf,
   handModelStem,
   hashString,
   heading,
@@ -47,6 +48,7 @@ import {
   pointAhead,
   hourOfDay,
   isBossKindId,
+  isEggKindId,
   isSummonedKindId,
   movementBetween,
   itemLabelKey,
@@ -61,6 +63,7 @@ import {
   moundHeightAt,
   isFlame,
   isPeople,
+  NIGHTMARE_WANDER,
   objectModel,
   outfitStems,
   paddedRasterRect,
@@ -80,9 +83,11 @@ import {
   seatOf,
   seededSequence,
   spaceIdOf,
+  speedMultiplier,
   trophyLabelKey,
   trophyModelStem,
   turnedFacing,
+  underSky,
   widenedRect,
   wornLook,
   worldSecondsAt,
@@ -95,6 +100,7 @@ import type {
   ActionVoice,
   AbilityId,
   BossKindId,
+  Carry,
   CompanionKind,
   Daylight,
   EffectId,
@@ -117,6 +123,7 @@ import type {
   Point,
   QuestMarker,
   Rect,
+  RelativeDirection,
   ResolvedDoor,
   Size,
   SpaceCollision,
@@ -157,6 +164,7 @@ import { t } from '@/i18n';
 import {
   BODY_TURN_SECONDS,
   COMING_OUT_CLIPS,
+  ROOST_SHADE,
   HIDE_SECONDS,
   CLIP_FRAMES_PER_SECOND,
   CLIP_TRANSITION_DURATION,
@@ -168,7 +176,6 @@ import {
   HEAD_LOOK,
   IDLE_GESTURE_EVERY_SECONDS,
   IDLE_SKIP_SECONDS,
-  LYING_LIFT,
   MAX_TICK_DELTA,
   MOTION_GRACE_WINDOW,
   POSE_CHANGE_SECONDS,
@@ -178,6 +185,7 @@ import {
   POSE_TRAVEL,
   PUSH_CONTACT_SECONDS,
   PUSH_SLIDE_SECONDS,
+  REST_GESTURE,
   SEATED_CLIP,
   SEAT_SHUFFLE_CLIPS,
   SEAT_SHUFFLE_TRAVEL,
@@ -185,6 +193,8 @@ import {
   SHEATHE_BONES,
   SHEATHE_CLIP,
   SHEATHE_CONTACT_SECONDS,
+  STANDING_POSES,
+  STEP_METERS_PER_SECOND,
   SWAP_DRAW,
   TORSO_BONES,
   movementPose,
@@ -222,7 +232,7 @@ import { BOSS_FIGHT_LIGHT, SUN_SHADOW, castStrength, doorLightState, lampLevel, 
 import { MOVING_SHADOW_LAYER, STATIC_SHADOW_LAYERS, SunSnapshots, enableShadows, outrunsSnapshots, snapshotCenter, snapshotTimes } from './sunSnapshots';
 import { groundFieldChannels, groundFieldKey, groundFieldSea, rasterizeGround, shoreDistance } from './groundField';
 import type { GroundField, GroundFieldInputs } from './groundField';
-import { SEA_PALETTE, groundFragmentChunks, groundPalette, groundProgramKey, standsIn, waterFlow } from './groundMaterials';
+import { SEA_PALETTE, groundFragmentChunks, groundPalette, groundProgramKey, isWater, waterFlow } from './groundMaterials';
 import type { FloorMaterialId } from './groundMaterials';
 import { defaultGroundRasterizer } from './groundRasterizer';
 import type { GroundRasterizer } from './groundRasterizer';
@@ -236,6 +246,7 @@ import { GROUND_DRAW_ORDER, bendInstances, groundDepthMesh, thinTurf, turfMateri
 import { MAX_PIXEL_RATIO } from './detail';
 import type { Detail } from './detail';
 import { layoutBubbles, tailTip } from './bubbleLayout';
+import { EMPTY_HANDS, JoinedGaits, carryPair } from './carryGaits';
 import { EliteAuras } from './eliteAuras';
 import { Sea, seaShore } from './sea';
 import { ExpressionMarks } from './expressionMarks';
@@ -249,6 +260,7 @@ import { QuestMarkers } from './questMarkers';
 import { CHANGE_AT_ONCE, PlacementMoves } from './placementMoves';
 import type { PlacementMove } from './placementMoves';
 import { Smoke } from './smoke';
+import { ClockHands } from './clockHands';
 import { HandlingSounds } from './handlingSounds';
 import type { HandlingSoundSink } from './handlingSounds';
 import { ThingGlints } from './thingGlints';
@@ -309,6 +321,8 @@ import { noiseLattice } from './noiseLattice';
 import { PORTRAIT, PORTRAIT_LAYERS, PORTRAIT_SLOTS, PortraitPass, bodyFraming, portraitFraming, setPortraitLayer } from './portraits';
 import type { PortraitRenderer, PortraitShot, PortraitSlot, PortraitSubject } from './portraits';
 import { MODEL_WATER_FLOW } from './modelWater';
+import { lightWindows } from './modelWindows';
+import { Roosts } from './roosts';
 import { yawStep } from './yawSlew';
 import { writeYield } from './yielding';
 import { guardDirectLights } from './lightGuard';
@@ -390,6 +404,10 @@ interface EntityRenderState {
   headTurns: { bone: THREE.Object3D; turn: THREE.Quaternion }[];
   /** The bones that brush grass: the feet and toes on the ground, and the lower legs wading through it. */
   grassBones: { bone: THREE.Object3D; foot: boolean }[];
+  /** Points on the soles of a dreamer's body, each in the axes of the bone that carries it (`SOLE_POINTS`); none for any other body. */
+  soles: { bone: THREE.Object3D; point: THREE.Vector3 }[];
+  /** How far the model is raised off its node while its clips blend, so no sole sinks (`soleRise`). */
+  raised: number;
   /** How far above the node the head bone stands in the idle pose; always positive where `headBone` is set. */
   headBoneRest: number;
   /** The head bone's own direction that pointed straight up in that idle pose, which its world matrix as posed now carries to the way the head points. */
@@ -409,6 +427,8 @@ interface EntityRenderState {
    * pose for drawn while another clip rises in its place.
    */
   pose: AnimationPose | undefined;
+  /** What the hands hold in the clip that plays `pose` (`handsCarry`). */
+  carries: string;
   /** The clip the body plays once on its way into `pose`, before the pose's loop takes over (`poseLeads`), while it plays. */
   poseLead: THREE.AnimationAction | undefined;
   /** The light a boss carries that dims and flares with its fight (`litCore`). */
@@ -449,14 +469,20 @@ interface EntityRenderState {
   /** The phrases the body dances, in its own shuffle from its placement on, so dancing again goes on with the next (`stepDance`). */
   dance: ReturnType<typeof phraseBag>;
   /**
-   * A nightmare's index among the bodies of its model in the scene, the lowest none of them holds as
-   * it is placed, which spreads where their movement loops start (`loopShare`); `undefined` for any
-   * other body, whose loops start from their beginning.
+   * The body's index among those of the scene it could move in step with, the lowest none of them
+   * holds as it is placed, which spreads where their loops start (`loopShare`): a nightmare's among
+   * the bodies of its model, and any other body's among all but the nightmares, since dreamers and
+   * persons stand by loops of a length whatever their models.
    */
-  loopIndex: number | undefined;
+  loopIndex: number;
   /** When the calm gesture the body's `Idle` carries is next due, on the scene's clock (`passIdleGesture`), and the body's own draws of the time to it. */
   gestureDueAt: number;
   gestureDraws: () => number;
+  /**
+   * When the big gesture a nightmare's model carries is next due, and from when on the body may begin it, on the
+   * scene's clock (`stepRestGesture`); `undefined` for a model without one.
+   */
+  restGesture: { dueAt: number; opensAt: number } | undefined;
   /** Where the pose draws the body across the ground and how far up off it, easing toward where the pose puts it (`postureShiftTarget`). Named apart from `pose`, the looping clip. */
   postureShift: PostureShift;
   /** The way the body was drawn facing as its pose or its turn last changed, and how it eases from there to the way it is drawn facing now (`turnBody`). */
@@ -633,7 +659,8 @@ export type PressTarget =
   | { kind: 'entity'; entityId: string }
   | { kind: 'fixture'; carrierId: string }
   | { kind: 'thing'; thingId: string }
-  | { kind: 'seat'; seat: SeatRef }
+  /** `sightId` is what the seat's own model says, as a well with a rim to sit on does. */
+  | { kind: 'seat'; seat: SeatRef; sightId?: string }
   | { kind: 'door'; sector: string; doorId: string }
   | { kind: 'sight'; sightId: string }
   | { kind: 'ground'; point: Point };
@@ -800,6 +827,9 @@ const DOOR_POINT_INSET = 1e-3;
 
 /** Noon of the first day, for a scene with no clock. */
 const NOON_WORLD_SECONDS = 12 * 60 * 60;
+
+/** How far past the view's reach a sleeper is hung or taken away unseen, in meters: a body's reach and its shadow's. */
+const ROOST_VIEW_MARGIN = 3;
 
 /** How long the body of a nightmare leaving without crumbling takes to fade out. */
 const BODY_FADE_SECONDS = 1.5;
@@ -1061,6 +1091,16 @@ const FALLEN_ROCK = BOSS_MOVES.sunmane.charge.rocks.down;
 /** The nightmare kind each character model is drawn for. */
 const MONSTER_KIND_BY_MODEL = new Map<string, MonsterKindId>(MONSTER_KIND_IDS.map((id) => [MONSTER_KINDS[id].characterModelId, id]));
 
+function isEgg({ kind, characterModelId }: EntityRenderState): boolean {
+  const monster = kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(characterModelId) : undefined;
+  return monster !== undefined && isEggKindId(monster);
+}
+
+/** Whether the body is an egg that something stirred, which its gait tells. */
+function isStirred(state: EntityRenderState): boolean {
+  return isEgg(state) && state.gait === 'run';
+}
+
 /** Whether the body is a nightmare of a kind that lies in wait. */
 function liesInWait({ kind, characterModelId }: EntityRenderState): boolean {
   const monster = kind === 'monster' ? MONSTER_KIND_BY_MODEL.get(characterModelId) : undefined;
@@ -1290,6 +1330,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly upperBodyLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip>();
   /** By each model's one-shot clip, the clip cut to the torso that plays it over moving legs (`torsoLayer`), or `undefined` for a clip without one, made once per model. */
   private readonly torsoLayers = new WeakMap<THREE.AnimationClip, THREE.AnimationClip | undefined>();
+  /** The gaits of the bodies in the scene with what the hands hold (`gaitClip`). */
+  private readonly joinedGaits = new JoinedGaits();
   /** Every image a dressed body draws, a layer each, kept for the scene's life. */
   private readonly wardrobeTextures = new WardrobeTextures();
   /** The one material every dressed body draws with, never disposed. */
@@ -1360,7 +1402,7 @@ export class WorldScene implements WorldRenderSurface {
   private clock: WorldClockReading | undefined;
   /** The floor of the room being built, which a voice from its door is shown just beyond and an effect's marks keep to; `undefined` outdoors. */
   private room: Rect | undefined;
-  /** The interior light level of the space being built; `undefined` outdoors. */
+  /** The interior light level of the space being built; `undefined` under the sky. */
   private spaceBrightness: number | undefined;
   /** The level lighting what is on screen, which during a held swap is still the outgoing space's. */
   private litBrightness: number | undefined;
@@ -1381,6 +1423,8 @@ export class WorldScene implements WorldRenderSurface {
   private readonly laterSun = new THREE.Vector3();
   /** What the render under way left out (`cullFor`), shown again after it. */
   private readonly culled: THREE.Object3D[] = [];
+  /** When a nightmare in view last began its big gesture, on the scene's clock (`stepRestGesture`). */
+  private restGestureAt = Number.NEGATIVE_INFINITY;
   /** The bodies whose clips last moved on without drawing them (`pausesPose`), held at rest until posed again. */
   private readonly unposed = new Set<string>();
   private readonly cullView = new OBB();
@@ -1441,6 +1485,25 @@ export class WorldScene implements WorldRenderSurface {
   /** The glints on the things a quest asks the player to handle. */
   private readonly glints: ThingGlints;
   private readonly smoke: Smoke;
+  private readonly clockHands = new ClockHands();
+  private readonly roosts = new Roosts({
+    hang: (id, characterModelId, at, facing) => this.hangSleeper(id, characterModelId, at, facing),
+    remove: (id) => this.removeEntity(id),
+    hand: (from, to, home) => this.handBody(from, to, home),
+    drawnAt: (id) => {
+      const { x, z } = this.entityStates.get(id)!.node.position;
+      return { x, z };
+    },
+    fights: (id) => {
+      const state = this.entityStates.get(id);
+      return state !== undefined && (state.gait === 'run' || state.oneShot !== undefined || state.condition === 'fallen');
+    },
+    inView: (at) => distance(this.focus, at) <= this.viewReach() + ROOST_VIEW_MARGIN,
+    standing: (characterModelId) =>
+      [...this.entityStates.values()]
+        .filter((state) => state.kind === 'monster' && state.characterModelId === characterModelId && !drivenOff(state) && !this.roosts.owns(state.id))
+        .map(({ position }) => position),
+  });
   /** The placements on their way to another model. */
   private readonly moves: PlacementMoves;
   /** How each thing stands for the player, by its id, as the session last said. */
@@ -1796,10 +1859,10 @@ export class WorldScene implements WorldRenderSurface {
     this.assets.order(new Map(this.sharedStems().map((stem) => [stem, 0])), true);
   }
 
-  /** The stems of every people's body, any of which may come into view anywhere, and of the pebble, which the scatter waits for. */
+  /** The stems of every people's body, any of which may come into view anywhere, of how they go with full hands, and of the pebble, which the scatter waits for. */
   private sharedStems(): string[] {
     const bodies = this.registry.peoples.map(({ model }) => modelForCharacter(this.registry, model)?.stem);
-    return [...bodies, this.objectStem(PEBBLE_MODEL_ID)].filter((stem) => stem !== undefined);
+    return [...bodies, this.registry.carryGaits?.stem, this.objectStem(PEBBLE_MODEL_ID)].filter((stem) => stem !== undefined);
   }
 
   private objectStem(modelId: string): string | undefined {
@@ -1941,6 +2004,8 @@ export class WorldScene implements WorldRenderSurface {
     this.questMarkers.clear();
     this.glints.clear();
     this.smoke.clear();
+    this.clockHands.clear();
+    this.roosts.clear();
     this.moves.clear();
     this.handlingSounds.clear();
     this.refusals.clear();
@@ -1951,6 +2016,8 @@ export class WorldScene implements WorldRenderSurface {
     for (const ring of this.pickupRings.values()) disposeSubtree(ring);
     this.pickupRings.clear();
     this.pickupTrail.clear();
+    for (const marker of this.pressMarkers) disposeSubtree(marker.mesh);
+    this.pressMarkers = [];
     this.cameraFollowId = undefined;
     this.spaceBrightness = undefined;
     this.fightOn = false;
@@ -2124,6 +2191,7 @@ export class WorldScene implements WorldRenderSurface {
     const was = drawn.placements[index]!;
     this.forgetFlame(was);
     this.smoke.forget(was.node);
+    this.clockHands.forget(was.node);
     this.occluders.forget(was.node);
     const placed = this.buildPlacement(placement, drawn, index, { emitter: was.emitter, ...(move === undefined ? {} : { litAt: this.sceneClock }) });
     drawn.placements[index] = placed;
@@ -2298,12 +2366,12 @@ export class WorldScene implements WorldRenderSurface {
     for (const thing of drawn.view.things) if (thing.placement === shown.id) this.showThing(drawn, thing);
   }
 
-  /** Rocks each egg that something stirred, which its gait tells, about its foot. Under reduced motion it lies still, and its crack alone tells it stirred. */
+  /** Rocks each egg that something stirred about its foot. Under reduced motion it lies still, and its crack alone tells it stirred. */
   private shudderEggs(): void {
     for (const state of this.entityStates.values()) {
-      if (state.characterModelId !== monsterKind('brood-egg').characterModelId) continue;
+      if (!isEgg(state)) continue;
       const along = (this.sceneClock / SHUDDER.every) % 1;
-      const shudders = state.gait === 'run' && state.condition !== 'fallen' && !this.reducedMotion && along < SHUDDER.share;
+      const shudders = isStirred(state) && state.condition !== 'fallen' && !this.reducedMotion && along < SHUDDER.share;
       const swell = shudders ? Math.sin((Math.PI * along) / SHUDDER.share) : 0;
       const tilt = THREE.MathUtils.degToRad(SHUDDER.degrees) * swell * Math.sin(2 * Math.PI * SHUDDER.perSecond * this.sceneClock);
       state.modelHolder.rotation.x = tilt;
@@ -2924,17 +2992,22 @@ export class WorldScene implements WorldRenderSurface {
     this.plantsGone = false;
   }
 
-  /** The lowest index no other nightmare of the entity's model holds (`loopIndex`), or `undefined` for a body that is no nightmare. */
-  private loopIndexFor(entity: ClientEntity, own?: EntityRenderState): number | undefined {
-    if (entity.kind !== 'monster') return undefined;
-    const taken = new Set<number | undefined>();
-    for (const state of this.entityStates.values()) if (state !== own && state.characterModelId === entity.characterModelId) taken.add(state.loopIndex);
+  /** The lowest index held by no other body the entity could move in step with (`loopIndex`). */
+  private loopIndexFor(entity: ClientEntity, own?: EntityRenderState): number {
+    const nightmare = entity.kind === 'monster';
+    const taken = new Set<number>();
+    for (const state of this.entityStates.values()) {
+      if (state === own || (state.kind === 'monster') !== nightmare) continue;
+      if (!nightmare || state.characterModelId === entity.characterModelId) taken.add(state.loopIndex);
+    }
     let index = 0;
     while (taken.has(index)) index += 1;
     return index;
   }
 
   placeEntity(entity: ClientEntity): void {
+    if (entity.kind === 'monster' && !this.entityStates.has(entity.id) && !drivenOff(entity) && !this.roosts.owns(entity.id))
+      this.roosts.wake(entity.id, entity.characterModelId, entity.position, this.hour(), this.sceneClock, this.drawsAtOnce());
     let state = this.entityStates.get(entity.id);
     const arriving = state === undefined && entity.kind === 'summon';
     if (state === undefined) {
@@ -2982,12 +3055,15 @@ export class WorldScene implements WorldRenderSurface {
         headLook: 0,
         headTurns: [],
         grassBones: [],
+        soles: [],
+        raised: 0,
         headBoneRest: 0,
         headBoneUp: new THREE.Vector3(0, 1, 0),
         standingSkin: undefined,
         namePlaque: undefined,
         healthBar: undefined,
         pose: undefined,
+        carries: EMPTY_HANDS,
         poseLead: undefined,
         core: undefined,
         condition: entity.condition,
@@ -3005,6 +3081,7 @@ export class WorldScene implements WorldRenderSurface {
         loopIndex: this.loopIndexFor(entity),
         gestureDueAt: this.sceneClock + gestureInterval(gestureDraws),
         gestureDraws,
+        restGesture: undefined,
         postureShift: STILL,
         bodyTurn: undefined,
         dressed: undefined,
@@ -3316,6 +3393,10 @@ export class WorldScene implements WorldRenderSurface {
     this.effects.blow(attackerId, targetId, hit, evaded, hand, edgeMends, told);
   }
 
+  showBlowFlung(attackerId: string, targetId: string, seconds: number): void {
+    this.effects.blowFlung(attackerId, targetId, seconds);
+  }
+
   showAbility(entityId: string, abilityId: AbilityId, targetId: string | undefined, shown?: AbilityShown): void {
     this.effects.ability(entityId, abilityId, targetId, shown);
   }
@@ -3373,7 +3454,10 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   showNotice(monsterId: string): void {
-    this.effects.notice(monsterId);
+    const state = this.entityStates.get(monsterId);
+    const kind = state === undefined ? undefined : MONSTER_KIND_BY_MODEL.get(state.characterModelId);
+    if (state !== undefined) this.disturbRest(state);
+    this.effects.notice(monsterId, kind !== undefined && isBossKindId(kind));
   }
 
   showFight(on: boolean): void {
@@ -3736,7 +3820,10 @@ export class WorldScene implements WorldRenderSurface {
     const thing = this.thingAt(x, y);
     if (thing !== undefined) return { kind: 'thing', thingId: thing };
     const seat = this.seatAt(x, y);
-    if (seat !== undefined) return { kind: 'seat', seat };
+    if (seat !== undefined) {
+      const says = this.drawnSights(seat)[0]?.id;
+      return { kind: 'seat', seat, ...(says === undefined ? {} : { sightId: says }) };
+    }
     const door = this.doorAt(x, y);
     if (door !== undefined) return { kind: 'door', ...door };
     const sight = this.sightAt(x, y);
@@ -3755,7 +3842,7 @@ export class WorldScene implements WorldRenderSurface {
   }
 
   /**
-   * The body a ray enters first, other than `skipped` and a nightmare driven off: a capsule from its
+   * The body a ray enters first, other than `skipped`, a nightmare driven off, and one asleep by day: a capsule from its
    * feet to its head as drawn, as far out as its model reaches and never narrower than its radius,
    * wider under a finger. A body drawn posed reaches `POSED_BODY_REACH` alone, under a finger too, so
    * a press on the free place of a bench beside a sitter picks the place. Bodies overlap, so they are
@@ -3766,7 +3853,7 @@ export class WorldScene implements WorldRenderSurface {
     let picked: { id: string; state: EntityRenderState } | undefined;
     let nearest = Number.POSITIVE_INFINITY;
     for (const [id, state] of this.entityStates) {
-      if (id === skipped || drivenOff(state)) continue;
+      if (id === skipped || drivenOff(state) || this.roosts.owns(id)) continue;
       const drawn = Math.max(state.radius, state.bodyReach);
       const reach = state.posing !== undefined ? POSED_BODY_REACH : this.coarsePointer ? Math.max(drawn, COARSE_PICK_METERS) : drawn;
       const along = capsuleEntry(ray, this.feetPoint(state), this.headPoint(state), reach);
@@ -3835,10 +3922,11 @@ export class WorldScene implements WorldRenderSurface {
     return picked;
   }
 
-  /** The sights of the drawn sectors that say anything to the player, each with every node it is drawn by: a signpost's boards beside its post. */
-  private drawnSights(): { id: string; node: THREE.Object3D }[] {
+  /** The sights of the drawn sectors that say anything to the player, or of the one placement `of` alone, each with every node it is drawn by: a signpost's boards beside its post. */
+  private drawnSights(of?: { sector: string; placementId: string }): { id: string; node: THREE.Object3D }[] {
     return [...this.sectors.values()].flatMap((drawn) =>
       drawn.view.sights.flatMap(({ id, placement: placementId, arms = [] }) => {
+        if (of !== undefined && (of.sector !== drawn.view.name || of.placementId !== placementId)) return [];
         const thing = drawn.view.things.find(({ placement }) => placement === placementId);
         if (thing !== undefined && this.thingStandings.get(thingId(drawn.view.name, thing.id)) !== 'done') return [];
         const parts = new Set([placementId, ...arms.map(({ placement }) => placement)]);
@@ -4278,9 +4366,12 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * A nightmare whose `leave` carries `crumbled` crumbles into grave light where it stands
-   * (`CombatEffects.crumble`) and its body sinks out of sight over `CRUMBLE_SECONDS` (`depart`).
+   * (`CombatEffects.crumble`) and its body sinks out of sight over `CRUMBLE_SECONDS` (`depart`), but one
+   * with a place to sleep the day away flies there instead (`Roosts.comeHome`).
    */
   crumbleEntity(entityId: string): void {
+    const state = this.entityStates.get(entityId);
+    if (state !== undefined && this.roosts.comeHome(entityId, state.characterModelId, this.sceneClock, this.drawsAtOnce())) return;
     this.effects.crumble(entityId);
     this.depart(entityId, CRUMBLE_SECONDS, ({ node, headHeight }) => {
       const from = node.position.y;
@@ -4291,6 +4382,55 @@ export class WorldScene implements WorldRenderSurface {
         },
       };
     });
+  }
+
+  /** Draws a sleeper of the scene's own, hung in its place (`Roosts`). */
+  private hangSleeper(id: string, characterModelId: string, at: Point, facing: Heading): void {
+    const kindId = MONSTER_KIND_BY_MODEL.get(characterModelId)!;
+    const { name, radius } = monsterKind(kindId);
+    this.placeEntity({
+      id,
+      kind: 'monster',
+      name,
+      characterModelId,
+      radius,
+      position: at,
+      facing,
+      gait: 'walk',
+      condition: 'hale',
+      level: undefined,
+      service: undefined,
+      people: undefined,
+      outfit: undefined,
+      posture: undefined,
+      rank: undefined,
+      trait: undefined,
+    });
+  }
+
+  /** Has the body of `from` go on as that of `to`, with none of the marks that were on it. A sleeper's belongs at `home`. */
+  private handBody(from: string, to: string, home: { at: Point; facing: Heading } | undefined): void {
+    const state = this.forgetEntity(from);
+    if (state === undefined) return;
+    disposeSubtree(state.namePlaque?.container);
+    disposeSubtree(state.healthBar?.container);
+    state.id = to;
+    state.namePlaque = undefined;
+    state.healthBar = undefined;
+    state.trait = undefined;
+    state.condition = 'hale';
+    if (home !== undefined) {
+      if (state.oneShot !== undefined) this.endOneShot(state);
+      state.position = home.at;
+      state.facing = home.facing;
+      state.gait = 'walk';
+    }
+    this.entityStates.set(to, state);
+  }
+
+  /** Whether a body goes where it belongs with no way there drawn: under reduced motion, and in a stalled tab. */
+  private drawsAtOnce(): boolean {
+    return this.reducedMotion || this.effects.stalled(this.now());
   }
 
   /** Has the entity depart over `seconds`, whole for the first `heldShare` of them and fading out over the rest. */
@@ -4380,6 +4520,7 @@ export class WorldScene implements WorldRenderSurface {
     this.questMarkers.forget(entityId);
     this.entityStates.delete(entityId);
     this.unposed.delete(entityId);
+    this.roosts.forget(entityId);
     this.bubbles.delete(entityId);
     this.effects.forget(entityId);
     if (this.selection?.id === entityId) this.selection = undefined;
@@ -4405,13 +4546,12 @@ export class WorldScene implements WorldRenderSurface {
     });
   }
 
-  showSplash(): void {
+  /** Empties the scene for the splash, whose sitters take `seats`. */
+  showSplash(seats: readonly PlacedSeat[] = []): void {
     // Also drops any space parked for a swap the splash interrupts (a Leave Game mid-door).
     this.startSpace(false);
-    for (const marker of this.pressMarkers) disposeSubtree(marker.mesh);
-    this.pressMarkers = [];
     this.ground = undefined;
-    this.seats = () => [];
+    this.seats = () => seats;
     this.relight();
     this.focusCamera(new THREE.Vector3());
   }
@@ -4507,8 +4647,12 @@ export class WorldScene implements WorldRenderSurface {
     const sightings: Sighting[] = [];
     const heavy: HeavyWalker[] = [];
 
+    // Before the bodies' step, so one that lands or sets out this frame takes its next pose in it.
+    this.roosts.step(this.drawnViews(), this.hour(), this.sceneClock, stalled);
+
     for (const [id, state] of this.entityStates) {
-      const standing = state.kind === 'monster' && state.condition !== 'fallen' && !this.effects.wingsFolded(id);
+      const roosting = this.roosts.poseOf(id);
+      const standing = state.kind === 'monster' && state.condition !== 'fallen' && roosting === undefined && !this.effects.wingsFolded(id);
       const monsterKind = standing ? MONSTER_KIND_BY_MODEL.get(state.characterModelId) : undefined;
       if (monsterKind !== undefined) sightings.push({ entityId: id, monsterKind });
       // The simulation's height is discrete, a tread at a time; the rendered one eases after it.
@@ -4543,6 +4687,7 @@ export class WorldScene implements WorldRenderSurface {
         state.modelHolder.rotation.y = state.currentYaw;
       }
 
+      this.stepRestGesture(id, state, isMoving);
       const direction = state.travelHeading === undefined ? 'forward' : relativeDirection(state.travelHeading, state.facing);
       if (!posed && move !== 'drawing') {
         // First, so a one-shot that has run out ends before the legs are chosen.
@@ -4552,8 +4697,9 @@ export class WorldScene implements WorldRenderSurface {
         // Read after the hand-over, which leaves the legs to the movement pose while the torso plays the one-shot.
         if (!playing || state.oneShot?.torso === true) {
           const lay = state.pose === 'hidden';
-          this.applyPose(legs ? movementPose(state.kind, state.gait, direction) : this.standingPose(state), state);
-          if (lay && state.pose !== 'hidden') ear?.sink.sound({ kind: 'comingOut', entityId: id, landsIn: 0, fromStart: true });
+          this.applyPose(roosting ?? (legs ? movementPose(state.kind, state.gait, direction) : this.standingPose(state)), state);
+          if (legs) paceSteps(state, direction);
+          if (lay && state.pose !== 'hidden' && roosting === undefined) ear?.sink.sound({ kind: 'comingOut', entityId: id, landsIn: 0, fromStart: true });
         }
       }
       // A hit-pause holds the clip where it is, for the bodies a blow names alone.
@@ -4567,6 +4713,7 @@ export class WorldScene implements WorldRenderSurface {
         this.stepDance(state, dt);
         if (state.mixer !== undefined) stepClips(state.mixer, state.clips, dt, this.posesThisFrame(id, state));
         this.passIdleGesture(state, action, from);
+        state.raised = soleRise(state);
         this.turnHead(state, dt);
         if (ear !== undefined && action !== undefined) this.soundFootfalls(id, state, action, from, ear, heavy);
         if (ear !== undefined && sheathing !== undefined) {
@@ -4617,6 +4764,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const state of this.entityStates.values()) this.placeName(state);
     this.glints.tick(this.sceneClock);
     this.smoke.tick(this.sceneClock);
+    this.clockHands.turn(this.worldSeconds());
     this.stepHandling();
     this.handlingSounds.tick(stalled);
     this.shudderEggs();
@@ -4745,9 +4893,16 @@ export class WorldScene implements WorldRenderSurface {
     return { ...upright, x: x + toX / 2, z: z + toZ / 2, heading: Math.atan2(toX, toZ), along: across + Math.hypot(toX, toZ) / 2 };
   }
 
-  /** How far the body is drawn in its hidden pose, from 0 to 1. */
+  /** How far the body is drawn in its hidden pose, from 0 to 1, or how far off the ground on its way out of an arch or into it. */
   private hiddenShare(state: EntityRenderState): number {
-    if (state.mixer === undefined || !liesInWait(state)) return 0;
+    const roosting = this.roosts.poseOf(state.id) !== undefined;
+    if (state.mixer === undefined || !(liesInWait(state) || roosting)) return 0;
+    const lead = state.poseLead;
+    const shade = roosting && lead !== undefined ? ROOST_SHADE[lead.getClip().name] : undefined;
+    if (lead !== undefined && shade !== undefined) {
+      const passed = THREE.MathUtils.smoothstep(lead.time, shade.from, shade.to);
+      return shade.gone === 'before' ? 1 - passed : passed;
+    }
     const hidden = this.bodyClip(state, (names) => resolveClipName('hidden', names));
     return [...layerWeights(state.clips.body, state.mixer.time)].reduce((sum, [action, weight]) => (action.getClip() === hidden ? sum + weight : sum), 0);
   }
@@ -5001,7 +5156,7 @@ export class WorldScene implements WorldRenderSurface {
    * played as a one-shot cuts it. Its movement pose fades in again once the draw ends.
    */
   private strafe(state: EntityRenderState): void {
-    const clip = this.bodyClip(state, (names) => resolveClipName(SWAP_DRAW.strafeClip, names));
+    const clip = this.gaitClip(state, SWAP_DRAW.strafeClip);
     if (state.mixer === undefined || clip === undefined || state.oneShot?.held === true) return;
     this.cutSheathing(state);
     if (state.posing !== undefined) this.setPosing(state, undefined, POSE_CUT_SECONDS, WHOLE_CLIP);
@@ -5172,6 +5327,7 @@ export class WorldScene implements WorldRenderSurface {
     if (state.mixer === undefined) return;
     if (state.pose === pose) {
       this.followPoseLead(state, pose);
+      this.followHands(state, pose);
       return;
     }
     const from = state.pose;
@@ -5190,7 +5346,7 @@ export class WorldScene implements WorldRenderSurface {
       return;
     }
     const next = this.movementAction(state, pose);
-    if (next !== undefined) this.fadeTo(state, next, pose === 'hidden' ? HIDE_SECONDS : fadeSeconds, this.loopStart(state, next), pose);
+    if (next !== undefined) this.fadeTo(state, next, pose === 'hidden' ? HIDE_SECONDS : fadeSeconds, this.poseStart(state, next, pose), pose);
   }
 
   /** Hands a clip leading into the body's pose over to the pose's loop as it nears its end, or forgets it once something else took the body's clips. */
@@ -5204,17 +5360,50 @@ export class WorldScene implements WorldRenderSurface {
     if (lead.time < lead.getClip().duration - CLIP_TRANSITION_DURATION) return;
     state.poseLead = undefined;
     const next = this.movementAction(state, pose);
-    if (next !== undefined) this.fadeTo(state, next, CLIP_TRANSITION_DURATION, this.loopStart(state, next), pose);
+    if (next !== undefined) this.fadeTo(state, next, CLIP_TRANSITION_DURATION, this.poseStart(state, next, pose), pose);
   }
 
   /**
-   * Where a nightmare's movement loop starts as its body takes it up: at the body's share of it
-   * (`loopShare`), counted over the loop without the span its calm gesture fills, so none starts in
-   * the gesture. `undefined`, its own start, for any other body's, and one the body still draws goes on
-   * where it stands.
+   * Has a gait go on with what the hands hold as that changes on the way: a weapon changed, drawn, or put away. The
+   * two clips have the same legs at the same moment, so the feet stand as they stood while the arms fade over.
+   */
+  private followHands(state: EntityRenderState, pose: AnimationPose): void {
+    const going = state.action;
+    if (STANDING_POSES.has(pose) || state.poseLead !== undefined || going === undefined || state.carries === this.handsCarry(state)) return;
+    const { time, timeScale } = going;
+    const next = this.movementAction(state, pose);
+    if (next === undefined) return;
+    // `next` may be drawn still, as the clip that goes on or one on its way out.
+    next.timeScale = timeScale;
+    if (next !== going) this.fadeTo(state, next, CLIP_TRANSITION_DURATION, time, pose).timeScale = timeScale;
+  }
+
+  /** The pair a dreamer's hands go by, empty while they are drawn empty (`handsHidden`), an NPC's tool counting for none. */
+  private handsCarry(state: EntityRenderState): string {
+    if (state.people === undefined || this.assets.carryGaits() === undefined || this.handsHidden(state)) return EMPTY_HANDS;
+    const held = (hand: Hand): Carry | undefined => carryOf(this.registry, heldBase(state.outfit, hand) ?? '');
+    return carryPair(held('mainHand'), held('offHand'));
+  }
+
+  /** The clip of a movement pose as the body goes in it with what its hands hold, `undefined` for a model with no clip for it. */
+  private gaitClip(state: EntityRenderState, pose: AnimationPose): THREE.AnimationClip | undefined {
+    const clip = this.bodyClip(state, (names) => resolveClipName(pose, names));
+    const gaits = this.assets.carryGaits();
+    return clip === undefined || gaits === undefined ? clip : this.joinedGaits.with(clip, this.handsCarry(state), gaits);
+  }
+
+  /** Where a movement pose's loop starts as the body takes it up: at `loopStart`, but for a gait of a body that is no nightmare, which sets out from its beginning. */
+  private poseStart(state: EntityRenderState, loop: THREE.AnimationAction, pose: AnimationPose): number | undefined {
+    return state.kind === 'monster' || STANDING_POSES.has(pose) ? this.loopStart(state, loop) : undefined;
+  }
+
+  /**
+   * Where a loop starts that the body takes up apart from the others it could move in step with: at
+   * its share of it (`loopShare`), counted over the loop without the span its calm gesture fills, so
+   * none starts in the gesture. `undefined` for one the body still draws, which goes on where it stands.
    */
   private loopStart(state: EntityRenderState, loop: THREE.AnimationAction): number | undefined {
-    if (state.loopIndex === undefined || (loop.isScheduled() && loop.getEffectiveWeight() > 0)) return undefined;
+    if (loop.isScheduled() && loop.getEffectiveWeight() > 0) return undefined;
     const duration = loop.getClip().duration;
     const gesture = this.gestureSpan(state, loop);
     const skipped = gesture === undefined ? 0 : gesture.to - gesture.from;
@@ -5248,15 +5437,54 @@ export class WorldScene implements WorldRenderSurface {
     this.fadeTo(state, loop, IDLE_SKIP_SECONDS, gesture.to + past, state.pose);
   }
 
+  /**
+   * Plays the big gesture of a nightmare at rest (`REST_GESTURE`). One that strolled begins it a second after it
+   * came to stand, and lets that stand pass where the gesture is not due, another in view just showed theirs,
+   * or it stands out of view. How long one came upon standing has stood, or one that fought, is not known, so it
+   * waits as long as a stroller stands at most, and from then on begins at any time: only a confined one stands
+   * that long. Lying hidden or stirred it shows none. Whatever disturbs it, a stroll, a chase, a blow, any
+   * one-shot or effect, cuts the gesture wherever it is, over the usual crossfade.
+   */
+  private stepRestGesture(id: string, state: EntityRenderState, isMoving: boolean): void {
+    const rest = state.restGesture;
+    if (rest === undefined) return;
+    const showing = state.oneShot?.kind === 'restGesture';
+    if ((state.oneShot !== undefined && !showing) || this.effects.busyWith(id) || (isMoving && state.gait !== 'walk')) {
+      this.disturbRest(state);
+      return;
+    }
+    if (isMoving) {
+      if (showing) this.endOneShot(state);
+      rest.opensAt = state.lastMotionTime + REST_GESTURE.beginsSeconds;
+      return;
+    }
+    if (showing || this.sceneClock < rest.opensAt) return;
+    const due = this.sceneClock >= Math.max(rest.dueAt, this.restGestureAt + REST_GESTURE.apartSeconds);
+    const clip = due && state.pose === 'idle' && state.poseLead === undefined && this.inView(state) ? this.playOneShot(state, 'restGesture') : undefined;
+    if (clip === undefined) {
+      rest.opensAt = Math.max(rest.opensAt, state.lastMotionTime + NIGHTMARE_WANDER.everySeconds.max);
+      return;
+    }
+    this.restGestureAt = this.sceneClock;
+    const { min, max } = REST_GESTURE.everySeconds;
+    rest.dueAt = this.sceneClock + clip.duration + min + state.gestureDraws() * (max - min);
+  }
+
+  /** Cuts a nightmare's big gesture and has it wait as one does that may be in a fight (`stepRestGesture`). */
+  private disturbRest(state: EntityRenderState): void {
+    if (state.oneShot?.kind === 'restGesture') this.endOneShot(state);
+    if (state.restGesture !== undefined) state.restGesture.opensAt = this.sceneClock + NIGHTMARE_WANDER.everySeconds.max;
+  }
+
   /** The looping action that plays a movement pose, or `undefined` for a model with no clip for it. */
   private movementAction(state: EntityRenderState, pose: AnimationPose): THREE.AnimationAction | undefined {
     const mixer = state.mixer;
-    const clip = mixer === undefined ? undefined : this.bodyClip(state, (names) => resolveClipName(pose, names));
+    state.carries = this.handsCarry(state);
+    const clip = mixer === undefined ? undefined : this.gaitClip(state, pose);
     if (mixer === undefined || clip === undefined) return undefined;
     const action = mixer.clipAction(clip);
-    // Clips are cadence-tuned as authored, so they loop verbatim with no rate scaling.
-    // A strafe a swap slowed is set back to its pace.
     action.setLoop(THREE.LoopRepeat, Infinity);
+    // At its own pace, until `paceSteps` sets a step backward or aside to the body's.
     action.timeScale = 1;
     return action;
   }
@@ -5275,9 +5503,10 @@ export class WorldScene implements WorldRenderSurface {
     return target?.kind === 'monster';
   }
 
-  /** The movement pose a body standing still takes: squared up while `attacking`, hidden while it lies in wait (`liesHidden`), and idle otherwise. */
+  /** The movement pose a body standing still takes: squared up while `attacking` or an egg that stirred, hidden while it lies in wait (`liesHidden`), and idle otherwise. */
   private standingPose(state: EntityRenderState): 'combatIdle' | 'hidden' | 'idle' {
-    if (this.attacking(state)) return 'combatIdle';
+    if (this.roosts.owns(state.id)) return 'hidden';
+    if (this.attacking(state) || isStirred(state)) return 'combatIdle';
     return liesHidden(state) ? 'hidden' : 'idle';
   }
 
@@ -5286,7 +5515,7 @@ export class WorldScene implements WorldRenderSurface {
     const pose = this.standingPose(state);
     const stance = this.movementAction(state, pose);
     if (stance === undefined) return;
-    const start = this.loopStart(state, stance);
+    const start = this.poseStart(state, stance, pose);
     this.cutTo(state, stance, pose);
     if (start !== undefined) stance.time = start;
   }
@@ -5451,7 +5680,9 @@ export class WorldScene implements WorldRenderSurface {
     const pose = posture.pose;
     const idle = pose === undefined ? undefined : this.poseLoop(state, pose);
     if (pose === undefined || idle === undefined) return;
+    const start = pose === 'dancing' ? 0 : this.loopStart(state, idle);
     this.cutTo(state, idle);
+    if (start !== undefined) idle.time = start;
     state.posing = { ...this.sittingOf(pose, posture), phase: 'idle', action: idle };
     state.postureShift = { from: this.postureShiftTarget(state), startsAt: this.sceneClock, seconds: 0, window: WHOLE_CLIP };
     state.bodyTurn = undefined;
@@ -5472,8 +5703,7 @@ export class WorldScene implements WorldRenderSurface {
       case 'shuffle': {
         if (posing.action.isRunning()) return true;
         const idle = this.poseLoop(state, posing.pose)!;
-        this.fadeTo(state, idle);
-        state.posing = { ...posing, phase: 'idle', action: idle };
+        state.posing = { ...posing, phase: 'idle', action: this.fadeTo(state, idle, CLIP_TRANSITION_DURATION, this.loopStart(state, idle)) };
         return true;
       }
       case 'idle':
@@ -5575,6 +5805,8 @@ export class WorldScene implements WorldRenderSurface {
 
   /** Where the pose draws the body now, on its way toward where the pose puts it. */
   private postureShiftNow(state: EntityRenderState): ShiftValue {
+    const flown = this.roosts.drawnAt(state.id, state.position, this.sceneClock);
+    if (flown !== undefined) return { ...flown, ahead: 0, lift: 0, bodyAhead: 0 };
     const shift = state.postureShift;
     const { from, window } = shift;
     const target = this.postureShiftTarget(state);
@@ -5590,9 +5822,8 @@ export class WorldScene implements WorldRenderSurface {
    * sitter stands, and its root stands as far ahead of them as the clip sets the hips behind it, so a
    * body turning on its seat turns about the point. It is lifted off its eased ground to the seat's
    * height, a height in the space rather than over the ground, less where its buttocks meet the seat
-   * (`SEATED_CLIP`, scaled as the body is). A lying body stands at its position, up by its people's
-   * `LYING_LIFT`. Every other pose, and a pose's way up or release, draws it at its position on the
-   * ground. A fallen dreamer held at the fall lies drawn ahead of its position by its people's
+   * (`SEATED_CLIP`, scaled as the body is). Every other pose, and a pose's way up or release, draws it at
+   * its position on the ground. A fallen dreamer held at the fall lies drawn ahead of its position by its people's
    * `FALLEN_BODY_BEHIND`, centered over it, so a body the fall laid back that far lies with its root
    * where it stood.
    */
@@ -5602,8 +5833,6 @@ export class WorldScene implements WorldRenderSurface {
     if (state.oneShot?.held === true) return state.people === undefined ? standing : { ...standing, bodyAhead: FALLEN_BODY_BEHIND[state.people] };
     if (posing === undefined || posing.phase === 'standUp' || posing.phase === 'release') return standing;
     switch (posing.pose) {
-      case 'lying':
-        return state.people === undefined ? standing : { ...standing, lift: LYING_LIFT[state.people] };
       case 'seated': {
         const seat = posing.seat;
         if (seat === undefined) return standing;
@@ -5617,6 +5846,7 @@ export class WorldScene implements WorldRenderSurface {
         };
       }
       case 'sitting':
+      case 'lying':
       case 'pushups':
       case 'situps':
       case 'dancing':
@@ -5629,13 +5859,14 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Stands the node where the body is drawn: where its pose puts it, ahead along the way the body is
-   * drawn turned, on its eased ground, with the model set off it along that way by `bodyAhead`.
+   * drawn turned, on its eased ground, with the model set off it along that way by `bodyAhead` and
+   * raised by as much as its blending clips would sink it (`soleRise`).
    * Answers whether the node moved.
    */
   private placeNode(state: EntityRenderState): boolean {
     const drawn = this.postureShiftNow(state);
     const [across, along] = [Math.sin(state.currentYaw), Math.cos(state.currentYaw)];
-    state.modelHolder.position.set(across * drawn.bodyAhead, -state.waded, along * drawn.bodyAhead);
+    state.modelHolder.position.set(across * drawn.bodyAhead, state.raised - state.waded, along * drawn.bodyAhead);
     const x = drawn.x + across * drawn.ahead;
     const y = state.drawnGround + drawn.lift;
     const z = drawn.z + along * drawn.ahead;
@@ -5651,6 +5882,8 @@ export class WorldScene implements WorldRenderSurface {
    * swap draws faces the other as drawn until its draw ends.
    */
   private drawnFacing(state: EntityRenderState): Heading {
+    const flown = this.roosts.facingOf(state.id, state.position, this.sceneClock);
+    if (flown !== undefined) return flown;
     const shift = state.postureShift;
     const other = shift.clip === undefined && shift.move?.faces !== undefined && this.moveHolds(shift) ? this.entityStates.get(shift.move.faces) : undefined;
     if (other !== undefined) {
@@ -6140,6 +6373,7 @@ export class WorldScene implements WorldRenderSurface {
     // The new model is measured standing at the node, whatever shift the old one lay at.
     state.modelHolder.position.set(0, 0, 0);
     state.headTurns = [];
+    state.raised = 0;
     state.core = undefined;
     const model = this.assets.character(state.characterModelId);
     if (model === undefined) {
@@ -6158,6 +6392,8 @@ export class WorldScene implements WorldRenderSurface {
       state.chestBone = undefined;
       state.standingSkin = undefined;
       state.grassBones = [];
+      state.soles = [];
+      state.restGesture = undefined;
       return;
     }
     // The pack's bodies carry each hair fit as a morph target exported at full weight; the body is drawn, measured,
@@ -6181,6 +6417,11 @@ export class WorldScene implements WorldRenderSurface {
       const bone = model.getObjectByName(name);
       return bone === undefined ? [] : [{ bone, foot }];
     });
+    state.soles = state.people === undefined ? [] : solesOf(bodyMeshes(model)[0]?.skeleton);
+    state.restGesture =
+      this.oneShotAction(state, 'restGesture') === undefined
+        ? undefined
+        : { dueAt: this.sceneClock + state.gestureDraws() * REST_GESTURE.everySeconds.max, opensAt: this.sceneClock + NIGHTMARE_WANDER.everySeconds.max };
     // After the body is measured, so a raised blade counts toward neither its height nor its reach.
     this.hangHeldProps(state);
     // A fall still waiting for its blow plays from the start once the blow lands (`fallsAt`).
@@ -6489,12 +6730,15 @@ export class WorldScene implements WorldRenderSurface {
     this.sun.markDirty();
   }
 
-  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, glints, flames, smoke, spots, and movements. */
+  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, glints, flames, smoke, clock hands, spots, and movements. */
   private forgetDrawn(drawn: DrawnSector | undefined): void {
     this.forgetMarks(drawn);
     for (const thing of drawn?.view.things ?? []) this.glints.forget(thingId(drawn!.view.name, thing.id));
     this.forgetFlames(drawn);
-    for (const { node } of drawn?.placements ?? []) this.smoke.forget(node);
+    for (const { node } of drawn?.placements ?? []) {
+      this.smoke.forget(node);
+      this.clockHands.forget(node);
+    }
     this.forgetOccluders(drawn);
     if (drawn !== undefined) this.moves.forget(drawn);
   }
@@ -6562,9 +6806,9 @@ export class WorldScene implements WorldRenderSurface {
     return isFlame(light) ? light : undefined;
   }
 
-  /** Puts the flame a placement outdoors carries among those the pool lights. */
+  /** Puts the flame a placement under the sky carries among those the pool lights. */
   private keepFlame(drawn: DrawnSector, { node, emitter }: PlacedModel): void {
-    if (emitter === undefined || drawn.view.kind !== 'outdoor') return;
+    if (emitter === undefined || !underSky(drawn.view)) return;
     const { x, y, z } = node.getWorldPosition(new THREE.Vector3());
     emitter.phase = flamePhaseAt({ x, z });
     this.flames.push({ x, y, z, intensity: PROP_LIGHT_PRESETS[emitter.kind].intensity, emitter });
@@ -6743,20 +6987,21 @@ export class WorldScene implements WorldRenderSurface {
     index: number,
     { emitter, litAt }: { emitter?: Emitter | undefined; litAt?: number } = {},
   ): PlacedModel {
-    const { kind } = drawn.view;
+    const openAir = underSky(drawn.view);
     const rule = objectModel(this.registry, placement.modelId);
     const model = this.assets.object(placement.modelId);
     const node = new THREE.Object3D();
     const body = model ?? (this.awaitsObject(placement.modelId) ? undefined : placementPlaceholder(placeholderFootprint(rule)));
     if (body !== undefined) node.add(body);
     enableShadows(node, staticShadowLayer(index));
+    this.clockHands.add(node);
     node.position.set(placement.x, placementElevation(placement, rule), placement.z);
     node.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
     const light = rule?.light ?? this.flameToLight(drawn, placement.id);
     const burns = rule?.light === undefined ? 0 : 1;
     const isPlaceholder = model === undefined;
-    const unlit = { node, placement, body, isPlaceholder, emitter: undefined, skylight: undefined, byDay: kind === 'interior' && rule?.byDay === true };
-    if (kind === 'interior' && model !== undefined) this.daylitSurfaces.add(model);
+    const unlit = { node, placement, body, isPlaceholder, emitter: undefined, skylight: undefined, byDay: !openAir && rule?.byDay === true };
+    if (!openAir && model !== undefined) this.daylitSurfaces.add(model);
     if (placement.modelId === SMOKING_MODEL) this.smoke.add(node, litAt);
     if (emitter !== undefined) {
       emitter.burns = burns;
@@ -6765,7 +7010,7 @@ export class WorldScene implements WorldRenderSurface {
     }
     if (light === undefined) return unlit;
     if (!isFlame(light)) {
-      if (kind === 'outdoor') return unlit;
+      if (openAir) return unlit;
       const at = new THREE.Object3D();
       at.position.set(light.x, light.y, light.z);
       node.add(at);
@@ -6776,7 +7021,7 @@ export class WorldScene implements WorldRenderSurface {
     this.occluders.hang(halo);
     halo.position.set(light.x, light.y, light.z);
     halo.scale.setScalar(PROP_LIGHT_PRESETS[light.kind].halo);
-    if (kind === 'outdoor') {
+    if (openAir) {
       halo.position.add(TOWARD_CAMERA.clone().applyAxisAngle(UP, -node.rotation.y).multiplyScalar(OUTDOOR_FLAME.lift));
       halo.visible = false;
     }
@@ -6849,9 +7094,10 @@ export class WorldScene implements WorldRenderSurface {
     placed.isPlaceholder = model === undefined;
     node.add(placed.body);
     enableShadows(placed.body, staticShadowLayer(index));
+    this.clockHands.add(node);
     // Measured as the first of each comes, or a contact map would measure all of a land's at once.
     this.modelReach(placement.modelId);
-    if (model !== undefined && drawn.view.kind === 'interior') this.daylitSurfaces.add(model);
+    if (model !== undefined && !underSky(drawn.view)) this.daylitSurfaces.add(model);
     drawn.group.stir();
     this.shadowsDue = true;
     this.markContactsDue(drawn.view.name);
@@ -7111,14 +7357,14 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Gives the pool to the flames of the space on screen, a room's shared out here and those outdoors each
    * frame (`lightFlamesOutdoors`), and aims the door's light through the first of its doors that opens to
-   * the outdoors and resolves. Outdoors, or in a room with no such door, the door's light stays dark, and
+   * the outdoors and resolves. Under the sky, or in a room with no such door, the door's light stays dark, and
    * its shadow map is not drawn: three.js draws one for every light that casts, whatever its intensity,
    * unless told not to.
    */
   private lightDrawnSpace(): void {
     const drawn = [...this.sectors.values()];
     this.litFlames = this.flames;
-    const placements = drawn.flatMap((sector) => (sector.view.kind === 'interior' ? sector.placements : []));
+    const placements = drawn.flatMap((sector) => (underSky(sector.view) ? [] : sector.placements));
     const skylights = placements.flatMap((placed) => placed.skylight ?? []);
     const pool = PROP_LIGHT_POOL_SIZE - (this.lightCarried ? 1 : 0);
     this.skylights = skylights.slice(0, pool - flameLights(skylights.length, pool));
@@ -7141,7 +7387,7 @@ export class WorldScene implements WorldRenderSurface {
 
   private spillDoor(drawn: readonly DrawnSector[]): ResolvedDoor | undefined {
     for (const { view, doors, outdoorDoorIds } of drawn) {
-      if (view.kind !== 'interior') continue;
+      if (underSky(view)) continue;
       const door = doors.find((candidate) => outdoorDoorIds.includes(candidate.id));
       if (door !== undefined) return door.resolved;
     }
@@ -7241,7 +7487,7 @@ export class WorldScene implements WorldRenderSurface {
     this.daylitSurfaces.light(day);
     const shown = showsByDay(day);
     for (const { view, placements } of this.sectors.values()) {
-      if (view.kind !== 'interior') continue;
+      if (underSky(view)) continue;
       for (const placed of placements) {
         if (!placed.byDay || placed.node.visible === shown) continue;
         placed.node.visible = shown;
@@ -7334,6 +7580,15 @@ export class WorldScene implements WorldRenderSurface {
     return out.set(shadowDirection.x, shadowDirection.y, shadowDirection.z);
   }
 
+  /** The fractional hour of the world's day, `undefined` on a scene with no clock. */
+  private hour(): number | undefined {
+    return this.clock === undefined ? undefined : hourOfDay(this.worldSeconds());
+  }
+
+  private *drawnViews(): Generator<SectorView> {
+    for (const { view } of this.sectors.values()) yield view;
+  }
+
   /** The world time at `atMs`, by default now; noon on a scene with no clock. */
   private worldSeconds(atMs = this.wallNow()): number {
     return this.clock === undefined ? NOON_WORLD_SECONDS : worldSecondsAt(this.clock, atMs);
@@ -7402,7 +7657,7 @@ export class WorldScene implements WorldRenderSurface {
     else this.fightLight = Math.max(target, this.fightLight - dt / BOSS_FIGHT_LIGHT.fallSeconds);
   }
 
-  /** The brightness lighting the room on screen, risen by a boss's fight as far as it has gone, eased in and out; `undefined` outdoors. */
+  /** The brightness lighting the room on screen, risen by a boss's fight as far as it has gone, eased in and out; `undefined` under the sky. */
   private roomBrightness(): number | undefined {
     if (this.litBrightness === undefined) return undefined;
     const risen = this.fightLight * this.fightLight * (3 - 2 * this.fightLight);
@@ -7412,6 +7667,7 @@ export class WorldScene implements WorldRenderSurface {
   /** Lights the scene for the world clock as it stands now. */
   private relight(): void {
     const hour = hourOfDay(this.worldSeconds());
+    lightWindows(hour);
     const brightness = this.roomBrightness();
     const state = sunState(hour, brightness);
     this.look.light(hour, brightness !== undefined);
@@ -8033,7 +8289,7 @@ const WIDE_SIGHT_METERS = 2.5;
 const SMOKING_MODEL = 'smudge-pot-lit';
 /** How far toward the camera from a thing's top its glint hangs, so its model does not hide it. */
 const GLINT_LIFT_METERS = 0.45;
-/** How far into the breaking of an egg its shell comes open, in the pack's `BroodEgg` clip. */
+/** How far into the breaking of an egg its shell comes open, in the pack's `BroodEgg` and `NewtEgg` clips. */
 const HATCH_OPENS_AT_SECONDS = 0.42;
 /** The share of its breaking an egg that hatched stays whole for, before what is left of it fades. */
 const HATCH_HELD_SHARE = 0.4;
@@ -8277,7 +8533,7 @@ function groundMesh(
   borders.unpackAlignment = 1;
   borders.needsUpdate = true;
   const shoreRect = paint.shore?.rect ?? padded;
-  const shoreBytes = !paint.materials.some(standsIn)
+  const shoreBytes = !paint.materials.some(isWater)
     ? undefined
     : new THREE.DataTexture(
         paint.shore?.bytes ?? new Uint8Array(1),
@@ -8372,6 +8628,54 @@ const FLOWER_STEM_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x5f8f3a, r
 /** The bone each hand's model hangs from at identity, the rig's `handslot.r` and `handslot.l` as `GLTFLoader` names them (see `GRASS_BONES`). */
 const HAND_BONES: Record<Hand, string> = { mainHand: 'handslotr', offHand: 'handslotl' };
 
+/**
+ * What of a dreamer's feet meets the ground, along each foot's middle: the heel and the ball of the foot, the ball
+ * and the tip of the toes, and the toe cap a kneeling foot stands on. Each lies `ahead` of the skeleton's
+ * origin and `up` off the ground as the body is bound, in the model's units, its feet side by side.
+ */
+const SOLE_POINTS = [
+  { bone: 'foot', ahead: -0.045, up: 0 },
+  { bone: 'foot', ahead: 0.0215, up: 0 },
+  { bone: 'toes', ahead: 0.091, up: 0 },
+  { bone: 'toes', ahead: 0.113, up: 0 },
+  { bone: 'toes', ahead: 0.112, up: 0.051 },
+] as const;
+
+/** How far a sole may go under the ground before the body is raised, in meters, about what a clip alone lets a rolling boot do, so nothing jumps as a blend ends. */
+const SOLE_DIP = 0.003;
+
+/** The soles' points on a skeleton (`SOLE_POINTS`), each in the axes of its bone; none on one without a dreamer's feet. */
+function solesOf(skeleton: THREE.Skeleton | undefined): { bone: THREE.Object3D; point: THREE.Vector3 }[] {
+  if (skeleton === undefined) return [];
+  return ['l', 'r'].flatMap((side) =>
+    SOLE_POINTS.flatMap(({ bone: name, ahead, up }) => {
+      const index = skeleton.bones.findIndex((bone) => bone.name === name + side);
+      const inverse = skeleton.boneInverses[index];
+      if (inverse === undefined) return [];
+      const across = new THREE.Vector3().setFromMatrixPosition(inverse.clone().invert()).x;
+      return [{ bone: skeleton.bones[index]!, point: new THREE.Vector3(across, up, ahead).applyMatrix4(inverse) }];
+    }),
+  );
+}
+
+/**
+ * How far to raise a dreamer's body while its clips blend. Two clips that each plant a foot sink it between
+ * them, since the blend turns the leg's joints rather than moving the foot, so the body is raised by as much as its
+ * lowest sole would go under the ground it stands on. A clip alone plants its own, and the body stands as it is.
+ */
+function soleRise({ soles, clips, mixer, modelHolder }: EntityRenderState): number {
+  if (mixer === undefined || soles.length === 0 || clips.body.falling.length === 0) return 0;
+  if ([...layerWeights(clips.body, mixer.time).values()].filter((weight) => weight > 0).length < 2) return 0;
+  const at = new THREE.Vector3();
+  const lowest = Math.min(
+    ...soles.map(({ bone, point }) => {
+      bone.updateWorldMatrix(true, false);
+      return at.copy(point).applyMatrix4(bone.matrixWorld).y;
+    }),
+  );
+  return Math.max(0, modelHolder.matrixWorld.elements[13] - lowest - SOLE_DIP);
+}
+
 /** Eased over the whole of its time. */
 const WHOLE_CLIP = [0, 1] as const;
 
@@ -8380,9 +8684,9 @@ const STILL: PostureShift = { from: { x: 0, z: 0, ahead: 0, lift: 0, bodyAhead: 
 
 /**
  * How far across the ground a body drawn posed is picked, in place of how far its model reaches
- * standing: the seated width across the hips and thighs, at most ±0.157 m on a Sopors.
+ * standing: the seated width across the hips and thighs, at most ±0.122 m on a Sopors.
  */
-const POSED_BODY_REACH = 0.16;
+const POSED_BODY_REACH = 0.125;
 
 /** Where in a pose's way down and way up its shift eases: along the hips' travel for a seated or a lying pose, and over the whole clip for any other. */
 function travelOf(pose: Pose): { down: readonly [number, number]; standUp: readonly [number, number] } {
@@ -8429,6 +8733,21 @@ interface GestureSpan {
 function gestureInterval(draws: () => number): number {
   const { min, max } = IDLE_GESTURE_EVERY_SECONDS;
   return min + draws() * (max - min);
+}
+
+/**
+ * Plays the step backward or aside a dreamer goes by as fast as it carries them over the ground, since
+ * one clip serves every gait and is made for the run (`STEP_METERS_PER_SECOND`). Any other gait has a
+ * clip of its own. The same step on its way out, as the hands take up something else
+ * (`WorldScene.followHands`), keeps pace, so their legs never part.
+ */
+function paceSteps({ action, clips, gait }: EntityRenderState, direction: RelativeDirection): void {
+  const step = action?.getClip().name;
+  const made = step === undefined ? undefined : STEP_METERS_PER_SECOND[step];
+  if (action === undefined || made === undefined) return;
+  const pace = (gaitMetersPerSecond(gait) * speedMultiplier(direction)) / made;
+  action.timeScale = pace;
+  for (const { action: falling } of clips.body.falling) if (falling.getClip().name === step) falling.timeScale = pace;
 }
 
 /** What the body wears of an outfit: every piece but what the hands hold. */

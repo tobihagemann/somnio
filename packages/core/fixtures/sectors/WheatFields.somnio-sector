@@ -27,6 +27,14 @@
       "width": 39.9,
       "x": 0,
       "z": 39
+    },
+    {
+      "depth": 0.1,
+      "id": "scrub-gap-1",
+      "width": 0.997,
+      "x": 40.465,
+      "yaw": 61,
+      "z": 0.286
     }
   ],
   "doors": [
@@ -59,12 +67,12 @@
               "z": 26.183
             },
             {
-              "x": 12.84,
-              "z": 26.943
+              "x": 12.776,
+              "z": 26.752
             },
             {
-              "x": 13.28,
-              "z": 27.703
+              "x": 13.152,
+              "z": 27.322
             },
             {
               "x": 13.528,
@@ -604,24 +612,10 @@
           }
         },
         {
-          "text": "Rats! I bind a sheaf, I turn round, it's half a sheaf. Drive off seven. Quickly.",
-          "when": {
-            "quest": "rats-in-the-sheaves",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Seven rats, $name. Look where the wheat moves and there's no wind.",
           "when": {
             "quest": "rats-in-the-sheaves",
             "state": "held"
-          }
-        },
-        {
-          "text": "They knocked five sheaves over, too. Lying down, they rot. Set them up, I'm one row on already.",
-          "when": {
-            "quest": "stand-them-to-dry",
-            "state": "offered"
           }
         },
         {
@@ -632,13 +626,6 @@
           }
         },
         {
-          "text": "The Noon Witch used to come at noon. Now there are three, and they stay all day. Drive them off.",
-          "when": {
-            "quest": "she-who-walks-at-noon",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Three of them, $name. They walk slowly. If one asks you a question, don't answer.",
           "when": {
             "quest": "she-who-walks-at-noon",
@@ -646,24 +633,10 @@
           }
         },
         {
-          "text": "You fought in that sun? While it's high, nobody works here. Go and rest. I'll pay you for it, even.",
-          "when": {
-            "quest": "rest-at-noon",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Under the lime tree, $name, between nine and five. She never sets foot in the shade.",
           "when": {
             "quest": "rest-at-noon",
             "state": "held"
-          }
-        },
-        {
-          "text": "She carries the sickles of those she caught. Three of them I'd know anywhere. Bring them to me.",
-          "when": {
-            "quest": "broken-sickles",
-            "state": "offered"
           }
         },
         {
@@ -681,13 +654,6 @@
           }
         },
         {
-          "text": "The sheaves stand, and still the grain goes. The Fattest Rat eats for all of them. Get rid of it.",
-          "when": {
-            "quest": "the-fattest-rat",
-            "state": "offered"
-          }
-        },
-        {
           "text": "The far south-west, $name. Not there? Then it's eating. It comes back to digest.",
           "when": {
             "quest": "the-fattest-rat",
@@ -699,13 +665,6 @@
           "when": {
             "quest": "the-fattest-rat",
             "state": "done"
-          }
-        },
-        {
-          "text": "The sacks came out right, so I baked! Take Venator the first loaf, he forgets to eat. Don't drop it.",
-          "when": {
-            "quest": "bread-before-dark",
-            "state": "offered"
           }
         },
         {

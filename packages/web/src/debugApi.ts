@@ -133,8 +133,9 @@ export interface SomnioDebugAPI {
   /**
    * What the quest tracker says, as drawn: whether it shows at all, whether its list shows under the
    * heading, and whether a finger's list is folded to its first quest, then each quest in its order
-   * with its title. A quest under way has its lines still open, and `met` counting those met ("2 done")
-   * once any is. A quest done has where to turn it in instead.
+   * with its title. A quest under way has the lines that count now, and `met` counting those met ("2 done")
+   * once any is. A line that waits for one before it is left out, though the Quest log and the giver's page
+   * list it. A quest done has where to turn it in instead.
    */
   questTracker(): {
     shown: boolean;

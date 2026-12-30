@@ -1,18 +1,48 @@
 {
   "blockers": [
     {
-      "depth": 20,
-      "id": "dunes-1",
-      "width": 1.75,
-      "x": 0,
-      "z": 0
+      "depth": 0.1,
+      "id": "dunes-gap-1",
+      "width": 0.648,
+      "x": 0.404,
+      "yaw": 133,
+      "z": 6.579
     },
     {
-      "depth": 20.96,
-      "id": "dunes-2",
-      "width": 3.2,
+      "depth": 0.1,
+      "id": "dunes-gap-2",
+      "width": 0.656,
+      "x": 2.032,
+      "yaw": 50,
+      "z": 22.549
+    },
+    {
+      "depth": 19.4,
+      "id": "dunes-back-1",
+      "width": 2.3,
       "x": 0,
-      "z": 20
+      "z": 21.2
+    },
+    {
+      "depth": 6.7,
+      "id": "dunes-back-2",
+      "width": 5.3,
+      "x": 0,
+      "z": 33.7
+    },
+    {
+      "depth": 10.1,
+      "id": "dunes-back-3",
+      "width": 0.8,
+      "x": 0,
+      "z": 7
+    },
+    {
+      "depth": 3.4,
+      "id": "dunes-back-4",
+      "width": 2.9,
+      "x": 0,
+      "z": 0
     }
   ],
   "ground": {
@@ -616,24 +646,10 @@
           }
         },
         {
-          "text": "The rain gauge is empty. My well isn't! Fontana swore it was dry. Take her a skin. Don't drink it.",
-          "when": {
-            "quest": "water-for-the-road",
-            "state": "offered"
-          }
-        },
-        {
           "text": "South, then east, $name. If you fall, the sand drinks it. Then come back for more.",
           "when": {
             "quest": "water-for-the-road",
             "state": "held"
-          }
-        },
-        {
-          "text": "So there is still a road. I'll mark it. Two horns in the sand, those aren't twigs. Bring me four.",
-          "when": {
-            "quest": "horns-in-the-sand",
-            "state": "offered"
           }
         },
         {
@@ -644,24 +660,10 @@
           }
         },
         {
-          "text": "One well is open. Three are still under. I have one shovel and one back. You have a back.",
-          "when": {
-            "quest": "dig-out-the-well",
-            "state": "offered"
-          }
-        },
-        {
           "text": "One south-east, one south-west, one far south, $name. Dig until it sounds hollow.",
           "when": {
             "quest": "dig-out-the-well",
             "state": "held"
-          }
-        },
-        {
-          "text": "They're filling the wells again. Dust Devils. Drive off five, before I waste breath on them.",
-          "when": {
-            "quest": "the-wind-with-teeth",
-            "state": "offered"
           }
         },
         {
@@ -672,24 +674,10 @@
           }
         },
         {
-          "text": "The old road ran from cairn to cairn. Three still stand. Walk it once, so somebody has.",
-          "when": {
-            "quest": "from-well-to-well",
-            "state": "offered"
-          }
-        },
-        {
           "text": "The first is south-east, $name. Then south, then west. Getting lost is an answer, too.",
           "when": {
             "quest": "from-well-to-well",
             "state": "held"
-          }
-        },
-        {
-          "text": "Now my road is marked, and at night it glows, too. Pretty. Those are scorpions. Drive off four.",
-          "when": {
-            "quest": "lights-under-the-sand",
-            "state": "offered"
           }
         },
         {
@@ -700,24 +688,10 @@
           }
         },
         {
-          "text": "The wind is gone. It left with lightning, and not a drop. Typical. But there's glass now. Fetch it?",
-          "when": {
-            "quest": "glass-where-lightning-fell",
-            "state": "offered"
-          }
-        },
-        {
           "text": "One close by, one east, one far south, $name. I'm making a rain gauge. Don't laugh.",
           "when": {
             "quest": "glass-where-lightning-fell",
             "state": "held"
-          }
-        },
-        {
-          "text": "Small horns, all four. The Snake Under the Caravan has bigger ones. She thinks the wagons are hers.",
-          "when": {
-            "quest": "the-snake-under-the-caravan",
-            "state": "offered"
           }
         },
         {
@@ -901,7 +875,7 @@
     },
     {
       "id": "sand-well-cleared-1",
-      "modelId": "sand-well-cleared",
+      "modelId": "sand-well-dug",
       "x": 26,
       "yaw": 27,
       "z": 7
@@ -1103,6 +1077,13 @@
       "x": 17.867,
       "yaw": 290,
       "z": 20.546
+    },
+    {
+      "id": "dunes-fennel-1",
+      "modelId": "dry-fennel",
+      "x": 0.9,
+      "yaw": 170,
+      "z": 17
     },
     {
       "id": "gen-sand-dune-a-1",

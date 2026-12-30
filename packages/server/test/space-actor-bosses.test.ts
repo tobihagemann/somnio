@@ -8,17 +8,19 @@ import {
   TELEGRAPHS,
   callPoints,
   distance,
+  flungSeconds,
   headingFromVector,
   localizedDialogLine,
   modelToWorld,
   monsterKind,
   parseModelRegistry,
+  reachDistance,
   rectCenter,
   rectContains,
   sectorRect,
   spawnArea,
 } from '@somnio/core';
-import type { BossKindId, Character, Point } from '@somnio/core';
+import type { Bar, BossKindId, Character, Point } from '@somnio/core';
 import registryJSON from '@somnio/core/data/ModelRegistry.json' with { type: 'json' };
 import type { EffectsMessage, Placement, SomnioMessage, TelegraphMessage } from '@somnio/protocol';
 import { DEV_SECTORS_DIRECTORY } from '../src/config.ts';
@@ -113,6 +115,14 @@ function healthShare(sent: readonly SomnioMessage[]): number | undefined {
   return payloads(sent, 'vitals')
     .filter((vitals) => vitals.entityId === BOSS)
     .at(-1)?.health;
+}
+
+/** Where the last frame that moved the entity put it, or `undefined` for one that never moved. */
+function lastAt(world: ReturnType<typeof lair>, entityId: string): Point | undefined {
+  const move = entityMoves(world.watcher.sent)
+    .filter(({ id }) => id === entityId)
+    .at(-1);
+  return move === undefined ? undefined : { x: move.x, z: move.z };
 }
 
 /** Lands one swing of the dreamer at the boss standing at `at`, in its reach and facing it, then lets slot 1 go. */
@@ -437,6 +447,32 @@ describe('the Hive Queen', () => {
   });
 });
 
+describe('a boss and whoever fights it', () => {
+  // Over the chamber's west edge and back in, past where Ver's clearing ends, off the north end of Aestas' beach, and across from where one who chases stands by then.
+  it.each([
+    ['hive-queen', { x: 1.5, z: 10 }, { x: 2.4, z: 10 }],
+    ['ver', { x: 10, z: 24.5 }, { x: 10, z: 17.5 }],
+    ['sunmane', { x: 1.5, z: 10 }, { x: 17.6, z: 10 }],
+    ['aestas', { x: 2, z: 7.5 }, { x: 2, z: 8.4 }],
+    ['necromancer', { x: 1.5, z: 10 }, { x: 17.6, z: 10 }],
+  ] as const)('keeps after one who steps out of its chamber and back in beyond its notice: %s', (kind, out, back) => {
+    const world = lair(kind);
+    const alice = recordingOutbox();
+    const aliceId = attachPlayer(world.space, { x: 4.5, z: 10 }, 'alice', { character: TOUGH, outbox: alice.outbox }).entityId;
+    const hunted = () => payloads(alice.sent, 'hunters').at(-1)?.monsterIds;
+    world.begin();
+    world.until(1);
+    expect(hunted()).toContain(BOSS);
+    walkTo(world, aliceId, out);
+    world.space.step(0);
+    expect(hunted()).not.toContain(BOSS);
+    walkTo(world, aliceId, back);
+    expect(distance(back, lastAt(world, BOSS) ?? LAIR_AT)).toBeGreaterThan(monsterKind(kind).aggroRadius);
+    world.space.step(0);
+    expect(hunted()).toContain(BOSS);
+  });
+});
+
 describe('Ver', () => {
   /** In Ver's reach, south of her. */
   const BESIDE_VER: Point = { x: 10, z: 10.9 };
@@ -459,12 +495,13 @@ describe('Ver', () => {
     expect(said(outside.sent).map(({ clarity }) => clarity)).toEqual([expect.closeTo(0.5, 5)]);
   });
 
-  it('chokes the first time for half its harm and warns a second longer, and in full after', () => {
+  it('chokes by turns: on the dreamer farthest from her, then round herself, each the first time for half its harm and with a second longer to warn', () => {
     const world = lair('ver');
     const aliceId = attachPlayer(world.space, BESIDE_VER, 'alice', { character: TOUGH }).entityId;
     world.begin();
     const losses: number[][] = [];
-    for (const strikesAt of [11, 40]) {
+    // On the dreamer, round her, and on the dreamer again.
+    for (const strikesAt of [11, 33, 54]) {
       world.until(strikesAt - 0.05);
       const before = energyOf(world.space, aliceId);
       world.until(strikesAt);
@@ -472,8 +509,19 @@ describe('Ver', () => {
       losses.push([before.healthCurrent - after.healthCurrent, before.balanceCurrent - after.balanceCurrent]);
     }
     expect(losses).toEqual([
-      [20, 8],
-      [40, 15],
+      [28, 8],
+      [28, 8],
+      [55, 15],
+    ]);
+    expect(
+      world
+        .timed('telegraph')
+        .filter(({ payload }) => payload.kind === 'choke')
+        .map(({ at, payload: { x, z, totalSeconds } }) => [at, { x, z }, totalSeconds]),
+    ).toEqual([
+      [6, BESIDE_VER, 5],
+      [28, LAIR_AT, 5],
+      [50, BESIDE_VER, 4],
     ]);
   });
 
@@ -499,12 +547,12 @@ describe('Ver', () => {
     world.until(2);
     if (recalled) world.space.handleUseAbility('recall-shade', ownerId);
     world.until(11);
-    // A quarter of the first Choke's 20 on the Shade of 145 a level-10 Vigil Mystic's 121 Health gives.
+    // A quarter of the first Choke's 27.5 on the Shade of 145 a level-10 Vigil Mystic's 121 Health gives.
     expect(
       payloads(owned.sent, 'vitals')
         .filter(({ entityId }) => entityId === `summon:${ownerId}`)
         .map(({ health }) => health),
-    ).toEqual([1, 0.97]);
+    ).toEqual([1, 0.95]);
   });
 
   it.each([
@@ -520,11 +568,39 @@ describe('Ver', () => {
     expect(effectsOf(world.timed, BOSS).find(({ at }) => at === 11)?.effects).toEqual(spent);
   });
 
-  it('is not Spent by a Choke no one stood in', () => {
+  it('holds whoever fights her past her chamber as far as her clearing reaches, so she neither gives up nor leaves them be there', () => {
     const world = lair('ver');
-    attachPlayer(world.space, { x: 10, z: 15.5 }, 'alice', { character: TOUGH });
+    const told = recordingOutbox();
+    const aliceId = attachPlayer(world.space, { x: 10, z: 15 }, 'alice', {
+      character: { ...TOUGH, energy: energy({ healthCurrent: 900, healthMax: 900 }) },
+      outbox: told.outbox,
+    }).entityId;
+    // One who only stands by, as near as she would be held at.
+    const bystander = recordingOutbox();
+    attachPlayer(world.space, { x: 19, z: 10 }, 'bystander', { character: TOUGH, outbox: bystander.outbox });
     world.begin();
-    world.until(12);
+    world.until(1);
+    // Past the rim of her Bloom, where one who dodges it outward stands.
+    walkTo(world, aliceId, { x: 10, z: 22.3 });
+    world.until(13);
+    expect(payloads(told.sent, 'hunters').at(-1)?.monsterIds).toContain(BOSS);
+    expect(world.timed('blowFlung').at(-1)!.at).toBeGreaterThan(5);
+    expect(world.timed('telegraph').find(({ payload }) => payload.kind === 'choke')!.payload).toMatchObject({ x: 10, z: 22.3 });
+    expect(payloads(bystander.sent, 'hunters')).toEqual([]);
+    walkTo(world, aliceId, { x: 10, z: 24.5 });
+    world.until(23);
+    expect(payloads(told.sent, 'hunters').at(-1)?.monsterIds).toEqual([]);
+    // She has given up by the time of her second fling, at 25 s.
+    world.until(27);
+    expect(world.timed('telegraph').filter(({ payload }) => payload.kind === 'bud')).toHaveLength(1);
+  });
+
+  it('is not Spent by a Bloom no one stood in', () => {
+    const world = lair('ver');
+    attachPlayer(world.space, BESIDE_VER, 'alice', { character: TOUGH });
+    world.begin();
+    world.until(20);
+    expect(world.timed('telegraph').at(-1)).toMatchObject({ at: 15, payload: { kind: 'bloom', totalSeconds: 4.5 } });
     expect(effectsOf(world.timed, BOSS)).toEqual([]);
   });
 
@@ -541,43 +617,42 @@ describe('Ver', () => {
     world.until(3);
     const bud = world.timed('telegraph')[0]!;
     // Thrown 6.85 m, as far as the dice let it, toward her.
-    expect(bud).toMatchObject({ at: 3, payload: { kind: 'bud', x: 10, z: expect.closeTo(16.85, 6) as number, seconds: 11, totalSeconds: 11 } });
+    expect(bud).toMatchObject({ at: 3, payload: { kind: 'bud', x: 10, z: expect.closeTo(16.85, 6) as number, seconds: 9, totalSeconds: 9 } });
     world.until(7);
     walkTo(world, aliceId, { x: 10, z: 16.5 });
-    world.until(14);
-    expect(world.timed('budOutcome')).toEqual([{ at: 14, payload: { id: bud.payload.id, outcome: 'opened' } }]);
+    world.until(12);
+    expect(world.timed('budOutcome')).toEqual([{ at: 12, payload: { id: bud.payload.id, outcome: 'opened' } }]);
     // The bud's two frames, its health and its balance, come last in their step, after the step's recovery.
     const [before, , after] = payloads(alice.sent, 'energy').slice(-3);
     expect([after!.healthCurrent - before!.healthCurrent, after!.balanceCurrent - before!.balanceCurrent]).toEqual([15, 15]);
     // The Choke she was in as it was cast and out of as it struck, then the Full Bloom.
     expect(effectsOf(world.timed, BOSS)).toEqual([
       { at: 11, effects: [{ effectId: 'spent', seconds: 5 }] },
-      { at: 14, effects: [{ effectId: 'spent', seconds: 6 }] },
+      { at: 12, effects: [{ effectId: 'spent', seconds: 6 }] },
     ]);
-    expect(world.timed('bossMoment')).toEqual([{ at: 14, payload: { bossId: BOSS, moment: 'fullBloom' } }]);
+    expect(world.timed('bossMoment')).toEqual([{ at: 12, payload: { bossId: BOSS, moment: 'fullBloom' } }]);
     world.until(15);
-    // 7% of her 6500, taken with no blow.
-    expect(healthShare(alice.sent)).toBe(0.93);
-    world.until(17);
+    // 8% of her 6000, taken with no blow.
+    expect(healthShare(alice.sent)).toBe(0.92);
     expect(world.timed('telegraph').map(({ at, payload: { kind, totalSeconds } }) => [at, kind, totalSeconds])).toEqual([
-      [3, 'bud', 11],
+      [3, 'bud', 9],
       [6, 'choke', 5],
-      [17, 'bloom', 4.5],
+      [15, 'bloom', 4.5],
     ]);
   });
 
   it('bursts a bud no one tends, taking 5% back and raising a Thornling at its point', () => {
     const world = lair('ver');
     const striker = recordingOutbox();
-    const strikerId = attachPlayer(world.space, BESIDE_VER, 'striker', { ...hitting(308), outbox: striker.outbox }).entityId;
+    const strikerId = attachPlayer(world.space, BESIDE_VER, 'striker', { ...hitting(302), outbox: striker.outbox }).entityId;
     world.begin();
     swingOnce(world, strikerId);
     world.until(3);
     const bud = world.timed('telegraph')[0]!.payload;
-    world.until(13.95);
+    world.until(11.95);
     expect(healthShare(striker.sent)).toBe(0.95);
-    world.until(14.5);
-    expect(world.timed('budOutcome')).toEqual([{ at: 14, payload: { id: bud.id, outcome: 'burst' } }]);
+    world.until(12.5);
+    expect(world.timed('budOutcome')).toEqual([{ at: 12, payload: { id: bud.id, outcome: 'burst' } }]);
     expect(healthShare(striker.sent)).toBe(1);
     expect(entities(world.watcher.sent).filter((entity) => entity.summonedBy === BOSS)).toMatchObject([{ characterModelId: 'thornling', x: bud.x, z: bud.z }]);
   });
@@ -589,15 +664,12 @@ describe('Ver', () => {
       attachPlayer(world.space, { x: LAIR_AT.x + Math.sin(radians), z: LAIR_AT.z + Math.cos(radians) }, `dreamer-${index}`, { character: peer('ver') });
     }
     world.begin();
-    // Her second Choke fells them all, and one who comes then keeps her fight going.
     world.until(41);
-    attachPlayer(world.space, { x: LAIR_AT.x, z: LAIR_AT.z + 1.5 }, 'relief', { character: TOUGH });
-    world.until(55);
     expect(world.timed('budOutcome').map(({ payload }) => payload.outcome)).toEqual(Array.from({ length: 6 }, () => 'burst'));
     expect(entities(world.watcher.sent).filter((entity) => entity.summonedBy === BOSS)).toHaveLength(4);
     // Laid as the third bud bursts, and held while the fourth stands beside them.
     const overgrown = effectsOf(world.timed, BOSS).filter(({ effects }) => effects.some((held) => held.effectId === 'overgrown'));
-    expect(overgrown[0]!.at).toBe(21);
+    expect(overgrown[0]!.at).toBe(18);
     expect(
       effectsOf(world.timed, BOSS)
         .at(-1)!
@@ -605,20 +677,199 @@ describe('Ver', () => {
     ).toContain('overgrown');
   });
 
-  it('flings one more bud below 66% and one more below 33%, each filling 3.5 s after the one before, the Bloom 3 s after the last', () => {
+  it('flings one more bud below 66% and one more below 33%, each filling 3 s after the one before, the Bloom 3 s after the last', () => {
     const world = lair('ver');
     const strikerId = attachPlayer(world.space, BESIDE_VER, 'striker', hitting(4400)).entityId;
     world.begin();
     swingOnce(world, strikerId);
-    world.until(24);
+    world.until(21);
     expect(world.timed('bossMoment').map(({ payload }) => payload.moment)).toEqual(['rouse', 'rouse']);
     expect(world.timed('telegraph').map(({ at, payload: { kind, totalSeconds } }) => [at, kind, totalSeconds])).toEqual([
-      [3, 'bud', 11],
-      [3, 'bud', 14.5],
-      [3, 'bud', 18],
+      [3, 'bud', 9],
+      [3, 'bud', 12],
+      [3, 'bud', 15],
       [6, 'choke', 5],
-      [24, 'bloom', 4.5],
+      [21, 'bloom', 4.5],
     ]);
+  });
+});
+
+describe.each(['ver', 'aestas'] as const)('a flung blow: %s', (kind) => {
+  /** 5 m south of her, far out of her reach. */
+  const AFAR: Point = { x: 10, z: 15 };
+  const FLIGHT_SECONDS = flungSeconds(BOSS_MOVES[kind].flings, distance(LAIR_AT, AFAR));
+
+  /** Her fight with a dreamer at `at` who holds a cudgel and faces her. Her first beat comes at 3 s. */
+  function fought(at: Point) {
+    const world = lair(kind);
+    const alice = recordingOutbox();
+    const aliceId = attachPlayer(world.space, at, 'alice', { character: TOUGH, inventory: wearing(CUDGEL), outbox: alice.outbox }).entityId;
+    face(world.space, aliceId, LAIR_AT);
+    world.begin();
+    return { ...world, alice, aliceId };
+  }
+
+  it('flies at whom she is after beyond her reach and strikes them as it arrives, for the harm of her strike', () => {
+    const world = fought(AFAR);
+    world.dice.roll = 0.5;
+    world.until(2);
+    const flung = world.timed('blowFlung');
+    const { at } = flung[0]!;
+    expect(flung).toEqual([{ at, payload: { attackerId: BOSS, targetId: world.aliceId, seconds: FLIGHT_SECONDS } }]);
+    const [blow, ...rest] = world.timed('blow');
+    expect(rest).toEqual([]);
+    expect(blow!.payload).toEqual({ attackerId: BOSS, targetId: world.aliceId, hit: true });
+    expect(blow!.at - at).toBeGreaterThanOrEqual(FLIGHT_SECONDS - 1e-9);
+    expect(blow!.at - at).toBeLessThan(FLIGHT_SECONDS + STEP_MS / 1000);
+    expect(payloads(world.alice.sent, 'blow')).toMatchObject([{ hit: true, amount: monsterKind(kind).damage }]);
+  });
+
+  it('is parried by one who faces her, as a strike in reach is', () => {
+    const world = fought(AFAR);
+    world.until(2);
+    expect(payloads(world.alice.sent, 'blow')).toEqual([{ attackerId: BOSS, targetId: world.aliceId, hit: false, avoided: 'parry' }]);
+  });
+
+  it('is no throw at one in her reach', () => {
+    const world = fought({ x: 10, z: 10.9 });
+    world.until(2);
+    expect(world.timed('blowFlung')).toEqual([]);
+    expect(world.timed('blow')).toHaveLength(1);
+  });
+
+  it.each([
+    ['who left meanwhile', (world: ReturnType<typeof fought>) => void world.space.handOver(world.aliceId, false)],
+    [
+      'once she is driven off',
+      (world: ReturnType<typeof fought>) => {
+        const strikerId = attachPlayer(world.space, { x: 10.9, z: 10 }, 'striker', hitting(29_000)).entityId;
+        swingOnce(world, strikerId);
+      },
+    ],
+  ])('strikes nobody %s', (_label, ends) => {
+    const world = fought(AFAR);
+    world.dice.roll = 0.5;
+    world.until(0.05);
+    expect(world.timed('blowFlung')).toHaveLength(1);
+    ends(world);
+    world.until(2);
+    expect(world.timed('blow').filter(({ payload }) => payload.attackerId === BOSS)).toEqual([]);
+  });
+
+  it('strikes nobody who left and came back under the same id meanwhile, but in a blow flung at them since', () => {
+    const world = fought(AFAR);
+    world.dice.roll = 0.5;
+    world.until(0.05);
+    expect(world.timed('blowFlung')).toHaveLength(1);
+    world.space.handOver(world.aliceId, false);
+    attachPlayer(world.space, AFAR, 'alice', { character: { ...TOUGH, id: world.aliceId } });
+    world.until(5);
+    const [, second] = world.timed('blowFlung');
+    expect(world.timed('blow')[0]!.at).toBeGreaterThanOrEqual(second!.at + FLIGHT_SECONDS - 1e-9);
+  });
+
+  it('strikes nobody who is unseen by then', () => {
+    const world = lair(kind);
+    const mystic: Partial<Character> = { ...TOUGH, progression: progression('mystic', { veil: 1 }) };
+    const { entityId } = attachPlayer(world.space, AFAR, 'mystic', { character: mystic, inventory: wearing(WAND) });
+    world.begin();
+    world.dice.roll = 0.5;
+    world.until(0.05);
+    expect(world.timed('blowFlung')).toHaveLength(1);
+    world.space.handleUseAbility('veil', entityId);
+    world.until(2);
+    expect(effectsOf(world.timed, entityId).at(-1)!.effects).toHaveLength(1);
+    expect(world.timed('blow')).toEqual([]);
+  });
+});
+
+describe("Ver's thorn in flight", () => {
+  it('strikes nobody who has fallen by then', () => {
+    const struck: string[] = [];
+    let fellBefore = 0;
+    // One who stands still falls to one of her moves or to a Thornling, by their health, and to some of them a thorn is on its way.
+    for (let health = 60; health <= 220; health += 5) {
+      const world = lair('ver');
+      const stands = { ...TOUGH, energy: energy({ healthCurrent: health, healthMax: 400 }) };
+      const { entityId } = attachPlayer(world.space, { x: 10, z: 13 }, 'alice', { character: stands });
+      world.begin();
+      world.dice.roll = 0.5;
+      world.until(21);
+      const fell = world.timed('condition').find(({ payload }) => payload.entityId === entityId && payload.condition === 'fallen');
+      if (fell === undefined || !world.timed('blowFlung').some(({ at, payload }) => at < fell.at && at + payload.seconds > fell.at + STEP_MS / 1000)) continue;
+      fellBefore += 1;
+      for (const { at, payload } of world.timed('blow')) if (payload.targetId === entityId && at > fell.at) struck.push(`${health} health: at ${at}`);
+    }
+    expect(fellBefore).toBeGreaterThan(0);
+    expect(struck).toEqual([]);
+  });
+
+  /** Ver after a Shade that drew her and then left her reach for a Thornling of hers, on the step she flings at it. */
+  function flungAtShade() {
+    const world = lair('ver');
+    const bar: Bar = ['call-shade', 'recall-shade', undefined, undefined, undefined];
+    const casterId = attachPlayer(world.space, { x: 10, z: 15 }, 'caller', {
+      character: {
+        progression: progression('mystic', {}, { level: 12, spec: 'mystic-summoner', bars: { 'mystic-summoner': bar } }),
+        energy: energy({ healthCurrent: 9000, healthMax: 9000 }),
+      },
+      inventory: wearing(WAND),
+    }).entityId;
+    const shadeId = `summon:${casterId}`;
+    world.space.handleTarget(BOSS, casterId);
+    world.space.handleUseAbility('call-shade', casterId);
+    world.begin();
+    // Her first bud has burst by then, and the Shade's strikes land from then on.
+    world.until(12.2);
+    world.dice.roll = 0.5;
+    world.until(14);
+    world.dice.roll = 0.9;
+    world.space.handleTarget(FIRST_SUMMON, casterId);
+    const flungAt = () => world.timed('blowFlung').find(({ payload }) => payload.targetId === shadeId);
+    for (let at = 14; flungAt() === undefined && at < 30; at += STEP_MS / 1000) world.until(at);
+    const { at, payload } = flungAt()!;
+    const blows = () => world.timed('blow').filter((blow) => blow.payload.attackerId === BOSS && blow.payload.targetId === shadeId && blow.at > at);
+    return { ...world, casterId, blows, landsAt: at + payload.seconds };
+  }
+
+  it('strikes the Shade it was flung at, and none recalled meanwhile', () => {
+    const struck = flungAtShade();
+    struck.until(struck.landsAt + 0.1);
+    expect(struck.blows()).toHaveLength(1);
+    const recalled = flungAtShade();
+    recalled.space.handleUseAbility('recall-shade', recalled.casterId);
+    recalled.until(recalled.landsAt + 0.1);
+    expect(recalled.blows()).toEqual([]);
+  });
+});
+
+describe('Aestas after a Shadecaller out of her reach', () => {
+  it('strikes at their Shade while it stands in her reach, and flings at them once it is recalled', () => {
+    const world = lair('aestas');
+    const casterId = attachPlayer(world.space, { x: 10, z: 15 }, 'alice', {
+      character: {
+        progression: progression(
+          'mystic',
+          {},
+          { level: 12, spec: 'mystic-summoner', bars: { 'mystic-summoner': ['call-shade', 'recall-shade', undefined, undefined, undefined] } },
+        ),
+      },
+      inventory: wearing(WAND),
+    }).entityId;
+    const shadeId = `summon:${casterId}`;
+    world.space.handleTarget(BOSS, casterId);
+    world.space.handleUseAbility('call-shade', casterId);
+    world.space.handleEngage(true, casterId);
+    world.begin();
+    // Their Shade has run up to her by then.
+    world.until(2.9);
+    const struck = world.timed('blow').filter(({ payload }) => payload.attackerId === BOSS);
+    expect(struck.at(-1)?.payload.targetId).toBe(shadeId);
+    const flung = world.timed('blowFlung').length;
+    world.space.handleUseAbility('recall-shade', casterId);
+    world.until(16);
+    expect(world.timed('blowFlung').length).toBeGreaterThan(flung);
+    expect(world.timed('blowFlung').at(-1)!.payload.targetId).toBe(casterId);
   });
 });
 
@@ -629,7 +880,7 @@ describe('Ver, flinging and tending', () => {
 
   it('flings at a tender before a Fighter, and a further bud toward each 40° beside the one before', () => {
     const world = lair('ver');
-    // 6803 of her 9750 for two dreamers, below 33%: two more buds, four in all.
+    // 6803 of her 9900 for two dreamers, below 33%: two more buds, four in all.
     const fighterId = attachPlayer(world.space, BESIDE_VER, 'fighter', hittingAsPeer('ver', 6803)).entityId;
     const healerAt = { x: 14, z: 10 };
     attachPlayer(world.space, healerAt, 'healer', { character: HEALER });
@@ -645,16 +896,52 @@ describe('Ver, flinging and tending', () => {
 
   it("drives her off by a bud's soothing alone, crediting its tender, who shares her though they never struck her", () => {
     const world = lair('ver');
-    // 9350 of her 9750 for two dreamers leaves 400, less than a bud's soothing of 455, 7% of her health for one.
-    const fighterId = attachPlayer(world.space, BESIDE_VER, 'fighter', hittingAsPeer('ver', 9350)).entityId;
+    // 9500 of her 9900 for two dreamers leaves 400, less than a bud's soothing of 480, 8% of her health for one.
+    const fighterId = attachPlayer(world.space, BESIDE_VER, 'fighter', hittingAsPeer('ver', 9500)).entityId;
     // In her chamber beyond her notice, inside the bud flung toward them 6.85 m from her.
     const healerId = attachPlayer(world.space, { x: 10, z: 17.5 }, 'healer', { character: HEALER }).entityId;
     world.begin();
     swingOnce(world, fighterId);
     world.until(15);
-    expect(world.timed('budOutcome').map(({ at, payload }) => [at, payload.outcome])).toEqual([[14, 'opened']]);
+    expect(world.timed('budOutcome').map(({ at, payload }) => [at, payload.outcome])).toEqual([[12, 'opened']]);
     // Her bounty of 300, shared by the two.
     expect([coinsOf(world.space, fighterId), coinsOf(world.space, healerId)]).toEqual([150, 150]);
+  });
+
+  it('is harmed from past the edge of her chamber by one she still fights there', () => {
+    const world = lair('ver');
+    const mystic: Partial<Character> = { ...TOUGH, progression: progression('mystic', { 'dream-bolt': 1 }) };
+    const { entityId } = attachPlayer(world.space, { x: 10, z: 15 }, 'mystic', { character: mystic, inventory: wearing(WAND) });
+    world.begin();
+    world.until(1);
+    walkTo(world, entityId, { x: 10, z: 18.6 });
+    world.space.handleTarget(BOSS, entityId);
+    world.space.handleUseAbility('dream-bolt', entityId);
+    world.until(3);
+    const bolts = world.timed('ability').filter(({ payload }) => payload.abilityId === 'dream-bolt');
+    expect(bolts.map(({ payload }) => payload.evaded === true)).toEqual([false]);
+  });
+
+  it('raises her Thornlings into the fight, each after the nearest of those she fights, wherever in her chamber they stand', () => {
+    const world = lair('ver');
+    const told = { fighter: recordingOutbox(), near: recordingOutbox(), bystander: recordingOutbox() };
+    // The two who fight her stand on her north and her west side, the bud flung at the first landing 6.85 m north of her.
+    const fighterId = attachPlayer(world.space, { x: 10, z: 9.1 }, 'fighter', { ...hittingAsPeer('ver', 11), outbox: told.fighter.outbox }).entityId;
+    const nearId = attachPlayer(world.space, { x: 9.1, z: 10 }, 'near', { ...hittingAsPeer('ver', 11), outbox: told.near.outbox }).entityId;
+    // One who only stands by, beyond her notice and a Thornling's own.
+    attachPlayer(world.space, { x: 17.5, z: 10 }, 'bystander', { character: peer('ver'), outbox: told.bystander.outbox });
+    world.begin();
+    swingOnce(world, fighterId);
+    swingOnce(world, nearId);
+    world.until(12.5);
+    const thornling = entities(world.watcher.sent).find((entity) => entity.summonedBy === BOSS)!;
+    const nearer = distance(thornling, { x: 10, z: 9.1 }) < distance(thornling, { x: 9.1, z: 10 }) ? told.fighter : told.near;
+    expect(distance(thornling, { x: 10, z: 9.1 })).toBeGreaterThan(monsterKind('thornling').aggroRadius);
+    expect(payloads(nearer.sent, 'hunters').at(-1)?.monsterIds).toContain(thornling.id);
+    for (const other of Object.values(told).filter((each) => each !== nearer))
+      expect(payloads(other.sent, 'hunters').flatMap(({ monsterIds }) => monsterIds)).not.toContain(thornling.id);
+    world.until(16);
+    expect(world.timed('blow').map(({ payload }) => payload.attackerId)).toContain(thornling.id);
   });
 
   it('waits for her buds in flight before giving her fight up', () => {
@@ -664,16 +951,16 @@ describe('Ver, flinging and tending', () => {
     world.until(4);
     world.space.handOver(aliceId, false);
     world.until(20);
-    // The bud flung at 3 s bursts as it fills at 14 s, and its Thornling crumbles as she gives up then.
-    expect(world.timed('budOutcome').map(({ at, payload }) => [at, payload.outcome])).toEqual([[14, 'burst']]);
+    // The bud flung at 3 s bursts as it fills at 12 s, and its Thornling crumbles as she gives up then.
+    expect(world.timed('budOutcome').map(({ at, payload }) => [at, payload.outcome])).toEqual([[12, 'burst']]);
     const thornling = entities(world.watcher.sent).find((entity) => entity.summonedBy === BOSS)!;
     expect(world.timed('leave').filter(({ payload }) => payload.entityId === thornling.id)).toEqual([
-      { at: 14, payload: { entityId: thornling.id, leftGame: false, crumbled: true } },
+      { at: 12, payload: { entityId: thornling.id, leftGame: false, crumbled: true } },
     ]);
   });
 
-  /** Five dreamers round her, whose three buds of her first flight all burst by 21 s, raising three Thornlings. */
-  function overgrownBy21(): ReturnType<typeof lair> & { dreamers: string[] } {
+  /** Five dreamers round her, whose three buds of her first flight all burst by 18 s, raising three Thornlings. */
+  function overgrownBy18(): ReturnType<typeof lair> & { dreamers: string[] } {
     const world = lair('ver');
     const dreamers = Array.from({ length: 5 }, (_, index) => {
       const radians = (index * 2 * Math.PI) / 5;
@@ -681,7 +968,7 @@ describe('Ver, flinging and tending', () => {
         .entityId;
     });
     world.begin();
-    world.until(21);
+    world.until(18);
     expect(
       effectsOf(world.timed, BOSS)
         .at(-1)!
@@ -691,8 +978,9 @@ describe('Ver, flinging and tending', () => {
   }
 
   it('lifts her Overgrown once a Thornling driven off leaves fewer than three standing', () => {
-    const world = overgrownBy21();
-    const thornling = entities(world.watcher.sent).filter((entity) => entity.summonedBy === BOSS)[0]!;
+    const world = overgrownBy18();
+    const { id } = entities(world.watcher.sent).filter((entity) => entity.summonedBy === BOSS)[0]!;
+    const thornling = { id, ...lastAt(world, id)! };
     const strikerId = attachPlayer(world.space, { x: thornling.x + 0.7, z: thornling.z }, 'striker', hitting(50)).entityId;
     face(world.space, strikerId, thornling);
     engage(world.space, thornling.id, strikerId);
@@ -712,7 +1000,7 @@ describe('Ver, flinging and tending', () => {
   });
 
   it('loses her Overgrown as she gives her fight up', () => {
-    const world = overgrownBy21();
+    const world = overgrownBy18();
     for (const id of world.dreamers) world.space.handOver(id, false);
     world.until(30);
     expect(effectsOf(world.timed, BOSS).at(-1)!.effects).toEqual([]);
@@ -735,10 +1023,7 @@ describe('the Sunmane', () => {
     attachPlayer(world.space, side === 'west' ? { x: 9.1, z: 10 } : { x: 10, z: 10.9 }, 'bait', { character: TOUGH }).entityId;
 
   /** Where he stood as the last frame of `until` said, or at rest. */
-  const bossAt = (world: ReturnType<typeof lair>): Point =>
-    entityMoves(world.watcher.sent)
-      .filter((move) => move.id === BOSS)
-      .at(-1) ?? LAIR_AT;
+  const bossAt = (world: ReturnType<typeof lair>): Point => lastAt(world, BOSS) ?? LAIR_AT;
 
   /** One report of a step the dreamer takes at once, with the time it took left out. */
   const step = (world: ReturnType<typeof lair>, id: string, to: Point): void =>
@@ -827,8 +1112,8 @@ describe('the Sunmane', () => {
     const [crash] = world.timed('bossMoment');
     expect(crash!.payload).toEqual({ bossId: BOSS, moment: 'crash' });
     expect(crash!.at - FIRST_RUN).toBeCloseTo((cast.reach! - charge.runs.frontMeters) / charge.runs.metersPerSecond, 1);
-    // His front stands at the pillar's face, 0.55 m from its middle.
-    expect(cast.x + cast.reach!).toBeCloseTo(14 - 0.55, 1);
+    // His front stands at the pillar's face, 0.6 m from its middle.
+    expect(cast.x + cast.reach!).toBeCloseTo(14 - 0.6, 1);
     expect(healthShare(sent)).toBe(0.93);
     expect(effectsOf(world.timed, BOSS).at(-1)!.effects).toEqual([{ effectId: 'spent', seconds: 6 }]);
     expect(world.timed('placements').map(({ payload }) => payload)).toEqual([
@@ -912,6 +1197,22 @@ describe('the Sunmane', () => {
     expect(world.timed('bossMoment')).toEqual([]);
     world.until(FIRST_RUN + 1);
     expect(world.timed('bossMoment').map(({ payload }) => payload.moment)).toEqual(['crash', 'rouse']);
+  });
+
+  it('runs straight over the ground a pillar stood on at one who stands beyond it', () => {
+    const { world, all } = belowHalf();
+    const [lurer, ...others] = all;
+    for (const id of others) world.space.handOver(id, false);
+    const from = bossAt(world);
+    expect(from.x).toBeLessThan(14);
+    world.until(26);
+    const to = world.space.positionOf(lurer!)!;
+    expect(distance(bossAt(world), to)).toBeLessThanOrEqual(reachDistance(monsterKind('sunmane').radius));
+    // How far he ever stood off the line to them.
+    const off = entityMoves(world.watcher.sent).flatMap(({ id, x, z }) =>
+      id === BOSS && x > from.x ? [Math.abs((to.x - from.x) * (z - from.z) - (to.z - from.z) * (x - from.x)) / distance(from, to)] : [],
+    );
+    expect(Math.max(...off)).toBeLessThan(0.05);
   });
 
   it('opens the ground a pillar stood on, and shows a dreamer who joins later the pillars as they lie', () => {

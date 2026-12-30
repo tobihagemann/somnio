@@ -76,6 +76,8 @@ export interface QuestTerms {
   withoutStriking?: boolean;
   /** A fall sets its progress back to nothing. */
   withoutFalling?: boolean;
+  /** Each objective counts only once those before it are met, as waiting at a bell does after it is rung. */
+  inOrder?: boolean;
   reward?: QuestReward;
 }
 
@@ -359,6 +361,8 @@ export interface ObjectiveLine {
   objectives: QuestObjective[];
   done: number;
   goal: number;
+  /** Whether what a dreamer does for it counts now, as `objectiveOpen` says of an objective: for a run, of any of it. */
+  open: boolean;
 }
 
 /**
@@ -378,8 +382,13 @@ export function objectiveLines(said: QuestTerms, progress: readonly number[]): O
   });
   return lines.map(({ labelKey, objectives, indices }) => {
     const reached = indices.map((index) => progress[index] ?? 0);
-    if (objectives.length === 1) return { labelKey, objectives, done: Math.floor(reached[0]!), goal: objectiveGoal(objectives[0]!) };
-    return { labelKey, objectives, done: objectives.filter((objective, index) => reached[index]! >= objectiveGoal(objective)).length, goal: objectives.length };
+    const open = indices.some((index) => countsNow(said, progress, index));
+    if (objectives.length === 1) {
+      const goal = objectiveGoal(objectives[0]!);
+      // A quest taken on while its goal was higher may have come further than it asks now.
+      return { labelKey, objectives, done: Math.min(goal, Math.floor(reached[0]!)), goal, open };
+    }
+    return { labelKey, objectives, done: objectives.filter((objective, at) => reached[at]! >= objectiveGoal(objective)).length, goal: objectives.length, open };
   });
 }
 
@@ -470,6 +479,20 @@ export function withTurnedIn(log: QuestLog, questId: QuestOrBountyId): QuestLog 
   return { ...withoutQuest(log, questId), done: [...log.done, questId] };
 }
 
+/** Whether what a dreamer does for an objective of a held quest counts now: not once it is met, nor in a quest `inOrder` before those ahead of it are. */
+export function objectiveOpen(held: ActiveQuest, index: number): boolean {
+  return countsNow(heldQuest(held), held.progress, index);
+}
+
+function countsNow(said: QuestTerms, progress: readonly number[], index: number): boolean {
+  return (progress[index] ?? 0) < objectiveGoal(said.objectives[index]!) && countsYet(said, progress, index);
+}
+
+/** Whether an objective counts yet, met or not: always, but in a quest `inOrder` only once those before it are met. */
+function countsYet({ inOrder, objectives }: QuestTerms, progress: readonly number[], index: number): boolean {
+  return inOrder !== true || objectives.slice(0, index).every((earlier, at) => (progress[at] ?? 0) >= objectiveGoal(earlier));
+}
+
 /**
  * The log with each objective of each held quest moved to what `next` makes of it, no further than
  * its goal and never below nothing. The log itself when nothing moved.
@@ -480,6 +503,7 @@ export function advancedQuests(log: QuestLog, next: (objective: QuestObjective, 
     const taken = heldQuest(held);
     const progress = taken.objectives.map((objective, index) => {
       const before = held.progress[index] ?? 0;
+      if (!countsYet(taken, held.progress, index)) return before;
       return Math.max(0, Math.min(objectiveGoal(objective), next(objective, before, taken)));
     });
     if (progress.every((value, index) => value === (held.progress[index] ?? 0))) return held;
@@ -507,7 +531,7 @@ export function visiting(carrierId: string): (objective: QuestObjective, progres
 
 /**
  * Whether driving off a nightmare of the kind, standing in the sector and `named` where it has a name
- * of its own, counts toward the objective. One that asks for any nightmare counts none of a comb's brood.
+ * of its own, counts toward the objective. One that asks for any nightmare counts neither an egg nor a comb's brood.
  */
 export function drivesOff(objective: QuestObjective, monsterKind: MonsterKindId, sector: string, named?: NamedEliteId): boolean {
   if (objective.kind !== 'driveOff' || (objective.sector ?? sector) !== sector) return false;
@@ -543,19 +567,17 @@ export function ledTo(objective: QuestObjective, monsterKind: MonsterKindId, sec
   return withinPlace(place, sector, led) && !withinPlace({ ...place, radius: place.radius + LEAD_CLEAR_METERS }, sector, point);
 }
 
-/** The kinds of nightmare a quest held still asks the dreamer to lead somewhere. */
+/** The kinds of nightmare a quest held asks the dreamer to lead somewhere now, by an objective that counts now (`objectiveOpen`). */
 export function leadsAsked(log: QuestLog): MonsterKindId[] {
   return log.active.flatMap((held) =>
-    heldQuest(held).objectives.flatMap((objective, index) => (objective.kind === 'lead' && (held.progress[index] ?? 0) < 1 ? [objective.monsterKind] : [])),
+    heldQuest(held).objectives.flatMap((objective, index) => (objective.kind === 'lead' && objectiveOpen(held, index) ? [objective.monsterKind] : [])),
   );
 }
 
-/** Whether a dreamer still collects the kind's trophy: a held quest has an unmet `collect` objective for it. */
+/** Whether a dreamer still collects the kind's trophy: a held quest has a `collect` objective for it that counts now (`objectiveOpen`). */
 export function collectsTrophy(log: QuestLog, monsterKind: MonsterKindId): boolean {
   return log.active.some((held) =>
-    heldQuest(held).objectives.some(
-      (objective, index) => objective.kind === 'collect' && objective.monsterKind === monsterKind && (held.progress[index] ?? 0) < objective.count,
-    ),
+    heldQuest(held).objectives.some((objective, index) => objective.kind === 'collect' && objective.monsterKind === monsterKind && objectiveOpen(held, index)),
   );
 }
 

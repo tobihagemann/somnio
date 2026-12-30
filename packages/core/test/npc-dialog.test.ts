@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import { catalogViolations, readCatalog } from '../src/i18n/catalog.ts';
+import { LAND_TABLE } from '../src/lands.ts';
 import { NO_PROGRESSION } from '../src/progression.ts';
 import { BOSS_MOVES, bossLines } from '../src/monsterKinds.ts';
 import type { Progression } from '../src/progression.ts';
@@ -59,6 +60,19 @@ describe('whom a dialog step is for', () => {
     ]).toEqual([true, false, false]);
   });
 
+  it('fits a step for a quest unfinished only until its last objective is met', () => {
+    const fits = (progress: number[]): boolean =>
+      dialogStepFits(
+        { quest: 'mystic-trial', state: 'unfinished' },
+        { progression: NO_PROGRESSION, quests: { ...NO_QUESTS, active: [{ questId: 'mystic-trial', progress }] }, people: undefined },
+        'mysticMaster',
+      );
+    expect([fits([0, 0, 0]), fits([1, 0, 1]), fits([1, 1, 1])]).toEqual([true, true, false]);
+    expect(
+      dialogStepFits({ quest: 'mystic-trial', state: 'unfinished' }, { progression: NO_PROGRESSION, quests: NO_QUESTS, people: undefined }, undefined),
+    ).toBe(false);
+  });
+
   it('fits a step for everyone to anyone', () => {
     expect(dialogStepFits(undefined, { progression: fighter, quests: NO_QUESTS, people: undefined }, undefined)).toBe(true);
   });
@@ -98,24 +112,19 @@ describe('the committed scripts', () => {
   const healer: Progression = { ...NO_PROGRESSION, role: 'healer' };
   const mystic: Progression = { ...NO_PROGRESSION, role: 'mystic' };
 
-  const handOff = 'Verna keeps the Blossom Meadow past the east gate. She has asked for one of mine.';
   const pugnax = {
-    offer: 'Whoever would learn from me first drives off a nightmare. The Ghosts in the Arena will do.',
     held: 'Have you driven off a nightmare yet, $name? Then tell me. If not, the Arena has Ghosts.',
     own: 'Meet a blow with your guard, not your face. Then strike back harder.',
     other: 'You learn elsewhere now. Stand up straight all the same.',
     lore: 'In the north the dream frays. Go and see for yourself, but do not go alone.',
   };
   const sana = {
-    offer: 'Whoever would heal first walks to the Bee Fields and comes back without striking a blow.',
     held: "Past the Blossom Meadow's wisps to the Bee Fields, $name, and back. Strike nothing.",
     own: 'Mend them before they fall. Drawing Back costs you far more.',
     other: 'You learn elsewhere. Still, when someone falls, call for a Healer.',
     lore: 'Only a Healer draws back the fallen. Leave no one lying.',
   };
   const tacita = {
-    offer: 'Whoever would learn from me first finds three places the dream keeps to itself.',
-    take: 'Take my trial, and I will tell you where they lie.',
     meadow: 'Where the sun rises, the Blossom Meadow keeps fallen petals by its hedge, far south of the road.',
     fields: 'Beyond it, the Bee Fields keep a corner of tall clover far to the south-east, where nothing hums.',
     wood: 'South of the fields, the Blossom Wood hides old stumps where its trees close in, far to the east.',
@@ -125,24 +134,16 @@ describe('the committed scripts', () => {
     close: 'The dream keeps its secrets from those who hurry.',
   };
   const libus = {
-    offer: 'New here? I have an errand for you that will show you the town.',
     mercus: 'Call on Mercus first. His shop is on the square, and the bounty board stands there too.',
     masters: 'Then meet the masters. Pugnax and Sana keep their halls on the square.',
     tower: "The Mystics' tower stands there as well, where Tacita keeps her watch.",
     done: 'You know your way about now, $name. The masters will teach you the rest.',
-    gate: 'The east gate opens on spring, $name. Verna keeps the meadow there. Tell her I sent you.',
     running: 'And running is forbidden in here!',
   };
   const memor = {
     keeper: 'I am Memor. I keep the names of all who lie here, so the dream does not forget them.',
     thin: 'This is a thin place. The dream wears through here, and what was buried climbs back out.',
-    see: 'See what stirs among the graves.',
     graves: 'The graves south of the church are restless. Drive back what climbs out.',
-    skulls: 'The warriors among them carry skulls cracked by something older than this church.',
-    bring: 'Bring me some, and I will learn what wakes them.',
-    crypt: 'Below the tomb lies the crypt, and past it the chamber of the Necromancer.',
-    alone: 'He keeps the dead from rest. Do not go down alone.',
-    sigil: 'His sigil holds the names he stole. Bring it to me, and I will write them back.',
     names: 'Eleven names were in it, $name. They are back in the book.',
     gone: 'The Necromancer is gone, for now. The names here sleep easier, $name.',
   };
@@ -151,20 +152,20 @@ describe('the committed scripts', () => {
     pugnax: [pugnax.own, pugnax.lore],
     sana: [sana.other, sana.lore],
     tacita: [tacita.other, tacita.close],
-    libus: [libus.offer, libus.running],
+    libus: [libus.running],
   };
 
   it.each([
     [
-      'a newcomer with no role, offered the errand',
+      'a newcomer with no role',
       NO_PROGRESSION,
       NO_QUESTS,
       {
-        pugnax: [pugnax.offer, pugnax.lore],
-        sana: [sana.offer, sana.lore],
-        tacita: [tacita.offer, tacita.take, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        pugnax: [pugnax.lore],
+        sana: [sana.lore],
+        tacita: [tacita.close],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -175,8 +176,8 @@ describe('the committed scripts', () => {
         pugnax: [pugnax.held, pugnax.lore],
         sana: [sana.lore],
         tacita: [tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -187,8 +188,8 @@ describe('the committed scripts', () => {
         pugnax: [pugnax.lore],
         sana: [sana.held, sana.lore],
         tacita: [tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -199,20 +200,8 @@ describe('the committed scripts', () => {
         pugnax: [pugnax.lore],
         sana: [sana.lore],
         tacita: [tacita.meadow, tacita.fields, tacita.wood, tacita.stand, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
-      },
-    ],
-    [
-      'no role, the quest log full',
-      NO_PROGRESSION,
-      log(Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests }, () => 'restless-graves' as const)),
-      {
-        pugnax: [pugnax.lore],
-        sana: [sana.lore],
-        tacita: [tacita.close],
         libus: [libus.running],
-        memor: [memor.keeper, memor.thin, memor.graves],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -220,11 +209,11 @@ describe('the committed scripts', () => {
       fighter,
       log([], ['fighter-trial']),
       {
-        pugnax: [pugnax.own, handOff, pugnax.lore],
+        pugnax: [pugnax.own, pugnax.lore],
         sana: [sana.other, sana.lore],
         tacita: [tacita.other, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -233,10 +222,10 @@ describe('the committed scripts', () => {
       log([], ['healer-trial']),
       {
         pugnax: [pugnax.other, pugnax.lore],
-        sana: [sana.own, handOff, sana.lore],
+        sana: [sana.own, sana.lore],
         tacita: [tacita.other, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -246,45 +235,9 @@ describe('the committed scripts', () => {
       {
         pugnax: [pugnax.other, pugnax.lore],
         sana: [sana.other, sana.lore],
-        tacita: [tacita.own, handOff, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
-      },
-    ],
-    [
-      'a Fighter carrying word to Verna',
-      fighter,
-      log(['word-for-memor-fighter'], ['fighter-trial']),
-      {
-        pugnax: [pugnax.own, pugnax.lore],
-        sana: [sana.other, sana.lore],
-        tacita: [tacita.other, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
-      },
-    ],
-    [
-      'a Healer carrying word to Verna',
-      healer,
-      log(['word-for-memor-healer'], ['healer-trial']),
-      {
-        pugnax: [pugnax.other, pugnax.lore],
-        sana: [sana.own, sana.lore],
-        tacita: [tacita.other, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
-      },
-    ],
-    [
-      'a Mystic carrying word to Verna',
-      mystic,
-      log(['word-for-memor-mystic'], ['mystic-trial']),
-      {
-        pugnax: [pugnax.other, pugnax.lore],
-        sana: [sana.other, sana.lore],
         tacita: [tacita.own, tacita.close],
-        libus: [libus.offer, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        libus: [libus.running],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -292,11 +245,11 @@ describe('the committed scripts', () => {
       NO_PROGRESSION,
       log(['newcomer-errand']),
       {
-        pugnax: [pugnax.offer, pugnax.lore],
-        sana: [sana.offer, sana.lore],
-        tacita: [tacita.offer, tacita.take, tacita.close],
+        pugnax: [pugnax.lore],
+        sana: [sana.lore],
+        tacita: [tacita.close],
         libus: [libus.mercus, libus.masters, libus.tower, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        memor: [memor.keeper, memor.thin],
       },
     ],
     [
@@ -304,48 +257,19 @@ describe('the committed scripts', () => {
       NO_PROGRESSION,
       log([], ['newcomer-errand']),
       {
-        pugnax: [pugnax.offer, pugnax.lore],
-        sana: [sana.offer, sana.lore],
-        tacita: [tacita.offer, tacita.take, tacita.close],
-        libus: [libus.done, libus.gate, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
-      },
-    ],
-    [
-      'no role, sent east of the gate',
-      NO_PROGRESSION,
-      log(['east-of-the-gate'], ['newcomer-errand']),
-      {
-        pugnax: [pugnax.offer, pugnax.lore],
-        sana: [sana.offer, sana.lore],
-        tacita: [tacita.offer, tacita.take, tacita.close],
+        pugnax: [pugnax.lore],
+        sana: [sana.lore],
+        tacita: [tacita.close],
         libus: [libus.done, libus.running],
-        memor: [memor.keeper, memor.thin, memor.see],
+        memor: [memor.keeper, memor.thin],
       },
     ],
-    [
-      'a Fighter who brought word, before the graves',
-      fighter,
-      log([], broughtWord),
-      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.see] },
-    ],
+    ['a Fighter who brought word, before the graves', fighter, log([], broughtWord), { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin] }],
     [
       'a Fighter who brought word, holding the graves',
       fighter,
       log(['restless-graves'], broughtWord),
       { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.graves] },
-    ],
-    [
-      'a Fighter who brought word, the graves done',
-      fighter,
-      log([], [...broughtWord, 'restless-graves']),
-      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.skulls, memor.bring] },
-    ],
-    [
-      'a Fighter who brought word, the skulls done',
-      fighter,
-      log([], [...broughtWord, 'restless-graves', 'cracked-skulls']),
-      { ...fighterWhoBroughtWord, memor: [memor.keeper, memor.thin, memor.crypt, memor.alone, memor.sigil] },
     ],
     [
       'a Fighter who brought word, the crypt done',
@@ -362,7 +286,10 @@ describe('the committed scripts', () => {
 });
 
 describe("Edaria's townsfolk", () => {
-  const square = loadSectorFixtures().find((sector) => sector.name === 'EdariaSquare')!;
+  const GUESTS = ['tiro', 'moles', 'lenis', 'casus', 'vesper', 'pagina', 'tomus'];
+  const edaria = loadSectorFixtures().filter(({ name }) => name.startsWith('Edaria'));
+  const square = edaria.find((sector) => sector.name === 'EdariaSquare')!;
+  const guests = edaria.flatMap((sector) => sector.npcs.filter(({ id }) => GUESTS.includes(id)));
   const listeners: [Progression, QuestLog][] = [
     [NO_PROGRESSION, NO_QUESTS],
     [
@@ -372,8 +299,11 @@ describe("Edaria's townsfolk", () => {
   ];
 
   it('greets anyone, and says to anyone who asks every step but those of a quest', () => {
-    expect(square.npcs.map((npc) => npc.id)).toEqual(['oriens', 'unda', 'nuntius', 'lapis']);
-    for (const npc of square.npcs) {
+    expect(square.npcs.map((npc) => npc.id)).toEqual([
+      ...['oriens', 'unda', 'nuntius', 'lapis', 'novus', 'nundina', 'fimbria', 'incus', 'ampulla', 'clamor', 'imago', 'radix', 'meridia', 'pertinax'],
+    ]);
+    expect(guests.map((npc) => npc.id)).toEqual(GUESTS);
+    for (const npc of [...square.npcs, ...guests]) {
       expect(npc.greeting, npc.id).toBeDefined();
       expect(npc.dialog.length, npc.id).toBeGreaterThan(0);
       for (const [progression, quests] of listeners) {
@@ -382,6 +312,19 @@ describe("Edaria's townsfolk", () => {
         );
       }
     }
+  });
+
+  it("says first of all to whoever finished the lamplighter's round that hers is done, and to no one else", () => {
+    const vesper = guests.find(({ id }) => id === 'vesper')!;
+    const heardFrom = (quests: QuestLog): string[] =>
+      vesper.dialog
+        .filter((step) => dialogStepFits(step.when, { progression: NO_PROGRESSION, quests, people: undefined }, vesper.service))
+        .map(({ text }) => text);
+    const [round, ...others] = heardFrom({ ...NO_QUESTS, done: ['the-lamplighters-round'] });
+    expect(round).toMatch(/^You smell of lamp oil/);
+    expect(others).toHaveLength(2);
+    expect(heardFrom(NO_QUESTS)).toEqual(others);
+    expect(heardFrom({ ...NO_QUESTS, active: [{ questId: 'the-lamplighters-round', progress: [4] }] })).toEqual(others);
   });
 });
 
@@ -426,6 +369,16 @@ describe("the seasons' keepers", () => {
     expect(keeper.greetings?.map((greeting) => greeting.people)).toEqual([own]);
     expect(ownLines(entityId, own)).not.toEqual([]);
     for (const people of PEOPLES.filter((other) => other !== own)) expect(ownLines(entityId, people), people).toEqual([]);
+  });
+
+  it("tells a dreamer who soothed Ver how the night went, at each of spring's keepers", () => {
+    const silent = Object.values(LAND_TABLE)
+      .filter(({ season }) => season === 'spring')
+      .filter(
+        ({ keeper }) =>
+          !npcs.get(keeper)!.dialog.some(({ when }) => when !== undefined && 'quest' in when && when.quest === 'soothing-ver' && when.state === 'done'),
+      );
+    expect(silent.map(({ keeper }) => keeper)).toEqual([]);
   });
 });
 

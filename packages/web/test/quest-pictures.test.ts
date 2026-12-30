@@ -7,7 +7,7 @@ import { NIGHTMARE_PICTURES, PERSON_PICTURES, PLACE_PICTURES, THING_PICTURES, TR
 describe('the picture a quest is shown with', () => {
   const shown = (questId: QuestId) => questPicture(questId, quest(questId));
 
-  it('is, for one without, the mark its carrier wears, gray for one not done yet', () => {
+  it('is not the mark its carrier wears, which is gray for one not done yet', () => {
     const drawn = (marker: QuestOwnMarker) => {
       const mark = questMark(marker);
       return [mark.getAttribute('src'), mark.classList.contains('quest-mark--colorless')];

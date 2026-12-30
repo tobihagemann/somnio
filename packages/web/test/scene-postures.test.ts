@@ -1,7 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
-import { FALLEN_BODY_BEHIND, angularDistance, bundledModelRegistry, bundledSoundRegistry, hashString, headingRadians, sectorView } from '@somnio/core';
+import {
+  FALLEN_BODY_BEHIND,
+  angularDistance,
+  bundledModelRegistry,
+  bundledSoundRegistry,
+  groundHeightAt,
+  hashString,
+  headingRadians,
+  sectorView,
+} from '@somnio/core';
 import type { Heading, People, PlacedSeat, Point } from '@somnio/core';
 import { decodeSomnioMessage } from '@somnio/protocol';
 import type { Posture, SectorView } from '@somnio/protocol';
@@ -15,7 +24,6 @@ import {
   FALL_LANDS,
   FALL_TRAVEL,
   HEAD_LOOK,
-  LYING_LIFT,
   MAX_TICK_DELTA,
   MOTION_GRACE_WINDOW,
   POSE_CHANGE_SECONDS,
@@ -582,18 +590,18 @@ describe('a seated body', () => {
   });
 
   it('sits on a chair lifted onto raised ground at the height of its sitting surface, counting the ground once, while its ground eases too, and presses it there', () => {
-    // A chair lifted onto the town hall's porch, a walk surface 1.03 m up.
-    const porch = sectorView(
-      interiorSector('Porch', {
+    // A chair lifted onto the narrow house's upper floor, a walk surface 0.48 m up.
+    const house = sectorView(
+      interiorSector('House', {
         placements: [
-          { id: 'townhall-1', modelId: 'building-townhall', x: 5, z: 5, yaw: 0, elevation: 0 },
-          { id: 'chair-1', modelId: 'chair', x: 6.92, z: 6.5, yaw: 90, elevation: 1.03 },
+          { id: 'door-1', modelId: 'narrow-house-room', x: 5, z: 5, yaw: 0, elevation: 0 },
+          { id: 'chair-1', modelId: 'chair', x: 5, z: 2.6, yaw: 90, elevation: 0.48 },
         ],
       }),
     );
-    const { scene, world } = roomScene(porch);
-    const chair = placeOf(world, 'chair', porch);
-    expect(chair.height).toBeCloseTo(1.03 + 0.216, 6);
+    const { scene, world } = roomScene(house);
+    const chair = placeOf(world, 'chair', house);
+    expect(chair.height).toBeCloseTo(0.48 + 0.216, 6);
     expect(scene._viewportPointOfSeat(chair.ref)).toEqual(viewportOf(scene, new THREE.Vector3(chair.point.x, chair.height, chair.point.z)));
     scene.placeEntity(peer({ position: entryOf(chair) }));
     run(scene, 1);
@@ -605,9 +613,9 @@ describe('a seated body', () => {
     const contact = (on: WorldScene): number => nodeOf(on, 'peer').position.y + SEATED_CLIP.contactHeight * CHARACTER_SCALE;
     expect(contact(scene)).toBeCloseTo(chair.height, 6);
 
-    // Seen seated while its moves still have it on lower ground beside the porch, so its ground eases up under it.
-    const { scene: late } = roomScene(porch);
-    late.placeEntity(peer({ position: { x: 8, z: 6.5 }, posture: seated(chair) }));
+    // Seen seated while its moves still have it on the lower ground by the door, so its ground eases up under it.
+    const { scene: late } = roomScene(house);
+    late.placeEntity(peer({ position: { x: 5, z: 7.5 }, posture: seated(chair) }));
     late.updatePosition('peer', chair.point, chair.facing, undefined);
     for (let step = 0; step < 5; step += 1) {
       late.tick(MAX_TICK_DELTA / 4);
@@ -645,7 +653,7 @@ describe('a seated body', () => {
     expect(nodeOf(again, 'peer').position.distanceTo(onSeat)).toBeLessThan(1e-9);
     run(again, 1);
     expectNear(nodeOf(again, 'peer').position, entry, 6);
-    expect(nodeOf(again, 'peer').position.y).toBe(0);
+    expect(nodeOf(again, 'peer').position.y).toBe(groundHeightAt(world.collision, entry));
   });
 
   it("slides onto a chair from every entry of its ring and back off it with its hips never behind the chair's back, which is closed", () => {
@@ -773,7 +781,7 @@ describe('a seated body', () => {
     expect(plate.parent!.visible).toBe(true);
     const at = plate.parent!.position;
     expectNear(at, seat.point, 6);
-    expect(at.y).toBeCloseTo(0.216 + 0.15, 6);
+    expect(at.y).toBeCloseTo(seat.height + 0.15, 6);
   });
 
   it("shows the plate of a pose with no room over the dreamer's head, and none for a body not drawn", () => {
@@ -799,6 +807,7 @@ describe('a press beside a sitter', () => {
     .map(sectorView)
     .flatMap((sector) => sector.placements.filter(({ modelId }) => modelId === 'bench').map(({ id, yaw }) => [sector.name, id, yaw] as const));
 
+  /** The Arena's benches run toward the camera, so whoever sits on the near place hides the far one but for its end. */
   it.each(benches)("picks the free place of %s's %s (turned %s°), with a press and a tap, whichever place is held", (sectorName, placementId) => {
     for (const held of [0, 1]) {
       const sector = room(sectorName);
@@ -811,14 +820,17 @@ describe('a press beside a sitter', () => {
       scene.placeEntity(peer({ position: sitter.point, posture: seated(sitter) }));
       scene.tick(MAX_TICK_DELTA);
 
-      // The free place's half of the bench past its point, which the sitter's body leaves in view from every side.
+      // The free place's half of the bench past its point, in its middle and toward its edges.
       const away = Math.hypot(free.point.x - sitter.point.x, free.point.z - sitter.point.z);
-      const onFree = { x: free.point.x + ((free.point.x - sitter.point.x) / away) * 0.15, z: free.point.z + ((free.point.z - sitter.point.z) / away) * 0.15 };
-      const at = viewportOf(scene, new THREE.Vector3(onFree.x, free.height, onFree.z));
+      const along = { x: (free.point.x - sitter.point.x) / away, z: (free.point.z - sitter.point.z) / away };
+      const onFree = [0, 0.11, -0.11].map((aside) =>
+        viewportOf(scene, new THREE.Vector3(free.point.x + along.x * 0.17 - along.z * aside, free.height, free.point.z + along.z * 0.17 + along.x * aside)),
+      );
       const body = scene._viewportPointFor('peer')!;
       for (const coarse of [false, true]) {
         scene.coarsePointer = coarse;
-        expect(scene.pressTargetAt(at.x, at.y), `${held} held, coarse ${coarse}`).toEqual({ kind: 'seat', seat: free.ref });
+        const picked = onFree.map(({ x, y }) => scene.pressTargetAt(x, y));
+        expect(picked, `${held} held, coarse ${coarse}`).toContainEqual({ kind: 'seat', seat: free.ref });
         expect(scene.pressTargetAt(body.x, body.y)).toEqual({ kind: 'entity', entityId: 'peer' });
       }
     }
@@ -927,7 +939,7 @@ describe('sheathing and drawing', () => {
       body?: () => THREE.Object3D;
     } = {},
   ): { scene: WorldScene; started: () => string[]; layer: (name?: string) => THREE.AnimationAction | undefined } {
-    const { scene } = roomScene(room('EdariaInn'), options.reducedMotion, options.now, options.clips, options.body);
+    const { scene } = roomScene(room('EdariaLibrary'), options.reducedMotion, options.now, options.clips, options.body);
     scene.placeEntity(
       peer({ position: { x: 3.5, z: 3.5 }, outfit: outfit(options.hands ?? { mainHand: 'sword', offHand: 'shield' }), posture, people: options.people }),
     );
@@ -1970,8 +1982,11 @@ describe('sheathing and drawing', () => {
       expect(actionsNamed(scene, 'peer', 'Waving').length).toBeLessThanOrEqual(Math.ceil(CLIP_TRANSITION_DURATION / 0.15) + 1);
     });
 
-    /** How high the peer's node stands over the inn's floor. */
-    const liftOf = (scene: WorldScene): number => nodeOf(scene, 'peer').position.y;
+    /** How far the peer's model lies off its node, as a fall sets it. */
+    const aheadOf = (scene: WorldScene): number => {
+      const { x, z } = entityStateOf(scene, 'peer').modelHolder.position;
+      return Math.hypot(x, z);
+    };
 
     /**
      * Whether a frame draws a face-down clip and a face-up one at once: `Push_Ups` with lying's or
@@ -2031,16 +2046,13 @@ describe('sheathing and drawing', () => {
 
     it('takes lying up again 150 ms after push-ups came 2.8 s into lying down, push-ups never drawn and the hips never flipping', () => {
       const { scene } = armedPeer({}, { people: 'umbrae' });
-      const floor = liftOf(scene);
       const step = seamless(scene);
       scene.updatePosture('peer', { pose: 'lying' });
       step(2.8);
       scene.updatePosture('peer', { pose: 'pushups' });
       const rising = step(0.15);
-      // The way up takes over, and holds the lift whole, since it leaves the floor only later.
       expect(weightIn(rising.at(-1)!, 'Lie_StandUp')).toBeCloseTo(0.75, 3);
       expect(weightIn(rising.at(-1)!, 'Lie_Down')).toBeCloseTo(0.25, 3);
-      expect(liftOf(scene) - floor).toBeCloseTo(LYING_LIFT.umbrae, 6);
       const lyingDown = actionOn(scene, 'peer', 'Lie_Down');
 
       scene.updatePosture('peer', { pose: 'lying' });
@@ -2049,7 +2061,6 @@ describe('sheathing and drawing', () => {
 
       expect([...rising, ...lying].map((frame) => weightIn(frame, 'Push_Ups'))).toEqual([...rising, ...lying].map(() => 0));
       expect(weightIn(lying.at(-1)!, 'Lie_Idle')).toBeCloseTo(1, 6);
-      expect(liftOf(scene) - floor).toBeCloseTo(LYING_LIFT.umbrae, 6);
     });
 
     it.each([
@@ -2112,16 +2123,11 @@ describe('sheathing and drawing', () => {
 
     it('stands up again 100 ms after lying down 1.4 s into getting up, the way up going on from where it is and the node never jumping', () => {
       const { scene } = armedPeer({}, { people: 'umbrae' });
-      const floor = liftOf(scene);
       const step = seamless(scene);
       scene.updatePosture('peer', { pose: 'lying' });
       step(3.5);
-      expect(liftOf(scene) - floor).toBeCloseTo(LYING_LIFT.umbrae, 6);
       scene.updatePosture('peer', {});
       step(1.4);
-      const lifted = liftOf(scene) - floor;
-      expect(lifted).toBeGreaterThan(LYING_LIFT.umbrae / 2);
-      expect(lifted).toBeLessThan(LYING_LIFT.umbrae);
       scene.updatePosture('peer', { pose: 'lying' });
       step(0.1);
 
@@ -2131,7 +2137,6 @@ describe('sheathing and drawing', () => {
       expect(runUntil(step, () => standingUp.time === standingUp.getClip().duration)).toBe(true);
       step(0.5);
 
-      expect(liftOf(scene) - floor).toBeCloseTo(0, 6);
       expect(scene.drawnPosed('peer')).toBe(false);
     });
 
@@ -2206,27 +2211,26 @@ describe('sheathing and drawing', () => {
 
     it('stands a body raised while its fall still plays up from where the fall has it, the node never jumping and following its position after', () => {
       const { scene } = armedPeer({}, { people: 'umbrae' });
-      const floor = liftOf(scene);
       scene.updatePosture('peer', { pose: 'lying' });
       run(scene, 3.5);
       const step = steady(scene);
       scene.updateCondition('peer', 'fallen');
       scene.updatePosture('peer', {});
       step(0.5);
-      const falling = liftOf(scene) - floor;
+      const falling = aheadOf(scene);
       expect(falling).toBeGreaterThan(0.01);
-      expect(falling).toBeLessThan(LYING_LIFT.umbrae - 0.01);
+      expect(falling).toBeLessThan(FALLEN_BODY_BEHIND.umbrae - 0.01);
 
       scene.updateCondition('peer', 'hale');
       step(1);
 
       expect(weightIn(drawnClips(scene), 'Idle')).toBe(1);
-      expect(liftOf(scene) - floor).toBeCloseTo(0, 6);
+      expect(aheadOf(scene)).toBeCloseTo(0, 6);
       scene.updatePosition('peer', { x: 4.5, z: 3.5 }, 90, 90);
       expectNear(nodeOf(scene, 'peer').position, { x: 4.5, z: 3.5 }, 6);
     });
 
-    it('holds the fall of a lying body a blow fells where the hit-pause holds the clip, the node standing still until it moves on', () => {
+    it('holds the fall of a lying body a blow fells where the hit-pause holds the clip, the body lying still until it moves on', () => {
       const { scene, started } = armedPeer({}, { people: 'umbrae' });
       scene.updatePosture('peer', { pose: 'lying' });
       run(scene, 3.5);
@@ -2236,15 +2240,15 @@ describe('sheathing and drawing', () => {
       expect(runUntil(step, () => started().includes('Death_A'))).toBe(true);
       expect(frozen(scene)).toBe(true);
 
-      const held = liftOf(scene);
+      const held = aheadOf(scene);
       let frozenFrames = 0;
       for (; frozen(scene); frozenFrames += 1) {
         step(FRAME);
-        expect(liftOf(scene)).toBe(held);
+        expect(aheadOf(scene)).toBe(held);
       }
       expect(frozenFrames).toBeGreaterThan(20);
       step(0.3);
-      expect(liftOf(scene)).toBeLessThan(held - 0.005);
+      expect(aheadOf(scene)).toBeGreaterThan(held + 0.005);
     });
 
     it('lets go of a clip fallen to nothing only once none falls drawn, so the hips never turn as three blends the rest in another order', () => {
@@ -3372,6 +3376,16 @@ describe('the combat stance', () => {
     expectStance(scene, 'peer', IDLE);
   });
 
+  it('takes an egg out of its sleep once something stirred it', () => {
+    const scene = standoff();
+    scene.placeEntity(clientEntity({ id: 'monster:2', kind: 'monster', name: 'Newt Egg', characterModelId: 'newt-egg', position: { x: 4.3, z: 2.5 } }));
+    run(scene, CLIP_TRANSITION_DURATION);
+    expectStance(scene, 'monster:2', IDLE);
+    scene.updateGait('monster:2', 'run');
+    run(scene, CLIP_TRANSITION_DURATION);
+    expectStance(scene, 'monster:2', SQUARED_UP);
+  });
+
   it("returns a peer's swing to the stance", () => {
     const scene = standoff({ attacking: true });
     scene.showBlow('peer', 'monster:1', false);
@@ -3688,8 +3702,8 @@ describe('a turned sitter standing up', () => {
     ["a bench's place turned to its end", 'bench', 0, 3],
     ["a bench's place turned to its back", 'bench', 1, 2],
   ])('stands up from %s onto any entry, facing any way, with nothing jumping', (_label, modelId, place, turn) => {
-    const seat = placeOf(roomScene(inn).world, modelId, inn, place);
-    expect(seat.turns).toContain(turn);
+    const of = ({ ref }: PlacedSeat): string => inn.placements.find(({ id }) => id === ref.placementId)!.modelId;
+    const seat = roomScene(inn).world.seats.find((each) => of(each) === modelId && each.ref.place === place && each.turns.includes(turn))!;
     const turned = (seat.facing + turn * 90) % 360;
     for (const [index, entry] of seat.entries.entries()) {
       const toEntry = THREE.MathUtils.radToDeg(Math.atan2(entry.point.x - seat.point.x, entry.point.z - seat.point.z));

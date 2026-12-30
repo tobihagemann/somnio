@@ -1,14 +1,14 @@
 import { SOMNIO_CONSTANTS } from '@somnio/core';
 import { SECTOR_KINDS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { FLOOR_MATERIAL_IDS } from '@/scene/groundMaterials';
-import { element, field, select, setHidden } from '@/ui/dom';
+import { checkbox, element, field, select, setHidden } from '@/ui/dom';
 import type { SectorSettings } from '../document';
 import { isValidSectorName } from '../sectorName';
 import { numberField, setSelectValue } from './editorDom';
 
 /**
  * The sector form, shared by New Map and Sector Settings: name, kind, size in meters, the
- * origin of an outdoor sector, the brightness of an interior, and the ground's background material,
+ * origin of an outdoor sector, the sky or the brightness of an interior, and the ground's background material,
  * plus the inline validation line gating OK/Apply.
  */
 
@@ -40,10 +40,12 @@ export class SectorForm {
   private readonly depthInput: HTMLInputElement;
   private readonly originXInput: HTMLInputElement;
   private readonly originZInput: HTMLInputElement;
+  private readonly skyInput: HTMLInputElement;
   private readonly brightnessInput: HTMLInputElement;
   private readonly backgroundMaterialInput: HTMLSelectElement;
   private readonly outdoorRows: HTMLElement[];
-  private readonly interiorRows: HTMLElement[];
+  private readonly skyRow: HTMLElement;
+  private readonly brightnessRow: HTMLElement;
   private readonly validationLine: HTMLElement;
 
   constructor(onChanged: () => void) {
@@ -58,6 +60,7 @@ export class SectorForm {
     const depth = numberField('Depth (m)', { ...extent, value: 32 });
     const originX = numberField('Origin X (m)', coordinate);
     const originZ = numberField('Origin Z (m)', coordinate);
+    const sky = checkbox('Open sky', false);
     const brightness = numberField('Light', { min: 0, max: 100, step: 1, value: 100 });
     const backgroundMaterial = select(
       'Ground material',
@@ -69,21 +72,25 @@ export class SectorForm {
     this.depthInput = depth.input;
     this.originXInput = originX.input;
     this.originZInput = originZ.input;
+    this.skyInput = sky.input;
     this.brightnessInput = brightness.input;
     this.backgroundMaterialInput = backgroundMaterial.input;
     this.outdoorRows = [originX.row, originZ.row];
-    this.interiorRows = [brightness.row];
+    this.skyRow = sky.row;
+    this.brightnessRow = brightness.row;
     this.validationLine = element('p', { className: 'form-error hidden' });
     this.root = element('div', {
-      children: [name.row, kind.row, width.row, depth.row, originX.row, originZ.row, brightness.row, backgroundMaterial.row, this.validationLine],
+      children: [name.row, kind.row, width.row, depth.row, originX.row, originZ.row, sky.row, brightness.row, backgroundMaterial.row, this.validationLine],
     });
     for (const input of [this.nameInput, this.widthInput, this.depthInput, this.originXInput, this.originZInput, this.brightnessInput]) {
       input.addEventListener('input', onChanged);
     }
-    this.kindInput.addEventListener('change', () => {
-      this.showKindRows();
-      onChanged();
-    });
+    for (const input of [this.kindInput, this.skyInput]) {
+      input.addEventListener('change', () => {
+        this.showKindRows();
+        onChanged();
+      });
+    }
     this.backgroundMaterialInput.addEventListener('change', onChanged);
     this.showKindRows();
   }
@@ -95,6 +102,7 @@ export class SectorForm {
     this.depthInput.value = String(values.depth);
     this.originXInput.value = String(values.originX);
     this.originZInput.value = String(values.originZ);
+    this.skyInput.checked = values.sky;
     this.brightnessInput.value = String(values.brightness);
     setSelectValue(this.backgroundMaterialInput, values.backgroundMaterialId);
     this.showKindRows();
@@ -108,6 +116,7 @@ export class SectorForm {
       depth: Number(this.depthInput.value),
       originX: Number(this.originXInput.value),
       originZ: Number(this.originZInput.value),
+      sky: this.skyInput.checked,
       brightness: clampBrightness(Number(this.brightnessInput.value)),
       backgroundMaterialId: this.backgroundMaterialInput.value,
     };
@@ -125,11 +134,12 @@ export class SectorForm {
     this.nameInput.focus();
   }
 
-  /** An outdoor sector has an origin and no brightness of its own; an interior the reverse. */
+  /** An outdoor sector has an origin and no light of its own; an interior the reverse, its light the sky's or a brightness. */
   private showKindRows(): void {
     const interior = this.kindInput.value === 'interior';
     for (const row of this.outdoorRows) setHidden(row, interior);
-    for (const row of this.interiorRows) setHidden(row, !interior);
+    setHidden(this.skyRow, !interior);
+    setHidden(this.brightnessRow, !interior || this.skyInput.checked);
   }
 }
 

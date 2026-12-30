@@ -1,0 +1,99 @@
+{
+  "brightness": 82,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "door-1",
+      "target": {
+        "door": "to-edariapointedhouse",
+        "sector": "EdariaSquare"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "wood-warm"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "door-1",
+      "modelId": "pointed-house-room",
+      "x": 1.92,
+      "z": 2.56
+    },
+    {
+      "id": "bed-1",
+      "modelId": "bed",
+      "x": 0.5,
+      "yaw": 90,
+      "z": 1.6
+    },
+    {
+      "id": "desk-1",
+      "modelId": "desk",
+      "x": 3.36,
+      "yaw": 270,
+      "z": 1.95
+    },
+    {
+      "elevation": 0.43206,
+      "id": "candle-1",
+      "modelId": "candle",
+      "x": 3.44,
+      "z": 1.66
+    },
+    {
+      "elevation": 0.43206,
+      "id": "open-book-1",
+      "modelId": "open-book",
+      "x": 3.32,
+      "yaw": 270,
+      "z": 2.05
+    },
+    {
+      "id": "chair-1",
+      "modelId": "chair",
+      "x": 2.66,
+      "yaw": 90,
+      "z": 1.95
+    },
+    {
+      "id": "berry-basket-1",
+      "modelId": "berry-basket",
+      "x": 3.42,
+      "z": 2.8
+    },
+    {
+      "id": "small-stove-1",
+      "modelId": "small-stove",
+      "x": 3.52,
+      "yaw": 270,
+      "z": 0.86
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 0.4,
+      "yaw": 90,
+      "z": 2.72
+    },
+    {
+      "id": "door-mat-1",
+      "modelId": "door-mat",
+      "x": 1.36,
+      "z": 4.6
+    },
+    {
+      "elevation": 0.5,
+      "id": "lantern-1",
+      "modelId": "lantern",
+      "x": 0.42,
+      "z": 2.72
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 3.84
+  }
+}

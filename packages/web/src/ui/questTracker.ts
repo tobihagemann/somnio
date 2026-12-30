@@ -15,7 +15,7 @@ const HIDDEN_KEY = 'somnio.questTracker.hidden';
 export const TRACKER_SHOWN = 3;
 
 /**
- * A quest held as the tracker says it. While it is under way it has how far each line still open has
+ * A quest held as the tracker says it. While it is under way it has how far each line that counts now has
  * come, and a line counting those met ("2 done"). Once done it has where to turn it in alone. A bounty
  * also has when the board turns, in epoch milliseconds.
  */
@@ -30,8 +30,9 @@ export interface TrackedQuest {
 
 /**
  * The quests held, always in view beside the world: at most three, those that moved most recently
- * first, the latest leading, then the rest in the log's order. Each has its title and its lines still
- * open, with those met counted under them ("2 done"). One done has where to turn it in instead, and a
+ * first, the latest leading, then the rest in the log's order. Each has its title and the lines
+ * that count now, with those met counted under them ("2 done"). A line that waits for one before it is left out
+ * until it counts, though the Quest log and the giver's page list it. One done has where to turn it in instead, and a
  * bounty how long it has left. Past the three, "+N more" opens the Quest log. Its heading
  * counts the quests held against the log's room, and a press on it hides and shows the list, a choice
  * kept per browser. While a window leaves room for the heading alone, a press on it opens the Quest log
@@ -227,7 +228,7 @@ export class QuestTracker {
     setHidden(this.more, listGone || this.folded || this.held <= listed);
     this.more.textContent = t('+%@ more', String(this.held - listed));
     setHidden(this.fold, listGone || listed < 2);
-    this.fold.textContent = this.unfolded ? t('Tap to fold') : t('+%@ more', String(listed - 1));
+    this.fold.textContent = this.unfolded ? t('Tap to fold') : t('+%@ more', String(this.held - 1));
     this.fit();
   }
 }
@@ -239,12 +240,11 @@ function trackedQuest(held: ActiveQuest, carrierName: (carrierId: string) => str
   const turnsAtMs = runsOutAt(held);
   if (questComplete(held)) return { questId: held.questId, title, lines: [], met: undefined, returnTo: returnLine(held, carrierName), turnsAtMs };
   const all = objectiveLines(said, held.progress);
-  const open = all.filter((line) => !lineMet(line));
-  const metCount = all.length - open.length;
+  const metCount = all.filter(lineMet).length;
   return {
     questId: held.questId,
     title,
-    lines: open.map(objectiveCount),
+    lines: all.filter(({ open }) => open).map(objectiveCount),
     met: metCount === 0 ? undefined : t('%@ done', String(metCount)),
     returnTo: undefined,
     turnsAtMs,

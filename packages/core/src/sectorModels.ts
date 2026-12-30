@@ -1,7 +1,7 @@
 import { ROLES } from '@somnio/protocol';
 import type { OutfitPiece } from '@somnio/protocol';
-import { rectCenter } from './geometry.ts';
-import type { Point, Rect } from './geometry.ts';
+import { pointRect, rectCenter } from './geometry.ts';
+import type { Rect } from './geometry.ts';
 import { isSetTier } from './items.ts';
 import { BOSS_SET_SLOTS, droppableBases, setSlotBase } from './loot.ts';
 import {
@@ -121,8 +121,4 @@ function characterStems(registry: ModelRegistry, id: string): string[] {
 
 function placesOf(stems: readonly string[], at: Rect): ModelPlace[] {
   return stems.map((stem) => ({ stem, at }));
-}
-
-function pointRect({ x, z }: Point): Rect {
-  return { x, z, width: 0, depth: 0 };
 }

@@ -13,13 +13,18 @@ import desert from '@somnio/core/fixtures/sectors/Desert.somnio-sector?raw';
 import drownedNave from '@somnio/core/fixtures/sectors/DrownedNave.somnio-sector?raw';
 import earlySummer from '@somnio/core/fixtures/sectors/EarlySummer.somnio-sector?raw';
 import edariaArena from '@somnio/core/fixtures/sectors/EdariaArena.somnio-sector?raw';
+import edariaDomedHouse from '@somnio/core/fixtures/sectors/EdariaDomedHouse.somnio-sector?raw';
 import edariaFighterHall from '@somnio/core/fixtures/sectors/EdariaFighterHall.somnio-sector?raw';
 import edariaHealerHall from '@somnio/core/fixtures/sectors/EdariaHealerHall.somnio-sector?raw';
 import edariaInn from '@somnio/core/fixtures/sectors/EdariaInn.somnio-sector?raw';
 import edariaLibrary from '@somnio/core/fixtures/sectors/EdariaLibrary.somnio-sector?raw';
 import edariaMysticTower from '@somnio/core/fixtures/sectors/EdariaMysticTower.somnio-sector?raw';
+import edariaNarrowHouse from '@somnio/core/fixtures/sectors/EdariaNarrowHouse.somnio-sector?raw';
+import edariaPointedHouse from '@somnio/core/fixtures/sectors/EdariaPointedHouse.somnio-sector?raw';
+import edariaRedHouse from '@somnio/core/fixtures/sectors/EdariaRedHouse.somnio-sector?raw';
 import edariaShop from '@somnio/core/fixtures/sectors/EdariaShop.somnio-sector?raw';
 import edariaSquare from '@somnio/core/fixtures/sectors/EdariaSquare.somnio-sector?raw';
+import edariaTurfHouse from '@somnio/core/fixtures/sectors/EdariaTurfHouse.somnio-sector?raw';
 import gnawedHall from '@somnio/core/fixtures/sectors/GnawedHall.somnio-sector?raw';
 import graveyard from '@somnio/core/fixtures/sectors/Graveyard.somnio-sector?raw';
 import graveyardBurialChamber from '@somnio/core/fixtures/sectors/GraveyardBurialChamber.somnio-sector?raw';
@@ -74,13 +79,18 @@ const SECTOR_FILES: Record<string, string> = {
   DrownedNave: drownedNave,
   EarlySummer: earlySummer,
   EdariaArena: edariaArena,
+  EdariaDomedHouse: edariaDomedHouse,
   EdariaFighterHall: edariaFighterHall,
   EdariaHealerHall: edariaHealerHall,
   EdariaInn: edariaInn,
   EdariaLibrary: edariaLibrary,
   EdariaMysticTower: edariaMysticTower,
+  EdariaNarrowHouse: edariaNarrowHouse,
+  EdariaPointedHouse: edariaPointedHouse,
+  EdariaRedHouse: edariaRedHouse,
   EdariaShop: edariaShop,
   EdariaSquare: edariaSquare,
+  EdariaTurfHouse: edariaTurfHouse,
   GnawedHall: gnawedHall,
   Graveyard: graveyard,
   GraveyardBurialChamber: graveyardBurialChamber,

@@ -1,20 +1,29 @@
 import { SOMNIO_CONSTANTS } from './constants.ts';
 import {
   EDGE_TOLERANCE,
+  centeredRect,
   clamp,
-  closestOnRect,
   closestOnSegment,
+  closestOnShape,
   distance,
   distanceToRect,
+  isNearShape,
   modelToWorld,
+  nearestPoints,
+  outlineBounds,
+  outlineShape,
+  outlinesReach,
+  pointRect,
   rectCenter,
   rectContains,
+  rectDistance,
+  rectOutline,
   worldToModel,
 } from './geometry.ts';
-import type { Point, Rect, Segment, Transform } from './geometry.ts';
+import type { Face, Outline, Point, Rect, Segment, Shape, Transform } from './geometry.ts';
 import { buildModelGrid, someModelNear } from './modelGrid.ts';
 import type { ModelGrid } from './modelGrid.ts';
-import { isObstacle, moundHeightAt, objectModel, placementElevation } from './modelRegistry.ts';
+import { isObstacle, moundHeightAt, objectModel, placementColliders, placementElevation } from './modelRegistry.ts';
 import type { ModelRegistry, Mound, ObjectModelRule, WalkSurface } from './modelRegistry.ts';
 import { sectorOrigin, sectorPointInSpace, sectorRect } from './sector.ts';
 import type { Sector } from './sector.ts';
@@ -27,8 +36,9 @@ import type { Space, WorldIssue } from './world.ts';
  * here shows up as the server rejecting moves the client already drew.
  *
  * A placement is evaluated in its model's space: the point is taken through the placement's
- * inverse position and yaw and tested against the registry's axis-aligned rects there, so any
- * yaw works. A blocker is evaluated the same way, in the space of its own center and yaw.
+ * inverse position and yaw and tested against the registry's outlines there, those its elevation calls
+ * for (`placementColliders`), so any yaw works. A blocker is evaluated the same way, as an outline in
+ * the space of its own center and yaw.
  */
 
 /** The longest stretch a move is checked or taken in one piece. */
@@ -54,6 +64,14 @@ export interface Body extends Point {
   radius: number;
 }
 
+/**
+ * Another dreamer or a nightmare as a dreamer's walk meets it. The walk judges the dreamer at
+ * `playerSlimRadius` against everything, so a body they touch at `playerRadius` is wider by the difference.
+ */
+export function bodyInWalk(body: Body): Body {
+  return { ...body, radius: body.radius + SOMNIO_CONSTANTS.playerRadius - SOMNIO_CONSTANTS.playerSlimRadius };
+}
+
 /** One placement's collision geometry, in its model's space. */
 export interface PlacedModel {
   sector: string;
@@ -63,7 +81,7 @@ export interface PlacedModel {
   transform: Transform;
   /** How far from the model's origin its geometry reaches. */
   reach: number;
-  colliders: readonly Rect[];
+  colliders: readonly Shape[];
   walkSurfaces: readonly WalkSurface[];
   /** The soft rise a body walks over, on a model that is one. */
   mound: Mound | undefined;
@@ -75,7 +93,7 @@ export interface PlacedBlocker {
   transform: Transform;
   /** How far from the center its corners reach. */
   reach: number;
-  rect: Rect;
+  shape: Shape;
   /** Whether it is water too deep to wade, which a body that swims crosses (`forSwimmers`). */
   deepWater: boolean;
 }
@@ -94,12 +112,14 @@ export interface SpaceCollision {
   issues: WorldIssue[];
 }
 
+/** What a model comes to in collision by the outlines it blocks with, kept from one build to the next, since a client builds again at each sector that comes. */
+const geometries = new WeakMap<readonly Outline[], Pick<PlacedModel, 'reach' | 'colliders' | 'ledges'>>();
+
 export function buildSpaceCollision(space: Space, registry: ModelRegistry): SpaceCollision {
   const sectors = space.sectors.map(sectorRect);
   const blockers: PlacedBlocker[] = [];
   const models: PlacedModel[] = [];
   const issues: WorldIssue[] = [];
-  const geometries = new Map<ObjectModelRule, Pick<PlacedModel, 'reach' | 'ledges'>>();
   for (const sector of space.sectors) {
     const origin = sectorOrigin(sector);
     for (const blocker of sector.blockers) {
@@ -108,7 +128,7 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
       blockers.push({
         transform: { x: origin.x + center.x, z: origin.z + center.z, yaw },
         reach: Math.hypot(width, depth) / 2,
-        rect: { x: -width / 2, z: -depth / 2, width, depth },
+        shape: outlineShape(rectOutline(centeredRect(blocker))),
         deepWater: blocker.deepWater === true,
       });
     }
@@ -119,21 +139,22 @@ export function buildSpaceCollision(space: Space, registry: ModelRegistry): Spac
         continue;
       }
       if (!isObstacle(rule)) continue;
+      const colliders = placementColliders(placement, rule);
+      if (rule.solidity === 'solid' && colliders.length === 0) continue;
       if (placement.elevation !== 0 && placementElevation(placement, rule) === 0) {
         const carrier = rule.mound === undefined ? 'has walk surfaces' : 'is a mound';
         issues.push(placementIssue(sector.name, placement.id, `elevation ${placement.elevation} is ignored: model "${rule.id}" ${carrier}`));
       }
-      let geometry = geometries.get(rule);
+      let geometry = geometries.get(colliders);
       if (geometry === undefined) {
-        geometry = { reach: modelReach(rule), ledges: walkSurfaceLedges(rule.walkSurfaces) };
-        geometries.set(rule, geometry);
+        geometry = { reach: modelReach({ ...rule, colliders }), colliders: colliders.map(outlineShape), ledges: walkSurfaceLedges(rule.walkSurfaces) };
+        geometries.set(colliders, geometry);
       }
       models.push({
         sector: sector.name,
         placement: placement.id,
         modelId: placement.modelId,
         transform: { x: origin.x + placement.x, z: origin.z + placement.z, yaw: placement.yaw },
-        colliders: rule.colliders,
         walkSurfaces: rule.walkSurfaces,
         mound: rule.mound,
         ...geometry,
@@ -179,15 +200,10 @@ function placementIssue(sector: string, id: string, message: string): WorldIssue
   return { sector, record: 'placement', id, message };
 }
 
-function modelReach(rule: ObjectModelRule): number {
-  let reach = 0;
-  const { mound } = rule;
+function modelReach({ colliders, walkSurfaces, mound }: ObjectModelRule): number {
   const rises =
     mound === undefined ? [] : [{ x: mound.x, z: mound.z, width: (mound.rows[0]!.length - 1) * mound.cell, depth: (mound.rows.length - 1) * mound.cell }];
-  for (const rect of [...rule.colliders, ...rule.walkSurfaces, ...rises]) {
-    reach = Math.max(reach, Math.hypot(Math.max(Math.abs(rect.x), Math.abs(rect.x + rect.width)), Math.max(Math.abs(rect.z), Math.abs(rect.z + rect.depth))));
-  }
-  return reach;
+  return outlinesReach([...colliders, ...[...walkSurfaces, ...rises].map(rectOutline)]);
 }
 
 /**
@@ -265,18 +281,10 @@ function uncovered(from: number, to: number, covers: readonly [number, number][]
 /** Walk surfaces of two placements sharing ground. Oriented rects, so the test is a separating-axis one. */
 function walkSurfacesOverlap(a: PlacedModel, b: PlacedModel): boolean {
   if (distance(a.transform, b.transform) > a.reach + b.reach) return false;
-  const quads = (model: PlacedModel): Point[][] => model.walkSurfaces.map((surface) => corners(surface).map((corner) => modelToWorld(model.transform, corner)));
+  const quads = (model: PlacedModel): Point[][] =>
+    model.walkSurfaces.map((surface) => rectOutline(surface).corners.map(([x, z]) => modelToWorld(model.transform, { x, z })));
   const others = quads(b);
   return quads(a).some((quad) => others.some((other) => quadsOverlap(quad, other)));
-}
-
-function corners(rect: Rect): Point[] {
-  return [
-    { x: rect.x, z: rect.z },
-    { x: rect.x + rect.width, z: rect.z },
-    { x: rect.x + rect.width, z: rect.z + rect.depth },
-    { x: rect.x, z: rect.z + rect.depth },
-  ];
 }
 
 function quadsOverlap(a: readonly Point[], b: readonly Point[]): boolean {
@@ -298,30 +306,14 @@ function distanceToSegment(point: Point, segment: Segment): number {
   return distance(point, closestOnSegment(point, segment));
 }
 
-/** A stretch of a feature's boundary and the unit normal out of it. */
-interface Face extends Segment {
-  normal: Point;
-}
-
 /** A feature as the glide sees it: where it lies nearest a point, and the faces of its boundary, both in the coordinates the feature is given in. */
 interface Feature {
   nearest: (point: Point) => Point;
-  faces: () => Face[];
+  faces: () => readonly Face[];
 }
 
-function rectFeature(rect: Rect): Feature {
-  return {
-    nearest: (to) => closestOnRect(to, rect),
-    faces: () => {
-      const [nw, ne, se, sw] = corners(rect) as [Point, Point, Point, Point];
-      return [
-        { a: nw, b: ne, normal: { x: 0, z: -1 } },
-        { a: ne, b: se, normal: { x: 1, z: 0 } },
-        { a: se, b: sw, normal: { x: 0, z: 1 } },
-        { a: sw, b: nw, normal: { x: -1, z: 0 } },
-      ];
-    },
-  };
+function shapeFeature(shape: Shape): Feature {
+  return { nearest: (to) => closestOnShape(to, shape), faces: () => shape };
 }
 
 /** A segment has a face on each side. */
@@ -357,6 +349,9 @@ function inModel(transform: Transform, feature: Feature): Feature {
 function someFeatureTouched(collision: SpaceCollision, point: Point, radius: number, visit: (feature: Feature) => boolean): boolean {
   const reach = radius - CONTACT_TOLERANCE;
   for (const edge of collision.edges) {
+    const { a, b } = edge;
+    if (Math.max(a.x, b.x) < point.x - radius || Math.min(a.x, b.x) > point.x + radius) continue;
+    if (Math.max(a.z, b.z) < point.z - radius || Math.min(a.z, b.z) > point.z + radius) continue;
     if (distanceToSegment(point, edge) < reach && visit(segmentFeature(edge))) return true;
   }
   if (
@@ -364,15 +359,15 @@ function someFeatureTouched(collision: SpaceCollision, point: Point, radius: num
       collision.blockerGrid,
       pointRect(point),
       radius,
-      ({ transform, rect }) => distanceToRect(worldToModel(transform, point), rect) < reach && visit(inModel(transform, rectFeature(rect))),
+      ({ transform, shape }) => isNearShape(worldToModel(transform, point), shape, reach) && visit(inModel(transform, shapeFeature(shape))),
     )
   )
     return true;
   return someModelNear(collision.modelGrid, pointRect(point), radius, (model) => {
     if (distance(point, model.transform) > model.reach + radius) return false;
     const local = worldToModel(model.transform, point);
-    for (const rect of model.colliders) {
-      if (distanceToRect(local, rect) < reach && visit(inModel(model.transform, rectFeature(rect)))) return true;
+    for (const shape of model.colliders) {
+      if (isNearShape(local, shape, reach) && visit(inModel(model.transform, shapeFeature(shape)))) return true;
     }
     for (const ledge of model.ledges) {
       if (distanceToSegment(local, ledge) < reach && visit(inModel(model.transform, segmentFeature(ledge)))) return true;
@@ -386,14 +381,24 @@ export function modelsTouched(collision: SpaceCollision, point: Point, radius: n
   const touched: PlacedModel[] = [];
   someModelNear(collision.modelGrid, pointRect(point), radius, (model) => {
     const local = worldToModel(model.transform, point);
-    if (model.colliders.some((rect) => distanceToRect(local, rect) < radius - CONTACT_TOLERANCE)) touched.push(model);
+    if (model.colliders.some((shape) => isNearShape(local, shape, radius - CONTACT_TOLERANCE))) touched.push(model);
     return false;
   });
   return touched;
 }
 
-function pointRect(point: Point): Rect {
-  return { x: point.x, z: point.z, width: 0, depth: 0 };
+/** Everything that blocks, each as its convex corners where it stands: a collider and a blocker by its outline, an edge and a ledge by its two ends. */
+export function blockingCorners(collision: SpaceCollision): Point[][] {
+  const ends = ({ a, b }: Segment): Point[] => [a, b];
+  const corners = (shape: Shape): Point[] => shape.map((face) => face.a);
+  const placed = (transform: Transform, points: readonly Point[]): Point[] => points.map((point) => modelToWorld(transform, point));
+  return [
+    ...collision.edges.map(ends),
+    ...collision.blockers.map(({ transform, shape }) => placed(transform, corners(shape))),
+    ...collision.models.flatMap(({ transform, colliders, ledges }) =>
+      [...colliders.map(corners), ...ledges.map(ends)].map((points) => placed(transform, points)),
+    ),
+  ];
 }
 
 /**
@@ -414,7 +419,7 @@ export function collisionNear(collision: SpaceCollision, rect: Rect, reach: numb
   const blockers = nearRect(collision.blockerGrid);
   const models = nearRect(collision.modelGrid);
   return {
-    sectors: collision.sectors,
+    sectors: collision.sectors.filter((sector) => rectDistance(sector, rect) <= reach + EDGE_TOLERANCE),
     edges: collision.edges.filter(({ a, b }) => near(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z))),
     blockers,
     models,
@@ -582,22 +587,109 @@ export function straightLegClear(
   from: Point,
   to: Point,
   npcs: readonly Body[],
-  radius: number = SOMNIO_CONSTANTS.playerRadius,
+  radius: number = SOMNIO_CONSTANTS.playerSlimRadius,
 ): boolean {
   return isLegalMove(collision, from, to, radius, npcs, radius);
 }
 
-/** The space's NPCs as the bodies a move is checked against. */
+/** The space's NPCs as the bodies a dreamer's move is checked against, but for a seated one, whose seat blocks round it. */
+export function npcsInWalk(space: Space<Sector>): Body[] {
+  return standingNpcs(space, SOMNIO_CONSTANTS.playerSlimRadius);
+}
+
+/** The space's NPCs as a nightmare's move and a Shade's are checked against, but for a seated one. */
 export function npcBodies(space: Space<Sector>): Body[] {
-  return space.sectors.flatMap((sector) => sector.npcs.map((npc) => ({ ...sectorPointInSpace(sector, npc), radius: SOMNIO_CONSTANTS.npcRadius })));
+  return standingNpcs(space, SOMNIO_CONSTANTS.npcRadius);
+}
+
+function standingNpcs(space: Space<Sector>, radius: number): Body[] {
+  return space.sectors.flatMap((sector) => sector.npcs.flatMap((npc) => (npc.pose === 'seated' ? [] : [{ ...sectorPointInSpace(sector, npc), radius }])));
 }
 
 /**
  * Whether a player can stand at the point: a move ending there is legal, so it is clear of the
- * static world and of every NPC. A body arriving in contact with an NPC could never move again.
+ * static world and of every NPC (`npcsInWalk`). A body arriving in contact with an NPC could never move again.
  */
-export function canStand(collision: SpaceCollision, point: Point, npcs: readonly Body[]): boolean {
-  return isLegalMove(collision, point, point, SOMNIO_CONSTANTS.playerRadius, npcs);
+export function canStand(collision: SpaceCollision, point: Point, npcs: readonly Body[], radius: number = SOMNIO_CONSTANTS.playerSlimRadius): boolean {
+  return isLegalMove(collision, point, point, radius, npcs);
+}
+
+/** How far round a player a ring shuts them in. No room is as small. */
+const RING_METERS = 2;
+/** The sides of the outline that stands for the ground so far round them. */
+const RING_SIDES = 16;
+
+/**
+ * Whether a player can stand at the point and walk away from it, rather than being shut in by a ring of
+ * things round them, each too near the next to pass between.
+ *
+ * A body's center is kept off a convex outline by a strip of ground round it that is convex too. Where
+ * the strips of two things meet, one can go from the one to the other without leaving them, and whichever
+ * way one goes, one turns round the point by as much. So each chain of things that meet is gone along
+ * from its first, noting how far round the point one has turned at each. A ring is where one comes to
+ * the same thing a whole turn on.
+ */
+export function hasWayOut(collision: SpaceCollision, point: Point, npcs: readonly Body[]): boolean {
+  if (!canStand(collision, point, npcs)) return false;
+  const reach = RING_METERS + SOMNIO_CONSTANTS.playerSlimRadius;
+  const stands = (corners: readonly Point[], radius: number) => {
+    const near = cutTo(corners, point, reach + radius);
+    if (near.length === 0) return [];
+    const bounds = outlineBounds({ corners: near.map(({ x, z }) => [x, z]) });
+    return [{ corners: near, bounds, keep: SOMNIO_CONSTANTS.playerSlimRadius + radius - CONTACT_TOLERANCE }];
+  };
+  const things = [
+    ...blockingCorners(collisionNear(collision, pointRect(point), reach)).flatMap((corners) => stands(corners, 0)),
+    ...npcs.flatMap((npc) => stands([npc], npc.radius)),
+  ];
+  const turned = new Map<(typeof things)[number], number>();
+  for (const first of things) {
+    if (turned.has(first)) continue;
+    turned.set(first, 0);
+    const chain = [first];
+    for (const thing of chain) {
+      for (const other of things) {
+        const passed = thing.keep + other.keep;
+        if (other === thing || rectDistance(thing.bounds, other.bounds) >= passed) continue;
+        const { from, to, apart } = nearestPoints(thing.corners, other.corners);
+        if (apart >= passed) continue;
+        const way = [thing.corners[0]!, from, to, other.corners[0]!];
+        const turn = way.slice(1).reduce((sum, at, index) => sum + turnRound(point, way[index]!, at), turned.get(thing)!);
+        const before = turned.get(other);
+        if (before === undefined) {
+          turned.set(other, turn);
+          chain.push(other);
+        } else if (Math.abs(turn - before) > Math.PI) return false;
+      }
+    }
+  }
+  return true;
+}
+
+/** The part of a convex outline within `reach` of the center, as near as `RING_SIDES` straight cuts come to it: no corners where none is. */
+function cutTo(corners: readonly Point[], center: Point, reach: number): readonly Point[] {
+  let kept = corners;
+  for (let side = 0; side < RING_SIDES && kept.length > 0; side += 1) {
+    const angle = (side / RING_SIDES) * 2 * Math.PI;
+    const ahead = { x: Math.sin(angle), z: Math.cos(angle) };
+    const beyond = kept.map(({ x, z }) => dot({ x: x - center.x, z: z - center.z }, ahead) - reach);
+    if (beyond.every((meters) => meters <= 0)) continue;
+    kept = kept.flatMap((corner, index) => {
+      const next = (index + 1) % kept.length;
+      const share = beyond[index]! / (beyond[index]! - beyond[next]!);
+      const { x, z } = kept[next]!;
+      const cut = beyond[index]! * beyond[next]! < 0 ? [{ x: corner.x + (x - corner.x) * share, z: corner.z + (z - corner.z) * share }] : [];
+      return beyond[index]! <= 0 ? [corner, ...cut] : cut;
+    });
+  }
+  return kept;
+}
+
+/** How far one turns round the center on the straight way from one point to the other, in radians, less than half a turn either way. */
+function turnRound(center: Point, from: Point, to: Point): number {
+  const a = { x: from.x - center.x, z: from.z - center.z };
+  const b = { x: to.x - center.x, z: to.z - center.z };
+  return Math.atan2(a.x * b.z - a.z * b.x, dot(a, b));
 }
 
 export interface ResolvedMove {
@@ -609,7 +701,8 @@ export interface ResolvedMove {
 /**
  * The client's step from `from` toward `to`, in substeps of at most `MOVE_SUBSTEP`: the full
  * substep where it is legal, else a glide along what refused it, else a slide along one axis,
- * else a stop. `bodies` are the other players and monsters at the positions the client draws them.
+ * else a stop. `bodies` are the other players and monsters at the positions the client draws them,
+ * as the walk meets them (`bodyInWalk`).
  *
  * The glide runs along one face refusing the substep, by exactly the substep's share along it, so a
  * body follows a face at any yaw and rounds a corner or a round body. Of those faces it takes the

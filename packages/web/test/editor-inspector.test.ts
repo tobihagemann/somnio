@@ -415,6 +415,9 @@ describe("a monster spawn's route, hours, and respawn time", () => {
     choose(h.picker('Calmed by'), 'smudge-pots');
     expect(h.document.sector.monsterSpawns[0]).toMatchObject({ kind: 'brood-egg', hatches: { kind: 'brood-grub', calmedBy: 'smudge-pots' } });
     expect('named' in h.document.sector.monsterSpawns[0]!).toBe(false);
+    choose(h.picker('Kind'), 'newt-egg');
+    choose(h.picker('Hatches'), 'melt-newt');
+    expect(h.document.sector.monsterSpawns[0]).toMatchObject({ kind: 'newt-egg', hatches: { kind: 'melt-newt' } });
   });
 
   it('lays an NPC down, to be woken by a thing, and stands them up again', () => {

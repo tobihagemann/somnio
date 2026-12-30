@@ -159,8 +159,10 @@ export interface SectorView {
   kind: SectorKind;
   /** Where the sector sits in the outdoor space. Outdoor only: an interior is its own space. */
   origin?: { x: number; z: number };
-  /** Percent, 0-100. Interior only: outdoor light comes from the world clock. */
+  /** Percent, 0-100. Interior only, and only under a roof: under the sky, light comes from the world clock. */
   brightness?: number;
+  /** An interior that stands open to the sky, in place of `brightness`. */
+  sky?: true;
   size: { width: number; depth: number };
   ground: Ground;
   placements: Placement[];
@@ -184,6 +186,13 @@ function decodeBrightness(container: Record<string, unknown>, path: string): num
     throw new WireDecodingError(`${path}.brightness`, `expected a percentage from 0 to 100, got ${brightness}`);
   }
   return brightness;
+}
+
+/** What lights an interior: the sky, or a `brightness` of its own, never both. */
+function decodeInteriorLight(container: Record<string, unknown>, path: string): Pick<SectorView, 'brightness' | 'sky'> {
+  if (isAbsent(container, 'sky') || !requireBool(container, 'sky', path)) return { brightness: decodeBrightness(container, path) };
+  if (!isAbsent(container, 'brightness')) throw new WireDecodingError(`${path}.brightness`, 'not allowed on an interior under the sky');
+  return { sky: true };
 }
 
 function decodeSize(container: Record<string, unknown>, path: string): SectorView['size'] {
@@ -432,13 +441,12 @@ function requirePlacementsIn(records: readonly { placement: string }[], placemen
  * Decodes a sector from the wire or, with `name` injected, from a sector file. `yaw` and
  * `elevation` default to 0, a mark's `opacity` to 1, and the record arrays and the ground's marks
  * to empty, so the decoded value always carries them whichever form it was read from. A door's
- * `nightOnly` is carried only when true.
+ * `nightOnly` and an interior's `sky` are carried only when true.
  */
 export function decodeSectorView(container: Record<string, unknown>, path: string): SectorView {
   const kind = requireStringEnum(container, 'kind', path, SECTOR_KINDS);
-  const forbidden = kind === 'outdoor' ? 'brightness' : 'origin';
-  if (!isAbsent(container, forbidden)) {
-    throw new WireDecodingError(`${path}.${forbidden}`, `not allowed on an ${kind} sector`);
+  for (const forbidden of kind === 'outdoor' ? ['brightness', 'sky'] : ['origin']) {
+    if (!isAbsent(container, forbidden)) throw new WireDecodingError(`${path}.${forbidden}`, `not allowed on an ${kind} sector`);
   }
   const size = decodeSize(requireNested(container, 'size', path), `${path}.size`);
   const placements = decodePlacements(container, path);
@@ -456,9 +464,7 @@ export function decodeSectorView(container: Record<string, unknown>, path: strin
   return {
     name: requireBoundedString(container, 'name', path, PROTOCOL_BYTE_CAPS.sectorName),
     kind,
-    ...(kind === 'outdoor'
-      ? { origin: decodeOrigin(requireNested(container, 'origin', path), `${path}.origin`) }
-      : { brightness: decodeBrightness(container, path) }),
+    ...(kind === 'outdoor' ? { origin: decodeOrigin(requireNested(container, 'origin', path), `${path}.origin`) } : decodeInteriorLight(container, path)),
     size,
     ground: decodeGround(requireNested(container, 'ground', path), `${path}.ground`, size),
     placements,
@@ -472,8 +478,8 @@ export function decodeSectorView(container: Record<string, unknown>, path: strin
 
 /**
  * The plain-JSON form with every default left out: `yaw` and `elevation` at 0, a mark's `opacity`
- * at 1, empty record arrays and marks, a door open at every hour, and an unset `origin` or
- * `brightness`. It is the inverse of `decodeSectorView`, so the two together are the one definition
+ * at 1, empty record arrays and marks, a door open at every hour, and an unset `origin`,
+ * `brightness`, or `sky`. It is the inverse of `decodeSectorView`, so the two together are the one definition
  * of an omitted default. Nothing is validated or dropped here: a `brightness` set on an outdoor
  * sector is emitted, for the decoder to refuse.
  */
@@ -483,6 +489,7 @@ export function encodeSectorView(view: SectorView): Record<string, unknown> {
     kind: view.kind,
     ...(view.origin === undefined ? {} : { origin: view.origin }),
     ...(view.brightness === undefined ? {} : { brightness: view.brightness }),
+    ...(view.sky === undefined ? {} : { sky: view.sky }),
     size: view.size,
     ground: {
       backgroundMaterialId: view.ground.backgroundMaterialId,

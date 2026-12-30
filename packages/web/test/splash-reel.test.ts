@@ -1,22 +1,28 @@
 import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  COMBAT,
   EDGE_TOLERANCE,
   MOVE_SUBSTEP,
+  NIGHTMARE_AWARENESS,
   OUTDOOR_SPACE_ID,
   SOMNIO_CONSTANTS,
   buildSpaceCollision,
   buildWorld,
+  baseItem,
   bundledModelRegistry,
   canStand,
   closestOnSegment,
+  conditionOf,
   distance,
   groundHeightAt,
   isLegalMove,
+  levelStats,
   PEOPLES,
   npcBodies,
   peopleBody,
   peopleScale,
+  raiseReach,
   rectContains,
   sectorRect,
   spawnArea,
@@ -27,7 +33,18 @@ import { ORTHO_RIG, clampedScale, worldMovement } from '@/scene/cameraRig';
 import { HEALTH_COLORS, barFill, renderHealthBar } from '@/scene/nameplates';
 import { OVERLAY_METERS_PER_PIXEL, PLAQUE_FEET_GAP, overlayMagnification } from '@/scene/overlayArt';
 import { committedSectors } from '@/splash/sectors';
-import { DIP_SECONDS, PRE_LOGIN_CARD, SPLASH_REEL, WORDMARK_BAND_INSET, pathPoint, pathSeconds, shotFraming, shotSweep, stageReel } from '@/splash/reel';
+import {
+  DIP_SECONDS,
+  PRE_LOGIN_CARD,
+  SPLASH_REEL,
+  WORDMARK_BAND_INSET,
+  pathPoint,
+  pathSeconds,
+  shotFraming,
+  shotSweep,
+  shotWorldSeconds,
+  stageReel,
+} from '@/splash/reel';
 import type { StagedActor, StagedShot, Viewport } from '@/splash/reel';
 import type { ViewSweep } from '@/scene/worldScene';
 import { SECTOR_FIXTURES_DIRECTORY } from '../../core/test/support/sectorFixture.ts';
@@ -246,7 +263,7 @@ describe('the splash reel', () => {
     expect(shot.seconds).toBeGreaterThanOrEqual(6);
     expect(shot.seconds).toBeLessThanOrEqual(8);
     if (id === 'time-lapse') {
-      expect(shot.hour).toEqual({ from: 16, to: 31 });
+      expect(shot.hour).toEqual({ from: 16, to: 34 });
     } else {
       expect(shot.hour).toBeGreaterThanOrEqual(9);
       expect(shot.hour).toBeLessThanOrEqual(15);
@@ -269,7 +286,10 @@ describe('the splash reel', () => {
     const collision = buildSpaceCollision(space, registry);
     const npcs = npcBodies(space);
     for (const actor of shot.actors) {
-      if (actor.kind === 'npc') continue;
+      if (actor.kind === 'npc') {
+        if (actor.posture?.pose !== 'seated') expect(groundHeightAt(collision, actor.start), `${actor.id} stands on the ground`).toBe(0);
+        continue;
+      }
       if (!actor.carried) expect(canStand(collision, actor.start, npcs), `${actor.id} stands at its start`).toBe(true);
       let from = actor.start;
       for (const to of actor.path) {
@@ -295,18 +315,17 @@ describe('the splash reel', () => {
   });
 
   /** Where a carried figure stands at the cut must not depend on how the frames fell, and one lying fallen stays down. */
-  it('carries a figure over only once it has stopped, from where it stopped', () => {
+  it('carries a figure over from where the shot before leaves it', () => {
     reel.forEach((shot, index) => {
       const before = reel[index - 1];
       const stillThere = before?.space === shot.space ? before.actors.map((actor) => actor.id) : [];
-      for (const actor of shot.actors.filter((candidate) => !candidate.carried))
+      for (const actor of shot.actors.filter((candidate) => !candidate.carried && candidate.kind !== 'npc'))
         expect(stillThere, `${shot.id} places ${actor.id} anew`).not.toContain(actor.id);
       for (const actor of shot.actors.filter((candidate) => candidate.carried)) {
         const previous = before?.actors.find((candidate) => candidate.id === actor.id);
         expect(previous, `${shot.id} carries ${actor.id}`).toBeDefined();
         expect(before!.space).toBe(shot.space);
-        expect(actor.start).toEqual(pathPoint(previous!, Number.POSITIVE_INFINITY));
-        expect(pathSeconds(previous!), `${actor.id} stops before the dip`).toBeLessThanOrEqual(before!.seconds - DIP_SECONDS);
+        expect(actor.start).toEqual(pathPoint(previous!, before!.seconds));
         if (actor.condition === 'fallen') expect(actor.path).toEqual([]);
       }
     });
@@ -346,15 +365,24 @@ describe('the splash reel', () => {
   });
 
   it.each(reel.map((shot) => [shot.id, shot] as const))(
-    'draws every figure %s is about, and every figure standing in a followed shot, whole on screen, its plate included, clear of the card and the wordmark',
+    'draws every figure %s is about, and every dreamer standing in a followed shot, whole on screen, its plate included, clear of the card and the wordmark',
     (_id, shot) => {
       const named = namedFigures(shot);
+      const blows = shot.beats.filter((beat) => beat.kind === 'blow');
+      /** A nightmare counts while it fights: one at rest beyond its notice, or home again, may stand behind the card in a narrow window. */
+      const resting = (id: string, seconds: number): boolean => {
+        const fought = blows.filter((blow) => blow.attacker === id || blow.target === id).map((blow) => blow.at);
+        return shot.actors.find((actor) => actor.id === id)!.kind === 'monster' && fought.length > 0 && (seconds < fought[0]! || seconds > fought.at(-1)!);
+      };
       for (const viewport of VIEWPORTS) {
         for (const seconds of moments(shot)) {
           const { focus, scale } = shotFraming(shot, seconds, viewport);
-          // A shot that follows a subject also frames every figure once it stands, the dreamer an NPC greets among them.
-          const standing = shot.camera.kind === 'subject' ? shot.actors.filter((actor) => seconds >= pathSeconds(actor)).map((actor) => actor.id) : [];
-          const figures = [...new Set([...named, ...standing])];
+          // A shot that follows a subject also frames every dreamer once they stand, the dreamer an NPC greets among them.
+          const standing =
+            shot.camera.kind === 'subject'
+              ? shot.actors.filter((actor) => actor.kind === 'peer' && seconds >= pathSeconds(actor)).map((actor) => actor.id)
+              : [];
+          const figures = [...new Set([...named, ...standing])].filter((id) => !resting(id, seconds));
           for (const id of figures) {
             const box = drawnBox(
               shot.actors.find((candidate) => candidate.id === id)!,
@@ -372,16 +400,15 @@ describe('the splash reel', () => {
     },
   );
 
-  /** A window too narrow to hold a shot beside the card still frames it, at a scale the scene draws at, so the subject lands where the framing puts it. */
+  /** A window too narrow to hold a shot beside the card still frames it, under the card where the strip beside it holds nobody, at a scale the scene draws at, so the subject lands where the framing puts it. */
   it.each(reel.map((shot) => [shot.id, shot] as const))('frames %s finitely on a window narrower than every tested viewport', (_id, shot) => {
     for (const width of [400, 439, 440, 441, 600, 700, 899]) {
-      for (const height of [640, 900]) {
+      for (const height of [420, 640, 900]) {
         for (const seconds of moments(shot)) {
           const { focus, scale } = shotFraming(shot, seconds, { width, height });
           const where = `${width}x${height} at ${seconds}s`;
           expect([focus.x, focus.z, scale].every(Number.isFinite), where).toBe(true);
           expect(scale, where).toBe(clampedScale(scale));
-          if (shot.camera.kind === 'subject' && width <= PRE_LOGIN_CARD.width) expect(scale, `${where} pulls back as far as it goes`).toBe(ORTHO_RIG.maxScale);
           if (shot.camera.kind === 'subject') {
             const camera = shot.camera;
             const subject =
@@ -392,6 +419,13 @@ describe('the splash reel', () => {
                   )
                 : camera.subject;
             const at = drawnAt(subject, 0, focus, scale, { width, height });
+            if (width < 620 && height > PRE_LOGIN_CARD.height) {
+              expect(at.x, `${where} draws the subject in the middle under the card`).toBeCloseTo(width / 2, 3);
+              expect(at.y, where).toBeGreaterThan((height + PRE_LOGIN_CARD.height) / 2);
+              expect(at.y, where).toBeLessThan(height);
+              continue;
+            }
+            if (width <= PRE_LOGIN_CARD.width) expect(scale, `${where} pulls back as far as it goes`).toBe(ORTHO_RIG.maxScale);
             const across = (PRE_LOGIN_CARD.width / 2 + width / 2) / 2;
             expect(at.x, `${where} draws the subject beside the card`).toBeCloseTo(width / 2 + (camera.side === 'right' ? across : -across), 3);
             expect(at.y, `${where} draws the subject at its drop`).toBeCloseTo(height / 2 + (camera.drop * height) / 2, 3);
@@ -443,26 +477,155 @@ describe('the splash reel', () => {
     for (const id of ['inn', 'library']) expect(greeted(reel.find((shot) => shot.id === id)!), id).toHaveLength(1);
   });
 
-  it.each(reel.filter((shot) => shot.camera.kind === 'area').map((shot) => [shot.id, shot] as const))(
-    'keeps every mover of %s on screen while it moves',
-    (_id, shot) => {
-      const movers = shot.actors.filter((actor) => actor.kind !== 'npc' && actor.path.length > 0);
-      for (const viewport of VIEWPORTS) {
-        for (const seconds of moments(shot)) {
-          const { focus, scale } = shotFraming(shot, seconds, viewport);
-          for (const actor of movers.filter((mover) => seconds < pathSeconds(mover))) {
-            const where = `${actor.id} in ${viewport.width}x${viewport.height} at ${seconds}s`;
-            expect(onScreen(drawnBox(actor, seconds, focus, scale, viewport), viewport), `${where} is on screen`).toBe(true);
-          }
+  /** The reel runs round from its last shot into its first with no dip, so whoever stood in the picture as it opens would pop up in it. */
+  it('has the first shot come out of the last, its walkers out of every picture and on their way in', () => {
+    const [first, last] = [reel[0]!, reel.at(-1)!];
+    const npcs = (shot: StagedShot): string[] => shot.actors.filter((actor) => actor.kind === 'npc').map((actor) => actor.id);
+    expect([last.space, npcs(last)]).toEqual([first.space, npcs(first)]);
+    expect(shotWorldSeconds(last, last.seconds) % 86_400).toBe(shotWorldSeconds(first, 0));
+    const walkers = first.actors.filter((actor) => actor.kind !== 'npc');
+    expect(walkers.length).toBeGreaterThan(0);
+    for (const viewport of [...VIEWPORTS, { width: 500, height: 900 }, { width: 844, height: 390 }, { width: 390, height: 844 }]) {
+      const where = `${viewport.width}x${viewport.height}`;
+      const opening = shotFraming(first, 0, viewport);
+      const closing = shotFraming(last, last.seconds, viewport);
+      expect(closing.scale, where).toBeCloseTo(opening.scale, 9);
+      expect(distance(closing.focus, opening.focus), where).toBeLessThan(1e-9);
+      for (const walker of walkers) {
+        const box = drawnBox(walker, 0, opening.focus, opening.scale, viewport);
+        expect(box.right < 0 || box.left > viewport.width || box.bottom < 0 || box.top > viewport.height, `${walker.id} starts out of ${where}`).toBe(true);
+      }
+    }
+  });
+
+  it('has every walker of the first shot in the picture for its last two seconds', () => {
+    const first = reel[0]!;
+    for (const viewport of VIEWPORTS) {
+      for (const seconds of moments(first).filter((moment) => moment >= first.seconds - 2)) {
+        const { focus, scale } = shotFraming(first, seconds, viewport);
+        for (const walker of first.actors.filter((actor) => actor.kind !== 'npc')) {
+          const where = `${walker.id} in ${viewport.width}x${viewport.height} at ${seconds}s`;
+          expect(onScreen(drawnBox(walker, seconds, focus, scale, viewport), viewport), where).toBe(true);
         }
       }
-    },
-  );
+    }
+  });
 
   it("keeps the town's dreamers moving for most of the shot, Odo at a run", () => {
     const town = reel.find((shot) => shot.id === 'town')!;
     const dreamers = town.actors.filter((actor) => actor.kind === 'peer');
     for (const actor of dreamers) expect(pathSeconds(actor), actor.id).toBeGreaterThan(town.seconds / 2);
     expect(dreamers.find((actor) => actor.name === 'Odo')?.gait).toBe('run');
+  });
+
+  it('seats every NPC of a room who sits there on their seat, and sits the ones on the ground down', () => {
+    const inn = reel.find((shot) => shot.id === 'inn')!;
+    const casus = inn.actors.find((actor) => actor.id === 'npc:EdariaInn/casus')!;
+    const seat = inn.seats.find((placed) => distance(placed.point, casus.start) < 0.05)!;
+    expect([casus.posture, casus.facing]).toEqual([{ pose: 'seated', seat: seat.ref }, seat.facing]);
+    const novus = reel[0]!.actors.find((actor) => actor.id === 'npc:EdariaSquare/novus')!;
+    expect(novus.posture).toEqual({ pose: 'sitting', facing: novus.facing });
+  });
+});
+
+/** The fight as the server would run it: whom the wolves notice and when, how they come, strike, and go, and what it costs. */
+describe("the reel's fight", () => {
+  const combat = reel.find((shot) => shot.id === 'combat')!;
+  const raise = reel.find((shot) => shot.id === 'raise')!;
+  const wolves = combat.actors.filter((actor) => actor.kind === 'monster');
+  const dreamer = (shot: StagedShot, name: string): StagedActor => shot.actors.find((actor) => actor.name === name)!;
+  const aurel = dreamer(combat, 'Aurel');
+  const kind = wolves[0]!.monster!;
+  const setsOff = (wolf: StagedActor): number => wolf.path[0]!.from!;
+  const leader = wolves.toSorted((one, other) => setsOff(one) - setsOff(other))[0]!;
+  const blowsOf = (id: string) => combat.beats.flatMap((beat) => (beat.kind === 'blow' && beat.attacker === id ? [beat] : []));
+  const conditions = (shot: StagedShot, id: string) => shot.beats.flatMap((beat) => (beat.kind === 'condition' && beat.id === id ? [beat] : []));
+  const fallsAt = (id: string): number => conditions(combat, id).find((beat) => beat.condition === 'fallen')?.at ?? Number.POSITIVE_INFINITY;
+  const apart = (one: StagedActor, other: StagedActor, seconds: number): number => distance(pathPoint(one, seconds), pathPoint(other, seconds));
+  const reach = kind.radius + SOMNIO_CONSTANTS.playerRadius + COMBAT.reachSlack;
+
+  it('has the leader notice the dreamer within its aggro radius and the pack follow a second later, at their chase speed', () => {
+    expect(apart(leader, aurel, setsOff(leader))).toBeLessThanOrEqual(kind.aggroRadius);
+    for (const wolf of wolves) {
+      expect(wolf.metersPerSecond).toBe(kind.chaseMetersPerSecond);
+      for (let seconds = 0; seconds < setsOff(leader) - 0.1; seconds += 0.05)
+        expect(apart(wolf, aurel, seconds), `${wolf.id} at ${seconds}s`).toBeGreaterThan(kind.aggroRadius);
+      if (wolf === leader) continue;
+      expect(apart(wolf, leader, 0)).toBeLessThanOrEqual(NIGHTMARE_AWARENESS.radiusMeters);
+      expect(setsOff(wolf)).toBeCloseTo(setsOff(leader) + NIGHTMARE_AWARENESS.delaySeconds, 9);
+    }
+  });
+
+  it('has each wolf strike in reach, no sooner than its strike seconds after its last, and only while both stand', () => {
+    for (const wolf of wolves) {
+      const strikes = blowsOf(wolf.id);
+      expect(strikes.length, wolf.id).toBeGreaterThan(1);
+      strikes.forEach((strike, index) => {
+        expect(apart(wolf, aurel, strike.at), `${wolf.id} at ${strike.at}s`).toBeLessThanOrEqual(reach);
+        expect(strike.at).toBeLessThanOrEqual(Math.min(fallsAt(wolf.id), fallsAt(aurel.id)));
+        if (index > 0) expect(strike.at - strikes[index - 1]!.at).toBeCloseTo(kind.strikeSeconds, 9);
+      });
+    }
+  });
+
+  it('has every blow cost what it costs in the game, of which one wolf falls and then the dreamer', () => {
+    const sabre = { ...baseItem('sabre').weapon! };
+    const swings = blowsOf(aurel.id);
+    swings.forEach((swing, index) => {
+      const target = wolves.find((wolf) => wolf.id === swing.target)!;
+      expect(apart(target, aurel, swing.at)).toBeLessThanOrEqual(reach);
+      if (index > 0) expect(swing.at - swings[index - 1]!.at).toBeGreaterThanOrEqual(sabre.seconds - 1e-9);
+    });
+    const told = (id: string, landed: readonly { at: number }[], health: number, max: number, harm: number) => {
+      let condition = combat.actors.find((actor) => actor.id === id)!.condition;
+      expect(conditionOf(health, max)).toBe(condition);
+      return landed.flatMap(({ at }, index) => {
+        const next = conditionOf(Math.max(health - (index + 1) * harm, 0), max);
+        if (next === condition) return [];
+        condition = next;
+        return [{ at, condition }];
+      });
+    };
+    const said = (id: string) => conditions(combat, id).map(({ at, condition }) => ({ at, condition }));
+    const landed = (id: string) => combat.beats.flatMap((beat) => (beat.kind === 'blow' && beat.target === id && beat.hit ? [beat] : []));
+    const harm = sabre.damage * (1 + COMBAT.rarityDamage.rare);
+    expect(said(leader.id)).toEqual(told(leader.id, landed(leader.id), kind.health, kind.health, harm));
+    expect(said(leader.id).at(-1)?.condition).toBe('fallen');
+    // A dreamer of the wolves' level, who came wounded.
+    const max = COMBAT.basePool + levelStats(kind.level).healthMax;
+    expect(said(aurel.id)).toEqual(told(aurel.id, landed(aurel.id), 65, max, kind.damage));
+    expect(said(aurel.id).at(-1)?.condition).toBe('fallen');
+  });
+
+  it('has what is left of the pack run home before the Healer comes near, and no wolf at home notice her', () => {
+    const mira = dreamer(combat, 'Mira');
+    for (const wolf of wolves.filter((each) => each !== leader)) {
+      const leaves = wolf.path.at(-1)!.from!;
+      const { x, z } = wolf.path.at(-1)!;
+      expect(leaves).toBeGreaterThanOrEqual(fallsAt(aurel.id));
+      expect({ x, z }).toEqual(wolf.start);
+      expect(
+        pathPoint(
+          raise.actors.find((actor) => actor.id === wolf.id)!,
+          Number.POSITIVE_INFINITY,
+        ),
+      ).toEqual(wolf.start);
+      for (let seconds = 0; seconds <= leaves; seconds += 0.05)
+        expect(apart(wolf, mira, seconds), `${wolf.id} at ${seconds}s`).toBeGreaterThan(kind.aggroRadius);
+      expect(distance(wolf.start, pathPoint(dreamer(raise, 'Mira'), Number.POSITIVE_INFINITY))).toBeGreaterThan(kind.aggroRadius);
+    }
+  });
+
+  it('raises the dreamer in the time a lone Healer in touch takes, to the health a raise gives', () => {
+    const [begins, ends] = raise.beats.flatMap((beat) => (beat.kind === 'raise' ? [beat] : []));
+    const mira = dreamer(raise, 'Mira');
+    expect(begins!.raise).toEqual({ progress: 0, seconds: COMBAT.raise.seconds });
+    expect(ends!.at - begins!.at).toBeCloseTo(COMBAT.raise.seconds, 9);
+    expect(pathSeconds(mira)).toBeLessThanOrEqual(begins!.at);
+    expect(apart(mira, dreamer(raise, 'Aurel'), begins!.at)).toBeLessThanOrEqual(raiseReach([]));
+    const max = COMBAT.basePool + levelStats(kind.level).healthMax;
+    expect(conditions(raise, aurel.id).map(({ at, condition }) => [at, condition])).toEqual([
+      [ends!.at, conditionOf(Math.ceil(max * COMBAT.raise.healthFraction), max)],
+    ]);
   });
 });

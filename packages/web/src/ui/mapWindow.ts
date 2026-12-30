@@ -137,7 +137,11 @@ export class MapWindow {
     const pointed = this.pointer ?? this.tapped;
     if (pointed === undefined || isHidden(this.window.root)) return undefined;
     const said = this.canvas.painted?.marksAt(pointed.at);
-    if (said === undefined) return undefined;
+    if (said === undefined) {
+      // Nothing was tapped, or it moved off, and what comes there later was not pointed at.
+      this.tapped = undefined;
+      return undefined;
+    }
     const { left, top, width, height } = pointed.box;
     const box = {
       left: left + width / 2 + said.at.x - TIP_SPOT_PX / 2,
@@ -256,6 +260,8 @@ export class MapWindow {
   private showAround({ x, z }: Point, pixelsPerMeter: number, past: Point = { x: 0, z: 0 }): void {
     const size = (this.size ??= this.measure());
     if (size === undefined) return;
+    // The ground moves from under where a finger tapped.
+    this.tapped = undefined;
     const { seen } = this.shown!;
     const wanted = closestOnRect({ x: x + past.x, z: z + past.z }, seenBounds(seen));
     const leaves = (LEAVES_LAND_SHARE * Math.min(size.width, size.height)) / 2 / pixelsPerMeter;

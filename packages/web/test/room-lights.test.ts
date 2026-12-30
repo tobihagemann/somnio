@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bundledModelRegistry, objectModel, placementElevation } from '@somnio/core';
+import { bundledModelRegistry, objectModel, placementElevation, underSky } from '@somnio/core';
 import type { FlameKind, LightKind, Sector } from '@somnio/core';
 import {
   PROP_LIGHT_DISTANCE,
@@ -24,7 +24,7 @@ function candle(x: number, z: number): Flame {
 describe('the committed rooms', () => {
   const registry = bundledModelRegistry();
   const rooms = committedSectors()
-    .filter((sector) => sector.kind === 'interior')
+    .filter((sector) => !underSky(sector))
     .map((room) => [room.name, room] as const);
 
   /** Each light that falls in, a skylight's or a daylight's, or else each flame, a lamp's a dreamer may light among them, where its placement turns it, as the scene hangs it. */

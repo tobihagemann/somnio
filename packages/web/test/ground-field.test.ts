@@ -465,6 +465,15 @@ describe('the committed world', () => {
       'wood-warm',
       'leaf-litter',
       'petal-meadow',
+      'fallen-petals',
+      'clover-meadow',
+      'honey-grass',
+      'blossom-moss',
+      'orchard-grass',
+      'thaw-meadow',
+      'troll-moss',
+      'ruin-moss',
+      'heart-moss',
       'meltwater',
       'jungle-floor',
       'honeycomb-wax',
@@ -520,8 +529,10 @@ describe('the committed world', () => {
     const sectors = loadSectorFixtures();
     for (const land of LANDS) {
       if (land.wood === undefined) continue;
-      const floor = sectors.find((sector) => sector.name === land.sector)!.ground.backgroundMaterialId;
-      expect(land.wood.glades, land.sector).toBe(TURF_FLOORS.some((id) => id === floor));
+      const { backgroundMaterialId: floor, marks } = sectors.find((sector) => sector.name === land.sector)!.ground;
+      // A wood whose own floor is laid by hand over a neighbor's has its glades laid over it by hand too.
+      const byHand = marks.some(({ id }) => id.startsWith('glade-'));
+      expect(land.wood.glades, land.sector).toBe(!byHand && TURF_FLOORS.some((id) => id === floor));
     }
   });
 });
@@ -529,7 +540,9 @@ describe('the committed world', () => {
 describe('the ground shader', () => {
   /** What draws each channel, as `[its share, its function, its painted weight, its colors]`. */
   const terms = (color: string): (string | undefined)[][] =>
-    [...color.matchAll(/groundAdd\(ground, (\S+), (\w+)\(GroundPoint\(p, lo, mid, (\S+), groundNear\), ([^)]*)\)\)/g)].map((match) => match.slice(1));
+    [...color.matchAll(/groundAdd\(ground, (\S+), (\w+)\(GroundPoint\(p, lo, mid, (\S+), groundNear\), (?:groundShore, )?([^)]*)\)\)/g)].map((match) =>
+      match.slice(1),
+    );
   /** The source of a function the declarations hold. */
   const bodyOf = (name: string): string => {
     const { declarations } = groundFragmentChunks(['meltwater'], true);
@@ -622,8 +635,8 @@ describe('the ground shader', () => {
     ].flatMap((name) => {
       // What a floor is in a room, no sun ever meets.
       const body = bodyOf(name).replaceAll(/if \(groundReach <= 0\.0\) return .*;/g, '');
-      // The petals lie on the meadow, and both pavings are one function's.
-      const through = /groundMeadow\(|groundPaving\(/.exec(body)?.[0].slice(0, -1);
+      // The petals lie on the meadow, the thaw's snow on short turf, and both pavings are one function's.
+      const through = /groundMeadow\(|groundStubble\(|groundPaving\(/.exec(body)?.[0].slice(0, -1);
       const smoothest = Math.min(...roughnesses(body + (through === undefined ? '' : bodyOf(through))));
       return worst(smoothest) <= 0.3 ? [] : [`${name}: ${smoothest} adds ${worst(smoothest).toFixed(2)}`];
     });

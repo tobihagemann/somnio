@@ -8,6 +8,7 @@ import {
   distanceToRect,
   hasSeenGround,
   hash2,
+  pointRect,
   rectCenter,
   rectDistance,
   sectorRect,
@@ -361,7 +362,7 @@ function seenCellRectsOf(seen: SeenGround): Rect[] {
       const { columns, rows } = seenGrid(land);
       const middleOf = cellMiddles(land);
       const cells = Array.from({ length: columns * rows }, (_, index) => index).filter(seenCellsOf(seen, land));
-      return cells.map((index) => widenedRect({ ...middleOf(index), width: 0, depth: 0 }, SEEN_CELL_METERS / 2));
+      return cells.map((index) => widenedRect(pointRect(middleOf(index)), SEEN_CELL_METERS / 2));
     });
     seenCellRects.set(seen, rects);
   }

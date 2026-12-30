@@ -5,6 +5,7 @@ import webCatalogJSON from './catalog.json' with { type: 'json' };
 export * from '@somnio/core/catalog';
 export * from './chatLineText';
 export * from './placeNames';
+export * from './questStories';
 
 /** The browser's own catalog: everything it renders that the core catalog does not define. */
 export const webCatalog: CatalogTables = readCatalog(webCatalogJSON);
@@ -114,8 +115,8 @@ export const RENDERED_KEYS: readonly string[] = [
   '%@ is not a command. Write /w to whisper or /y to yell. For emotes, write /emotes or hold E.',
   'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.',
   'Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Open ≡ › Emotes.',
-  'You are too slow walking backward. Press %@ to turn round, then run.',
-  'You are too slow walking backward. Tap the lock to turn round, then run.',
+  'You are too slow walking backward. Press %@ to turn around, then run.',
+  'You are too slow walking backward. Tap the lock to turn around, then run.',
   'You wave.',
   'You wave at %@.',
   'You cheer.',
@@ -305,6 +306,14 @@ export const RENDERED_KEYS: readonly string[] = [
   '%@ is following you.',
   'A wall is in the way.',
   'Give up %@',
+  'Give Up Quest',
+  'Give Up Bounty',
+  'Give Up Trial',
+  'Your progress on "%@" will be lost.',
+  'Give up "%@"?',
+  'You can take it again from %@.',
+  'You can take it again from %@ until it runs out.',
+  'You can take it again at the bounty board until it runs out.',
   'Share',
   'Share %@ with dreamers near you',
   'Runs out in %@',
@@ -563,6 +572,11 @@ export const RENDERED_KEYS: readonly string[] = [
   'Inn',
   'Library',
   'Mystic Tower',
+  'Red House',
+  'Domed House',
+  'Pointed House',
+  'Turf House',
+  'Narrow House',
   'Shop',
   'Edaria',
   'Graveyard',
@@ -612,6 +626,7 @@ export const RENDERED_KEYS: readonly string[] = [
   "Aestas' Heart",
   'West Meadow',
   '%1$@ of %2$@',
+  '%1$@ of %2$@ steps',
   'Opens at night',
   'Seat taken',
   'No room here',
@@ -901,23 +916,23 @@ export const RENDERED_KEYS: readonly string[] = [
   'You are a %1$@. %2$@ has nothing to teach you.',
   'Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.',
   'Reset talents',
-  "You hold another master's trial. One trial at a time.",
-  'Give up that trial',
-  '%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterwards whether to become a %2$@.',
+  "You hold another master's trial. One trial at a time. You can give it up in your quest log.",
+  '%1$@ takes on those who pass a trial. Passing it commits you to nothing: you choose afterward whether to become a %2$@.',
   'Ask for the trial',
   'Your trial',
-  'Give up the trial',
   'Become a %@?',
-  'You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterwards.',
+  'You passed the trial. Accepting makes you a %@ for good. It cannot be undone, and the other masters will not teach you afterward.',
   'Your bag is full. Make room in it before you accept.',
   'Become a %@',
   'Not yet',
   'Falling starts the count over.',
   'You cannot strike while you hold this quest.',
   'Your quest log is full. Give up a quest to take this one.',
-  'You did what %@ asked.',
 
   // Quests at a carrier
+  'New',
+  'Done',
+  'Given by %@',
   'Take',
   'Take %@',
   'Take the quest',
@@ -1054,8 +1069,6 @@ export const RENDERED_KEYS: readonly string[] = [
   'Thanks paragraph',
   'The music, the interface, and much of the world were made for Somnio. Some of it builds on the work of others:',
   'Some of the characters and props',
-  'The Ghost, and how the Wolf moves',
-  'The model behind the Boar',
   'Sound effects',
   "The music's instruments",
   'Fonts',
@@ -1078,6 +1091,6 @@ export const RENDERED_KEYS: readonly string[] = [
 
   // The splash reel's dreamers
   'Anyone up for the North Wood?',
-  'Watch out, nightmares about!',
+  'Watch out, nightmares around!',
   'Meet me at the inn.',
 ];

@@ -6,7 +6,7 @@ import { BOSS_MOVES } from '../src/monsterKinds.ts';
 import { NO_QUESTS, QUESTS, questComplete, withFall } from '../src/quests.ts';
 import type { ActiveQuest, QuestLog } from '../src/quests.ts';
 import type { Sector } from '../src/sector.ts';
-import { distance } from '../src/geometry.ts';
+import { distance, outlineBounds } from '../src/geometry.ts';
 import { inReach } from '../src/reach.ts';
 import { bundledSoundRegistry } from '../src/soundRegistry.ts';
 import { HANDLING, groupDone, placedThings, storedThings, thingChanges, thingId, thingStanding, withHandled } from '../src/things.ts';
@@ -33,6 +33,16 @@ describe('handling a thing', () => {
     expect(questComplete(all.active[0]!)).toBe(true);
     expect(groupDone(one, sectorOf('EarlySummer'), 'smudge-pots')).toBe(false);
     expect(groupDone(all, sectorOf('EarlySummer'), 'smudge-pots')).toBe(true);
+  });
+
+  it('asks for no more things of a group than the quest counts, though others are left', () => {
+    const poppies = sectorOf('PoppyMeadow').things.filter(({ group }) => group === 'tall-poppies');
+    const cut = poppies.slice(0, 5).reduce((log, poppy) => withHandled(log, 'PoppyMeadow', poppy), holding({ questId: 'red-for-sana', progress: [0] }));
+    expect(questComplete(cut.active[0]!)).toBe(true);
+    const left = poppies.slice(5);
+    expect(left.length).toBeGreaterThan(0);
+    expect(left.map((poppy) => thingStanding(cut, 'PoppyMeadow', poppy))).toEqual(left.map(() => 'scenery'));
+    expect(left.reduce((log, poppy) => withHandled(log, 'PoppyMeadow', poppy), cut)).toBe(cut);
   });
 
   it('leaves a thing done once its quest is turned in, and as it was once the quest is given up', () => {
@@ -68,12 +78,11 @@ it('reaches a thing from an arm beside what its model blocks, turned as it stand
     },
   );
   const [well] = placedThings(sector, registry);
-  const [collider] = objectModel(registry, 'sand-well-buried')!.colliders;
-  const half = collider!.width / 2;
+  const west = -Math.min(...objectModel(registry, 'sand-well-buried')!.colliders.map((outline) => outlineBounds(outline).x));
   expect(well!.id).toBe('thing:Land/well');
-  // Turned a quarter, its long side runs along z.
-  expect(inReach(well!, { x: 110, z: 10 + half + 0.6 })).toBe(true);
-  expect(inReach(well!, { x: 110 + half + 0.6, z: 10 })).toBe(false);
+  // Turned a quarter, its west side faces south, further out than any other.
+  expect(inReach(well!, { x: 110, z: 10 + west + 0.6 })).toBe(true);
+  expect(inReach(well!, { x: 110 + west + 0.6, z: 10 })).toBe(false);
 });
 
 it('reads stored things as the wire does, and nothing else', () => {
@@ -91,14 +100,13 @@ describe('the committed things', () => {
   const registry = bundledModelRegistry();
   const withThings = sectors.filter(({ things }) => things.length > 0);
 
-  it('draws each thing done as a registered model that blocks what the thing itself blocks, but for a gate that falls shut', () => {
+  it('draws each thing done as a registered model that blocks what the thing itself blocks', () => {
     for (const sector of withThings) {
       for (const thing of sector.things) {
-        const { id, verb, doneModelId } = thing;
+        const { id, doneModelId } = thing;
         if (doneModelId === undefined) continue;
         const done = objectModel(registry, doneModelId);
         expect(done, `${sector.name} ${id}`).toBeDefined();
-        if (verb === undefined) continue;
         for (const change of thingChanges(thing)) {
           const placed = objectModel(registry, sector.placements.find((candidate) => candidate.id === change.placement)!.modelId)!;
           expect(objectModel(registry, change.doneModelId)?.colliders, `${sector.name} ${id} ${change.placement}`).toEqual(placed.colliders);

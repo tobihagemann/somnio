@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MOVE_SUBSTEP, buildSpaceCollision } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
-import { EDGE_TOLERANCE, distanceToRect } from '../src/geometry.ts';
+import { EDGE_TOLERANCE, distanceToRect, pointRect } from '../src/geometry.ts';
 import type { Point, Rect } from '../src/geometry.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { buildModelGrid, someModelNear } from '../src/modelGrid.ts';
@@ -31,10 +31,6 @@ function scanned(models: readonly Model[], rect: Rect, reach: number): number[] 
   return models.flatMap((model, index) => (distanceToRect(model.transform, rect) <= model.reach + reach ? [index] : []));
 }
 
-function at(point: Point): Rect {
-  return { ...point, width: 0, depth: 0 };
-}
-
 describe('the model grid', () => {
   it('visits each model a scan of them all keeps, once, wherever the query lies', () => {
     const random = seededSequence(hashString('the model grid'));
@@ -46,7 +42,7 @@ describe('the model grid', () => {
         // Each coordinate lies on a cell's edge a third of the time, so over half the queries lie on one in one axis or both.
         const onLine = (value: number): number => (random() < 1 / 3 ? Math.round(value / 2) * 2 : value);
         const point = { x: onLine(coordinate() * 1.2), z: onLine(coordinate() * 1.2) };
-        const rect = random() < 0.5 ? at(point) : { ...point, width: random() * 8, depth: random() * 8 };
+        const rect = random() < 0.5 ? pointRect(point) : { ...point, width: random() * 8, depth: random() * 8 };
         const reach = random() * 6;
         expect(visited(grid, models, rect, reach), `${count} models, query ${query}`).toEqual(scanned(models, rect, reach));
       }
@@ -65,7 +61,7 @@ describe('the model grid', () => {
     ['east', { transform: { x: 7.1, z: 10 }, reach: 1.1 }, { x: 4.699999999999999, z: 10 }, 1.3],
     ['south', { transform: { x: 10, z: 7.1 }, reach: 1.1 }, { x: 10, z: 4.699999999999999 }, 1.3],
   ])("visits a model %s of the query whose reach misses the query's cells by a rounding error", (_side, model, point, reach) => {
-    expect(visited(buildModelGrid([model]), [model], at(point), reach)).toEqual([0]);
+    expect(visited(buildModelGrid([model]), [model], pointRect(point), reach)).toEqual([0]);
   });
 
   it('files only the cells its models reach, however far apart they stand', () => {
@@ -74,15 +70,15 @@ describe('the model grid', () => {
       { transform: { x: 10_000, z: 10_000 }, reach: 1 },
     ];
     const grid = buildModelGrid(models);
-    expect(visited(grid, models, at(models[0]!.transform), 0)).toEqual([0]);
-    expect(visited(grid, models, at(models[1]!.transform), 0)).toEqual([1]);
+    expect(visited(grid, models, pointRect(models[0]!.transform), 0)).toEqual([0]);
+    expect(visited(grid, models, pointRect(models[1]!.transform), 0)).toEqual([1]);
     expect(grid.cells.size).toBe(8);
   });
 
   it('stops at the first model the visit accepts', () => {
     const models = [0, 1, 2].map((index) => ({ transform: { x: 1 + index / 10, z: 1 }, reach: 0.5 }));
     let visits = 0;
-    const found = someModelNear(buildModelGrid(models), at({ x: 1, z: 1 }), 1, () => {
+    const found = someModelNear(buildModelGrid(models), pointRect({ x: 1, z: 1 }), 1, () => {
       visits += 1;
       return true;
     });
@@ -94,15 +90,15 @@ describe('the model grid', () => {
     const registry = bundledModelRegistry();
     const space = buildWorld(loadSectorFixtures(), registry).spaces.get('outdoors')!;
     const { models, modelGrid } = buildSpaceCollision(space, registry);
-    const radii = [0, EDGE_TOLERANCE, SOMNIO_CONSTANTS.playerRadius - SOMNIO_CONSTANTS.pathTolerance, SOMNIO_CONSTANTS.playerRadius + MOVE_SUBSTEP];
+    const radii = [0, EDGE_TOLERANCE, SOMNIO_CONSTANTS.playerSlimRadius - SOMNIO_CONSTANTS.pathTolerance, SOMNIO_CONSTANTS.playerRadius + MOVE_SUBSTEP];
     const random = seededSequence(hashString('the model grid over the world'));
     for (const sector of space.sectors) {
       const rect = sectorRect(sector);
       for (let sample = 0; sample < 100; sample += 1) {
         const point = { x: rect.x + random() * rect.width, z: rect.z + random() * rect.depth };
         for (const radius of radii)
-          expect(visited(modelGrid, models, at(point), radius), `${sector.name} (${point.x}, ${point.z}) at ${radius}`).toEqual(
-            scanned(models, at(point), radius),
+          expect(visited(modelGrid, models, pointRect(point), radius), `${sector.name} (${point.x}, ${point.z}) at ${radius}`).toEqual(
+            scanned(models, pointRect(point), radius),
           );
       }
     }

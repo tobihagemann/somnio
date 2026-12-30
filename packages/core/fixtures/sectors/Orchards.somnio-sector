@@ -1,4 +1,54 @@
 {
+  "blockers": [
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-1",
+      "width": 0.804,
+      "x": 14.137,
+      "yaw": 99,
+      "z": 32.071
+    },
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-2",
+      "width": 0.897,
+      "x": 34.007,
+      "yaw": 49,
+      "z": 33.788
+    },
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-3",
+      "width": 0.695,
+      "x": 19.487,
+      "yaw": 88,
+      "z": 33.791
+    },
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-4",
+      "width": 0.801,
+      "x": 22.103,
+      "yaw": 66,
+      "z": 35.139
+    },
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-5",
+      "width": 0.893,
+      "x": 12.414,
+      "yaw": 66,
+      "z": 35.565
+    },
+    {
+      "depth": 0.1,
+      "id": "orchard-border-gap-6",
+      "width": 0.84,
+      "x": 10.932,
+      "yaw": 111,
+      "z": 35.419
+    }
+  ],
   "doors": [
     {
       "anchor": "main",
@@ -29,7 +79,7 @@
     }
   ],
   "ground": {
-    "backgroundMaterialId": "petal-meadow",
+    "backgroundMaterialId": "orchard-grass",
     "marks": [
       {
         "id": "gen-path-to-honeyloft",
@@ -39,32 +89,36 @@
           "kind": "stroke",
           "points": [
             {
-              "x": 25.652,
-              "z": 26.411
+              "x": 28.188,
+              "z": 27.949
             },
             {
-              "x": 24.852,
-              "z": 26.411
+              "x": 28.988,
+              "z": 27.949
             },
             {
-              "x": 24.172,
-              "z": 25.731
+              "x": 29.428,
+              "z": 27.109
             },
             {
-              "x": 23.492,
-              "z": 25.051
+              "x": 29.868,
+              "z": 26.269
             },
             {
-              "x": 23.492,
-              "z": 24.367
+              "x": 29.552,
+              "z": 25.322
             },
             {
-              "x": 23.492,
-              "z": 23.684
+              "x": 29.236,
+              "z": 24.375
             },
             {
-              "x": 23.492,
-              "z": 23
+              "x": 28.919,
+              "z": 23.428
+            },
+            {
+              "x": 28.603,
+              "z": 22.481
             }
           ],
           "radius": 0.8
@@ -414,6 +468,584 @@
         }
       },
       {
+        "id": "row-grass-11-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 37.9
+            },
+            {
+              "x": 14,
+              "z": 37.929
+            },
+            {
+              "x": 26.519,
+              "z": 37.913
+            },
+            {
+              "x": 38.712,
+              "z": 37.9
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-10-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 34.7
+            },
+            {
+              "x": 14,
+              "z": 34.674
+            },
+            {
+              "x": 26.519,
+              "z": 34.605
+            },
+            {
+              "x": 38.712,
+              "z": 34.696
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-9-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 31.45
+            },
+            {
+              "x": 14,
+              "z": 31.395
+            },
+            {
+              "x": 26.519,
+              "z": 31.412
+            },
+            {
+              "x": 38.712,
+              "z": 31.448
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-8-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 28.2
+            },
+            {
+              "x": 14,
+              "z": 28.186
+            },
+            {
+              "x": 25.2,
+              "z": 28.168
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-8-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 31.2,
+              "z": 28.18
+            },
+            {
+              "x": 38.712,
+              "z": 28.199
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-7-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 25.05
+            },
+            {
+              "x": 6.192,
+              "z": 25.02
+            },
+            {
+              "x": 10.584,
+              "z": 24.991
+            },
+            {
+              "x": 14.963,
+              "z": 24.978
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-7-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 31.2,
+              "z": 25.092
+            },
+            {
+              "x": 34.808,
+              "z": 25.073
+            },
+            {
+              "x": 38.712,
+              "z": 25.053
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-6-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14,
+              "z": 18.684
+            },
+            {
+              "x": 14.963,
+              "z": 18.681
+            },
+            {
+              "x": 15.926,
+              "z": 18.679
+            },
+            {
+              "x": 16.889,
+              "z": 18.676
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-5-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 15.33
+            },
+            {
+              "x": 4.24,
+              "z": 15.336
+            },
+            {
+              "x": 7.168,
+              "z": 15.343
+            },
+            {
+              "x": 9.608,
+              "z": 15.348
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-5-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 13.512,
+              "z": 15.358
+            },
+            {
+              "x": 14.963,
+              "z": 15.362
+            },
+            {
+              "x": 15.926,
+              "z": 15.365
+            },
+            {
+              "x": 17.37,
+              "z": 15.37
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-5-3",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.741,
+              "z": 15.381
+            },
+            {
+              "x": 22.185,
+              "z": 15.385
+            },
+            {
+              "x": 24.111,
+              "z": 15.392
+            },
+            {
+              "x": 25.556,
+              "z": 15.396
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-5-4",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 33.344,
+              "z": 15.364
+            },
+            {
+              "x": 35.296,
+              "z": 15.353
+            },
+            {
+              "x": 36.76,
+              "z": 15.344
+            },
+            {
+              "x": 38.712,
+              "z": 15.333
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-4-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 12.2
+            },
+            {
+              "x": 4.24,
+              "z": 12.206
+            },
+            {
+              "x": 7.168,
+              "z": 12.213
+            },
+            {
+              "x": 9.608,
+              "z": 12.219
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-4-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 13.512,
+              "z": 12.229
+            },
+            {
+              "x": 21.704,
+              "z": 12.159
+            },
+            {
+              "x": 30.416,
+              "z": 12.135
+            },
+            {
+              "x": 38.712,
+              "z": 12.196
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-3-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 8.88
+            },
+            {
+              "x": 4.24,
+              "z": 8.872
+            },
+            {
+              "x": 7.168,
+              "z": 8.862
+            },
+            {
+              "x": 9.608,
+              "z": 8.854
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-3-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14,
+              "z": 8.84
+            },
+            {
+              "x": 16.407,
+              "z": 8.837
+            },
+            {
+              "x": 18.815,
+              "z": 8.833
+            },
+            {
+              "x": 21.222,
+              "z": 8.83
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-3-3",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 24.111,
+              "z": 8.826
+            },
+            {
+              "x": 28.952,
+              "z": 8.831
+            },
+            {
+              "x": 33.832,
+              "z": 8.854
+            },
+            {
+              "x": 38.712,
+              "z": 8.878
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-2-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 5.68
+            },
+            {
+              "x": 4.728,
+              "z": 5.676
+            },
+            {
+              "x": 7.168,
+              "z": 5.673
+            },
+            {
+              "x": 10.096,
+              "z": 5.669
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-2-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14,
+              "z": 5.663
+            },
+            {
+              "x": 16.407,
+              "z": 5.659
+            },
+            {
+              "x": 18.333,
+              "z": 5.655
+            },
+            {
+              "x": 20.741,
+              "z": 5.65
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-2-3",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 24.593,
+              "z": 5.643
+            },
+            {
+              "x": 29.44,
+              "z": 5.647
+            },
+            {
+              "x": 33.832,
+              "z": 5.662
+            },
+            {
+              "x": 38.712,
+              "z": 5.678
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-1-1",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 1.8,
+              "z": 2.4
+            },
+            {
+              "x": 4.728,
+              "z": 2.379
+            },
+            {
+              "x": 7.168,
+              "z": 2.361
+            },
+            {
+              "x": 10.096,
+              "z": 2.34
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
+        "id": "row-grass-1-2",
+        "materialId": "grass-meadow",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 14,
+              "z": 2.311
+            },
+            {
+              "x": 22.185,
+              "z": 2.361
+            },
+            {
+              "x": 30.416,
+              "z": 2.393
+            },
+            {
+              "x": 38.712,
+              "z": 2.4
+            }
+          ],
+          "radius": 0.62
+        }
+      },
+      {
         "id": "press-yard-worn",
         "materialId": "dirt-path",
         "opacity": 0.42,
@@ -446,36 +1078,201 @@
             }
           ]
         }
+      },
+      {
+        "id": "trodden-table",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 27.7,
+              "z": 16.8
+            },
+            {
+              "x": 29.4,
+              "z": 16.9
+            },
+            {
+              "x": 31.4,
+              "z": 16.9
+            }
+          ],
+          "radius": 1.65
+        }
+      },
+      {
+        "id": "trodden-table-way",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 28.3,
+              "z": 17.6
+            },
+            {
+              "x": 27.7,
+              "z": 20.2
+            }
+          ],
+          "radius": 0.75
+        }
+      },
+      {
+        "id": "trodden-ladder",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 22.1,
+              "z": 7
+            },
+            {
+              "x": 22.9,
+              "z": 7.1
+            }
+          ],
+          "radius": 1.15
+        }
+      },
+      {
+        "id": "trodden-stall",
+        "materialId": "dirt-path",
+        "opacity": 0.92,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 20.3,
+              "z": 19
+            },
+            {
+              "x": 23,
+              "z": 19.1
+            },
+            {
+              "x": 24.8,
+              "z": 18.9
+            }
+          ],
+          "radius": 1.45
+        }
+      },
+      {
+        "id": "trodden-nursery",
+        "materialId": "dirt-path",
+        "opacity": 0.85,
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 16.6,
+              "z": 25.25
+            },
+            {
+              "x": 18.4,
+              "z": 25.4
+            },
+            {
+              "x": 20.2,
+              "z": 25.2
+            },
+            {
+              "x": 21.9,
+              "z": 24.6
+            },
+            {
+              "x": 23,
+              "z": 23.9
+            },
+            {
+              "x": 23.7,
+              "z": 22.9
+            }
+          ],
+          "radius": 0.55
+        }
+      },
+      {
+        "id": "trodden-table-stall",
+        "materialId": "dirt-path",
+        "shape": {
+          "kind": "stroke",
+          "points": [
+            {
+              "x": 25.4,
+              "z": 19.2
+            },
+            {
+              "x": 26.6,
+              "z": 18
+            },
+            {
+              "x": 27.4,
+              "z": 18.9
+            },
+            {
+              "x": 29.4,
+              "z": 19.2
+            },
+            {
+              "x": 31.4,
+              "z": 19
+            }
+          ],
+          "radius": 1.15
+        }
       }
     ]
   },
   "kind": "outdoor",
   "monsterSpawns": [
     {
-      "depth": 6.5,
-      "eliteChance": 0.05,
+      "depth": 5.9,
       "id": "crows-northeast",
       "kind": "orchard-crow",
-      "maxAlive": 3,
-      "width": 8,
-      "x": 27.5,
-      "z": 5.5
+      "maxAlive": 4,
+      "width": 7.4,
+      "x": 28.4,
+      "z": 5.1
     },
     {
-      "depth": 4.7,
-      "eliteChance": 0.05,
+      "depth": 4.6,
       "id": "crows-southwest",
       "kind": "orchard-crow",
       "maxAlive": 3,
       "width": 7,
-      "x": 5.5,
-      "z": 28.3
+      "x": 5.4,
+      "z": 28.4
+    },
+    {
+      "depth": 1.4,
+      "id": "silverbeak",
+      "kind": "orchard-crow",
+      "maxAlive": 1,
+      "named": "silverbeak",
+      "respawnSeconds": 720,
+      "width": 1.6,
+      "x": 34.3,
+      "z": 27.5
     }
   ],
   "npcs": [
     {
       "characterModelId": "pomaria",
       "dialog": [
+        {
+          "text": "I heard an apple fall last night, $name. Only one. It was ripe, that's all. I slept on.",
+          "when": {
+            "quest": "soothing-ver",
+            "state": "done"
+          }
+        },
         {
           "text": "Verna sent you? Good. I have work for anyone she trusts.",
           "when": {
@@ -493,13 +1290,6 @@
           }
         },
         {
-          "text": "The hive to the north swells by the day, and its bees strip my blossoms bare.",
-          "when": {
-            "quest": "the-swollen-comb",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Six bees in the Bee Fields, $name, and two wax cores from the golems at the Hive.",
           "when": {
             "quest": "the-swollen-comb",
@@ -514,20 +1304,6 @@
           }
         },
         {
-          "text": "North of here the rivers run with meltwater, and newts crawl out of it. Rivus needs a hand.",
-          "when": {
-            "quest": "what-the-thaw-carries",
-            "state": "offered"
-          }
-        },
-        {
-          "text": "Some places out here remember the waking world. Stand in them, $name, and you'll feel it.",
-          "when": {
-            "quest": "half-remembered",
-            "state": "offered"
-          }
-        },
-        {
           "text": "A dry well in the meadow, a lone doorframe in the ruin, the ferry bell at the rivers.",
           "when": {
             "quest": "half-remembered",
@@ -535,23 +1311,44 @@
           }
         },
         {
-          "text": "You felt it too. We are the dream, remembering it was once awake.",
-          "when": {
-            "quest": "half-remembered",
-            "state": "done"
-          }
-        },
-        {
-          "text": "And the crows! They pick my rows clean. Drive a few off, would you?",
-          "when": {
-            "quest": "crows-in-the-rows",
-            "state": "offered"
-          }
-        },
-        {
           "text": "Six crows, $name. They keep to the outer rows.",
           "when": {
             "quest": "crows-in-the-rows",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Just south of the road, $name, four of them in a row. And do read the tags.",
+          "when": {
+            "quest": "the-one-with-your-name",
+            "state": "held"
+          }
+        },
+        {
+          "text": "Three feathers, $name. The crows keep to the rows in the northeast and the southwest.",
+          "when": {
+            "quest": "a-hat-they-respect",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One north, one past the long table, $name, one south, one far to the west. They glitter.",
+          "when": {
+            "quest": "twelve-at-table",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The dead tree, far to the southeast, $name. If he's out, wait. He never leaves it for long.",
+          "when": {
+            "quest": "silverbeak",
+            "state": "held"
+          }
+        },
+        {
+          "text": "The long table is a little way east along the road, $name. Twenty breaths. No hurry.",
+          "when": {
+            "quest": "the-empty-chair",
             "state": "held"
           }
         }
@@ -573,10 +1370,24 @@
       "characterModelId": "sarcina",
       "dialog": [
         {
-          "text": "I carry what Mercus sells, so you needn't walk back to Edaria."
+          "text": "I carry what Mercus sells, so you don't have to walk back to Edaria."
         },
         {
           "text": "And I buy whatever the road gives you. Most of it, anyway."
+        },
+        {
+          "text": "Three shoots from Lupinus, $name? Cut them fresh, and I'll have the water ready.",
+          "when": {
+            "quest": "felled-three-springs-ago",
+            "state": "held"
+          }
+        },
+        {
+          "text": "One of the shoots has put down roots in its jug, $name. That one's no longer for sale.",
+          "when": {
+            "quest": "felled-three-springs-ago",
+            "state": "done"
+          }
         }
       ],
       "facing": 15,
@@ -610,7 +1421,7 @@
       "id": "to-honeyloft",
       "modelId": "keeper-shed-b",
       "x": 26.92,
-      "yaw": 270,
+      "yaw": 90,
       "z": 27.18
     },
     {
@@ -773,13 +1584,6 @@
       "z": 5.71034
     },
     {
-      "id": "p25",
-      "modelId": "row-apple-c",
-      "x": 21.85742,
-      "yaw": 1,
-      "z": 5.69494
-    },
-    {
       "id": "p26",
       "modelId": "row-apple-a",
       "x": 25.32971,
@@ -834,20 +1638,6 @@
       "z": 8.82812
     },
     {
-      "id": "p34",
-      "modelId": "row-apple-c",
-      "x": 22.06317,
-      "yaw": -4,
-      "z": 8.8556
-    },
-    {
-      "id": "p35",
-      "modelId": "row-apple-a",
-      "x": 25.19386,
-      "yaw": 2,
-      "z": 8.86492
-    },
-    {
       "id": "p36",
       "modelId": "row-apple-b",
       "x": 28.42115,
@@ -890,25 +1680,11 @@
       "z": 12.12613
     },
     {
-      "id": "p42",
-      "modelId": "row-apple-b",
-      "x": 28.38227,
-      "yaw": -1,
-      "z": 12.14303
-    },
-    {
       "id": "p43",
       "modelId": "row-apple-b",
       "x": 31.86865,
       "yaw": -1,
       "z": 12.22118
-    },
-    {
-      "id": "p44",
-      "modelId": "row-apple-c",
-      "x": 35.00973,
-      "yaw": -4,
-      "z": 12.20167
     },
     {
       "id": "p45",
@@ -929,26 +1705,6 @@
       "x": 5.71709,
       "yaw": 2,
       "z": 15.37607
-    },
-    {
-      "id": "p48",
-      "modelId": "row-apple-c",
-      "x": 28.6256,
-      "yaw": 1,
-      "z": 15.44169
-    },
-    {
-      "id": "p49",
-      "modelId": "row-apple-b",
-      "x": 31.89394,
-      "yaw": -3,
-      "z": 15.30262
-    },
-    {
-      "id": "p50",
-      "modelId": "row-apple-c",
-      "x": 34.96575,
-      "z": 15.28247
     },
     {
       "id": "p51",
@@ -972,20 +1728,6 @@
       "z": 18.6926
     },
     {
-      "id": "p54",
-      "modelId": "row-apple-a",
-      "x": 28.41524,
-      "yaw": 3,
-      "z": 18.53838
-    },
-    {
-      "id": "p55",
-      "modelId": "row-apple-a",
-      "x": 31.87487,
-      "yaw": -1,
-      "z": 18.69035
-    },
-    {
       "id": "p56",
       "modelId": "row-apple-a",
       "x": 35.08501,
@@ -1004,13 +1746,6 @@
       "x": 5.51379,
       "yaw": -2,
       "z": 25.03347
-    },
-    {
-      "id": "p59",
-      "modelId": "row-apple-a",
-      "x": 8.80299,
-      "yaw": 2,
-      "z": 24.99367
     },
     {
       "id": "p60",
@@ -1083,13 +1818,6 @@
       "z": 28.1852
     },
     {
-      "id": "p70",
-      "modelId": "row-apple-c",
-      "x": 35.05913,
-      "yaw": 3,
-      "z": 28.196
-    },
-    {
       "id": "p71",
       "modelId": "row-apple-a",
       "x": 38.3103,
@@ -1139,13 +1867,6 @@
       "z": 31.40437
     },
     {
-      "id": "p78",
-      "modelId": "row-apple-a",
-      "x": 35.03904,
-      "yaw": 3,
-      "z": 31.4106
-    },
-    {
       "id": "p79",
       "modelId": "row-apple-a",
       "x": 38.18926,
@@ -1167,13 +1888,6 @@
       "z": 34.71663
     },
     {
-      "id": "p82",
-      "modelId": "row-apple-a",
-      "x": 12.2116,
-      "yaw": 2,
-      "z": 34.76203
-    },
-    {
       "id": "p83",
       "modelId": "row-apple-c",
       "x": 15.29631,
@@ -1181,23 +1895,10 @@
       "z": 34.62067
     },
     {
-      "id": "p84",
-      "modelId": "row-apple-b",
-      "x": 21.89787,
-      "yaw": -2,
-      "z": 34.64317
-    },
-    {
       "id": "p85",
       "modelId": "row-apple-c",
       "x": 25.19996,
       "z": 34.80899
-    },
-    {
-      "id": "p86",
-      "modelId": "row-apple-c",
-      "x": 28.43342,
-      "z": 34.65467
     },
     {
       "id": "p87",
@@ -1214,25 +1915,11 @@
       "z": 34.64312
     },
     {
-      "id": "p89",
-      "modelId": "row-apple-b",
-      "x": 2.31438,
-      "yaw": 2,
-      "z": 37.91473
-    },
-    {
       "id": "p90",
       "modelId": "row-apple-b",
       "x": 5.70814,
       "yaw": 4,
       "z": 37.80851
-    },
-    {
-      "id": "p91",
-      "modelId": "row-apple-b",
-      "x": 8.79572,
-      "yaw": -1,
-      "z": 37.98889
     },
     {
       "id": "p92",
@@ -1242,20 +1929,6 @@
       "z": 37.84637
     },
     {
-      "id": "p93",
-      "modelId": "row-apple-a",
-      "x": 15.40857,
-      "yaw": -1,
-      "z": 37.96585
-    },
-    {
-      "id": "p94",
-      "modelId": "row-apple-c",
-      "x": 21.89977,
-      "yaw": -3,
-      "z": 38.00705
-    },
-    {
       "id": "p95",
       "modelId": "row-apple-c",
       "x": 25.1672,
@@ -1263,25 +1936,11 @@
       "z": 37.94473
     },
     {
-      "id": "p96",
-      "modelId": "row-apple-a",
-      "x": 28.42322,
-      "yaw": 1,
-      "z": 37.89057
-    },
-    {
       "id": "p97",
       "modelId": "row-apple-a",
       "x": 31.81555,
       "yaw": 3,
       "z": 37.83458
-    },
-    {
-      "id": "p98",
-      "modelId": "row-apple-b",
-      "x": 35.16972,
-      "yaw": -3,
-      "z": 37.80053
     },
     {
       "id": "p99",
@@ -1305,32 +1964,11 @@
       "z": 24.5
     },
     {
-      "id": "p102",
-      "modelId": "apple-bins-b",
-      "x": 19.6,
-      "yaw": -22,
-      "z": 25.9
-    },
-    {
-      "id": "p103",
-      "modelId": "apple-bins-b",
-      "x": 32,
-      "yaw": -20,
-      "z": 13.6
-    },
-    {
       "id": "p104",
       "modelId": "apple-bins-a",
       "x": 29.2,
       "yaw": -3,
       "z": 32.85
-    },
-    {
-      "id": "p105",
-      "modelId": "apple-bins-b",
-      "x": 20.3,
-      "yaw": -21,
-      "z": 7.35
     },
     {
       "id": "orchard-border-1",
@@ -1429,13 +2067,6 @@
       "x": 2.407,
       "yaw": 2,
       "z": 34.621
-    },
-    {
-      "id": "orchard-border-15",
-      "modelId": "row-apple-c",
-      "x": 18.746,
-      "yaw": 356,
-      "z": 34.791
     },
     {
       "id": "orchard-border-16",
@@ -1830,6 +2461,123 @@
       "x": 13.666,
       "yaw": 188,
       "z": 19.117
+    },
+    {
+      "id": "gathering-table-1",
+      "modelId": "gathering-table",
+      "x": 29.411,
+      "z": 16.7
+    },
+    {
+      "id": "table-chair-a-1",
+      "modelId": "table-chair-a",
+      "x": 29.408,
+      "z": 16.061
+    },
+    {
+      "id": "table-chair-b-1",
+      "modelId": "table-chair-b",
+      "x": 29.394,
+      "yaw": 180,
+      "z": 17.341
+    },
+    {
+      "id": "table-chair-c-1",
+      "modelId": "table-chair-c",
+      "x": 31.74,
+      "yaw": 246,
+      "z": 16.789
+    },
+    {
+      "id": "row-apple-a-table",
+      "modelId": "row-apple-a",
+      "x": 27,
+      "z": 15
+    },
+    {
+      "id": "row-apple-c-table",
+      "modelId": "row-apple-c",
+      "x": 31.6,
+      "z": 15
+    },
+    {
+      "id": "blown-sapling-1",
+      "modelId": "blown-sapling",
+      "x": 16.345,
+      "z": 23.9
+    },
+    {
+      "id": "blown-sapling-2",
+      "modelId": "blown-sapling",
+      "x": 17.855,
+      "yaw": 12,
+      "z": 24.595
+    },
+    {
+      "id": "blown-sapling-3",
+      "modelId": "blown-sapling",
+      "x": 19.352,
+      "yaw": 350,
+      "z": 24.321
+    },
+    {
+      "id": "blown-sapling-4",
+      "modelId": "blown-sapling",
+      "x": 20.847,
+      "yaw": 6,
+      "z": 24.548
+    },
+    {
+      "id": "name-tag-1",
+      "modelId": "name-tag",
+      "x": 15.2,
+      "z": 25.42
+    },
+    {
+      "id": "scarecrow-1",
+      "modelId": "scarecrow",
+      "x": 8.988,
+      "yaw": 20,
+      "z": 25.966
+    },
+    {
+      "id": "glitter-tree-1",
+      "modelId": "glitter-tree",
+      "x": 35.6,
+      "z": 29.506
+    },
+    {
+      "id": "picking-ladder-1",
+      "modelId": "picking-ladder",
+      "x": 22.404,
+      "z": 6.39
+    },
+    {
+      "id": "stolen-spoon-1",
+      "modelId": "stolen-spoon",
+      "x": 23.683,
+      "z": 5.886
+    },
+    {
+      "id": "stolen-spoon-2",
+      "modelId": "stolen-spoon",
+      "x": 32.298,
+      "yaw": 60,
+      "z": 13.432
+    },
+    {
+      "id": "stolen-spoon-3",
+      "modelId": "stolen-spoon",
+      "x": 13.949,
+      "yaw": 130,
+      "z": 25.862
+    },
+    {
+      "id": "stolen-spoon-4",
+      "modelId": "stolen-spoon",
+      "x": 2.628,
+      "yaw": 200,
+      "z": 25.364
     }
   ],
   "sights": [
@@ -1851,10 +2599,80 @@
       "id": "signpost",
       "placement": "way-post-1",
       "title": "Signpost"
+    },
+    {
+      "id": "long-table",
+      "line": "Thirteen chairs. One has no crumbs under it.",
+      "placement": "gathering-table-1",
+      "title": "The long table"
+    },
+    {
+      "id": "scarecrow",
+      "line": "It is kinder than it looks. They can tell.",
+      "placement": "scarecrow-1",
+      "title": "The scarecrow"
     }
   ],
   "size": {
     "depth": 40.96,
     "width": 40.96
-  }
+  },
+  "things": [
+    {
+      "doneModelId": "blown-sapling-tied",
+      "group": "blown-saplings",
+      "id": "blown-sapling-1",
+      "placement": "blown-sapling-1",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "blown-sapling-tied",
+      "group": "blown-saplings",
+      "id": "blown-sapling-2",
+      "placement": "blown-sapling-2",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "blown-sapling-tied",
+      "group": "blown-saplings",
+      "id": "blown-sapling-3",
+      "placement": "blown-sapling-3",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "blown-sapling-tied",
+      "group": "blown-saplings",
+      "id": "blown-sapling-4",
+      "placement": "blown-sapling-4",
+      "verb": "set"
+    },
+    {
+      "doneModelId": "stolen-spoon-taken",
+      "group": "stolen-spoons",
+      "id": "stolen-spoon-1",
+      "placement": "stolen-spoon-1",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "stolen-spoon-taken",
+      "group": "stolen-spoons",
+      "id": "stolen-spoon-2",
+      "placement": "stolen-spoon-2",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "stolen-spoon-taken",
+      "group": "stolen-spoons",
+      "id": "stolen-spoon-3",
+      "placement": "stolen-spoon-3",
+      "verb": "pick"
+    },
+    {
+      "doneModelId": "stolen-spoon-taken",
+      "group": "stolen-spoons",
+      "id": "stolen-spoon-4",
+      "placement": "stolen-spoon-4",
+      "verb": "pick"
+    }
+  ]
 }

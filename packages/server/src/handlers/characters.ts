@@ -159,12 +159,12 @@ export async function joinCharacter(
 }
 
 /**
- * Where the character joins: the saved place when a player can stand there, else the starter
- * sector's spawn. That heals the `(0, 0)` sentinel of a character never played, a space the world
- * no longer has, and a row left inside geometry by a content change.
+ * Where the character joins: the saved place when a player can stand there and walk away from it, else
+ * the starter sector's spawn. That heals the `(0, 0)` sentinel of a character never played, a space the
+ * world no longer has, and a row left inside geometry, or shut in by it, by a content change.
  */
 export function resolvedSpawn(character: Character, worldRouter: WorldRouter): LoadedWorld['starterSpawn'] {
-  if (worldRouter.space(character.space)?.canStand(character.position) === true) return character;
+  if (worldRouter.space(character.space)?.hasWayOut(character.position) === true) return character;
   return worldRouter.world.starterSpawn;
 }
 

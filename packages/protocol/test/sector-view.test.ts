@@ -77,6 +77,10 @@ const interior: SectorView = {
   sights: [],
 };
 
+/** The Library with its roof off: lit by the sky, so with no brightness of its own. */
+const courtyard: SectorView = { ...interior, name: 'EdariaArena', sky: true };
+delete courtyard.brightness;
+
 function decode(json: Record<string, unknown>): SectorView {
   return decodeSectorView(json, 'sector');
 }
@@ -135,7 +139,11 @@ describe('omitted defaults', () => {
     expect(doors.map((door) => 'nightOnly' in door)).toEqual([false, false]);
   });
 
-  it.each([outdoor, interior])('decodes the encoded form of an $kind sector back to the same value', (view) => {
+  it('decodes a room under a roof without a sky, whether the key is absent or false', () => {
+    expect('sky' in decode({ ...encodeSectorView(interior), sky: false })).toBe(false);
+  });
+
+  it.each([outdoor, interior, courtyard])('decodes the encoded form of $name back to the same value', (view) => {
     expect(decode(encodeSectorView(view))).toEqual(view);
   });
 
@@ -169,6 +177,8 @@ describe('rejections', () => {
     ['an outdoor sector without an origin', { ...outdoorJSON, origin: undefined }, /sector\.origin: expected an object, got nothing/],
     ['an outdoor sector with a brightness', { ...outdoorJSON, brightness: 70 }, /sector\.brightness: not allowed on an outdoor sector/],
     ['an interior sector without a brightness', { ...interiorJSON, brightness: undefined }, /sector\.brightness: expected Int32, got nothing/],
+    ['an outdoor sector under a sky of its own', { ...outdoorJSON, sky: true }, /sector\.sky: not allowed on an outdoor sector/],
+    ['an interior under the sky with a brightness', { ...interiorJSON, sky: true }, /sector\.brightness: not allowed on an interior under the sky/],
     ['an interior sector with an origin', { ...interiorJSON, origin: { x: 0, z: 0 } }, /sector\.origin: not allowed on an interior sector/],
     ['a brightness above 100', { ...interiorJSON, brightness: 101 }, /brightness: expected a percentage/],
     ['a negative brightness', { ...interiorJSON, brightness: -1 }, /brightness: expected a percentage/],

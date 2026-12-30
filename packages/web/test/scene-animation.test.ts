@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, PEOPLES, bundledModelRegistry, modelForCharacter, peopleBody } from '@somnio/core';
+import { ABILITIES, MONSTER_KINDS, PEOPLES, bundledModelRegistry, modelForCharacter, peopleBody } from '@somnio/core';
 import type { AbilityId } from '@somnio/core';
 import { EMOTES, GAITS, POSES } from '@somnio/protocol';
 import {
@@ -153,6 +153,18 @@ describe('one-shot clips', () => {
     for (const people of PEOPLES) {
       expect(modelForCharacter(registry, peopleBody(registry, people) ?? '')?.expectedClips, people).toContain(clip);
     }
+  });
+
+  it.each([
+    ['fallen', []],
+    ['flinch', []],
+    ['swing', ['brood-egg', 'newt-egg', 'nurse-bee']],
+  ] as const)('resolves %s on every nightmare but %j, as the registry expects of it', (oneShot, without) => {
+    const registry = bundledModelRegistry();
+    const missing = Object.entries(MONSTER_KINDS).flatMap(([kind, { characterModelId }]) =>
+      resolveOneShotClipName(oneShot, modelForCharacter(registry, characterModelId)?.expectedClips ?? []) === undefined ? [kind] : [],
+    );
+    expect(missing.sort()).toEqual(without);
   });
 
   it.each(['wail', 'summon'] as const)("resolves the Necromancer's %s, as the registry expects of it", (oneShot) => {

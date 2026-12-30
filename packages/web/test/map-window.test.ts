@@ -542,4 +542,33 @@ describe('what the big map says', () => {
     frame();
     expect(map.tip()).toBeUndefined();
   });
+
+  it('says nothing of a mark that comes to lie where a finger tapped, by Find me or by walking there', () => {
+    const peer = (id: string, name: string, position: Point) => [id, clientEntity({ id, kind: 'peer', name, position })] as const;
+    const [mira, joris] = [peer('mira', 'Mira', player), peer('joris', 'Joris', { x: player.x + 10, z: player.z })];
+    const { map, shown, pointer, pulled, frame, findMe } = openMap(stateOf({ entities: new Map([mira, joris]) }), true);
+    const slide = (x: number, y: number): void => {
+      pointer('pointerdown', 0, 0, { pointerType: 'touch' });
+      pointer('pointermove', x, y, { pointerType: 'touch' });
+      pointer('pointerup', x, y, { pointerType: 'touch' });
+      frame();
+    };
+    const tapMiddle = (): string | undefined => {
+      pointer('pointerdown', WIDTH / 2, HEIGHT / 2, { pointerType: 'touch' });
+      pointer('pointerup', WIDTH / 2, HEIGHT / 2, { pointerType: 'touch' });
+      frame();
+      return map.tip()?.tip.title;
+    };
+    slide(...pulled(10, 0));
+    expect(tapMiddle()).toBe('Joris');
+    findMe();
+    expect(map.tip()).toBeUndefined();
+    expect(tapMiddle()).toBe('Mira');
+
+    shown.state = stateOf({ entities: new Map([joris]) });
+    expect(tapMiddle()).toBeUndefined();
+    shown.state = stateOf({ entities: new Map([mira, joris]) });
+    frame();
+    expect(map.tip()).toBeUndefined();
+  });
 });

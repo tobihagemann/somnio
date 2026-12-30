@@ -602,8 +602,8 @@ describe('runtime validation the erased types cannot do', () => {
     ['a seat entry past the ring', 'stand', { entry: 8 }, /entry: expected a seat entry from 0 to 7, got 8/],
     ['a seat entry below 0', 'stand', { entry: -1 }, /entry: expected a seat entry from 0 to 7, got -1/],
     ['a fractional seat entry', 'stand', { entry: 1.5 }, /entry/],
-    ['a seat place past the seat', 'takeSeat', { seat: { ...seat, place: 2 } }, /seat\.place: expected a seat place from 0 to 1, got 2/],
-    ['a seat place below 0', 'takeSeat', { seat: { ...seat, place: -1 } }, /seat\.place: expected a seat place from 0 to 1, got -1/],
+    ['a seat place past the seat', 'takeSeat', { seat: { ...seat, place: 24 } }, /seat\.place: expected a seat place from 0 to 23, got 24/],
+    ['a seat place below 0', 'takeSeat', { seat: { ...seat, place: -1 } }, /seat\.place: expected a seat place from 0 to 23, got -1/],
     ['a seat placement outside the id alphabet', 'takeSeat', { seat: { ...seat, placementId: 'Bench 1' } }, /placementId: expected an id/],
     ['an over-cap seat sector', 'takeSeat', { seat: { ...seat, sector: overCapSectorName } }, /seat\.sector: exceeds 247 UTF-8 bytes/],
     ['a seat taken without its seat', 'takeSeat', {}, /seat: expected an object/],
@@ -903,6 +903,8 @@ describe('runtime validation the erased types cannot do', () => {
     ['a hit that says how it was avoided', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 3, avoided: 'dodge' }, /avoided: expected it only/],
     ['an evaded blow that says how it was avoided', 'blow', { attackerId: 'a', targetId: 'b', hit: false, evaded: true, avoided: 'block' }, /avoided/],
     ['an unknown way to avoid a blow', 'blow', { attackerId: 'a', targetId: 'b', hit: false, avoided: 'duck' }, /unknown value "duck"/],
+    ['a blow flung at nobody', 'blowFlung', { attackerId: 'a', seconds: 1 }, /targetId: expected a string, got nothing/],
+    ['a blow flung to land before it was', 'blowFlung', { attackerId: 'a', targetId: 'b', seconds: -1 }, /seconds: expected a non-negative number/],
     ['a critical strike without its amount', 'blow', { attackerId: 'a', targetId: 'b', hit: true, crit: true }, /amount: expected the amount/],
     ['a critical strike of false', 'blow', { attackerId: 'a', targetId: 'b', hit: true, amount: 3, crit: false }, /crit: expected true or nothing/],
     [
@@ -1544,7 +1546,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(46);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(47);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1578,7 +1580,7 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxMarkStrokeRadiusMeters).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxRaiseHealers).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems).toBe(24);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces).toBe(2);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces).toBe(24);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxQuestObjectives).toBe(8);

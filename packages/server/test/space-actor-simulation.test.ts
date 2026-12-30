@@ -653,8 +653,8 @@ describe('monster aggro and chase', () => {
    * Has the monster chase a dreamer from its home at (10, 10) out of its area, to just inside its
    * reach of them at `lure`. The returned `giveUp` hands the dreamer over, which empties its table.
    */
-  async function chasedOut(lure: Point = { x: 16, z: 10 }, wanderRandom?: RandomSource) {
-    const monster = withMonster({}, 4, wanderRandom);
+  async function chasedOut(lure: Point = { x: 16, z: 10 }, wanderRandom?: RandomSource, overrides: Partial<Sector> = {}) {
+    const monster = withMonster(overrides, 4, wanderRandom);
     const alice = attachPlayer(monster.space, { x: 12, z: 10 }, 'alice');
     monster.steps(10);
     monster.space.handleMove({ ...lure, facing: 0, gait: 'jog', placementRevision: 0 }, alice.entityId);
@@ -882,9 +882,27 @@ describe('monster aggro and chase', () => {
     expect(distance(await monsterNow(space), bob)).toBeLessThanOrEqual(REACH);
   });
 
-  it('waits before a wall of fallen bodies across its way home, stops evading a second on, and walks home once they are gone', async () => {
+  /** A hedge from the sector's north edge to its south edge, just east of the area, whose one gap three fallen bodies close. */
+  const HEDGE: Partial<Sector> = {
+    blockers: [
+      { id: 'north', x: 14.3, z: 0, width: 0.2, depth: 9.1, yaw: 0 },
+      { id: 'south', x: 14.3, z: 10.9, width: 0.2, depth: 9.1, yaw: 0 },
+    ],
+  };
+  const closeGap = (space: SpaceActor) => [9.4, 10, 10.6].map((z) => attachPlayer(space, { x: 14.4, z }, `fallen-${z}`, FALLEN));
+
+  it('walks round fallen bodies across its way home', async () => {
     const { space, steps, chaseEnd, giveUp } = await chasedOut();
-    const fallen = [9.4, 10, 10.6].map((z) => attachPlayer(space, { x: chaseEnd.x - 0.65, z }, `fallen-${z}`, FALLEN));
+    for (const z of [9.4, 10, 10.6]) attachPlayer(space, { x: chaseEnd.x - 0.65, z }, `fallen-${z}`, FALLEN);
+    giveUp();
+    steps(100);
+    const back = await monsterNow(space);
+    expect(distance(back, HOME)).toBeCloseTo(0, 9);
+  });
+
+  it('waits before a gap fallen bodies close on its only way home, stops evading a second on, and walks home once they are gone', async () => {
+    const { space, steps, giveUp } = await chasedOut(undefined, undefined, HEDGE);
+    const fallen = closeGap(space);
     giveUp();
     steps(10);
     expect(await cleaveOnce(space, 'early')).toEqual([expect.objectContaining({ hit: false, evaded: true })]);
@@ -892,7 +910,7 @@ describe('monster aggro and chase', () => {
     expect(movesIn(await sentOver(space, steps, 40))).toEqual([]);
     expect(await cleaveOnce(space, 'late')).toEqual([expect.not.objectContaining({ evaded: true })]);
     for (const body of fallen) space.handOver(body.entityId, false);
-    steps(60);
+    steps(80);
     const back = await monsterNow(space);
     expect(back.x).toBeCloseTo(HOME.x, 9);
     expect(back.z).toBeCloseTo(HOME.z, 9);
@@ -1188,9 +1206,9 @@ describe('monster aggro and chase', () => {
     expect(await monsterMoves(space, alice.outbox)).toEqual([{ id: GHOST, x: 10, z: 10, facing: headingFromCardinal('east'), gait: 'walk' }]);
   });
 
-  it('leaves the space once a wall it chased round has kept it from home for 10 s, and its spawn fills again after the respawn time', () => {
+  it('walks home round a wall it chased round', () => {
     // East of its spawn point, from 3 m north of it to the sector's south edge.
-    const { clock, space, steps } = withMonster({ blockers: [{ id: 'wall', x: 12, z: 7, width: 0.2, depth: 13, yaw: 0 }] }, 0);
+    const { space, steps } = withMonster({ blockers: [{ id: 'wall', x: 12, z: 7, width: 0.2, depth: 13, yaw: 0 }] }, 0);
     const watcher = recordingOutbox();
     attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
     const alice = attachPlayer(space, { x: 11, z: 7 }, 'alice');
@@ -1202,6 +1220,17 @@ describe('monster aggro and chase', () => {
     ])
       jogTo(space, steps, alice.entityId, to);
     space.handOver(alice.entityId, false);
+    steps(10 * 20);
+    space.flushMoves();
+    expect(distance(movesIn(watcher.sent).at(-1)!, HOME)).toBeLessThan(EDGE_TOLERANCE);
+  });
+
+  it('leaves the space once it has been walled off from home for 10 s, and its spawn fills again after the respawn time', async () => {
+    const { clock, space, steps, giveUp } = await chasedOut(undefined, undefined, HEDGE);
+    const watcher = recordingOutbox();
+    attachPlayer(space, AFAR, 'watcher', { outbox: watcher.outbox });
+    closeGap(space);
+    giveUp();
     const gaveUpAt = clock.ms;
     const left = () => payloads(watcher.sent, 'leave').some((leave) => leave.entityId === GHOST);
     steps(10 * 20 - 1);
@@ -1384,14 +1413,13 @@ describe('monster aggro and chase', () => {
       expect(movesIn(await sentOver(space, steps, 60 * 20))).toEqual([]);
     });
 
-    it('never steps out of its area steering round a body across its way', async () => {
+    it('walks round a body across its way without stepping out of its area', async () => {
       // Every draw puts its wanders 6 s apart, and each on the area's south-east corner.
       const { space, steps } = withMonster({}, 4, { nextUInt32: () => 800 });
-      // On its way to that corner, so near it that every way round leaves the area.
-      const body: Point = { x: 13.5, z: 13.5 };
-      attachPlayer(space, body, 'fallen', FALLEN);
+      // On its way to that corner, so near it that a way round has little room inside the area.
+      attachPlayer(space, { x: 13, z: 13 }, 'fallen', FALLEN);
       const path = movesIn(await sentOver(space, steps, 15 * 20));
-      expect(Math.min(...path.map((move) => distance(move, body)))).toBeLessThan(0.7);
+      expect(distance(path.at(-1)!, { x: 14, z: 14 })).toBeLessThan(EDGE_TOLERANCE);
       for (const move of path) expect(inArea(move), `${move.x}, ${move.z}`).toBe(true);
     });
   });

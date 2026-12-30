@@ -46,7 +46,7 @@
       { "kind": "visit", "carrier": "fixture:EdariaSquare/fixture-1", "labelKey": "Read the bounty board on the square." },
       { "kind": "visit", "carrier": "npc:EdariaFighterHall/pugnax", "labelKey": "Meet Pugnax and Sana in their halls." },
       { "kind": "visit", "carrier": "npc:EdariaHealerHall/sana", "labelKey": "Meet Pugnax and Sana in their halls." },
-      { "kind": "reach", "sector": "EdariaSquare", "place": { "x": 12.6, "z": 31.43, "radius": 3 }, "labelKey": "Find the Mystics' tower on the square." }
+      { "kind": "reach", "sector": "EdariaSquare", "place": { "x": 8.5, "z": 29.82, "radius": 3 }, "labelKey": "Find the Mystics' tower on the square." }
     ],
     "reward": { "coins": 15 }
   },
@@ -88,6 +88,22 @@
     ],
     "reward": { "coins": 25 }
   },
+  "undo-my-sweeping": {
+    "labelKey": "Undo My Sweeping",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "the-first-green" },
+    "objectives": [{ "kind": "handle", "sector": "BlossomMeadow", "things": "petal-heaps", "count": 5, "labelKey": "Scatter 5 of Verna's petal heaps." }],
+    "reward": { "coins": 20 }
+  },
+  "hares-on-the-road": {
+    "labelKey": "Hares on the Road",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "undo-my-sweeping" },
+    "objectives": [{ "kind": "collect", "monsterKind": "meadow-hare", "count": 3, "labelKey": "Gather 3 Hare's Feet from Meadow Hares." }],
+    "reward": { "coins": 30 }
+  },
   "a-word-to-the-orchards": {
     "labelKey": "A Word to the Orchards",
     "giver": "npc:BlossomMeadow/verna",
@@ -96,16 +112,240 @@
     "objectives": [{ "kind": "visit", "carrier": "npc:Orchards/pomaria", "labelKey": "Find Pomaria in the Orchards." }],
     "reward": { "coins": 20 }
   },
-  "the-swollen-comb": {
-    "labelKey": "The Swollen Comb",
-    "giver": "npc:Orchards/pomaria",
-    "turnIn": "npc:Orchards/pomaria",
-    "needs": { "quest": "a-word-to-the-orchards" },
+  "ribbons-for-the-pole": {
+    "labelKey": "Ribbons for the Pole",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "hares-on-the-road" },
     "objectives": [
-      { "kind": "driveOff", "monsterKind": "field-bee", "sector": "BeeFields", "count": 6, "labelKey": "Drive off 6 Field Bees in the Bee Fields." },
-      { "kind": "collect", "monsterKind": "wax-golem", "count": 2, "labelKey": "Gather 2 Wax Cores from Wax Golems." }
+      { "kind": "handle", "sector": "BlossomMeadow", "things": "blown-ribbons", "count": 5, "labelKey": "Pick 5 ribbons out of the hares' hollows." },
+      { "kind": "driveOff", "monsterKind": "meadow-hare", "sector": "BlossomMeadow", "count": 2, "labelKey": "Drive off 2 Meadow Hares." }
+    ],
+    "reward": { "coins": 30 }
+  },
+  "where-the-petals-go": {
+    "labelKey": "Where the Petals Go",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "ribbons-for-the-pole" },
+    "objectives": [
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 33.4, "z": 16.2, "radius": 2 }, "labelKey": "Follow the petals to the swing." },
+      {
+        "kind": "stay",
+        "sector": "BlossomMeadow",
+        "place": { "x": 33.4, "z": 16.2, "radius": 2 },
+        "seconds": 15,
+        "labelKey": "Wait by the swing for 15 seconds."
+      },
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 20.6, "z": 24, "radius": 1.6 }, "labelKey": "Follow the petals to where they lie still." },
+      {
+        "kind": "reach",
+        "sector": "BlossomMeadow",
+        "place": { "x": 17.4, "z": 34.4, "radius": 1.6 },
+        "labelKey": "Follow the petals to where they lie still."
+      },
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 19, "z": 28.7, "radius": 2 }, "labelKey": "Follow the petals to where they lie still." }
+    ],
+    "reward": { "coins": 15 }
+  },
+  "dress-the-pole": {
+    "labelKey": "Dress the Pole",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "where-the-petals-go" },
+    "objectives": [
+      { "kind": "handle", "sector": "BlossomMeadow", "things": "ribbon-pole", "count": 1, "labelKey": "Tie the ribbons to the pole by the road." }
+    ],
+    "reward": { "coins": 25, "gear": 1 }
+  },
+  "what-the-well-breathes": {
+    "labelKey": "What the Well Breathes",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:BlossomMeadow/verna",
+    "needs": { "quest": "dress-the-pole" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "BlossomMeadow",
+        "place": { "x": 19, "z": 29, "radius": 2 },
+        "seconds": 20,
+        "labelKey": "Listen at the dry well for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 20 }
+  },
+  "petals-for-the-pillows": {
+    "labelKey": "Petals for the Pillows",
+    "giver": "npc:BlossomMeadow/verna",
+    "turnIn": "npc:EdariaInn/quieta",
+    "needs": { "quest": "what-the-well-breathes" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:EdariaInn/quieta", "labelKey": "Take the basket to Quieta at the inn." }],
+    "reward": { "coins": 20 }
+  },
+  "the-mantis-in-the-clover": {
+    "labelKey": "The Mantis in the Clover",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "bloom-mantis", "sector": "BeeFields", "count": 3, "labelKey": "Drive off 3 Bloom Mantises in the Bee Fields." }
+    ],
+    "reward": { "coins": 40 }
+  },
+  "stones-for-their-feet": {
+    "labelKey": "Stones for Their Feet",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "objectives": [{ "kind": "handle", "sector": "BeeFields", "things": "bee-baths", "count": 3, "labelKey": "Put landing stones in 3 bee baths." }],
+    "reward": { "coins": 35 }
+  },
+  "tell-the-bees": {
+    "labelKey": "Tell the Bees",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "stones-for-their-feet" },
+    "objectives": [
+      { "kind": "reach", "sector": "BeeFields", "place": { "x": 6, "z": 16, "radius": 1 }, "labelKey": "Whisper it at 3 hives in the Bee Fields." },
+      { "kind": "reach", "sector": "BeeFields", "place": { "x": 31.2, "z": 23.2, "radius": 1 }, "labelKey": "Whisper it at 3 hives in the Bee Fields." },
+      { "kind": "reach", "sector": "BeeFields", "place": { "x": 36.8, "z": 16.4, "radius": 1 }, "labelKey": "Whisper it at 3 hives in the Bee Fields." }
+    ],
+    "reward": { "coins": 20 }
+  },
+  "touch-me-not": {
+    "labelKey": "Touch-Me-Not",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "the-mantis-in-the-clover" },
+    "objectives": [{ "kind": "driveOff", "named": "touch-me-not", "count": 1, "labelKey": "Drive off Touch-Me-Not in the tall clover." }],
+    "reward": { "coins": 60, "gear": 1 }
+  },
+  "room-for-whoever-comes": {
+    "labelKey": "Room for Whoever Comes",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "tell-the-bees" },
+    "objectives": [{ "kind": "handle", "sector": "BeeFields", "things": "old-hives", "count": 4, "labelKey": "Brush out the 4 old hives by the road." }],
+    "reward": { "coins": 40 }
+  },
+  "last-years-honey": {
+    "labelKey": "Last Year's Honey",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "touch-me-not" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:BeeFields/mellita", "labelKey": "Take the last jar from Mellita." },
+      { "kind": "visit", "carrier": "npc:Orchards/pomaria", "labelKey": "Bring it to Pomaria in the Orchards." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 25 }
+  },
+  "let-them-land": {
+    "labelKey": "Let Them Land",
+    "giver": "npc:BeeFields/mellita",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "room-for-whoever-comes" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "BeeFields",
+        "place": { "x": 9.6, "z": 17, "radius": 1.4 },
+        "seconds": 20,
+        "labelKey": "Stand still by the coat for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 35, "gear": 1 }
+  },
+  "a-stronger-rope": {
+    "labelKey": "A Stronger Rope",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "objectives": [{ "kind": "collect", "monsterKind": "nettle-sprite", "count": 6, "labelKey": "Gather 6 Nettle Barbs from Nettle Sprites." }],
+    "reward": { "coins": 45 }
+  },
+  "where-the-boots-stop": {
+    "labelKey": "Where the Boots Stop",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "objectives": [
+      { "kind": "reach", "sector": "BlossomWood", "place": { "x": 17.4, "z": 19.4, "radius": 1.2 }, "labelKey": "Follow the tracks from Lupinus's bed." },
+      { "kind": "reach", "sector": "BlossomWood", "place": { "x": 12.4, "z": 20.6, "radius": 1.2 }, "labelKey": "Follow the tracks from Lupinus's bed." },
+      { "kind": "reach", "sector": "BlossomWood", "place": { "x": 9.1, "z": 28, "radius": 1.4 }, "labelKey": "Follow the tracks from Lupinus's bed." }
+    ],
+    "reward": { "coins": 25 }
+  },
+  "the-stag-in-bloom": {
+    "labelKey": "The Stag in Bloom",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "blossom-stag", "sector": "BlossomWood", "count": 1, "labelKey": "Drive off the Blossom Stag in the Blossom Wood." }
+    ],
+    "reward": { "coins": 50 }
+  },
+  "spring-the-traps": {
+    "labelKey": "Spring the Traps",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "needs": { "quest": "where-the-boots-stop" },
+    "objectives": [{ "kind": "handle", "sector": "BlossomWood", "things": "wolf-traps", "count": 3, "labelKey": "Spring 3 traps in the Blossom Wood." }],
+    "reward": { "coins": 40 }
+  },
+  "the-burr": {
+    "labelKey": "The Burr",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "needs": { "quest": "a-stronger-rope" },
+    "objectives": [{ "kind": "driveOff", "named": "the-burr", "count": 1, "labelKey": "Drive off the Burr in the Blossom Wood." }],
+    "reward": { "coins": 60, "gear": 1 }
+  },
+  "felled-three-springs-ago": {
+    "labelKey": "Felled Three Springs Ago",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:Orchards/sarcina",
+    "needs": { "quest": "the-stag-in-bloom" },
+    "objectives": [{ "kind": "handle", "sector": "BlossomWood", "things": "blooming-shoots", "count": 3, "labelKey": "Cut 3 shoots from the felled cherry." }],
+    "reward": { "coins": 40 }
+  },
+  "what-walks-at-night": {
+    "labelKey": "What Walks at Night",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "needs": { "quest": "spring-the-traps" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "werewolf", "sector": "BlossomWood", "count": 2, "labelKey": "Drive off 2 Werewolves in the Blossom Wood." }
+    ],
+    "reward": { "coins": 60, "gear": 1 }
+  },
+  "somebody-to-keep-watch": {
+    "labelKey": "Somebody to Keep Watch",
+    "giver": "npc:BlossomWood/lupinus",
+    "turnIn": "npc:BlossomWood/lupinus",
+    "needs": { "quest": "the-burr" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "BlossomWood",
+        "place": { "x": 19.2, "z": 15.8, "radius": 1.4 },
+        "seconds": 20,
+        "labelKey": "Watch over Lupinus's bed for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 40 }
+  },
+  "comb-by-comb": {
+    "labelKey": "Comb by Comb",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "comb-drone", "sector": "HiveCombs", "count": 8, "labelKey": "Drive off 8 Comb Drones in the Hive Combs." }
     ],
     "reward": { "coins": 60 }
+  },
+  "moss-for-the-pipes": {
+    "labelKey": "Moss for the Pipes",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "objectives": [{ "kind": "handle", "sector": "Hive", "things": "wax-pipes", "count": 4, "labelKey": "Stop 4 humming trunks with moss." }],
+    "reward": { "coins": 50 }
   },
   "the-queen-in-the-comb": {
     "labelKey": "The Queen in the Comb",
@@ -118,6 +358,116 @@
     ],
     "reward": { "coins": 150, "gear": 1, "setPiece": true }
   },
+  "the-one-who-sleeps": {
+    "labelKey": "The One Who Sleeps",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quest": "moss-for-the-pipes" },
+    "objectives": [
+      { "kind": "reach", "sector": "Hive", "place": { "x": 31.6, "z": 24.6, "radius": 1.6 }, "labelKey": "Look at who sleeps east of the mound." }
+    ],
+    "reward": { "coins": 25 }
+  },
+  "the-sculptor": {
+    "labelKey": "The Sculptor",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quest": "the-one-who-sleeps" },
+    "objectives": [{ "kind": "driveOff", "named": "the-sculptor", "count": 1, "labelKey": "Drive off the Sculptor at the Hive." }],
+    "reward": { "coins": 80, "gear": 1 }
+  },
+  "wax-for-my-ears": {
+    "labelKey": "Wax for My Ears",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quest": "comb-by-comb" },
+    "objectives": [{ "kind": "handle", "sector": "HiveCombs", "things": "warm-wax", "count": 3, "labelKey": "Pick 3 lumps of warm wax in the Hive Combs." }],
+    "reward": { "coins": 50 }
+  },
+  "she-was-mellitas": {
+    "labelKey": "She Was Mellita's",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:BeeFields/mellita",
+    "needs": { "quest": "the-queen-in-the-comb" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:BeeFields/mellita", "labelKey": "Tell Mellita that the queen is gone." }],
+    "reward": { "coins": 40 }
+  },
+  "the-third-pillow": {
+    "labelKey": "The Third Pillow",
+    "giver": "npc:Hive/lentus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quests": ["the-one-who-sleeps", "wax-for-my-ears"] },
+    "objectives": [{ "kind": "handle", "sector": "Hive", "things": "spare-pillow", "count": 1, "labelKey": "Put a pillow behind the wax Lentus." }],
+    "reward": { "coins": 45 }
+  },
+  "crows-in-the-rows": {
+    "labelKey": "Crows in the Rows",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "orchard-crow", "sector": "Orchards", "count": 6, "labelKey": "Drive off 6 Orchard Crows in the Orchards." }
+    ],
+    "reward": { "coins": 50 }
+  },
+  "the-one-with-your-name": {
+    "labelKey": "The One with Your Name",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "crows-in-the-rows" },
+    "objectives": [{ "kind": "handle", "sector": "Orchards", "things": "blown-saplings", "count": 4, "labelKey": "Tie 4 blown saplings to their stakes." }],
+    "reward": { "coins": 50 }
+  },
+  "the-swollen-comb": {
+    "labelKey": "The Swollen Comb",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "a-word-to-the-orchards" },
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "field-bee", "sector": "BeeFields", "count": 6, "labelKey": "Drive off 6 Field Bees in the Bee Fields." },
+      { "kind": "collect", "monsterKind": "wax-golem", "count": 2, "labelKey": "Gather 2 Wax Cores from Wax Golems." }
+    ],
+    "reward": { "coins": 60 }
+  },
+  "a-hat-they-respect": {
+    "labelKey": "A Hat They Respect",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "the-one-with-your-name" },
+    "objectives": [{ "kind": "collect", "monsterKind": "orchard-crow", "count": 3, "labelKey": "Gather 3 Crow Feathers from Orchard Crows." }],
+    "reward": { "coins": 55 }
+  },
+  "twelve-at-table": {
+    "labelKey": "Twelve at Table",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "a-hat-they-respect" },
+    "objectives": [{ "kind": "handle", "sector": "Orchards", "things": "stolen-spoons", "count": 4, "labelKey": "Find 4 stolen spoons in the outer rows." }],
+    "reward": { "coins": 50 }
+  },
+  "silverbeak": {
+    "labelKey": "Silverbeak",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "twelve-at-table" },
+    "objectives": [{ "kind": "driveOff", "named": "silverbeak", "count": 1, "labelKey": "Drive off Silverbeak in the Orchards." }],
+    "reward": { "coins": 90, "gear": 1 }
+  },
+  "the-empty-chair": {
+    "labelKey": "The Empty Chair",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "twelve-at-table" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "Orchards",
+        "place": { "x": 30.6, "z": 17.9, "radius": 1.7 },
+        "seconds": 20,
+        "labelKey": "Stay at the long table for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 45 }
+  },
   "what-the-thaw-carries": {
     "labelKey": "What the Thaw Carries",
     "giver": "npc:Orchards/pomaria",
@@ -127,6 +477,199 @@
       { "kind": "driveOff", "monsterKind": "melt-newt", "sector": "ThawRivers", "count": 5, "labelKey": "Drive off 5 Melt Newts at the Thaw Rivers." }
     ],
     "reward": { "coins": 70 }
+  },
+  "half-remembered": {
+    "labelKey": "Half-Remembered",
+    "giver": "npc:Orchards/pomaria",
+    "turnIn": "npc:Orchards/pomaria",
+    "needs": { "quest": "the-empty-chair", "people": "vigils" },
+    "objectives": [
+      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 19, "z": 29, "radius": 2.5 }, "labelKey": "Stand at the dry well in the Blossom Meadow." },
+      {
+        "kind": "reach",
+        "sector": "OvergrownRuin",
+        "place": { "x": 20.48, "z": 15.92, "radius": 2 },
+        "labelKey": "Stand in the lone doorframe in the Overgrown Ruin."
+      },
+      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 17.85, "z": 25.24, "radius": 2.5 }, "labelKey": "Stand by the ferry bell at the Thaw Rivers." }
+    ],
+    "reward": { "coins": 80, "gear": 1 }
+  },
+  "toads-at-the-ford": {
+    "labelKey": "Toads on the Bank",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "mud-toad", "sector": "ThawRivers", "count": 3, "labelKey": "Drive off 3 Mud Toads at the Thaw Rivers." }
+    ],
+    "reward": { "coins": 60, "gear": 1 }
+  },
+  "shirts-that-stand": {
+    "labelKey": "Shirts That Stand",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "objectives": [{ "kind": "handle", "sector": "ThawRivers", "things": "frozen-shirts", "count": 4, "labelKey": "Take 4 frozen shirts off the line." }],
+    "reward": { "coins": 50 }
+  },
+  "before-the-ice-lets-go": {
+    "labelKey": "Before the Ice Lets Go",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "toads-at-the-ford" },
+    "objectives": [{ "kind": "driveOff", "monsterKind": "newt-egg", "sector": "ThawRivers", "count": 3, "labelKey": "Break 3 Newt Eggs at the Thaw Rivers." }],
+    "reward": { "coins": 60 }
+  },
+  "what-winter-forgot": {
+    "labelKey": "What Winter Forgot",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "shirts-that-stand" },
+    "objectives": [
+      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 6.4, "z": 31.4, "radius": 1.8 }, "labelKey": "Look into 3 blocks of ice." },
+      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 38.6, "z": 25.2, "radius": 1.6 }, "labelKey": "Look into 3 blocks of ice." },
+      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 22.4, "z": 35.4, "radius": 1.8 }, "labelKey": "Look into 3 blocks of ice." }
+    ],
+    "reward": { "coins": 35 }
+  },
+  "break-the-ferry-free": {
+    "labelKey": "Break the Ferry Free",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "what-winter-forgot" },
+    "objectives": [{ "kind": "handle", "sector": "ThawRivers", "things": "ferry-ice", "count": 3, "labelKey": "Hack 3 lumps of ice off the ferry's bank." }],
+    "reward": { "coins": 55 }
+  },
+  "the-toll-taker": {
+    "labelKey": "The Toll-Taker",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "before-the-ice-lets-go" },
+    "objectives": [{ "kind": "driveOff", "named": "toll-taker", "count": 1, "labelKey": "Drive off the Toll-Taker at the old ford." }],
+    "reward": { "coins": 100, "gear": 1 }
+  },
+  "somebody-rings-back": {
+    "labelKey": "Somebody Rings Back",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:ThawRivers/rivus",
+    "needs": { "quest": "break-the-ferry-free" },
+    "inOrder": true,
+    "objectives": [
+      { "kind": "handle", "sector": "ThawRivers", "things": "ferry-bell", "count": 1, "labelKey": "Ring the ferry bell." },
+      {
+        "kind": "stay",
+        "sector": "ThawRivers",
+        "place": { "x": 17.85, "z": 25.24, "radius": 2 },
+        "seconds": 20,
+        "labelKey": "Wait at the bell for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 50 }
+  },
+  "a-snowball-for-lentus": {
+    "labelKey": "A Snowball for Lentus",
+    "giver": "npc:ThawRivers/rivus",
+    "turnIn": "npc:Hive/lentus",
+    "needs": { "quest": "somebody-rings-back" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:ThawRivers/rivus", "labelKey": "Take the last snowball from Rivus." },
+      { "kind": "visit", "carrier": "npc:Hive/lentus", "labelKey": "Bring it to Lentus at the Hive." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 45 }
+  },
+  "woken-too-early": {
+    "labelKey": "Woken Too Early",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "moss-troll", "sector": "TrollVillage", "count": 4, "labelKey": "Drive off 4 Moss Trolls in Troll Village." }
+    ],
+    "reward": { "coins": 80, "gear": 1 }
+  },
+  "no-more-soup": {
+    "labelKey": "No More Soup",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "woken-too-early" },
+    "objectives": [{ "kind": "handle", "sector": "TrollVillage", "things": "troll-kettles", "count": 3, "labelKey": "Put out the fires under 3 kettles." }],
+    "reward": { "coins": 70 }
+  },
+  "tusks-for-the-bridge": {
+    "labelKey": "Tusks for the Bridge",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "objectives": [{ "kind": "collect", "monsterKind": "troll-raider", "count": 3, "labelKey": "Gather 3 Troll Tusks from Troll Raiders." }],
+    "reward": { "coins": 70 }
+  },
+  "rushes-for-quiet-feet": {
+    "labelKey": "Rushes for Quiet Feet",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "tusks-for-the-bridge" },
+    "objectives": [{ "kind": "handle", "sector": "TrollVillage", "things": "rush-mats", "count": 4, "labelKey": "Lay rushes at both ends of 2 bridges." }],
+    "reward": { "coins": 70 }
+  },
+  "bring-him-to-bed": {
+    "labelKey": "Bring Him to Bed",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "no-more-soup" },
+    "objectives": [
+      {
+        "kind": "lead",
+        "monsterKind": "moss-troll",
+        "sector": "TrollVillage",
+        "place": { "x": 37.2, "z": 37.4, "radius": 1.7 },
+        "things": "troll-bed",
+        "labelKey": "Lead a Moss Troll to the turf bed."
+      }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "the-one-who-never-woke": {
+    "labelKey": "The One Who Never Woke",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "rushes-for-quiet-feet" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "ReedCradle",
+        "place": { "x": 2.5, "z": 2.65, "radius": 1.2 },
+        "seconds": 20,
+        "labelKey": "Stay by the cradle for 20 seconds."
+      },
+      { "kind": "driveOff", "monsterKind": "troll-raider", "sector": "TrollVillage", "count": 2, "labelKey": "Drive off 2 Troll Raiders outside." }
+    ],
+    "reward": { "coins": 70, "gear": 1 }
+  },
+  "a-bear-in-three-pieces": {
+    "labelKey": "A Bear in Three Pieces",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "the-one-who-never-woke" },
+    "objectives": [
+      { "kind": "handle", "sector": "HornWatch", "things": "wooden-bear", "count": 1, "labelKey": "Find the bear's head in the Horn Watch." },
+      { "kind": "handle", "sector": "NetMenders", "things": "wooden-bear", "count": 1, "labelKey": "Find the bear's body at the Net Menders'." },
+      { "kind": "handle", "sector": "SmokeKitchen", "things": "wooden-bear", "count": 1, "labelKey": "Find the bear's legs in the Smoke Kitchen." }
+    ],
+    "reward": { "coins": 70 }
+  },
+  "the-chieftain": {
+    "labelKey": "The Chieftain",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:TrollVillage/lucilla",
+    "needs": { "quest": "bring-him-to-bed" },
+    "objectives": [{ "kind": "driveOff", "named": "chieftain", "count": 1, "labelKey": "Drive off the Chieftain in Troll Village." }],
+    "reward": { "coins": 130, "gear": 1 }
+  },
+  "the-winter-song": {
+    "labelKey": "The Winter Song",
+    "giver": "npc:TrollVillage/lucilla",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "a-bear-in-three-pieces" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:OvergrownRuin/vetus", "labelKey": "Ask Vetus in the ruin for the winter song." }],
+    "reward": { "coins": 50 }
   },
   "the-strangled-town": {
     "labelKey": "The Strangled Town",
@@ -145,6 +688,97 @@
     ],
     "reward": { "coins": 100, "gear": 1 }
   },
+  "names-on-the-doors": {
+    "labelKey": "Names on the Doors",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "objectives": [{ "kind": "handle", "sector": "OvergrownRuin", "things": "house-signs", "count": 4, "labelKey": "Cut the ivy off 4 house signs." }],
+    "reward": { "coins": 75 }
+  },
+  "the-watch-goes-round": {
+    "labelKey": "The Watch Goes Round",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "names-on-the-doors" },
+    "objectives": [
+      { "kind": "reach", "sector": "OvergrownRuin", "place": { "x": 7.6, "z": 24, "radius": 1.4 }, "labelKey": "Stand at the 3 watchman's stones." },
+      { "kind": "reach", "sector": "OvergrownRuin", "place": { "x": 9, "z": 15.4, "radius": 1.2 }, "labelKey": "Stand at the 3 watchman's stones." },
+      { "kind": "reach", "sector": "OvergrownRuin", "place": { "x": 17.2, "z": 14.8, "radius": 1.2 }, "labelKey": "Stand at the 3 watchman's stones." }
+    ],
+    "reward": { "coins": 50 }
+  },
+  "the-lamplighters-round": {
+    "labelKey": "The Lamplighter's Round",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "the-watch-goes-round" },
+    "objectives": [{ "kind": "handle", "sector": "OvergrownRuin", "things": "street-lamps", "count": 4, "labelKey": "Light 4 old street lamps in the ruin." }],
+    "reward": { "coins": 75 }
+  },
+  "moths-at-the-lamps": {
+    "labelKey": "Moths at the Lamps",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "the-lamplighters-round" },
+    "objectives": [
+      {
+        "kind": "driveOff",
+        "monsterKind": "lantern-moth",
+        "sector": "OvergrownRuin",
+        "count": 3,
+        "labelKey": "Drive off 3 Lantern Moths in the Overgrown Ruin."
+      }
+    ],
+    "reward": { "coins": 80 }
+  },
+  "supper-for-four": {
+    "labelKey": "Supper for Four",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "the-lamplighters-round" },
+    "objectives": [
+      {
+        "kind": "stay",
+        "sector": "OvergrownRuin",
+        "place": { "x": 12.9, "z": 26.5, "radius": 1.2 },
+        "seconds": 20,
+        "labelKey": "Stay at the laid table for 20 seconds."
+      }
+    ],
+    "reward": { "coins": 60 }
+  },
+  "pages-for-the-town-book": {
+    "labelKey": "Pages for the Town Book",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "supper-for-four" },
+    "objectives": [{ "kind": "handle", "sector": "OvergrownRuin", "things": "town-pages", "count": 3, "labelKey": "Search 3 cupboards in the old houses." }],
+    "reward": { "coins": 75, "gear": 1 }
+  },
+  "the-green-mayor": {
+    "labelKey": "The Green Mayor",
+    "giver": "npc:OvergrownRuin/vetus",
+    "turnIn": "npc:OvergrownRuin/vetus",
+    "needs": { "quest": "pages-for-the-town-book" },
+    "objectives": [{ "kind": "driveOff", "named": "green-mayor", "count": 1, "labelKey": "Drive off the Green Mayor in the ruin." }],
+    "reward": { "coins": 130, "gear": 1 }
+  },
+  "strangled-paths": {
+    "labelKey": "Strangled Paths",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "strangler-vine", "sector": "Jungle", "count": 3, "labelKey": "Drive off 3 Strangler Vines in the Jungle." }
+    ],
+    "reward": { "coins": 90, "gear": 1 }
+  },
+  "turn-them-back": {
+    "labelKey": "Turn Them Back",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "objectives": [{ "kind": "handle", "sector": "Jungle", "things": "waymarks", "count": 4, "labelKey": "Turn 4 waymarks back toward the road." }],
+    "reward": { "coins": 90 }
+  },
   "into-the-bloom": {
     "labelKey": "Into the Bloom",
     "giver": "npc:Jungle/semita",
@@ -152,6 +786,81 @@
     "needs": { "quest": "the-strangled-town" },
     "objectives": [{ "kind": "collect", "monsterKind": "plume-warden", "count": 4, "labelKey": "Gather 4 Plumes from Plume Wardens." }],
     "reward": { "coins": 120 }
+  },
+  "yesterdays-path": {
+    "labelKey": "Yesterday's Path",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "turn-them-back" },
+    "objectives": [
+      { "kind": "reach", "sector": "Jungle", "place": { "x": 8.2, "z": 15.2, "radius": 1.4 }, "labelKey": "Find 3 of Semita's old waymarks." },
+      { "kind": "reach", "sector": "Jungle", "place": { "x": 7.8, "z": 25.4, "radius": 1.2 }, "labelKey": "Find 3 of Semita's old waymarks." },
+      { "kind": "reach", "sector": "Jungle", "place": { "x": 13.2, "z": 11.4, "radius": 1.2 }, "labelKey": "Find 3 of Semita's old waymarks." }
+    ],
+    "reward": { "coins": 60 }
+  },
+  "a-drink-for-the-bud": {
+    "labelKey": "A Drink for the Bud",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "strangled-paths" },
+    "objectives": [{ "kind": "collect", "monsterKind": "strangler-vine", "count": 2, "labelKey": "Gather 2 Vine Nectaries from Strangler Vines." }],
+    "reward": { "coins": 95 }
+  },
+  "up-to-the-elbow": {
+    "labelKey": "Up to the Elbow",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "yesterdays-path" },
+    "objectives": [{ "kind": "handle", "sector": "Jungle", "things": "full-cups", "count": 3, "labelKey": "Search 3 full pitcher plants." }],
+    "reward": { "coins": 90, "gear": 1 }
+  },
+  "the-long-embrace": {
+    "labelKey": "The Long Embrace",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "up-to-the-elbow" },
+    "objectives": [{ "kind": "driveOff", "named": "long-embrace", "count": 1, "labelKey": "Drive off the Long Embrace in the Jungle." }],
+    "reward": { "coins": 150, "gear": 1 }
+  },
+  "it-opens-once": {
+    "labelKey": "It Opens Once",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:Jungle/semita",
+    "needs": { "quest": "a-drink-for-the-bud" },
+    "objectives": [{ "kind": "handle", "sector": "Jungle", "things": "great-bud", "count": 1, "labelKey": "Pour the nectar at the great bud." }],
+    "reward": { "coins": 90 }
+  },
+  "supper-for-custos": {
+    "labelKey": "Supper for Custos",
+    "giver": "npc:Jungle/semita",
+    "turnIn": "npc:VersHeart/custos",
+    "needs": { "quest": "it-opens-once" },
+    "objectives": [
+      { "kind": "visit", "carrier": "npc:Jungle/semita", "labelKey": "Take the pot from Semita." },
+      { "kind": "visit", "carrier": "npc:VersHeart/custos", "labelKey": "Bring it to Custos at Ver's Heart." }
+    ],
+    "withoutFalling": true,
+    "reward": { "coins": 60 }
+  },
+  "those-who-only-came-to-look": {
+    "labelKey": "Those Who Only Came to Look",
+    "giver": "npc:VersHeart/custos",
+    "turnIn": "npc:VersHeart/custos",
+    "objectives": [
+      { "kind": "driveOff", "monsterKind": "bloom-thrall", "sector": "VersHeart", "count": 4, "labelKey": "Drive off 4 Bloom Thralls at Ver's Heart." }
+    ],
+    "reward": { "coins": 110 }
+  },
+  "three-first-things": {
+    "labelKey": "Three First Things",
+    "giver": "npc:VersHeart/custos",
+    "turnIn": "npc:VersHeart/custos",
+    "needs": { "quest": "those-who-only-came-to-look" },
+    "objectives": [
+      { "kind": "handle", "sector": "VersHeart", "things": "first-things", "count": 3, "labelKey": "Lay out 3 first things around her clearing." }
+    ],
+    "reward": { "coins": 90 }
   },
   "soothing-ver": {
     "labelKey": "Soothing Ver",
@@ -164,124 +873,13 @@
     ],
     "reward": { "coins": 300, "gear": 1, "setPiece": true }
   },
-  "half-remembered": {
-    "labelKey": "Half-Remembered",
-    "giver": "npc:Orchards/pomaria",
-    "turnIn": "npc:Orchards/pomaria",
-    "needs": { "quest": "a-word-to-the-orchards", "people": "vigils" },
-    "objectives": [
-      { "kind": "reach", "sector": "BlossomMeadow", "place": { "x": 19, "z": 29, "radius": 2.5 }, "labelKey": "Stand at the dry well in the Blossom Meadow." },
-      {
-        "kind": "reach",
-        "sector": "OvergrownRuin",
-        "place": { "x": 20.48, "z": 15.92, "radius": 2 },
-        "labelKey": "Stand in the lone doorframe in the Overgrown Ruin."
-      },
-      { "kind": "reach", "sector": "ThawRivers", "place": { "x": 17.85, "z": 25.24, "radius": 2.5 }, "labelKey": "Stand by the ferry bell at the Thaw Rivers." }
-    ],
-    "reward": { "coins": 80, "gear": 1 }
-  },
-  "hares-on-the-road": {
-    "labelKey": "Hares on the Road",
-    "giver": "npc:BlossomMeadow/verna",
-    "turnIn": "npc:BlossomMeadow/verna",
-    "needs": { "quest": "the-first-green" },
-    "objectives": [{ "kind": "collect", "monsterKind": "meadow-hare", "count": 3, "labelKey": "Gather 3 Hare's Feet from Meadow Hares." }],
-    "reward": { "coins": 30 }
-  },
-  "the-mantis-in-the-clover": {
-    "labelKey": "The Mantis in the Clover",
-    "giver": "npc:BeeFields/mellita",
-    "turnIn": "npc:BeeFields/mellita",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "bloom-mantis", "sector": "BeeFields", "count": 3, "labelKey": "Drive off 3 Bloom Mantises in the Bee Fields." }
-    ],
+  "the-warmth-goes-south": {
+    "labelKey": "The Warmth Goes South",
+    "giver": "npc:VersHeart/custos",
+    "turnIn": "npc:EdariaSquare/unda",
+    "needs": { "quest": "soothing-ver" },
+    "objectives": [{ "kind": "visit", "carrier": "npc:EdariaSquare/unda", "labelKey": "Find Unda at Edaria's south gate." }],
     "reward": { "coins": 40 }
-  },
-  "what-walks-at-night": {
-    "labelKey": "What Walks at Night",
-    "giver": "npc:BlossomWood/lupinus",
-    "turnIn": "npc:BlossomWood/lupinus",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "werewolf", "sector": "BlossomWood", "count": 2, "labelKey": "Drive off 2 Werewolves in the Blossom Wood." }
-    ],
-    "reward": { "coins": 60, "gear": 1 }
-  },
-  "the-stag-in-bloom": {
-    "labelKey": "The Stag in Bloom",
-    "giver": "npc:BlossomWood/lupinus",
-    "turnIn": "npc:BlossomWood/lupinus",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "blossom-stag", "sector": "BlossomWood", "count": 1, "labelKey": "Drive off the Blossom Stag in the Blossom Wood." }
-    ],
-    "reward": { "coins": 50 }
-  },
-  "comb-by-comb": {
-    "labelKey": "Comb by Comb",
-    "giver": "npc:Hive/lentus",
-    "turnIn": "npc:Hive/lentus",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "comb-drone", "sector": "HiveCombs", "count": 8, "labelKey": "Drive off 8 Comb Drones in the Hive Combs." }
-    ],
-    "reward": { "coins": 60 }
-  },
-  "crows-in-the-rows": {
-    "labelKey": "Crows in the Rows",
-    "giver": "npc:Orchards/pomaria",
-    "turnIn": "npc:Orchards/pomaria",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "orchard-crow", "sector": "Orchards", "count": 6, "labelKey": "Drive off 6 Orchard Crows in the Orchards." }
-    ],
-    "reward": { "coins": 50 }
-  },
-  "toads-at-the-ford": {
-    "labelKey": "Toads at the Ford",
-    "giver": "npc:ThawRivers/rivus",
-    "turnIn": "npc:ThawRivers/rivus",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "mud-toad", "sector": "ThawRivers", "count": 3, "labelKey": "Drive off 3 Mud Toads at the Thaw Rivers." }
-    ],
-    "reward": { "coins": 60, "gear": 1 }
-  },
-  "woken-too-early": {
-    "labelKey": "Woken Too Early",
-    "giver": "npc:TrollVillage/lucilla",
-    "turnIn": "npc:TrollVillage/lucilla",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "moss-troll", "sector": "TrollVillage", "count": 4, "labelKey": "Drive off 4 Moss Trolls in Troll Village." }
-    ],
-    "reward": { "coins": 80, "gear": 1 }
-  },
-  "tusks-for-the-bridge": {
-    "labelKey": "Tusks for the Bridge",
-    "giver": "npc:TrollVillage/lucilla",
-    "turnIn": "npc:TrollVillage/lucilla",
-    "objectives": [{ "kind": "collect", "monsterKind": "troll-raider", "count": 3, "labelKey": "Gather 3 Troll Tusks from Troll Raiders." }],
-    "reward": { "coins": 70 }
-  },
-  "moths-at-the-lamps": {
-    "labelKey": "Moths at the Lamps",
-    "giver": "npc:OvergrownRuin/vetus",
-    "turnIn": "npc:OvergrownRuin/vetus",
-    "objectives": [
-      {
-        "kind": "driveOff",
-        "monsterKind": "lantern-moth",
-        "sector": "OvergrownRuin",
-        "count": 4,
-        "labelKey": "Drive off 4 Lantern Moths in the Overgrown Ruin."
-      }
-    ],
-    "reward": { "coins": 80 }
-  },
-  "strangled-paths": {
-    "labelKey": "Strangled Paths",
-    "giver": "npc:Jungle/semita",
-    "turnIn": "npc:Jungle/semita",
-    "objectives": [
-      { "kind": "driveOff", "monsterKind": "strangler-vine", "sector": "Jungle", "count": 3, "labelKey": "Drive off 3 Strangler Vines in the Jungle." }
-    ],
-    "reward": { "coins": 90, "gear": 1 }
   },
   "restless-graves": {
     "labelKey": "Restless Graves",
@@ -310,14 +908,6 @@
       { "kind": "collect", "monsterKind": "necromancer", "count": 1, "labelKey": "Bring back the Necromancer's Sigil." }
     ],
     "reward": { "coins": 250, "gear": 3, "setPiece": true }
-  },
-  "the-warmth-goes-south": {
-    "labelKey": "The Warmth Goes South",
-    "giver": "npc:VersHeart/custos",
-    "turnIn": "npc:EdariaSquare/unda",
-    "needs": { "quest": "soothing-ver" },
-    "objectives": [{ "kind": "visit", "carrier": "npc:EdariaSquare/unda", "labelKey": "Find Unda at Edaria's south gate." }],
-    "reward": { "coins": 40 }
   },
   "south-of-the-gate": {
     "labelKey": "South of the Gate",
@@ -352,7 +942,7 @@
     "turnIn": "npc:EarlySummer/faenia",
     "needs": { "quest": "thin-the-swarm" },
     "objectives": [
-      { "kind": "handle", "sector": "EarlySummer", "things": "smudge-pots", "count": 3, "labelKey": "Light the 3 smudge pots round the hollow oak." }
+      { "kind": "handle", "sector": "EarlySummer", "things": "smudge-pots", "count": 3, "labelKey": "Light the 3 smudge pots around the hollow oak." }
     ],
     "reward": { "coins": 90 }
   },

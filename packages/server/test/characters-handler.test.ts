@@ -205,6 +205,26 @@ describe('resolvedSpawn', () => {
     expect(resolvedSpawn(makeCharacter({ x: 5, z: 5 }), router(field))).toEqual(STARTER_SPAWN);
   });
 
+  /** Four slabs round (5, 5), with `gap` meters of the northern one left out in its middle. */
+  const walled = (gap: number): Partial<Sector> => ({
+    blockers: [
+      { id: 'south', x: 4, z: 5.6, width: 2, depth: 0.2, yaw: 0 },
+      { id: 'west', x: 4, z: 4, width: 0.4, depth: 2, yaw: 0 },
+      { id: 'east', x: 5.6, z: 4, width: 0.4, depth: 2, yaw: 0 },
+      { id: 'north-west', x: 4, z: 4.2, width: 1 - gap / 2, depth: 0.2, yaw: 0 },
+      { id: 'north-east', x: 5 + gap / 2, z: 4.2, width: 1 - gap / 2, depth: 0.2, yaw: 0 },
+    ],
+  });
+
+  it('falls back to the starter spawn from a saved position shut in on every side', () => {
+    expect(resolvedSpawn(makeCharacter({ x: 5, z: 5 }), router(walled(0)))).toEqual(STARTER_SPAWN);
+  });
+
+  it('keeps a saved position with one gap a player fits through', () => {
+    const character = makeCharacter({ x: 5, z: 5 });
+    expect(resolvedSpawn(character, router(walled(0.8)))).toBe(character);
+  });
+
   it('falls back to the starter spawn from a space the world no longer has', () => {
     expect(resolvedSpawn(makeCharacter({ x: 5, z: 5 }, 'tester', 'Gone'), router())).toEqual(STARTER_SPAWN);
   });

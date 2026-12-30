@@ -1,0 +1,93 @@
+{
+  "brightness": 100,
+  "doors": [
+    {
+      "anchor": "main",
+      "id": "exit",
+      "placement": "door-1",
+      "target": {
+        "door": "to-edariadomedhouse",
+        "sector": "EdariaSquare"
+      }
+    }
+  ],
+  "ground": {
+    "backgroundMaterialId": "clay-paving"
+  },
+  "kind": "interior",
+  "placements": [
+    {
+      "id": "door-1",
+      "modelId": "domed-house-room",
+      "x": 3.22,
+      "z": 2.57
+    },
+    {
+      "id": "lumina-rug-1",
+      "modelId": "lumina-rug",
+      "x": 2.62,
+      "z": 2.42
+    },
+    {
+      "id": "laid-table-1",
+      "modelId": "laid-table",
+      "x": 2.62,
+      "z": 2.3
+    },
+    {
+      "id": "lumina-lamp-1",
+      "modelId": "lumina-lamp",
+      "x": 3.42,
+      "z": 1.5
+    },
+    {
+      "id": "pouf-blue-1",
+      "modelId": "pouf-blue",
+      "x": 2.62,
+      "z": 1.48
+    },
+    {
+      "id": "pouf-ochre-1",
+      "modelId": "pouf-ochre",
+      "x": 2.62,
+      "z": 3.1
+    },
+    {
+      "id": "pouf-blue-2",
+      "modelId": "pouf-blue",
+      "x": 1.66,
+      "z": 2.3
+    },
+    {
+      "id": "pouf-ochre-2",
+      "modelId": "pouf-ochre",
+      "x": 3.58,
+      "z": 2.3
+    },
+    {
+      "id": "rope-bed-1",
+      "modelId": "rope-bed",
+      "x": 4.68,
+      "yaw": 90,
+      "z": 3.7
+    },
+    {
+      "id": "chest-1",
+      "modelId": "chest",
+      "x": 0.5,
+      "yaw": 90,
+      "z": 2.2
+    },
+    {
+      "id": "cloth-bolts-1",
+      "modelId": "cloth-bolts",
+      "x": 1.42,
+      "yaw": 30,
+      "z": 0.62
+    }
+  ],
+  "size": {
+    "depth": 5.12,
+    "width": 5.12
+  }
+}

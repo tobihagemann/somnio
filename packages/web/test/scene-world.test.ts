@@ -1723,8 +1723,8 @@ describe('the world clock', () => {
   }
 
   /**
-   * The splash's time-lapse passes 15 world hours in 8 real seconds. At 144 Hz a frame moves the clock
-   * less than a snapshot's span, so only its pace outruns the snapshots.
+   * A little slower than the splash's time-lapse: 15 world hours in 8 real seconds. At 144 Hz a frame moves
+   * the clock less than a snapshot's span, so only its pace outruns the snapshots.
    */
   it('follows a time-lapse clock, and fades between two snapshots again at the pace of the world', () => {
     const { scene, renderer, frame } = settledAt(at(9) + 48);
@@ -1945,6 +1945,100 @@ describe('the world clock', () => {
   });
 });
 
+describe('a clock on a placed model', () => {
+  /** A tower with a clock on its front, toward +z, and one on its side, toward +x. Each hand is a mesh in a node, as a hand of two materials loads. */
+  function clockTower(): THREE.Object3D {
+    const tower = new THREE.Object3D();
+    tower.add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 1)));
+    const faces = [
+      { at: new THREE.Vector3(0, 3, 0.5), turned: 0 },
+      { at: new THREE.Vector3(0.5, 3, 0), turned: Math.PI / 2 },
+    ];
+    for (const [index, { at, turned }] of faces.entries()) {
+      for (const kind of ['HourHand', 'MinuteHand']) {
+        const hand = new THREE.Group();
+        hand.name = `${kind}${index + 1}`;
+        hand.position.copy(at);
+        hand.rotation.y = turned;
+        const iron = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1, 0.02).translate(0, 0.5, 0));
+        iron.name = `${hand.name}_1`;
+        hand.add(iron);
+        tower.add(hand);
+      }
+    }
+    return tower;
+  }
+
+  const HANDS = ['HourHand1', 'MinuteHand1', 'HourHand2', 'MinuteHand2'];
+  const land = sector({ placements: [placement('tower-1', 'box', { yaw: 90 })] });
+
+  /** Which way a hand points in the world. */
+  function pointing(scene: WorldScene, name: string): THREE.Vector3 {
+    scene.scene.updateMatrixWorld();
+    const iron = scene.placementNode('EdariaSquare', 'tower-1')!.getObjectByName(`${name}_1`)!;
+    return new THREE.Vector3(0, 1, 0).applyMatrix4(iron.matrixWorld).sub(new THREE.Vector3().setFromMatrixPosition(iron.matrixWorld));
+  }
+
+  function showHour(scene: WorldScene, hour: number): void {
+    scene.setClock(hour * 3600);
+    scene.tick(0.016);
+  }
+
+  /** The tower is turned a quarter, so its first face looks along +x and its second along -z. Seen from before them, right is -z and -x. */
+  const RIGHT = [new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0)];
+
+  function expectHands(scene: WorldScene, hour: { right: number; up: number }, minute: { right: number; up: number }): void {
+    for (const [face, right] of RIGHT.entries()) {
+      for (const [kind, shown] of Object.entries({ HourHand: hour, MinuteHand: minute })) {
+        const points = pointing(scene, `${kind}${face + 1}`);
+        const expected = right.clone().multiplyScalar(shown.right).setY(shown.up);
+        expect(points.distanceTo(expected), `${kind}${face + 1}`).toBeLessThan(1e-3);
+      }
+    }
+  }
+
+  const clockScene = (assets: ModelAssets): WorldScene =>
+    makeScene(
+      assets,
+      () => 0,
+      undefined,
+      undefined,
+      () => 0,
+    );
+
+  it("shows the world's hour on every face, seen from before it, and its hands cast no shadow", () => {
+    const scene = clockScene(stubModelAssets({ object: clockTower }));
+    scene.addSector(land);
+    showHour(scene, 3);
+    expectHands(scene, { right: 1, up: 0 }, { right: 0, up: 1 });
+    showHour(scene, 9.5);
+    // Halfway from nine to ten, 285 degrees round from twelve.
+    expectHands(scene, { right: -0.9659, up: 0.2588 }, { right: 0, up: -1 });
+
+    const casting: string[] = [];
+    scene.placementNode('EdariaSquare', 'tower-1')!.traverse((object) => {
+      if (object.castShadow) casting.push(object.name);
+    });
+    expect(casting).toEqual(['']);
+  });
+
+  it('turns once its model comes, and no longer once its sector is gone', async () => {
+    const assets = stubModelAssets();
+    const scene = clockScene(assets);
+    scene.addSector(land);
+    assets.object = clockTower;
+    await scene.prewarm();
+    showHour(scene, 3);
+    expectHands(scene, { right: 1, up: 0 }, { right: 0, up: 1 });
+
+    const hands = HANDS.map((name) => scene.placementNode('EdariaSquare', 'tower-1')!.getObjectByName(name)!);
+    const stood = hands.map(({ quaternion }) => quaternion.clone());
+    scene.removeSector('EdariaSquare');
+    showHour(scene, 9.5);
+    expect(hands.map(({ quaternion }) => quaternion.clone())).toEqual(stood);
+  });
+});
+
 describe("a boss's fight lights the room", () => {
   const boss = (overrides: Partial<ClientEntity> = {}): ClientEntity =>
     player({ id: 'monster:1', kind: 'monster', characterModelId: 'hive-queen', position: { x: 12, z: 10 }, ...overrides });
@@ -2070,22 +2164,22 @@ describe('prop lights', () => {
     characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: ['Idle'] } }],
     peoples: PEOPLES.map((people) => ({ people, model: 'hero', scale: [1, 1, 1] })),
     objectModels: [
-      { id: 'candle', model: prop('Candle'), footprint: { width: 0.2, depth: 0.2 }, colliders: [], light: { x: 0.05, y: 0.4, z: 0, kind: 'candle' } },
-      { id: 'lamp', model: prop('Lamp'), footprint: { width: 0.4, depth: 0.4 }, light: { x: 0, y: 0.9, z: 0, kind: 'lamp' } },
-      { id: 'torch', model: prop('Torch'), footprint: { width: 0.2, depth: 0.3 }, colliders: [], light: { x: 0, y: 0.4, z: 0.1, kind: 'torch' } },
-      { id: 'dais', model: prop('Dais'), footprint: { width: 3, depth: 3 }, colliders: [], light: { x: 0, y: 3, z: 0, kind: 'skylight' } },
+      { id: 'candle', model: prop('Candle'), footprint: { width: 0.2, depth: 0.2 }, solidity: 'aloft', light: { x: 0.05, y: 0.4, z: 0, kind: 'candle' } },
+      { id: 'lamp', model: prop('Lamp'), footprint: { width: 0.4, depth: 0.4 }, solidity: 'aloft', light: { x: 0, y: 0.9, z: 0, kind: 'lamp' } },
+      { id: 'torch', model: prop('Torch'), footprint: { width: 0.2, depth: 0.3 }, solidity: 'aloft', light: { x: 0, y: 0.4, z: 0.1, kind: 'torch' } },
+      { id: 'dais', model: prop('Dais'), footprint: { width: 3, depth: 3 }, solidity: 'aloft', light: { x: 0, y: 3, z: 0, kind: 'skylight' } },
       {
         id: 'hatch',
         model: prop('Hatch'),
         footprint: { width: 1, depth: 1 },
-        colliders: [],
+        solidity: 'aloft',
         light: { x: 0, y: 2, z: 0, kind: 'daylight', color: '#9ccdeb', intensity: 8, distance: 4, night: 0.25 },
       },
       {
         id: 'beam',
         model: prop('Beam'),
         footprint: { width: 1, depth: 1 },
-        colliders: [],
+        solidity: 'aloft',
         light: { x: 0, y: 2.8, z: 0, kind: 'daylight', color: '#fff0d2', intensity: 9, distance: 4.6, night: 0 },
         byDay: true,
       },
@@ -2093,7 +2187,7 @@ describe('prop lights', () => {
         id: 'threshold',
         model: prop('Threshold'),
         footprint: { width: 2.28, depth: 0.24 },
-        colliders: [],
+        solidity: 'flat',
         doors: [{ id: 'main', x: 0, z: -0.12, facing: 180, width: 2 }],
       },
     ],
@@ -2168,6 +2262,32 @@ describe('prop lights', () => {
     ]);
     const lamp = inside.placementNode('EdariaInn', 'lamp-1')!;
     expect(lit(inside).some((light) => light.position.distanceTo(lamp.localToWorld(new THREE.Vector3(0, 0.9, 0))) < 1e-9)).toBe(true);
+  });
+
+  it('lights a room under the open sky as the outdoors at every hour, its flames by night alone, and no door of it', () => {
+    const shownAt = (hour: number, view: SectorView, doors: readonly string[]) => {
+      const scene = sceneAt(hour, { reducedMotion: true });
+      scene.addSector(view, doors);
+      scene.tick(0.016);
+      return {
+        sun: sunIntensity(scene),
+        from: sunDirection(scene).toArray(),
+        fill: hemisphere(scene).intensity,
+        backdrop: (scene.scene.background as THREE.Color).getHex(),
+        look: (scene.scene.fog as THREE.Fog).far,
+        flames: lit(scene).map((light) => [light.intensity, light.distance]),
+        halos: halos(scene).map((halo) => halo.visible),
+        spill: spill(scene).intensity,
+      };
+    };
+    const arena = room('EdariaArena', { sky: true });
+    delete arena.brightness;
+    const { placements } = arena;
+    for (const hour of [12, 19, 23]) {
+      const open = shownAt(hour, arena, ['exit']);
+      expect(open).toEqual(shownAt(hour, sector({ placements }), []));
+      expect([open.flames.length, open.spill]).toEqual([hour === 12 ? 0 : 3, 0]);
+    }
   });
 
   it('lights a flame outdoors at night, its halo hung toward the camera, and neither by day', () => {
@@ -3010,7 +3130,7 @@ describe('the model pack', () => {
     const assets = new HttpModelAssets({
       ...TEST_REGISTRY,
       characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: [] } }],
-      handModels: [{ id: 'sword', stem: 'Sword' }],
+      handModels: [{ id: 'sword', stem: 'Sword', carry: 'blade' }],
       groundModels: [],
       trophyModels: [],
       objectModels: [],
@@ -3087,7 +3207,7 @@ describe('the model pack', () => {
     const assets = new HttpModelAssets({
       ...TEST_REGISTRY,
       characterModels: [{ id: 'hero', model: { stem: 'Hero', expectedClips: [] } }],
-      handModels: [{ id: 'sword', stem: 'Sword' }],
+      handModels: [{ id: 'sword', stem: 'Sword', carry: 'blade' }],
       groundModels: [
         { id: 'dagger', stem: 'GroundDagger' },
         { id: 'tunic', stem: 'GroundTunic' },
@@ -3122,7 +3242,7 @@ describe('the model pack', () => {
       const assets = new HttpModelAssets({
         ...TEST_REGISTRY,
         characterModels: [],
-        handModels: [{ id: 'sword', stem: 'Sword' }],
+        handModels: [{ id: 'sword', stem: 'Sword', carry: 'blade' }],
         groundModels: [],
         trophyModels: [],
         objectModels: [],
@@ -4211,23 +4331,11 @@ describe('what a pointer is over, and the target', () => {
     const rooms = committed.filter((each) => each.kind === 'interior');
     /** Each space of the committed world: the outdoor sectors together, then each room alone. */
     const spaces = [committed.filter((each) => each.kind === 'outdoor'), ...rooms.map((room) => [room])];
-    /** The outdoor doors turned away from the camera: the Honey Loft's shed turns its door west, and in Troll Village the Horn Watch's and the Reed Cradle's huts theirs west and the Bridgewrights' its north. */
-    const turnedAway = ['Orchards/to-honeyloft', 'TrollVillage/to-hornwatch', 'TrollVillage/to-reedcradle', 'TrollVillage/to-bridgewrights'];
-    /** A room's door in a wall the camera sees: the crypt's to the burial chamber, the Hive Combs' to the Queen's Cell, the Gnawed Hall's to the Sunmane, the Drowned Nave's back up to the temple, and the way out of each room whose hut turns its door away. */
-    const roomDoorsSeen = [
-      'GraveyardCrypt/to-graveyardburialchamber',
-      'HiveCombs/royal',
-      'DrownedNave/exit',
-      'GnawedHall/to-sunmanesrest',
-      'HoneyLoft/exit',
-      'HornWatch/exit',
-      'ReedCradle/exit',
-      'Bridgewrights/exit',
-    ];
-    /** The doors whose way out faces the camera: every outdoor door but those turned away, and a room's door in a wall the camera sees. */
+    /** A room's door in a wall the camera sees: the crypt's to the burial chamber, the Hive Combs' to the Queen's Cell, and the Gnawed Hall's to the Sunmane. */
+    const roomDoorsSeen = ['GraveyardCrypt/to-graveyardburialchamber', 'HiveCombs/royal', 'GnawedHall/to-sunmanesrest'];
+    /** The doors whose way out faces the camera: every outdoor door, and a room's door in a wall the camera sees. */
     const facingCamera = (door: ClientDoor): boolean =>
-      (!rooms.some((room) => room.name === door.sector) && !turnedAway.includes(`${door.sector}/${door.doorId}`)) ||
-      roomDoorsSeen.includes(`${door.sector}/${door.doorId}`);
+      !rooms.some((room) => room.name === door.sector) || roomDoorsSeen.includes(`${door.sector}/${door.doorId}`);
 
     /**
      * The client's world of each space, by its id, built the first time a test asks for it. A scene
@@ -4292,7 +4400,7 @@ describe('what a pointer is over, and the target', () => {
           if ((arrival.x - doorway.x) * toward.x + (arrival.z - doorway.z) * toward.z > 0) facing.push(`${door.sector}/${door.doorId}`);
         }
       }
-      expect(doors).toHaveLength(62);
+      expect(doors).toHaveLength(72);
       expect(facing).toEqual(doors.filter(facingCamera).map((door) => `${door.sector}/${door.doorId}`));
     });
 
@@ -4347,7 +4455,7 @@ describe('what a pointer is over, and the target', () => {
     it("reports a point of the shop's door where only part of its doorway is in view, and is pressed there", () => {
       const { scene, entered } = committedSpace(spaces[0]!);
       const door = entered.doors.find((candidate) => candidate.doorId === 'to-edariashop')!;
-      scene.placeEntity(player({ position: { x: 28.3, z: 14.59 } }));
+      scene.placeEntity(player({ position: { x: 28.62, z: 20 } }));
       const middle = { foot: doorPoint(scene, entered, door, DEPTH / 2, 0, 0), halfway: doorPoint(scene, entered, door, DEPTH / 2, 0, 1.1) };
       expect([middle.foot.y < 1, middle.halfway.y > 1]).toEqual([true, true]);
 
@@ -4358,8 +4466,8 @@ describe('what a pointer is over, and the target', () => {
     });
 
     it.each([
-      { x: 24.8, z: 18.55 },
-      { x: 24.8, z: 18.91 },
+      { x: 25.12, z: 23.8 },
+      { x: 25.12, z: 24.1 },
     ])(
       "reports a point of the shop's door in a wide window where only the floor before its doorway is in view, the player at %o, and is pressed there",
       (position) => {
@@ -4384,7 +4492,7 @@ describe('what a pointer is over, and the target', () => {
       frameOn(scene, door);
       const { doorway } = door.resolved;
       const floor = groundHeightAt(entered.collision, doorway);
-      expect(floor).toBeGreaterThan(0.5);
+      expect(floor).toBeGreaterThan(0.1);
       scene.showRefusal({ kind: 'doorClosed', sector: door.sector, doorId: door.doorId });
       const foot = refusalPlate(scene, 'doorClosed')!.parent!.getWorldPosition(new THREE.Vector3());
       expect(foot.x).toBeCloseTo(doorway.x, 6);
@@ -4915,6 +5023,16 @@ describe('the ring a press on the ground drops', () => {
 
     const dispose = vi.spyOn(ring!.geometry, 'dispose');
     at(scene, clock, 350);
+    expect(markers()).toEqual([]);
+    expect(dispose).toHaveBeenCalled();
+  });
+
+  it('stays behind with the space it was dropped in as the player goes through a door', () => {
+    const { scene, markers } = pressing();
+    scene.showPressMarker(ON_FLOOR);
+    const dispose = vi.spyOn(markers()[0]!.geometry, 'dispose');
+    scene.liftPressMarker();
+    scene.enterSpace(world());
     expect(markers()).toEqual([]);
     expect(dispose).toHaveBeenCalled();
   });

@@ -5,14 +5,14 @@ import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
 import { closestOnSegment, distance } from '../src/geometry.ts';
 import type { Point } from '../src/geometry.ts';
-import { bundledModelRegistry, isObstacle, moundHeightAt, parseModelRegistry, placementElevation } from '../src/modelRegistry.ts';
+import { bundledModelRegistry, moundHeightAt, parseModelRegistry, placementElevation } from '../src/modelRegistry.ts';
 import type { Mound } from '../src/modelRegistry.ts';
 import { sectorPointInSpace } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
 import { loadSectorFixtures } from './support/sectorFixture.ts';
 import { outdoorSector } from './support/worldFixture.ts';
 
-const RADIUS = SOMNIO_CONSTANTS.playerRadius;
+const RADIUS = SOMNIO_CONSTANTS.playerSlimRadius;
 const registry = bundledModelRegistry();
 
 /** One model of the committed registry alone on an outdoor field, its origin at (10, 10). */
@@ -61,7 +61,7 @@ describe('a mound', () => {
       parseModelRegistry({
         ...registryJSON,
         movements: [],
-        objectModels: [{ id: 'dune', model: { stem: 'Dune', expectedClips: [] }, footprint: { width: 2, depth: 2 }, colliders: [], ...fields }],
+        objectModels: [{ id: 'dune', model: { stem: 'Dune', expectedClips: [] }, footprint: { width: 2, depth: 2 }, solidity: 'ground', ...fields }],
       }).objectModels[0]!.mound;
     const rows = (...given: number[][]) => ({ mound: { x: -1, z: -1, cell: 1, rows: given } });
     expect(() => read(rows([0, 0, 0], [0, 20, 0]))).toThrow(/at least 3 by 3/);
@@ -130,44 +130,30 @@ describe('the dunes', () => {
   });
 });
 
-/**
- * Every model a body walks through that does not lean from it: what lies flat or has no give, such as stone,
- * bone, wood, cloth, ice, wax, and light, and what a body does not reach. A model new to the registry that is
- * walked through is either listed here or says how far it `yields`.
- */
-const STANDS_AS_IT_IS = `
-  adrift-things bone bones bottles brood-niche-a brood-niche-b candle cave-passage cave-threshold clay-room-threshold
-  comb-bed-a comb-bed-b comb-bed-c comb-floor-a comb-floor-b comb-threshold-a comb-threshold-b crew-boots cut-names door-mat dust-beam
-  flail-rack floor-boards foam-line-a foam-line-b foam-line-c gnawed-bones-a gnawed-bones-b hatch-light hay-swath hold-bow-light
-  hold-threshold hold-wall-light hut-threshold ice-shelf-a ice-shelf-b ice-shelf-c lantern lost-bale lost-bale-taken lost-light
-  lumina-lamp lumina-rug mat-double mug oasis-rug oilskin-pegs open-book oval-rug palm-mat pattern-banner pebble petal-drift-a
-  petal-drift-b petal-drift-c pool-steps poppy-bedroll poppy-rest-a poppy-rest-b queens-gate river-ferry road-paving-a
-  road-paving-b rug rug-hearth ruin-ivy-a ruin-ivy-b ruin-ivy-c ruin-street-a ruin-street-b ruin-street-c saddle-rail salt-boots
-  salt-grave salt-grave-clean sand-glass sand-glass-taken shield-banner sleeping-hollow spilt-sun-b spilt-sun-c star-cloth
-  stone-room-threshold sword-shield-display taken-oars tall-poppy-cut thaw-bank-a thaw-bank-b thaw-bank-c thaw-bank-d
-  thaw-slush-a thaw-slush-b thaw-slush-c threshed-wheat tide-stake tide-stake-set tide-wrack-a tide-wrack-b timber-room-threshold
-  torn-sail wall-shelf wall-torch waterhole-bed waterhole-rim-b wax-eave-a wax-eave-b way-arm-a way-arm-b way-arm-c
+/** Every soft model that does not lean from a body: what lies too low to lean, is heaped or gone stiff, or is cut. One new to the registry is either listed here or says how far it `yields`. */
+const SOFT_AND_STILL = `
+  blown-ribbon-a blown-ribbon-a-taken blown-ribbon-b blown-ribbon-b-taken blown-ribbon-c blown-ribbon-c-taken
+  frozen-shirt-a frozen-shirt-a-taken frozen-shirt-b frozen-shirt-b-taken garden-cushions hay-swath petal-heap petal-heap-scattered
+  ruin-ivy-a ruin-ivy-b ruin-ivy-c rush-bundle rush-bundle-laid snowdrops-a snowdrops-b tall-poppy-cut torn-sail
 `
   .trim()
   .split(/\s+/);
 
-describe('a model a body walks through', () => {
-  const walkedThrough = registry.objectModels.filter((rule) => !isObstacle(rule));
-
+describe('a soft model', () => {
   it('either says how far it leans from the body or is known to stand as it is', () => {
-    const still = walkedThrough.filter(({ yields }) => yields === undefined).map(({ id }) => id);
-    expect(still.toSorted()).toEqual(STANDS_AS_IT_IS.toSorted());
+    const still = registry.objectModels.filter(({ solidity, yields }) => solidity === 'soft' && yields === undefined).map(({ id }) => id);
+    expect(still.toSorted()).toEqual(SOFT_AND_STILL.toSorted());
   });
 
-  it('leans at most as far as turf, and only where no collider keeps a body out', () => {
+  it('leans at most as far as turf, and no other model leans', () => {
     const read = (fields: Record<string, unknown>) =>
       parseModelRegistry({
         ...registryJSON,
         movements: [],
         objectModels: [{ id: 'fern', model: { stem: 'Fern', expectedClips: [] }, footprint: { width: 1, depth: 1 }, ...fields }],
       });
-    expect(() => read({ colliders: [], yields: 1.2 })).toThrow(/at most 1/);
-    expect(() => read({ colliders: [], yields: 0 })).toThrow(/yields/);
-    expect(() => read({ yields: 0.5 })).toThrow(/keep a body out/);
+    expect(() => read({ solidity: 'soft', yields: 1.2 })).toThrow(/at most 1/);
+    expect(() => read({ solidity: 'soft', yields: 0 })).toThrow(/yields/);
+    expect(() => read({ solidity: 'flat', yields: 0.5 })).toThrow(/only a soft model leans/);
   });
 });

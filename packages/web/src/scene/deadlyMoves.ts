@@ -54,8 +54,8 @@ export abstract class DeadlyLook extends THREE.Group {
 const smoothstep = THREE.MathUtils.smoothstep;
 const lerp = THREE.MathUtils.lerp;
 
-/** A color as the screen shows it. */
-function shown(hex: number): THREE.Vector3 {
+/** A color as the screen shows it, for a shader that converts none. */
+export function shown(hex: number): THREE.Vector3 {
   return new THREE.Vector3(((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255);
 }
 
@@ -203,7 +203,6 @@ interface Burst {
   cools: number;
 }
 
-const BURST_PIECES = 110;
 const BURST_MATERIAL = new THREE.ShaderMaterial({
   ...COVER_AND_LIGHT,
   side: THREE.DoubleSide,
@@ -252,21 +251,21 @@ const BURST_MATERIAL = new THREE.ShaderMaterial({
     void main() { gl_FragColor = vec4((vColor + uGlow * (1.0 - uCooled)) * uAlpha, uAlpha); }`,
 });
 
-/** One geometry's piece, repeated `BURST_PIECES` times, each with random numbers of its own. */
-function burstGeometry(piece: THREE.BufferGeometry, seed: number): THREE.InstancedBufferGeometry {
+/** One geometry's piece, repeated `pieces` times, each with random numbers of its own. */
+function burstGeometry(piece: THREE.BufferGeometry, seed: number, pieces: number): THREE.InstancedBufferGeometry {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position', piece.getAttribute('position'));
   geometry.setAttribute('normal', piece.getAttribute('normal'));
   const random = seededSequence(seed);
   for (const name of ['aSeed', 'aMore']) {
-    geometry.setAttribute(name, new THREE.InstancedBufferAttribute(Float32Array.from({ length: BURST_PIECES * 4 }, random), 4));
+    geometry.setAttribute(name, new THREE.InstancedBufferAttribute(Float32Array.from({ length: pieces * 4 }, random), 4));
   }
-  geometry.instanceCount = BURST_PIECES;
+  geometry.instanceCount = pieces;
   return geometry;
 }
 
 /** A clod: a lump of twenty flat faces, squashed so no two tumble alike. */
-const CLODS = burstGeometry(new THREE.IcosahedronGeometry(0.5).scale(1, 0.72, 0.85), 7);
+const CLODS = burstGeometry(new THREE.IcosahedronGeometry(0.5).scale(1, 0.72, 0.85), 7, 110);
 /** A petal: two faces folded along its middle. */
 const PETALS = burstGeometry(
   (() => {
@@ -277,6 +276,7 @@ const PETALS = burstGeometry(
     return petal;
   })(),
   19,
+  260,
 );
 
 type BurstMesh = THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> & { burst: Burst };
@@ -491,7 +491,7 @@ export class NoonLook extends DeadlyLook {
 export const BLOOM = {
   heart: TELEGRAPHS.bloom.area.innerRadius,
   radius: TELEGRAPHS.bloom.area.radius,
-  flowers: 270,
+  flowers: 640,
   opens: 0.1,
   thorn: 1.6,
   thornSeconds: 0.75,
@@ -520,10 +520,11 @@ const BLOOM_GROUND = new THREE.ShaderMaterial({
     void main() {
       float d = length(vAt), turn = atan(vAt.x, vAt.y) / 6.2831853 + 0.5;
       float ring = smoothstep(${BLOOM.heart.toFixed(2)}, ${(BLOOM.heart + 0.3).toFixed(2)}, d) * (1.0 - smoothstep(${(BLOOM.radius - 0.3).toFixed(2)}, ${BLOOM.radius.toFixed(2)}, d));
-      // Roots spread through the ring as far as the red has filled, and the ground over them goes dark.
-      float reached = 1.0 - smoothstep(-0.4, 0.0, d - mix(${BLOOM.heart.toFixed(2)}, ${BLOOM.radius.toFixed(2)}, uGather));
+      // Roots close in through the ring as far as the red has filled, and the ground over them goes dark.
+      float reached = smoothstep(0.0, 0.4, d - mix(${BLOOM.radius.toFixed(2)}, ${BLOOM.heart.toFixed(2)}, uGather));
       float root = 1.0 - smoothstep(0.03, 0.11, abs(aroundNoise(turn, 62.0, 1.4 * groundNoise(vAt * 0.8), d * 0.55) - 0.5));
-      float cover = ring * reached * (0.34 * uGather + 0.4 * root * uGather);
+      // All of the ring dims at once, so only its heart stays in the light.
+      float cover = ring * max(0.26 * min(1.0, uGather * 7.0), reached * (0.34 * uGather + 0.4 * root * uGather));
       vec3 color = vec3(0.12, 0.04, 0.09) * cover;
       color += vec3(1.0, 0.16, 0.36) * root * ring * reached * uGather * uGather * 0.55;
       float share = clamp((d - ${BLOOM.heart.toFixed(2)}) / ${(BLOOM.radius - BLOOM.heart).toFixed(2)}, 0.0, 1.0);
@@ -642,7 +643,7 @@ const FLOWER_MATERIAL = new THREE.ShaderMaterial({
       kept = mix(0.12, 1.0, kept);
       float share = (aSpot.w - ${BLOOM.heart.toFixed(2)}) / ${(BLOOM.radius - BLOOM.heart).toFixed(2)};
       // A bud breaks the ground as the red fills past it, and swells from there on, trembling as the burst nears.
-      float risen = clamp((uGather - share * 0.82) / 0.3, 0.0, 1.0);
+      float risen = clamp((uGather - (1.0 - share) * 0.82) / 0.3, 0.0, 1.0);
       float swollen = risen * (0.45 + 0.55 * uGather);
       float open = clamp(uOpen * 1.5 - share * 0.5, 0.0, 1.0), burst = open * (2.0 - open);
       // It springs past its full spread and settles.
@@ -766,7 +767,7 @@ export class BloomLook extends DeadlyLook {
       uT: t,
     });
     const breath = still ? 1 : 0.88 + 0.12 * Math.sin(seconds * 5);
-    shine(this.heart, { radius: BLOOM.heart - 0.06, height: 1.15, color: HEART_COLOR, uFar: 0.95 * heart * breath, uNear: 0.55 * heart * breath, uT: t });
+    shine(this.heart, { radius: BLOOM.heart - 0.06, height: 1.9, color: HEART_COLOR, uFar: 0.95 * heart * breath, uNear: 0.6 * heart * breath, uT: t });
     const whole = struck !== undefined && struck < BLOOM.gone;
     this.flowers.visible = struck === undefined || whole;
     set(this.flowers.material, {

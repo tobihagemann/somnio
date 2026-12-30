@@ -1,6 +1,6 @@
 import { FORCED_MOVES } from '@somnio/protocol';
 import type { EntityKind, ForcedMove, Pose } from '@somnio/protocol';
-import { MOVE_SUBSTEP, bodiesBlockLine, isLegalMove } from './collision.ts';
+import { MOVE_SUBSTEP, bodiesBlockLine, isClear, isLegalMove } from './collision.ts';
 import type { Body, SpaceCollision } from './collision.ts';
 import { reaches } from './combat.ts';
 import { SOMNIO_CONSTANTS } from './constants.ts';
@@ -68,7 +68,7 @@ export interface MoveState {
   readyAt: Partial<Record<ForcedMove, number>>;
   /** The body the move acts on, or `undefined` when the request's target is not the mover's target in their view. */
   target: MoveTarget | undefined;
-  /** Whether a body passes along the straight line from one point to the other (`isLegalMove` at `playerRadius`). */
+  /** Whether a body passes along the straight line from one point to the other (`isLegalMove` at `playerSlimRadius`). */
   clearLine: (from: Point, to: Point) => boolean;
 }
 
@@ -131,42 +131,47 @@ export function pushLanding(
   pusherFacing: Heading,
 ): Point | undefined {
   const heading = facingToward(pusher, from, pusherFacing);
-  return marchedLanding(collision, npcs, bodies, [...bodies, { ...pusher, radius: SOMNIO_CONSTANTS.playerRadius }], from, heading, PUSH_METERS);
+  const radius = SOMNIO_CONSTANTS.playerRadius;
+  const clearOf = [...bodies, { ...pusher, radius }];
+  const clear = (point: Point): boolean => clearOf.every((body) => distance(point, body) >= radius + body.radius);
+  return marchedLanding(collision, npcs, bodies, clear, from, heading, PUSH_METERS);
 }
 
 /**
  * Where a dreamer standing at `from`, facing `facing`, lies once fallen: back where the middle of
  * their body lies, `FALLEN_BODY_BEHIND` behind them, marched in `MOVE_SUBSTEP` steps short of the
- * first step their body cannot take from `from` (`isLegalMove`), so a wall behind them stops it
- * short, at `from` itself where the first step is refused. Other players and nightmares stop no
- * step, as the server judges no dreamer's walk against them.
+ * first step their body cannot take from `from` (`isLegalMove`), at the last point `playerRadius`
+ * clear of the world, since a body lying down needs more room than one standing. So a wall behind
+ * them stops it short, at `from` itself where no step has that room. Other players and nightmares
+ * stop no step, as the server judges no dreamer's walk against them.
  */
 export function fallenLanding(collision: SpaceCollision, npcs: readonly Body[], from: Point, facing: Heading, people: People): Point {
-  return marchedLanding(collision, npcs, [], [], from, facing + 180, FALLEN_BODY_BEHIND[people]) ?? from;
+  const roomToLie = (point: Point): boolean => isClear(collision, point, SOMNIO_CONSTANTS.playerRadius);
+  return marchedLanding(collision, npcs, [], roomToLie, from, facing + 180, FALLEN_BODY_BEHIND[people]) ?? from;
 }
 
 /**
  * The farthest point up to `meters` from `from` along `heading`, marched in `MOVE_SUBSTEP` steps,
  * short of the first step a body cannot take from `from` (`isLegalMove`) or that `bodies` stop
- * (`bodiesBlockLine`), and clear of every one of `clearOf`. `undefined` where no step lands clear.
+ * (`bodiesBlockLine`), at which `lands` holds. `undefined` where it holds at none.
  */
 function marchedLanding(
   collision: SpaceCollision,
   npcs: readonly Body[],
   bodies: readonly Body[],
-  clearOf: readonly Body[],
+  lands: (point: Point) => boolean,
   from: Point,
   heading: Heading,
   meters: number,
 ): Point | undefined {
-  const radius = SOMNIO_CONSTANTS.playerRadius;
+  const { playerRadius, playerSlimRadius } = SOMNIO_CONSTANTS;
   const count = Math.ceil(meters / MOVE_SUBSTEP);
   let landing: Point | undefined;
   for (let index = 1; index <= count; index += 1) {
     const length = (meters * index) / count;
     const point = pointAhead(from, heading, length);
-    if (!isLegalMove(collision, from, point, radius, npcs) || bodiesBlockLine(from, point, radius, bodies)) break;
-    if (clearOf.every((body) => distance(point, body) >= radius + body.radius)) landing = point;
+    if (!isLegalMove(collision, from, point, playerSlimRadius, npcs) || bodiesBlockLine(from, point, playerRadius, bodies)) break;
+    if (lands(point)) landing = point;
   }
   return landing;
 }
@@ -191,7 +196,7 @@ export type Rope = readonly Point[];
  * the next pull.
  */
 export function ropeAfter(collision: SpaceCollision, npcs: readonly Body[], rope: Rope, draggerTo: Point): { rope: Rope; body: Point } {
-  const radius = SOMNIO_CONSTANTS.playerRadius;
+  const radius = SOMNIO_CONSTANTS.playerSlimRadius;
   const legal = (a: Point, b: Point): boolean => isLegalMove(collision, a, b, radius, npcs) && isLegalMove(collision, b, a, radius, npcs);
   const pulled = tightened([draggerTo, ...rope], legal);
   let excess = ropeLength(pulled) - ROPE_METERS;

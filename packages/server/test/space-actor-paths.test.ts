@@ -1116,6 +1116,17 @@ describe('the Shadecaller', () => {
     space.handOver(watcher.entityId, false);
   });
 
+  it('calls a Shade clear of a gap only its owner fits into, where it could not take a step', () => {
+    // The owner stands between two walls 0.5 m apart and 3.2 m long.
+    const wall = (id: string, x: number) => ({ id, x, z: 3.4, width: 1.2, depth: 3.2, yaw: 0 });
+    const { space } = arena({ blockers: [wall('west', 3.55), wall('east', 5.25)] }, { ghost: false });
+    const owned = recordingOutbox();
+    const owner = attachPlayer(space, { x: 5, z: 5 }, 'owner', { ...shadecaller(), outbox: owned.outbox });
+    space.handleUseAbility('call-shade', owner.entityId);
+    const [shade] = payloads(owned.sent, 'entity').filter(({ kind }) => kind === 'summon');
+    expect(shade!.z < 3.2 || shade!.z > 6.8 || shade!.x < 3.35 || shade!.x > 6.65).toBe(true);
+  });
+
   it('fights the nightmare its owner acted on, which turns on it and holds its owner in a fight', () => {
     const world = arena();
     const owned = recordingOutbox();

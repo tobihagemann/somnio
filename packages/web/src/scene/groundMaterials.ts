@@ -9,6 +9,8 @@ import { glslFloat } from './glsl';
 type GroundPattern =
   | 'meadow'
   | 'petals'
+  | 'petalDrift'
+  | 'thaw'
   | 'stubble'
   | 'wheat'
   | 'forest'
@@ -24,6 +26,7 @@ type GroundPattern =
   | 'mirage'
   | 'cobble'
   | 'flagstone'
+  | 'overgrown'
   | 'planks'
   | 'comb';
 
@@ -40,6 +43,15 @@ export const GROUND_MATERIAL_IDS = [
   'wood-warm',
   'leaf-litter',
   'petal-meadow',
+  'fallen-petals',
+  'clover-meadow',
+  'honey-grass',
+  'blossom-moss',
+  'orchard-grass',
+  'thaw-meadow',
+  'troll-moss',
+  'ruin-moss',
+  'heart-moss',
   'meltwater',
   'jungle-floor',
   'honeycomb-wax',
@@ -98,6 +110,15 @@ export const GROUND_RECIPES: Readonly<Record<FloorMaterialId, GroundRecipe>> = {
   'wood-warm': { pattern: 'planks', palette: [0xb07d4c, 0x8c5d37, 0x4a3020, 0xc4935c] },
   'leaf-litter': { pattern: 'litter', palette: [0x8f5c31, 0x553b25, 0xc4863c, 0x9c512b] },
   'petal-meadow': { pattern: 'petals', palette: [0x82b24f, 0x629442, 0xa8cb68, 0xfc9cb6] },
+  'fallen-petals': { pattern: 'petalDrift', palette: [0x82b24f, 0x629442, 0xa8cb68, 0xfdc9d3] },
+  'clover-meadow': { pattern: 'petals', palette: [0xa3bb4a, 0x86a23c, 0xcdd672, 0xfff4e6] },
+  'honey-grass': { pattern: 'stubble', palette: [0xc3bb5e, 0xa3a04a, 0xdfd78c, 0xdfd78c] },
+  'blossom-moss': { pattern: 'forest', palette: [0x76a46a, 0x598a62, 0x9dc27b, 0xf0aebb] },
+  'orchard-grass': { pattern: 'stubble', palette: [0x9cc56a, 0x84b35b, 0xc0db8c, 0xc0db8c] },
+  'thaw-meadow': { pattern: 'thaw', palette: [0xc3c38e, 0xa0ad78, 0xddd8ab, 0xeaf4f7] },
+  'troll-moss': { pattern: 'forest', palette: [0x819544, 0x627736, 0xa2ad5b, 0x8a6643] },
+  'ruin-moss': { pattern: 'overgrown', palette: [0x8ea384, 0x708970, 0xb0bf9c, 0xb4b0a2] },
+  'heart-moss': { pattern: 'petals', palette: [0x5d9c78, 0x437f69, 0x8fc096, 0xffa3ba] },
   meltwater: { pattern: 'water', palette: [0x4fb2c6, 0x1f6d90, 0x8fdce0, 0xf2fffd] },
   'jungle-floor': { pattern: 'jungle', palette: [0x5a7743, 0x2c4c32, 0x768959, 0x9d7a48] },
   'honeycomb-wax': { pattern: 'comb', palette: [0xe1aa5e, 0xa9773d, 0xf4cd92, 0xc4904c] },
@@ -127,12 +148,10 @@ export const GROUND_RECIPES: Readonly<Record<FloorMaterialId, GroundRecipe>> = {
 /** The sea's base, deep, pale, and foam, and the sand it wets, as sRGB hex: one sea on every coast, so two lands' meet unseen. */
 export const SEA_PALETTE = [0x4fb3a8, 0x237b86, 0xa3ddcb, 0xfafffb, 0x86693f] as const;
 
-/** Whether a floor is drawn by how far a point of it lies from its shore, so its ground binds that (`GroundField.shore`). */
-export function standsIn(id: FloorMaterialId): boolean {
-  return GROUND_RECIPES[id].pattern === 'still';
-}
-
-/** Whether a floor is water a body stands in, rather than on. The false lake is only the look of it, and the sea is no floor. */
+/**
+ * Whether a floor is water a body stands in, rather than on, drawn by how far a point of it lies from its shore, so its
+ * ground binds that (`GroundField.shore`). The false lake is only the look of it, and the sea is no floor.
+ */
 export function isWater(id: string): boolean {
   return isFloorMaterialId(id) && (GROUND_RECIPES[id].pattern === 'water' || GROUND_RECIPES[id].pattern === 'still');
 }
@@ -157,6 +176,15 @@ export const GROUND_USES: Readonly<Record<GroundMaterialId, { growth: GroundGrow
   'wood-warm': { growth: 'bare', footstep: 'wood' },
   'leaf-litter': { growth: 'litter', footstep: 'grass' },
   'petal-meadow': { growth: 'grass', footstep: 'grass' },
+  'fallen-petals': { growth: 'bare', footstep: 'grass' },
+  'clover-meadow': { growth: 'grass', footstep: 'grass' },
+  'honey-grass': { growth: 'stubble', footstep: 'grass' },
+  'blossom-moss': { growth: 'forest', footstep: 'grass' },
+  'orchard-grass': { growth: 'stubble', footstep: 'grass' },
+  'thaw-meadow': { growth: 'stubble', footstep: 'grass' },
+  'troll-moss': { growth: 'forest', footstep: 'grass' },
+  'ruin-moss': { growth: 'stubble', footstep: 'grass' },
+  'heart-moss': { growth: 'stubble', footstep: 'grass' },
   meltwater: { growth: 'sodden', footstep: 'water' },
   'jungle-floor': { growth: 'forest', footstep: 'grass' },
   'honeycomb-wax': { growth: 'sodden', footstep: 'wood' },
@@ -212,6 +240,8 @@ const WATER_LAYERS = {
 } as const;
 /** The slow noise that bends the layers: its cells a meter, and how many cells a second its two parts drift, each along both axes. */
 const WATER_BEND = { cells: 0.7, drifts: [-0.05, 0.04] } as const;
+/** How many cells of the noise what pours runs down in a second (`modelWater.ts`). */
+export const POUR_CELLS = 3;
 /** How fast the foam breathes, in radians a second. */
 const WATER_BREATH = 1.1;
 /** The two speeds the light on standing water drifts at, one along each axis, in cells of the noise's lattice a second. */
@@ -229,7 +259,8 @@ const ROLLERS = { apart: 3.1, speed: 0.55, repeat: 64 };
 /**
  * How far each part of the water has moved after `seconds`, for `uGroundFlow`: its layers' scroll, then
  * its bend's, in lattice cells, the foam's breath in radians, how many of the sea's rollers have run in,
- * the drifts of the light on standing water, in cells, and how many turns its rings have had.
+ * the drifts of the light on standing water, in cells, how many turns its rings have had, and how far
+ * what pours has fallen, in cells.
  */
 export function waterFlow(seconds: number): number[] {
   const { swell, chop, net, glint } = WATER_LAYERS;
@@ -240,6 +271,7 @@ export function waterFlow(seconds: number): number[] {
     wrap((seconds * ROLLERS.speed) / ROLLERS.apart, ROLLERS.repeat),
     ...STILL_DRIFTS.map((speed) => wrap(seconds * speed, GROUND_LATTICE_CELLS)),
     wrap(seconds / STILL_RINGS.seconds, STILL_RINGS.turns),
+    wrap(seconds * POUR_CELLS, GROUND_LATTICE_CELLS),
   ];
 }
 
@@ -314,6 +346,8 @@ ${TURF_GLSL_FUNCTIONS}
 struct GroundSurface { vec3 color; vec2 slope; float roughness; };
 // Where the light is, as the look says it ('LOOK_REACH'): 1 by day, less by night, 0 in a room.
 float groundReach = 0.0;
+// How far a pixel reaches along x and along z, in meters.
+vec2 groundPixel = vec2(0.0);
 // Takes a lattice cell, brought within the lattice before anything is added to it.
 vec2 groundHash2(vec2 cell) {
   cell = mod(cell, ${glslFloat(GROUND_LATTICE_CELLS)});
@@ -394,8 +428,12 @@ GroundSurface groundMeadow(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3
   vec3 bump = groundBump(g.at * 5.0);
   return GroundSurface(groundTurf(g, base, dark, light) * (0.62 + 0.2 * bump.x), bump.yz * 0.1, 1.0);
 }
-// The meadow strewn with fallen blossom: small clusters of petals, pink and ivory. Ivory, which has no
-// palette color of its own, is the pink lifted toward cream.
+// A petal's color, pink or ivory. Ivory, which has no palette color of its own, is the pink lifted toward cream.
+vec3 groundPetalColor(vec3 pink, float hash) {
+  vec3 ivory = vec3(pink.r, mix(pink.g, pink.r, 0.74), mix(pink.b, pink.r, 0.4));
+  return mix(pink, ivory, step(0.54, hash));
+}
+// The meadow strewn with fallen blossom: small clusters of petals.
 GroundSurface groundPetals(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 pink) {
   GroundSurface s = groundMeadow(g, base, dark, light, pink);
   // The meadow's own noise bends the drifts.
@@ -403,14 +441,37 @@ GroundSurface groundPetals(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3
   // Most of the meadow lies outside every drift, so the petals are looked for only inside one.
   if (drift <= 0.0) return s;
   GroundLeaf petal = groundLeaf(g.at, 4.5, 0.85 * drift, 21.0, vec2(0.3, 0.19), 0.0, vec2(0.0));
-  vec3 ivory = vec3(pink.r, mix(pink.g, pink.r, 0.74), mix(pink.b, pink.r, 0.4));
-  s.color = mix(s.color, mix(pink, ivory, step(0.54, petal.hash)), petal.cover * 0.9);
+  s.color = mix(s.color, groundPetalColor(pink, petal.hash), petal.cover * 0.9);
+  return s;
+}
+// Petals blown together until only a little of the meadow shows between them, each on the shade of those it lies on.
+GroundSurface groundPetalDrift(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 pink) {
+  GroundSurface s = groundMeadow(g, base, dark, light, pink);
+  GroundLeaf under = groundLeaf(g.at + 0.37, 6.4, 0.95, 43.0, vec2(0.46, 0.3), 0.0, vec2(0.0));
+  GroundLeaf over = groundLeaf(g.at, 7.2, 0.9, 21.0, vec2(0.42, 0.27), 0.0, vec2(0.02));
+  s.color = mix(s.color, groundPetalColor(pink, under.hash) * 0.84, under.cover);
+  s.color = mix(s.color * (1.0 - 0.25 * over.shadow), groundPetalColor(pink, over.hash), over.cover);
   return s;
 }
 // Dry turf cut or grazed short, the ground between its blades nearly as light as they are.
 GroundSurface groundStubble(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 accent) {
   vec3 bump = groundBump(g.at * 5.0);
   return GroundSurface(groundTurf(g, base, dark, light) * (0.8 + 0.12 * bump.x), bump.yz * 0.1, 1.0);
+}
+// Last year's grass as winter left it, pressed flat in rafts, with old snow lying thin where it has not gone yet.
+GroundSurface groundThaw(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 snow) {
+  GroundSurface s = groundStubble(g, base, dark, light, snow);
+  GroundLeaf stalk = groundStalk(g.at, 3.6, 0.55, 59.0, vec2(0.0, 0.016));
+  s.color = mix(s.color, dark * 0.55, stalk.shadow * 0.5);
+  s.color = mix(s.color, light * (0.92 + 0.2 * stalk.hash), stalk.cover * 0.9);
+  vec3 lie = groundBump(g.at * 2.1 + 71.0);
+  float drift = groundFbm(g.at * 0.42 + 47.0) + 0.11 * (lie.x - 0.5);
+  // The ground is dark and wet round what is left of the snow.
+  s.color *= 1.0 - 0.22 * smoothstep(0.55, 0.62, drift);
+  float cover = smoothstep(0.62, 0.65, drift);
+  s.color = mix(s.color, snow * (0.88 + 0.12 * smoothstep(0.65, 0.74, drift)), cover);
+  s.slope = mix(s.slope, lie.yz * 0.12, cover);
+  return s;
 }
 // The shaded ground among standing wheat.
 GroundSurface groundWheat(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 accent) {
@@ -546,21 +607,22 @@ GroundSurface groundWetSand(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec
   c = mix(c, film, smoothstep(0.6, 0.95, swell.x) * 0.12);
   return GroundSurface(c, swell.yz * 0.05, 0.62);
 }
-// Water running along the world's x: deep where nothing stands near, pale in the shallows round what
-// stands in it and toward its own edge, with foam breathing against both.
-GroundSurface groundWater(GroundPoint g, vec3 base, vec3 deep, vec3 pale, vec3 foam) {
+// Water running along the world's x, meters from its nearest shore: deep in its middle, pale in the
+// shallows along its banks and round what stands in it, with foam breathing against both.
+GroundSurface groundWater(GroundPoint g, float meters, vec3 base, vec3 deep, vec3 pale, vec3 foam) {
   vec2 p = g.at;
   vec2 bend = 0.35 * vec2(groundNoise(p * ${glslFloat(WATER_BEND.cells)} - uGroundFlow[4]), groundNoise(p * ${glslFloat(WATER_BEND.cells)} + 9.0 - uGroundFlow[5]));
   vec3 swell = groundBump((p + bend) * ${glslVec2(WATER_LAYERS.swell.cells)} - vec2(uGroundFlow[0], 0.0));
   vec3 chop = groundBump((p - bend) * ${glslVec2(WATER_LAYERS.chop.cells)} + 5.0 - vec2(uGroundFlow[1], 0.0));
   float shore = clamp(g.contact.y * 1.5 + g.contact.x * 0.5 + (1.0 - smoothstep(0.55, 1.0, g.painted)) * 0.8, 0.0, 1.0);
-  float depth = 1.0 - smoothstep(0.05, 0.75, shore + (swell.x - 0.5) * 0.12);
+  float shallows = 1.0 - smoothstep(0.15, 1.5, meters + 0.9 * (groundNoise(p * 0.55 + 15.0) - 0.5));
+  float depth = 1.0 - smoothstep(0.05, 0.75, max(shore, 0.72 * shallows) + (swell.x - 0.5) * 0.12);
   vec3 c = mix(mix(pale, base, 0.55), deep, depth * 0.85);
   float crest = 0.6 * swell.x + 0.4 * chop.x;
   c = mix(c, base * 1.12, smoothstep(0.5, 0.85, crest) * 0.5);
   // Light caught in a net, clearest on the shallows, and long glints riding the current.
   float net = 1.0 - smoothstep(0.0, 0.12, groundStones((p + bend * 1.4) * ${glslVec2(WATER_LAYERS.net.cells)} - vec2(uGroundFlow[2], 0.0), 0.9).x);
-  c = mix(c, pale, net * (0.18 + 0.4 * shore) * 0.7);
+  c = mix(c, pale, net * (0.18 + 0.4 * max(shore, 0.6 * shallows)) * 0.7);
   float glint = smoothstep(0.8, 0.93, groundNoise(p * ${glslVec2(WATER_LAYERS.glint.cells)} + 23.0 - vec2(uGroundFlow[3], 0.0)) * (0.75 + 0.4 * swell.x));
   c = mix(c, foam, glint * 0.5);
   // Two lines of foam that breathe against the shore.
@@ -672,6 +734,14 @@ GroundSurface groundCobble(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3
 GroundSurface groundFlagstone(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 moss) {
   return groundPaving(g, 1.25, 0.6, base, dark, light, moss);
 }
+// Paving a meadow has grown over: its stones lie bare in a few places and are guessed at round them.
+GroundSurface groundOvergrown(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 stone) {
+  GroundSurface s = groundStubble(g, base, dark, light, stone);
+  float bare = smoothstep(0.58, 0.66, groundFbm(g.at * 0.34 + 37.0) + 0.12 * (g.mid - 0.5));
+  if (bare <= 0.0) return s;
+  GroundSurface paving = groundFlagstone(g, stone, dark * 0.55, stone * 1.1, base);
+  return GroundSurface(mix(s.color, paving.color, bare * 0.85), mix(s.slope, paving.slope, bare), 1.0);
+}
 // Floorboards along x, each with its own tone, lean, and grain, their edges worn round and the tread paler.
 GroundSurface groundPlanks(GroundPoint g, vec3 base, vec3 dark, vec3 seam, vec3 worn) {
   float row = floor(g.at.y / 0.24);
@@ -681,8 +751,11 @@ GroundSurface groundPlanks(GroundPoint g, vec3 base, vec3 dark, vec3 seam, vec3 
   // Meters from the board's middle, and to its nearest side and end.
   vec2 off = (vec2(fract(along), fract(g.at.y / 0.24)) - 0.5) * vec2(1.5, 0.24);
   vec2 inside = vec2(0.75, 0.12) - abs(off);
-  float reach = min(inside.x, inside.y);
-  float top = smoothstep(0.002, 0.009, reach);
+  // A seam is narrower than a pixel. So it is drawn over one and as much paler, or it would break into dots that crawl along it
+  // as the camera moves.
+  vec2 reach = max(vec2(0.0055), 0.75 * groundPixel);
+  vec2 seams = 0.0055 / reach * (1.0 - smoothstep(0.36 * reach, 1.64 * reach, inside));
+  float top = 1.0 - max(seams.x, seams.y);
   vec2 edge = (1.0 - smoothstep(0.004, 0.035, inside)) * sign(off);
   // The grain runs with the board and swells in the middle of it.
   vec3 grain = groundBump(vec2(g.at.x * 1.6 + hash * 50.0, g.at.y * 26.0 + groundNoise(g.at * vec2(1.3, 3.0)) * 3.0));
@@ -692,11 +765,11 @@ GroundSurface groundPlanks(GroundPoint g, vec3 base, vec3 dark, vec3 seam, vec3 
   vec2 slope = edge * -0.55 + vec2(0.0, grain.z * 0.035) + (groundHash2(board) - 0.5) * vec2(0.05, 0.14);
   return GroundSurface(mix(seam * 0.8, c, top), slope * top, 0.78);
 }
-// Wax comb: staggered six-sided cells, pale raised rims round darker wells, and broad flows that soften
-// and bury some rims, darker and glossier where the honey runs deepest.
+// Wax comb: staggered six-sided cells as large as those of the comb that stands on it, pale raised rims round
+// darker wells, and broad flows that soften and bury some rims, darker and glossier where the honey runs deepest.
 GroundSurface groundComb(GroundPoint g, vec3 base, vec3 dark, vec3 light, vec3 honey) {
   vec2 p = g.at;
-  vec2 q = p * vec2(1.72, 1.98) + (vec2(groundNoise(p * 0.5 + 81.0), groundNoise(p * 0.56 + 83.0)) - 0.5) * 0.24;
+  vec2 q = p * vec2(3.5, 4.04) + (vec2(groundNoise(p * 0.5 + 81.0), groundNoise(p * 0.56 + 83.0)) - 0.5) * 0.24;
   float nearest = 2.0, tone = 0.0;
   vec2 rise = vec2(0.0);
   for (int parity = 0; parity < 2; parity++) {
@@ -808,6 +881,8 @@ const EDGE_HEIGHTS: Readonly<Record<GroundEdge, string>> = {
 const PATTERNS: Readonly<Record<GroundPattern, { draw: string; edge: GroundEdge }>> = {
   meadow: { draw: 'groundMeadow', edge: 'cover' },
   petals: { draw: 'groundPetals', edge: 'cover' },
+  petalDrift: { draw: 'groundPetalDrift', edge: 'cover' },
+  thaw: { draw: 'groundThaw', edge: 'cover' },
   stubble: { draw: 'groundStubble', edge: 'cover' },
   wheat: { draw: 'groundWheat', edge: 'cover' },
   forest: { draw: 'groundForest', edge: 'cover' },
@@ -823,6 +898,7 @@ const PATTERNS: Readonly<Record<GroundPattern, { draw: string; edge: GroundEdge 
   mirage: { draw: 'groundMirage', edge: 'water' },
   cobble: { draw: 'groundCobble', edge: 'paving' },
   flagstone: { draw: 'groundFlagstone', edge: 'paving' },
+  overgrown: { draw: 'groundOvergrown', edge: 'cover' },
   planks: { draw: 'groundPlanks', edge: 'paving' },
   comb: { draw: 'groundComb', edge: 'soft' },
 };
@@ -861,13 +937,13 @@ export function groundFragmentChunks(
   const each = (line: (channel: number) => string): string => materials.map((_, channel) => line(channel)).join('\n');
   const terms = each((channel) => {
     const colors = [0, 1, 2, 3].map((color) => `uGroundPalette[${channel * 4 + color}]`).join(', ');
-    const point = `GroundPoint(p, lo, mid, ${painted[channel]}, groundNear)${standsIn(materials[channel]!) ? ', groundShore' : ''}`;
+    const point = `GroundPoint(p, lo, mid, ${painted[channel]}, groundNear)${isWater(materials[channel]!) ? ', groundShore' : ''}`;
     return `if (groundShare[${channel}] > 0.002) groundAdd(ground, groundShare[${channel}], ${patterns[channel]!.draw}(${point}, ${colors}));`;
   });
-  const standing = materials.some(standsIn);
+  const wet = materials.some(isWater);
   return {
     declarations: `varying vec3 vGroundPosition;
-${standing ? 'uniform sampler2D uGroundShore;\nuniform vec4 uGroundShoreRect;' : ''}
+${wet ? 'uniform sampler2D uGroundShore;\nuniform vec4 uGroundShoreRect;' : ''}
 uniform sampler2D uGroundWeights0;
 uniform sampler2D uGroundWeights1;
 uniform sampler2D uGroundBorders;
@@ -903,7 +979,8 @@ vec2 groundNear = groundStanding(uGroundContacts, uGroundContactRect, p).rg;
 float lo = groundLo(p);
 float mid = groundMid(p);
 groundReach = fogFar;
-${standing ? `float groundShore = ${glslFloat(WATER_SHORE_METERS)} * texture2D(uGroundShore, (p - uGroundShoreRect.xy) / uGroundShoreRect.zw).r;` : ''}
+groundPixel = vec2(length(vec2(dFdx(p.x), dFdy(p.x))), length(vec2(dFdx(p.y), dFdy(p.y))));
+${wet ? `float groundShore = ${glslFloat(WATER_SHORE_METERS)} * texture2D(uGroundShore, (p - uGroundShoreRect.xy) / uGroundShoreRect.zw).r;` : ''}
 GroundSurface ground = GroundSurface(vec3(0.0), vec2(0.0), 0.0);
 ${terms}
 ground.color *= 1.0 - 0.42 * groundLedge;

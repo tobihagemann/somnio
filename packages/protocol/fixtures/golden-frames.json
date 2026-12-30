@@ -172,6 +172,14 @@
     },
     "tag": "blow"
   },
+  "blowFlung": {
+    "payload": {
+      "attackerId": "monster:7",
+      "seconds": 0.94,
+      "targetId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c"
+    },
+    "tag": "blowFlung"
+  },
   "bossMoment": {
     "payload": {
       "bossId": "monster:3",
@@ -859,7 +867,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 46
+      "protocolVersion": 47
     },
     "tag": "hello"
   },
@@ -2306,6 +2314,52 @@
           "depth": 7.68,
           "width": 10.24
         },
+        "things": []
+      }
+    },
+    "tag": "sector"
+  },
+  "sector-open-sky": {
+    "payload": {
+      "outdoorDoorIds": [
+        "exit"
+      ],
+      "sector": {
+        "blockers": [],
+        "doors": [
+          {
+            "anchor": "main",
+            "id": "exit",
+            "placement": "door-1",
+            "target": {
+              "door": "to-edarialibrary",
+              "sector": "EdariaSquare"
+            }
+          }
+        ],
+        "fixtures": [],
+        "ground": {
+          "backgroundMaterialId": "wood-warm",
+          "marks": []
+        },
+        "kind": "interior",
+        "name": "EdariaLibrary",
+        "placements": [
+          {
+            "elevation": 0,
+            "id": "door-1",
+            "modelId": "timber-room-threshold",
+            "x": 5.12,
+            "yaw": 0,
+            "z": 7.36
+          }
+        ],
+        "sights": [],
+        "size": {
+          "depth": 7.68,
+          "width": 10.24
+        },
+        "sky": true,
         "things": []
       }
     },

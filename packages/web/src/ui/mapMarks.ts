@@ -12,8 +12,8 @@ import {
   monsterKindIdNamed,
   nightmareLabelKey,
   npcEntityId,
-  objectiveGoal,
   objectiveLines,
+  objectiveOpen,
   placedFixtures,
   placedThings,
   quest,
@@ -48,7 +48,7 @@ import type { LootMessage, Role, SensedBearingMessage } from '@somnio/protocol';
 import { lootName, t } from '@/i18n';
 import { committedNPCNames, committedSectors } from '@/splash/sectors';
 import { placeName } from './placeNames';
-import { lineMet, objectiveCount, questAsks, questTitle, returnLine } from './questText';
+import { objectiveCount, questAsks, questTitle, returnLine } from './questText';
 import { drivenOff } from '@/client/clientWorld';
 import type { ClientEntity } from '@/client/clientWorld';
 
@@ -121,7 +121,7 @@ export interface StandingMarks {
   people: ReadonlyMap<string, MapDot>;
 }
 
-/** An unmet objective that asks for nightmares, and the quest it is of. */
+/** An objective that counts now (`objectiveOpen`) and asks for nightmares, and the quest it is of. */
 interface AskedNightmares {
   questId: QuestOrBountyId;
   objective: QuestObjective;
@@ -254,7 +254,7 @@ export function questMarks(ground: MapGround, reader: MapQuestReader): QuestMark
     const title = questTitle(said, held.definition);
     const lines = objectiveLines(said, held.progress);
     said.objectives.forEach((objective, index) => {
-      if ((held.progress[index] ?? 0) >= objectiveGoal(objective)) return;
+      if (!objectiveOpen(held, index)) return;
       if (asksForNightmares(objective)) asked.push({ questId: held.questId, objective });
       const line = countedLine(lines.find(({ objectives }) => objectives.includes(objective))!);
       for (const { sector, at, radius } of placesOf(objective, held)) {
@@ -450,11 +450,11 @@ function saidQuests(mark: CarrierMark, carrierId: string): SaidQuest[] {
   }
 }
 
-/** What a quest held says as the tracker does: its open lines, or once done where to turn it in. */
+/** What a quest held says as the tracker does: the lines that count now, or once done where to turn it in. */
 function heldLines(held: ActiveQuest): string[] {
   if (questComplete(held)) return [returnLine(held, carrierName)];
   return objectiveLines(heldQuest(held), held.progress)
-    .filter((line) => !lineMet(line))
+    .filter(({ open }) => open)
     .map(countedLine);
 }
 

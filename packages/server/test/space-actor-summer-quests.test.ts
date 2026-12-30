@@ -652,6 +652,29 @@ describe('an egg', () => {
     expect(payloads(told, 'progression')).toEqual([]);
     expect(payloads(told, 'fight').at(-1)?.on ?? false).toBe(false);
   });
+
+  it('of a newt pays nothing broken in time, and the newt it hatches pays once', () => {
+    const newtEgg: MonsterSpawn = { ...makeMonsterSpawn(GHOST_AT), kind: 'newt-egg', hatches: { kind: 'melt-newt' } };
+    const paidFor = (waits: number): { named: string[]; paid: number } => {
+      const world = arena({ name: 'ThawRivers', monsterSpawns: [newtEgg] }, { ghost: false, registry });
+      world.clock.ms = 60_000;
+      world.space.step(0);
+      const { outbox, sent } = recordingOutbox();
+      const at = { x: GHOST_AT.x, z: GHOST_AT.z + 0.6 };
+      const { entityId } = attachPlayer(world.space, at, 'tester', { character: STRIKER, inventory: wearing(CUDGEL), outbox });
+      world.steps(steps(waits));
+      const { id, name } = entities(sent).findLast(({ kind }) => kind === 'monster')!;
+      const before = sent.length;
+      face(world.space, entityId, GHOST_AT);
+      engage(world.space, id, entityId);
+      world.steps(steps(40));
+      const told = sent.slice(before);
+      const fallen = payloads(told, 'condition').filter(({ entityId: body, condition }) => body === id && condition === 'fallen');
+      return { named: fallen.map(() => name), paid: payloads(told, 'progression').length };
+    };
+    expect(paidFor(1)).toEqual({ named: ['Newt Egg'], paid: 0 });
+    expect(paidFor(HATCHING.seconds + 1)).toEqual({ named: ['Melt Newt'], paid: 1 });
+  });
 });
 
 it('wakes a sleeper for whoever rang their bell alone', async () => {

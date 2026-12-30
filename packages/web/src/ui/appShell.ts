@@ -34,7 +34,7 @@ import { canvasWidthMeasurer } from '@/scene/speechBubbleText';
 import { SplashDirector } from '@/splash/director';
 import { DreamerStage } from '@/splash/dreamerStage';
 import { committedSectors } from '@/splash/sectors';
-import { SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
+import { BUTTON_CUES, SoundEngine, VISIBILITY_FADE_SECONDS } from '@/audio/soundEngine';
 import { PlaceSound, TITLE } from '@/audio/placeSound';
 import { GameSounds } from '@/audio/gameSounds';
 import { readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
@@ -51,6 +51,7 @@ import { LoadingCover, LoadingNote } from './loadingCover';
 import { PortraitHoles } from './portraitHoles';
 import type { PortraitPlace } from './portraitHoles';
 import { QuestOfferPrompt } from './questOfferPrompt';
+import { followScrollFades } from './scrollFade';
 import { SensedMarkers } from './sensedMarkers';
 import { FrameStats } from './frameStats';
 import type { FramePart } from './frameStats';
@@ -78,7 +79,7 @@ import { element, prefersReducedMotion, setHidden } from './dom';
 /**
  * The key pressed, in lower case, unless Alt, Ctrl, or Cmd is held with it, since those presses are
  * the browser's or the system's. Shift is no modifier here, so a key held with Shift does what it does alone,
- * but for Tab, which it turns round, and M (`isMutePress`).
+ * but for Tab, which it turns around, and M (`isMutePress`).
  */
 function plainKey(event: KeyboardEvent): string | undefined {
   return event.metaKey || event.ctrlKey || event.altKey ? undefined : event.key.toLowerCase();
@@ -477,13 +478,13 @@ export class AppShell {
       {
         onAcceptQuest: (questId) => this.session.acceptQuest(questId),
         onTurnInQuest: (questId) => this.session.turnInQuest(questId),
-        onAbandonQuest: (questId) => this.session.abandonQuest(questId),
         onResetTalents: () => this.session.resetTalents(),
         onChooseSpec: (spec) => this.session.chooseSpec(spec),
         onBuy: (itemId) => this.session.buy(itemId),
         onBuyBack: (itemId) => this.session.buyBack(itemId),
         onSellFromBag: () => this.openBag(true),
         onClose: () => this.closeCarrierPanel(),
+        onSettled: () => this.session.closeServicePanel(),
         carrierName: (carrierId) => this.session.carrierName(carrierId),
       },
       coarsePointer,
@@ -724,13 +725,14 @@ export class AppShell {
       signal,
     );
     this.askToTurnWhileUpright();
+    followScrollFades(this.container, signal);
     if (this.coarsePointer) followKeyboard(this.container, (inset) => this.hud.setKeyboard(inset), signal);
 
     // Captured on the document, so a press on the login card's controls lets the sound start too.
     for (const type of UNLOCKING_EVENTS) document.addEventListener(type, () => this.sound.unlock(), { capture: true, signal });
 
     soundButtons((cue) => this.sound.play(cue), signal);
-    this.sound.prewarmButtons();
+    this.sound.prewarm(BUTTON_CUES);
 
     // Fullscreen is never entered automatically, since a browser that cannot lock Esc takes the key to
     // leave fullscreen. The player enters it by the Options toggle or Alt+Enter.
@@ -1099,7 +1101,8 @@ export class AppShell {
   private showPointed(target: PressTarget | undefined): void {
     const entityId = target?.kind === 'entity' ? target.entityId : undefined;
     this.scene?.showPointed(entityId);
-    this.pointedAt = target?.kind === 'sight' || target?.kind === 'fixture' ? target : undefined;
+    if (target?.kind === 'sight' || target?.kind === 'fixture') this.pointedAt = target;
+    else this.pointedAt = target?.kind === 'seat' && target.sightId !== undefined ? { kind: 'sight', sightId: target.sightId } : undefined;
     const cursor = cursorFor(target, entityId === undefined ? undefined : this.controller.entities.get(entityId)?.kind);
     this.canvas.classList.replace(`cursor-${this.shownCursor}`, `cursor-${cursor}`);
     this.shownCursor = cursor;
@@ -1157,7 +1160,7 @@ export class AppShell {
       for (const across of [0.5, 0.35, 0.65, 0.2, 0.8]) {
         const point = { x: box.left + (box.right - box.left) * across, y: box.top + (box.bottom - box.top) * down };
         const picked = this.scene?.pressTargetAt(point.x, point.y);
-        if (picked?.kind === 'sight' && picked.sightId === id) return this.pagePointAt(point);
+        if ((picked?.kind === 'sight' || picked?.kind === 'seat') && picked.sightId === id) return this.pagePointAt(point);
       }
     }
     return undefined;
@@ -1294,12 +1297,13 @@ export class AppShell {
         return;
       }
       // An open chat closes first, focused or not. What the HUD has open closes next, one thing at a
-      // time, then a carrier's panel, since what stands open is what the player means to put away.
+      // time, then a quest's page in a carrier's panel gives way to its list, then the panel, since what
+      // stands open is what the player means to put away.
       if (this.hud.chatOpen) {
         this.hud.closeChat();
         return;
       }
-      if (this.hud.escape() || this.closeCarrierPanel()) return;
+      if (this.hud.escape() || this.servicePanel.back() || this.closeCarrierPanel()) return;
       // A walk under way stops next, then the target clears, and only then does the menu open. A press
       // held on the ground that has taken over the walk is the player walking on purpose, so Escape
       // passes over it to the target. A finger's or a pen's still to resolve has changed nothing.
@@ -1835,9 +1839,9 @@ export class AppShell {
     return entity === undefined ? undefined : { entity, health: this.session.healthShareOf(entity) };
   }
 
-  /** How far night has fallen where the player stands, 0 to 1. Rooms keep their light at every hour. */
+  /** How far night has fallen where the player stands, 0 to 1. Rooms under a roof keep their light at every hour. */
   private nightShare(): number {
-    return this.controller.world?.spaceId === OUTDOOR_SPACE_ID ? this.nightOutdoors() : 0;
+    return this.controller.world?.underSky === true ? this.nightOutdoors() : 0;
   }
 
   /** How far night has fallen outdoors, 0 to 1, wherever the player stands. */
@@ -2143,6 +2147,7 @@ export class AppShell {
       carrier,
       this.session.progression,
       this.controller.selfPeople,
+      this.controller.selfDisplayName,
       this.session.quests,
       this.session.inventory,
       this.session.tradeLocked(),
@@ -2164,6 +2169,7 @@ export class AppShell {
     // The fallen notice takes the target frame's place while the player lies fallen.
     const framing = inWorld && !this.session.fallen;
     this.hud.renderTarget(framing ? this.framed(this.session.target) : undefined, this.session.gazeLocked, this.session.progression.level);
+    this.hud.renderFallen(this.session.fallen);
     this.fallenNotice.render({ fallen: this.session.fallen, raise: this.session.raiseOf(selfId) }, performance.now());
     this.fallVeil.render({ space: this.controller.world, fallen: self === undefined ? undefined : this.session.fallen }, performance.now());
     this.questOfferPrompt.render(
@@ -2171,6 +2177,7 @@ export class AppShell {
       this.session.quests,
       this.session.progression.level,
       this.session.progression.role,
+      this.controller.selfDisplayName,
       performance.now(),
     );
     this.hud.renderChat(this.controller.chatHistory);

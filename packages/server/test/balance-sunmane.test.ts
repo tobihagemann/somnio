@@ -13,7 +13,7 @@ import type { BuildLevel, Conduct, Member } from './support/balance.ts';
  */
 
 /** How long a fight may take: a minute longer than one alone should, and long enough for a Healer who leads him into no rock to bring him to half. */
-const LIMIT_SECONDS: Record<Conduct, number> = { heeds: 300, ignores: 300, lockedOn: 600 };
+const LIMIT_SECONDS = { heeds: 300, ignores: 300, lockedOn: 600 } as const satisfies Partial<Record<Conduct, number>>;
 /** How many fights show that one who plays him badly does not win: each of them, alike but for its rolls. */
 const BADLY_PLAYED_FIGHTS = 4;
 /** The levels a dreamer comes to him at: the one of his lair's mouth, and his own. */
@@ -24,7 +24,7 @@ const ALONE: readonly (readonly [string, BuildLevel, readonly Member[]])[] = [
   ...SPECS.map((spec) => [`a ${spec} of level ${SPEC_LEVEL}`, SPEC_LEVEL, [spec]] as const),
 ];
 
-function fightsOf(level: BuildLevel, party: readonly Member[], conduct: Conduct) {
+function fightsOf(level: BuildLevel, party: readonly Member[], conduct: keyof typeof LIMIT_SECONDS) {
   const fights = simulateBossFights(
     'sunmane',
     party.map((member) => buildOf(member, level)),

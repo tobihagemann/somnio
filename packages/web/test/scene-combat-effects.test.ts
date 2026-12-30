@@ -51,6 +51,7 @@ import { GameSounds } from '@/audio/gameSounds';
 import type { SoundRequest, VoiceHandle } from '@/audio/soundEngine';
 import { ELITE_AURA_NAME } from '@/scene/eliteAuras';
 import { ROPE_NAME } from '@/scene/ropes';
+import { FlungMesh } from '@/scene/flungBlows';
 import { BLOOM, BloomLook, DeadlyLook, NOON, NoonLook, WAIL, WailLook } from '@/scene/deadlyMoves';
 import { Sea } from '@/scene/sea';
 import { LOOT_BEAM_NAME, LOOT_LABEL_NAME, LOOT_LABEL_ORDER, LOOT_MARKERS_NAME } from '@/scene/lootMarkers';
@@ -327,6 +328,11 @@ const shells = (scene: WorldScene) => ofKind(scene, 'aFacet');
 const bolts = (scene: WorldScene) => ofKind(scene, 'aHead');
 const cracks = (scene: WorldScene) => ofKind(scene, 'aReach');
 const tethers = (scene: WorldScene) => ofKind(scene, 'aTether');
+
+/** What bosses fling, shown or not. */
+function flungBlows(scene: WorldScene): FlungMesh[] {
+  return effects(scene).children.filter((child): child is FlungMesh => child instanceof FlungMesh);
+}
 
 function domes(scene: WorldScene): THREE.Mesh[] {
   return effects(scene).children.filter((child): child is THREE.Mesh => (child as THREE.Mesh).geometry?.type === 'SphereGeometry');
@@ -4536,7 +4542,7 @@ describe('a telegraph', () => {
     tell(scene, { ...WAIL, kind: 'bloom', seconds: 3.5, totalSeconds: 3.5 });
     scene.tick(0.01);
     const [ring] = visible(circles(scene));
-    expect([ring!.position.x, ring!.position.z, ring!.scale.x, ring!.scale.y]).toEqual([10, 10, 8, 8]);
+    expect([ring!.position.x, ring!.position.z, ring!.scale.x, ring!.scale.y]).toEqual([10, 10, 12, 12]);
     expect([uniformOf(ring!, 'uInner'), uniformOf(ring!, 'uLine')]).toEqual([2.5, 0]);
   });
 
@@ -4880,7 +4886,7 @@ describe('a Shade', () => {
   });
 });
 
-/** The clips of spring's bosses, the Nurse Bee, and Ver's bud, as long as the pack's, with a fall but no swing. */
+/** The clips of spring's bosses, the Nurse Bee, and Ver's bud, as long as the pack's, with a fall but no swing, so a blow of theirs lands at once. */
 const BOSS_CLIPS = (
   [
     ['Idle', 8],
@@ -4920,9 +4926,78 @@ describe("spring's bosses", () => {
     return { ...combat, boss: combat.models[1]!, play, played, actionOf, ear: listening(combat.scene) };
   }
 
-  const BUD = { id: 'telegraph-1', casterId: 'monster:1', kind: 'bud', x: 16, z: 10, heading: 90, seconds: 11, totalSeconds: 11 } as const;
+  const BUD = { id: 'telegraph-1', casterId: 'monster:1', kind: 'bud', x: 16, z: 10, heading: 90, seconds: 9, totalSeconds: 9 } as const;
   /** Fling's release, where the bud leaves Ver's hand. */
   const RELEASE = 2.75 * STRIKE_AT['Fling']!;
+
+  describe("Ver's flung blow", () => {
+    const FLIGHT_SECONDS = 0.9;
+    const LASH = new THREE.AnimationClip('Punch', 1.375, []);
+    /** When her briar strikes, which flings the thorn. */
+    const FLUNG = LASH.duration * STRIKE_AT[LASH.name]!;
+
+    /** Ver with a thorn flung at the player 4 m east of her. */
+    function flinging() {
+      const fight = bossFight('ver', { clips: [...BOSS_CLIPS, LASH] });
+      const lashes = () => fight.played(fight.boss).filter((clip) => clip === LASH.name).length;
+      fight.scene.showBlowFlung('monster:1', 'self', FLIGHT_SECONDS);
+      return { ...fight, lashes, head: () => ringUniforms(visible(flungBlows(fight.scene))[0]!)!['uHead']!.value as THREE.Vector3 };
+    }
+
+    it('lashes out, sends a thorn as the briar strikes, and lands the blow that comes as the thorn arrives, with no second swing', () => {
+      const { scene, lashes, head, ear } = flinging();
+      expect(lashes()).toBe(1);
+      expect(heardOf(ear, 'blowFlung').map(({ event }) => event.landsIn)).toEqual([expect.closeTo(FLUNG, 5)]);
+      run(scene, FLUNG - 0.02);
+      expect(visible(flungBlows(scene))).toEqual([]);
+      run(scene, 0.04);
+      expect(head().x).toBeLessThan(11);
+      run(scene, (FLIGHT_SECONDS - FLUNG) / 2);
+      expect(head().x).toBeCloseTo(12, 0);
+      // The blow comes a little before the thorn is drawn arriving, and waits for it.
+      run(scene, (FLIGHT_SECONDS - FLUNG) / 2 - 0.08);
+      scene.showBlow('monster:1', 'self', true);
+      expect(visible(sparks(scene))).toEqual([]);
+      run(scene, 0.1);
+      expect(visible(sparks(scene))).not.toEqual([]);
+      expect(head().x).toBeCloseTo(14, 1);
+      run(scene, 0.4);
+      expect(visible(flungBlows(scene))).toEqual([]);
+      expect(lashes()).toBe(1);
+    });
+
+    it('glances off whom it missed, to the side and down, before it is gone', () => {
+      const { scene, head } = flinging();
+      run(scene, FLIGHT_SECONDS);
+      const height = head().y;
+      scene.showBlow('monster:1', 'self', false);
+      run(scene, 0.12);
+      expect(head().x).toBeGreaterThan(14.5);
+      expect(Math.abs(head().z - 10)).toBeGreaterThan(0.3);
+      run(scene, 0.15);
+      expect(head().y).toBeLessThan(height);
+      expect(visible(sparks(scene))).toEqual([]);
+      run(scene, 0.8);
+      expect(visible(flungBlows(scene))).toEqual([]);
+    });
+
+    it('is forgotten as the tab stalls, so her next strike in reach swings rather than landing it', () => {
+      const { scene, lashes, hide } = flinging();
+      // A blow in flight is waited for longer than this stall lasts.
+      hide(1600);
+      scene.tick(0.01);
+      scene.showBlow('monster:1', 'self', true);
+      expect(lashes()).toBe(2);
+    });
+
+    it('is gone as it arrives when no blow comes, and her next strike in reach swings again', () => {
+      const { scene, lashes } = flinging();
+      run(scene, FLIGHT_SECONDS + 1.2);
+      expect(visible(flungBlows(scene))).toEqual([]);
+      scene.showBlow('monster:1', 'self', true);
+      expect(lashes()).toBe(2);
+    });
+  });
 
   describe("Ver's buds", () => {
     it('flings the first bud of a flight, throws it from her hand at the release to its point, and grows it through Idle so the clip ends as the bud fills', () => {
@@ -4937,12 +5012,12 @@ describe("spring's bosses", () => {
       expect(holder.position.y).toBeGreaterThan(1);
       run(scene, 0.8);
       expect([holder.position.x, holder.position.y, holder.position.z]).toEqual([16, 0, 10]);
-      run(scene, 3);
+      run(scene, 1);
       const idle = actionOf(bud, 'Idle')!;
-      // 11 s from the fling it fills, so its 8 s Idle is about 2.6 s in.
-      expect(idle.time).toBeCloseTo(8 - (11 - (RELEASE + 3.86)), 1);
+      // 9 s from the fling it fills, so its 8 s Idle is about 2.6 s in.
+      expect(idle.time).toBeCloseTo(8 - (9 - (RELEASE + 1.86)), 1);
       // A later bud of the flight is flung by the first's fling alone.
-      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 14.5 - (RELEASE + 3.86), totalSeconds: 14.5 });
+      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 12 - (RELEASE + 1.86), totalSeconds: 12 });
       expect(played(boss).filter((clip) => clip === 'Fling')).toHaveLength(1);
     });
 
@@ -4960,12 +5035,23 @@ describe("spring's bosses", () => {
       expect((ringUniforms(circle!)!['uColor']!.value as THREE.Color).getHex()).toBe(0x66ff9a);
     });
 
+    it('stays pink round a dreamer whom a Choke is about to strike there, who has to leave it', () => {
+      const { scene } = bossFight('ver');
+      scene.showTelegraph(BUD);
+      run(scene, RELEASE + 1);
+      place(scene, 'peer', { x: 16.5, z: 10 });
+      scene.showTelegraph({ ...BUD, id: 'choke', kind: 'choke', x: 16.5, seconds: 4, totalSeconds: 4 });
+      scene.tick(0.01);
+      const circle = filling(scene).find((area) => uniformOf(area, 'uSweep') === 1);
+      expect((ringUniforms(circle!)!['uColor']!.value as THREE.Color).getHex()).toBe(0xf788b2);
+    });
+
     it.each([
       ['opened', 'Bloom', 0, 4],
       ['burst', 'Burst', 11 / 24, 32 / 24 - 11 / 24],
     ] as const)('plays its model on as it %s, from %s at %s s, its area ending with no flare, and takes it away %s s on', (outcome, clip, from, lasts) => {
       const { scene, models, actionOf } = bossFight('ver');
-      scene.showTelegraph({ ...BUD, seconds: 4, totalSeconds: 11 });
+      scene.showTelegraph({ ...BUD, seconds: 4 });
       run(scene, 1);
       const bud = models.at(-1)!;
       scene.showBudOutcome(BUD.id, outcome);
@@ -4981,29 +5067,31 @@ describe("spring's bosses", () => {
 
     it('takes a bud away with no outcome once Ver is driven off', () => {
       const { scene, models } = bossFight('ver');
-      scene.showTelegraph({ ...BUD, seconds: 4, totalSeconds: 11 });
+      scene.showTelegraph({ ...BUD, seconds: 4 });
       run(scene, 0.5);
       scene.updateCondition('monster:1', 'fallen');
       scene.tick(0.01);
       expect(models.at(-1)!.parent!.visible).toBe(false);
     });
 
-    it("sounds the fling at its release, the first bud's swell once over the last eight seconds before it fills, and each bud's outcome at its point", () => {
+    it("sounds the fling at its release, the first bud's swell once over the last eight seconds before it fills, entered part-way as it lands, and each bud's outcome at its point", () => {
       const { scene } = bossFight('ver');
       const played = boundSounds(scene);
       scene.showTelegraph(BUD);
-      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 14.5, totalSeconds: 14.5 });
+      scene.showTelegraph({ ...BUD, id: 'telegraph-2', x: 15, z: 12, seconds: 12, totalSeconds: 12 });
       const fling = played.filter(([cue]) => cue.startsWith('boss-ver-bud'));
       expect(fling.map(([cue, request]) => [cue, request.landsIn])).toEqual([
         ['boss-ver-bud-cast', 0],
         ['boss-ver-bud', RELEASE],
       ]);
-      run(scene, 2.9);
+      run(scene, RELEASE + 0.7);
       expect(played.filter(([cue]) => cue === 'boss-ver-bud-swell')).toEqual([]);
       run(scene, 0.2);
       const swells = played.filter(([cue]) => cue === 'boss-ver-bud-swell');
       expect(swells).toHaveLength(1);
       expect(swells[0]![1]).toMatchObject({ fromStart: true, subject: 'telegraph-1' });
+      // It lands 2.5 s after the fling, 6.5 s before it fills.
+      expect(swells[0]![1].landsIn).toBeCloseTo(6.5 - 8, 1);
       run(scene, 7);
       expect(played.filter(([cue]) => cue === 'boss-ver-bud-swell')).toHaveLength(1);
       scene.showBudOutcome('telegraph-1', 'opened');
@@ -5113,6 +5201,16 @@ describe("spring's bosses", () => {
       scene.showBossMoment('monster:1', 'rouse');
       expect(played(boss).filter((clip) => clip !== 'Idle')).toEqual(['Rouse', 'Rouse']);
       expect(sounds.map(([cue]) => cue)).toEqual(['creature-hive-queen-aggro', 'creature-hive-queen-aggro']);
+    });
+
+    it("wakes no other nightmare that carries a `Wake` of its own, as the Lantern Moth's from its sleep", () => {
+      const { scene, models, played } = bossFight('hive-queen');
+      place(scene, 'monster:2', { x: 14, z: 5 }, { characterModelId: 'lantern-moth' });
+      scene.tick(0.01);
+      const sounds = boundSounds(scene);
+      scene.showNotice('monster:2');
+      expect(sounds.map(([cue]) => cue)).toEqual(['creature-lantern-moth-aggro']);
+      expect(played(models.at(-1)!)).not.toContain('Wake');
     });
 
     it('feeds her: both play their feed together, which sounds as their mandibles meet, and the nurse stays whole through it, then fades and is gone', () => {
@@ -5954,7 +6052,7 @@ describe('the pools and the programs', () => {
 
   it('compiles the programs a body and what its hands hold draw in the prewarm, once the models are cached', async () => {
     const hand = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshPhongMaterial());
-    const { scene, models } = combatScene({ hand, registry: { ...TEST_REGISTRY, handModels: [{ id: 'sword', stem: 'Sword' }] } });
+    const { scene, models } = combatScene({ hand, registry: { ...TEST_REGISTRY, handModels: [{ id: 'sword', stem: 'Sword', carry: 'blade' }] } });
     const { renderer, uncompiled } = recordingCompiler();
     await scene.prewarm(renderer);
 
@@ -6472,6 +6570,7 @@ function boundSounds(scene: WorldScene): [CueId, SoundRequest][] {
       played.push([cueId, request]);
       return fakeVoice('scheduled');
     },
+    prewarm: () => {},
     audible: () => true,
     silenceSpace: () => {},
     flights: undefined,
@@ -6639,13 +6738,13 @@ describe('the sounds of combat', () => {
     expect(pulse!.voice.stops).toBe(1);
   });
 
-  it("brings a dreamer's body down 0.66 into its fall, and a wolf's death cry at the start of its fall, as the blow it waits for lands", () => {
+  it("brings a dreamer's body down 15 of 22 frames into its fall, and a wolf's death cry at the start of its fall, as the blow it waits for lands", () => {
     const { scene, ear } = fighting();
     scene.updateCondition('peer', 'fallen');
     scene.showBlow('self', 'monster:1', true);
     scene.updateCondition('monster:1', 'fallen');
     expect(heardOf(ear, 'fall').map(({ event }) => event)).toEqual([
-      { kind: 'fall', entityId: 'peer', landsIn: 0.66 * CLIP_SECONDS, fallSeconds: CLIP_SECONDS },
+      { kind: 'fall', entityId: 'peer', landsIn: (15 / 22) * CLIP_SECONDS, fallSeconds: CLIP_SECONDS },
       { kind: 'fall', entityId: 'monster:1', landsIn: BLADE_LANDS, fromStart: true, fallSeconds: CLIP_SECONDS },
     ]);
     run(scene, 0.5);
@@ -7089,12 +7188,12 @@ describe('footsteps', () => {
   });
 
   it("hears a heavy body's foot only once its gait draws most of it, not as the loop starts on a contact", () => {
-    const raider = { id: 'monster:1', from: { x: 4, z: 2 }, travel: 0, facing: 0 };
-    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), [{ ...raider, overrides: { characterModelId: 'troll-raider' } }]);
+    const sentinel = { id: 'monster:1', from: { x: 4, z: 2 }, travel: 0, facing: 0 };
+    const { scene, ear } = stepping(outdoorSector('Meadow', { x: 0, z: 0 }), [{ ...sentinel, overrides: { characterModelId: 'bronze-sentinel' } }]);
 
-    const heard = stride(scene, ear, [raider], 1.75);
+    const heard = stride(scene, ear, [sentinel], 1.75);
 
-    expect(bundledSoundRegistry().footsteps.bodies['troll-raider']!.contacts['Running_A']).toEqual([0, 0.5]);
+    expect(bundledSoundRegistry().footsteps.bodies['bronze-sentinel']!.contacts['Running_A']).toEqual([0, 0.5]);
     expect(heard).toHaveLength(3);
     heard.forEach(({ at }, index) => expect(at).toBeCloseTo([0.5, 1, 1.5][index]!, 1));
   });

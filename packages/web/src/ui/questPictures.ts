@@ -107,6 +107,7 @@ export const NIGHTMARE_PICTURES: Partial<Record<MonsterKindId, string>> = {
   'mud-toad': '/assets/UI/Nightmares/mud-toad.png',
   necromancer: '/assets/UI/Nightmares/necromancer.png',
   'nettle-sprite': '/assets/UI/Nightmares/nettle-sprite.png',
+  'newt-egg': '/assets/UI/Nightmares/newt-egg.png',
   'noon-witch': '/assets/UI/Nightmares/noon-witch.png',
   'orchard-crow': '/assets/UI/Nightmares/orchard-crow.png',
   'petal-wisp': '/assets/UI/Nightmares/petal-wisp.png',
@@ -135,24 +136,49 @@ export const NIGHTMARE_PICTURES: Partial<Record<MonsterKindId, string>> = {
 };
 
 export const THING_PICTURES: Readonly<Record<string, string>> = {
+  'bee-baths': '/assets/UI/Things/bee-baths.png',
+  'blooming-shoots': '/assets/UI/Things/blooming-shoots.png',
+  'blown-ribbons': '/assets/UI/Things/blown-ribbons.png',
+  'blown-saplings': '/assets/UI/Things/blown-saplings.png',
   'bone-heaps': '/assets/UI/Things/bone-heaps.png',
   'buried-wells': '/assets/UI/Things/buried-wells.png',
   'date-palms': '/assets/UI/Things/date-palms.png',
   'fallen-sheaves': '/assets/UI/Things/fallen-sheaves.png',
   'false-lanterns': '/assets/UI/Things/false-lanterns.png',
+  'ferry-bell': '/assets/UI/Things/ferry-bell.png',
+  'ferry-ice': '/assets/UI/Things/ferry-ice.png',
+  'first-things': '/assets/UI/Things/first-things.png',
+  'frozen-shirts': '/assets/UI/Things/frozen-shirts.png',
+  'full-cups': '/assets/UI/Things/full-cups.png',
+  'great-bud': '/assets/UI/Things/great-bud.png',
+  'house-signs': '/assets/UI/Things/house-signs.png',
   'lost-bales': '/assets/UI/Things/lost-bales.png',
   'nave-lamps': '/assets/UI/Things/nave-lamps.png',
+  'old-hives': '/assets/UI/Things/old-hives.png',
   'old-lamps': '/assets/UI/Things/old-lamps.png',
+  'petal-heaps': '/assets/UI/Things/petal-heaps.png',
+  'ribbon-pole': '/assets/UI/Things/ribbon-pole.png',
+  'rush-mats': '/assets/UI/Things/rush-mats.png',
   'salt-graves': '/assets/UI/Things/salt-graves.png',
   'sand-glass': '/assets/UI/Things/sand-glass.png',
   'sea-chests': '/assets/UI/Things/sea-chests.png',
   sluices: '/assets/UI/Things/sluices.png',
   'smudge-pots': '/assets/UI/Things/smudge-pots.png',
+  'spare-pillow': '/assets/UI/Things/spare-pillow.png',
+  'stolen-spoons': '/assets/UI/Things/stolen-spoons.png',
+  'street-lamps': '/assets/UI/Things/street-lamps.png',
   'sun-mirrors': '/assets/UI/Things/sun-mirrors.png',
   'tall-poppies': '/assets/UI/Things/tall-poppies.png',
   'thorn-branches': '/assets/UI/Things/thorn-branches.png',
   'tide-stakes': '/assets/UI/Things/tide-stakes.png',
+  'town-pages': '/assets/UI/Things/town-pages.png',
+  'troll-kettles': '/assets/UI/Things/troll-kettles.png',
   'wake-bells': '/assets/UI/Things/wake-bells.png',
+  'warm-wax': '/assets/UI/Things/warm-wax.png',
+  'wax-pipes': '/assets/UI/Things/wax-pipes.png',
+  waymarks: '/assets/UI/Things/waymarks.png',
+  'wolf-traps': '/assets/UI/Things/wolf-traps.png',
+  'wooden-bear': '/assets/UI/Things/wooden-bear.png',
 };
 
 export const PERSON_PICTURES: Readonly<Record<string, string>> = {
@@ -161,14 +187,18 @@ export const PERSON_PICTURES: Readonly<Record<string, string>> = {
   'npc:BlossomMeadow/verna': '/assets/UI/Persons/verna.png',
   'npc:EdariaFighterHall/pugnax': '/assets/UI/Persons/pugnax.png',
   'npc:EdariaHealerHall/sana': '/assets/UI/Persons/sana.png',
+  'npc:EdariaInn/quieta': '/assets/UI/Persons/quieta.png',
   'npc:EdariaShop/mercus': '/assets/UI/Persons/mercus.png',
   'npc:EdariaSquare/nuntius': '/assets/UI/Persons/nuntius.png',
   'npc:EdariaSquare/unda': '/assets/UI/Persons/unda.png',
+  'npc:Hive/lentus': '/assets/UI/Persons/lentus.png',
   'npc:Oasis/fontana': '/assets/UI/Persons/fontana.png',
   'npc:Orchards/pomaria': '/assets/UI/Persons/pomaria.png',
+  'npc:OvergrownRuin/vetus': '/assets/UI/Persons/vetus.png',
   'npc:PirateShore/nauta': '/assets/UI/Persons/nauta.png',
   'npc:PoppyMeadow/flammea': '/assets/UI/Persons/flammea.png',
   'npc:Savanna/venator': '/assets/UI/Persons/venator.png',
+  'npc:VersHeart/custos': '/assets/UI/Persons/custos.png',
   'npc:Wastes/salinus': '/assets/UI/Persons/salinus.png',
 };
 
@@ -179,14 +209,26 @@ export const PLACE_PICTURES: Partial<Record<QuestId, string>> = {
   'from-well-to-well': '/assets/UI/Places/from-well-to-well.png',
   'half-remembered': '/assets/UI/Places/half-remembered.png',
   'healer-trial': '/assets/UI/Places/healer-trial.png',
+  'let-them-land': '/assets/UI/Places/let-them-land.png',
   'mystic-trial': '/assets/UI/Places/mystic-trial.png',
   'rest-at-noon': '/assets/UI/Places/rest-at-noon.png',
   'shade-by-shade': '/assets/UI/Places/shade-by-shade.png',
+  'somebody-to-keep-watch': '/assets/UI/Places/somebody-to-keep-watch.png',
   'still-as-the-tree': '/assets/UI/Places/still-as-the-tree.png',
+  'supper-for-four': '/assets/UI/Places/supper-for-four.png',
+  'tell-the-bees': '/assets/UI/Places/tell-the-bees.png',
+  'the-empty-chair': '/assets/UI/Places/the-empty-chair.png',
   'the-hay-that-hums': '/assets/UI/Places/the-hay-that-hums.png',
+  'the-one-who-sleeps': '/assets/UI/Places/the-one-who-sleeps.png',
+  'the-watch-goes-round': '/assets/UI/Places/the-watch-goes-round.png',
   'three-cold-hearths': '/assets/UI/Places/three-cold-hearths.png',
   'until-it-fades': '/assets/UI/Places/until-it-fades.png',
+  'what-the-well-breathes': '/assets/UI/Places/what-the-well-breathes.png',
+  'what-winter-forgot': '/assets/UI/Places/what-winter-forgot.png',
+  'where-the-boots-stop': '/assets/UI/Places/where-the-boots-stop.png',
+  'where-the-petals-go': '/assets/UI/Places/where-the-petals-go.png',
   'where-the-water-was': '/assets/UI/Places/where-the-water-was.png',
+  'yesterdays-path': '/assets/UI/Places/yesterdays-path.png',
 };
 
 /**
@@ -244,7 +286,7 @@ function objectiveKind(objective: Extract<QuestObjective, { kind: 'driveOff' | '
   return objective.kind === 'driveOff' && objective.named !== undefined ? namedElite(objective.named).kind : objective.monsterKind;
 }
 
-/** The mark a carrier wears for a quest, beside one with nothing to picture: a gold ! for one offered, a gold ? for one done, and a gray ? for one not done yet. */
+/** The mark a carrier wears for a quest, at the end of the quest's line in its panel: a gold ! for one offered, a gold ? for one done, and a gray ? for one not done yet. */
 export function questMark(marker: QuestOwnMarker): HTMLElement {
   const { url, colorless } = QUEST_MARKER_PICTURES[marker];
   const mark = picture(url);

@@ -1,5 +1,5 @@
-import { SOMNIO_CONSTANTS, modelToWorld, objectModel, rectCenter, rectContains, resolveDoor, worldToModel } from '@somnio/core';
-import type { ModelRegistry, Point, Rect, Sector, Size, Transform } from '@somnio/core';
+import { SOMNIO_CONSTANTS, centeredRect, modelToWorld, objectModel, rectCenter, rectContains, resolveDoor, worldToModel } from '@somnio/core';
+import type { ModelRegistry, Point, Rect, Sector, Transform } from '@somnio/core';
 import { markShapeBounds, requireId } from '@somnio/protocol';
 import type { Service, Sight, SightArm, Thing, ThingAlso } from '@somnio/protocol';
 import { placeholderFootprint } from '@/scene/placement';
@@ -115,11 +115,6 @@ export interface Footprint {
 }
 
 const UNTURNED: Transform = { x: 0, z: 0, yaw: 0 };
-
-/** A rect of the given size centered on the origin of its frame, as a model's footprint is. */
-export function centeredRect(size: Size): Rect {
-  return { x: -size.width / 2, z: -size.depth / 2, width: size.width, depth: size.depth };
-}
 
 /** The ground an authored rect covers, in the frame of its center and yaw. */
 export function rectFootprint(rect: RectRecord): Footprint {

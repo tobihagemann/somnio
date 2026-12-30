@@ -4,7 +4,7 @@ import type { Condition } from '@somnio/protocol';
 import type { WorldScene } from '@/scene/worldScene';
 import { wrapSpeech } from '@/scene/speechBubbleText';
 import type { SpeechMeasurer } from '@/scene/speechBubbleText';
-import { DIP_SECONDS, SPLASH_REEL, pathPoint, shotFraming, shotSweep, shotWorldSeconds, stageReel } from './reel';
+import { DIP_SECONDS, SPLASH_REEL, pathPoint, pathTurns, shotFraming, shotSweep, shotWorldSeconds, stageReel } from './reel';
 import type { SplashShot, StagedActor, StagedShot, Viewport } from './reel';
 import { committedSectors } from './sectors';
 
@@ -16,6 +16,7 @@ export type SplashSurface = Pick<
   | 'placeEntity'
   | 'removeEntity'
   | 'updatePosition'
+  | 'updateGait'
   | 'updateCondition'
   | 'showBlow'
   | 'showRaising'
@@ -52,7 +53,8 @@ export const SETTLE_LIMIT_SECONDS = 3;
 /**
  * Plays the splash reel on the scene behind the pre-login screens: each shot staged from the
  * committed sectors, its figures walked along their paths and its beats fired on time, joined to
- * the next by a dip to dark. A space is staged with only the sectors drawn that its shots frame, up to
+ * the next by a dip to dark. A last shot in the first one's space runs into it with no dip, since a
+ * reel that ends there ends in its first shot's hour and framing. A space is staged with only the sectors drawn that its shots frame, up to
  * the next shot in another space. The sectors touching those are held beside them undrawn. A shot
  * stays in the dark until the models of what it frames are here. It then waits until the scene has painted
  * the ground it frames, grown its scatter, and dressed its dreamers, so nothing builds up on screen. The
@@ -210,9 +212,9 @@ export class SplashDirector {
     this.seconds = 0;
     this.firedBeats = 0;
     if (shot.space !== this.space) {
-      this.surface.showSplash();
       this.space = shot.space;
       this.spaceStart = index;
+      this.surface.showSplash(this.spaceShots().flatMap((each) => this.shots[each]!.seats));
       this.drawn.clear();
       this.beside.clear();
       this.drawFramed();
@@ -225,8 +227,11 @@ export class SplashDirector {
         this.actors.delete(id);
       }
     }
-    const placed = shot.actors.filter((actor) => !(actor.carried && this.actors.has(actor.id)));
-    for (const actor of placed) this.place(actor);
+    for (const actor of shot.actors) {
+      if (!this.actors.has(actor.id)) this.place(actor);
+      else if (actor.carried) this.surface.updateGait(actor.id, actor.gait);
+      else if (actor.kind !== 'npc') this.place(actor);
+    }
     if (this.settling === undefined && !this.surface.isSettled(this.framed.get(index))) this.settling = 0;
     this.direct(shot);
   }
@@ -289,7 +294,7 @@ export class SplashDirector {
       service: undefined,
       people: actor.people,
       outfit: actor.outfit,
-      posture: undefined,
+      posture: actor.posture,
       rank: undefined,
       trait: undefined,
     });
@@ -318,6 +323,11 @@ export class SplashDirector {
     if (this.dipPhase === 'falling') {
       this.dip = Math.max(1 - this.seconds / half, 0);
       if (this.dip === 0) this.dipPhase = undefined;
+    } else if (this.runsIntoFirst()) {
+      if (this.seconds >= shot.seconds) {
+        this.stage(0);
+        return;
+      }
     } else if (this.seconds >= shot.seconds - half) {
       this.dipPhase = 'rising';
       this.dip = Math.min((this.seconds - (shot.seconds - half)) / half, 1);
@@ -328,6 +338,11 @@ export class SplashDirector {
       return;
     }
     this.direct(shot);
+  }
+
+  /** Whether the shot on screen is the reel's last and runs into its first with no dip. */
+  private runsIntoFirst(): boolean {
+    return this.index === this.shots.length - 1 && this.shots[0]!.space === this.space;
   }
 
   private fireBeats(shot: StagedShot): void {
@@ -369,7 +384,7 @@ export class SplashDirector {
       const position = pathPoint(actor, this.seconds);
       const step = { x: position.x - state.position.x, z: position.z - state.position.z };
       const moved = step.x !== 0 || step.z !== 0;
-      const toward = actor.faces === undefined ? undefined : this.actors.get(actor.faces)?.position;
+      const toward = actor.faces === undefined || this.seconds < (pathTurns(actor)[0] ?? 0) ? undefined : this.actors.get(actor.faces)?.position;
       const facing = moved
         ? headingFromVector(step.x, step.z)
         : toward === undefined

@@ -41,6 +41,8 @@ export interface SectorSettings {
   /** Outdoor only. */
   originX: number;
   originZ: number;
+  /** Interior only: whether it stands open to the sky, which lights it in place of `brightness`. */
+  sky: boolean;
   /** Interior only. */
   brightness: number;
   backgroundMaterialId: string;
@@ -72,12 +74,13 @@ export function sectorSettings(sector: Sector): SectorSettings {
     depth: sector.size.depth,
     originX: sector.origin?.x ?? 0,
     originZ: sector.origin?.z ?? 0,
+    sky: sector.sky === true,
     brightness: sector.brightness ?? 100,
     backgroundMaterialId: sector.ground.backgroundMaterialId,
   };
 }
 
-/** Writes the settings into the sector. An outdoor sector carries an origin and an interior a brightness, never both. */
+/** Writes the settings into the sector. An outdoor sector carries an origin and an interior a brightness or an open sky, never two of them. */
 export function applySectorSettings(sector: Sector, settings: SectorSettings): void {
   sector.name = settings.name;
   sector.kind = settings.kind;
@@ -85,7 +88,9 @@ export function applySectorSettings(sector: Sector, settings: SectorSettings): v
   sector.ground.backgroundMaterialId = settings.backgroundMaterialId;
   delete sector.origin;
   delete sector.brightness;
+  delete sector.sky;
   if (settings.kind === 'outdoor') sector.origin = { x: settings.originX, z: settings.originZ };
+  else if (settings.sky) sector.sky = true;
   else sector.brightness = settings.brightness;
 }
 

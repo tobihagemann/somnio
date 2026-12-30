@@ -99,6 +99,7 @@ const SERVER_TO_CLIENT_TAGS = [
   'hunters',
   'effects',
   'blow',
+  'blowFlung',
   'ability',
   'cooldowns',
   'raising',

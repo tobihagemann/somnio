@@ -3,7 +3,6 @@ import {
   BOSS_MOVES,
   COMBAT,
   FALLEN_BODY_BEHIND,
-  NIGHTMARE_WANDER,
   OUTDOOR_SPACE_ID,
   TELEGRAPHS,
   isBaseItemId,
@@ -11,6 +10,7 @@ import {
   monsterKind,
   reachDistance,
   setPieceItem,
+  distance,
 } from '@somnio/core';
 import type {
   BossMoves,
@@ -1557,21 +1557,20 @@ describe('the Necromancer', () => {
     expect(payloads(watcher.sent, 'notice')).toEqual([{ monsterId: BOSS }]);
   });
 
-  it('has the minions it called up stand still while they notice no one, though dreamers see them', () => {
+  it('has the minions it calls up go for whom it fights, beyond their own notice', () => {
     const { space, steps } = lair();
     // In its chamber and its notice, east of it, and beyond the notice of every minion it calls up west of it.
-    const alice = attachPlayer(space, { x: 15.5, z: 10 }, 'alice', { character: TOUGH });
+    const alice: Point = { x: 15.5, z: 10 };
+    attachPlayer(space, alice, 'alice', { character: TOUGH });
     const watcher = recordingOutbox();
     attachPlayer(space, OUTSIDE, 'watcher', { outbox: watcher.outbox });
     steps(1);
-    const minions = minionsIn(watcher.sent).map((minion) => minion.id);
-    expect(minions).toHaveLength(1);
-    // Past the longest a nightmare at rest waits before it wanders.
-    steps(NIGHTMARE_WANDER.everySeconds.max * 20 + 1);
+    const [minion] = minionsIn(watcher.sent);
+    expect(distance(minion!, alice)).toBeGreaterThan(monsterKind('skeleton-minion').aggroRadius);
+    steps(20);
     space.flushMoves();
-    expect(space.isFallen(alice.entityId)).toBe(false);
-    expect(entityMoves(watcher.sent).some((move) => move.id === BOSS)).toBe(true);
-    expect(entityMoves(watcher.sent).filter((move) => minions.includes(move.id))).toEqual([]);
+    const move = entityMoves(watcher.sent).findLast(({ id }) => id === minion!.id)!;
+    expect(distance(move, alice)).toBeLessThan(distance(minion!, alice) - 0.5);
   });
 
   it('crumbles its minions, paying no one and dropping nothing, once it has had no one to chase for 5 s', () => {
