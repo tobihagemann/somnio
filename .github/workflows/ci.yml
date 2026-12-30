@@ -139,7 +139,7 @@ jobs:
       - name: Create an empty asset pack
         # `packages/web/Dockerfile` COPYs `assets/` from the build context. This job deliberately does *not*
         # check out the private pack: it verifies the topology, and an empty pack still yields a
-        # loadable page (placeholder models, unstyled panels). The `publish-web` job is where the real
+        # loadable page (placeholder models, unstyled panels). The `asset-pack` job is where the real
         # pack is required.
         run: mkdir -p assets
       - name: Build images
@@ -185,6 +185,84 @@ jobs:
         if: always()
         run: docker compose -f docker-compose.example.yml down -v
 
+  asset-pack:
+    # Both publish jobs wait for this check, so a pack that lacks a file holds back the server's image
+    # as well. Published alone, a server that raised `helloVersion` would refuse every client of the
+    # web image before it. A pull request publishes nothing, so this runs on main only.
+    name: Asset Pack
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      commit: ${{ steps.pack.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Nothing here pushes to the repository, so the token stays out of .git/config.
+          persist-credentials: false
+      - name: Check out asset pack
+        id: pack
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The runtime pack lives in a separate private repo. The default GITHUB_TOKEN only
+          # reaches this repo; ASSETS_DEPLOY_KEY is a read-only SSH deploy key scoped to
+          # somnio-assets.
+          repository: tobihagemann/somnio-assets
+          ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
+          path: assets
+          persist-credentials: false
+          # Only the folders the image serves, as `publish-web` checks them out.
+          sparse-checkout: |
+            Web
+            UI
+      - name: Verify the asset pack has what the client needs
+        # Fail here rather than shipping a site with unstyled panels, blank HUD icons, no favicon
+        # and wordmark, or silent moments. `bundle-web-assets.sh` also hard-fails on a missing UI/
+        # subtree, UI file, brand file, or clip the SoundRegistry binds. That runs inside the image
+        # build, where the error is buried in build output, so this check names the problem up front.
+        # That script leaves the maps' pictures to this check, since taking one needs a bundled pack.
+        run: |
+          for subtree in Web/Models Web/Branding UI Web/Audio Web/Maps; do
+            if [[ ! -d "assets/${subtree}" ]]; then
+              echo "ERROR: asset pack is missing ${subtree}/" >&2
+              exit 1
+            fi
+          done
+          for file in somnio-icon-64.png somnio-icon-dark-64.png somnio-icon-180.png somnio-icon-192.png somnio-icon-512.png somnio-wordmark.png; do
+            if [[ ! -f "assets/Web/Branding/${file}" ]]; then
+              echo "ERROR: asset pack is missing Web/Branding/${file}" >&2
+              exit 1
+            fi
+          done
+          for file in Kit/banner.png Kit/bar.png Kit/belt.png Kit/button-blue-down.png Kit/button-blue.png Kit/button-down.png Kit/button-red-down.png Kit/button-red.png Kit/button.png Kit/chip.png Kit/close.png Kit/coin.png Kit/coins.png Kit/divider.png Kit/globe-back.png Kit/globe-front.png Kit/lock.png Kit/map-ring.png Kit/moon.png Kit/panel-thin-raised.png Kit/panel-thin.png Kit/panel.png Kit/quest-offer.png Kit/quest-ready.png Kit/ring-gold.png Kit/ring-raised.png Kit/ring.png Kit/slot-lit.png Kit/slot-rim.png Kit/slot.png Kit/sun.png Kit/walk.png Cursors/attack-2x.png Cursors/attack.png Cursors/door-2x.png Cursors/door.png Cursors/fist-2x.png Cursors/fist.png Cursors/notice-2x.png Cursors/notice.png Cursors/open-2x.png Cursors/open.png Cursors/point-2x.png Cursors/point.png Cursors/stool-2x.png Cursors/stool.png Cursors/talk-2x.png Cursors/talk.png Abilities/attack.png Abilities/bind.png Abilities/brace.png Abilities/call-shade.png Abilities/calm.png Abilities/challenge.png Abilities/cleave.png Abilities/creeping-dark.png Abilities/deep-mend.png Abilities/dream-bolt.png Abilities/flurry.png Abilities/lunge.png Abilities/mend.png Abilities/moonstrike.png Abilities/radiance.png Abilities/raise.png Abilities/rally.png Abilities/recall-shade.png Abilities/renewal.png Abilities/shared-light.png Abilities/shield-wall.png Abilities/veil.png Abilities/ward.png Abilities/weaken.png Trophies/aestas.png Trophies/bloom-mantis.png Trophies/bloom-thrall.png Trophies/blossom-stag.png Trophies/boar.png Trophies/bogey.png Trophies/briar-fox.png Trophies/bronze-sentinel.png Trophies/bud-shaman.png Trophies/chaff-rat.png Trophies/comb-drone.png Trophies/den-lioness.png Trophies/drowned-cantor.png Trophies/drowned-deckhand.png Trophies/dusk-chafer.png Trophies/dust-devil.png Trophies/dust-rhino.png Trophies/field-bee.png Trophies/ghost.png Trophies/grass-hyena.png Trophies/hive-guard.png Trophies/hive-queen.png Trophies/horned-viper.png Trophies/lantern-moth.png Trophies/meadow-hare.png Trophies/melt-newt.png Trophies/mirage.png Trophies/moon-scorpion.png Trophies/moss-troll.png Trophies/mud-toad.png Trophies/necromancer.png Trophies/nettle-sprite.png Trophies/noon-witch.png Trophies/orchard-crow.png Trophies/petal-wisp.png Trophies/plume-warden.png Trophies/poppy-sleeper.png Trophies/pride-guard.png Trophies/reed-crocodile.png Trophies/reef-crab.png Trophies/salt-husk.png Trophies/scythe-cricket.png Trophies/skeleton-minion.png Trophies/skeleton-warrior.png Trophies/strangler-vine.png Trophies/sun-scarab.png Trophies/sunmane.png Trophies/surf-stallion.png Trophies/swarm-scout.png Trophies/thorn-warden.png Trophies/troll-raider.png Trophies/ver.png Trophies/waste-vulture.png Trophies/wax-golem.png Trophies/werewolf.png Trophies/wolf.png Trophies/wrecker.png Nightmares/aestas.png Nightmares/bloom-mantis.png Nightmares/bloom-thrall.png Nightmares/blossom-stag.png Nightmares/boar.png Nightmares/bogey.png Nightmares/briar-fox.png Nightmares/bronze-sentinel.png Nightmares/brood-egg.png Nightmares/bud-shaman.png Nightmares/chaff-rat.png Nightmares/comb-drone.png Nightmares/den-lioness.png Nightmares/drowned-cantor.png Nightmares/drowned-deckhand.png Nightmares/dusk-chafer.png Nightmares/dust-devil.png Nightmares/dust-rhino.png Nightmares/field-bee.png Nightmares/ghost.png Nightmares/grass-hyena.png Nightmares/hive-guard.png Nightmares/hive-queen.png Nightmares/horned-viper.png Nightmares/lantern-moth.png Nightmares/meadow-hare.png Nightmares/melt-newt.png Nightmares/mirage.png Nightmares/moon-scorpion.png Nightmares/moss-troll.png Nightmares/mud-toad.png Nightmares/necromancer.png Nightmares/nettle-sprite.png Nightmares/newt-egg.png Nightmares/noon-witch.png Nightmares/orchard-crow.png Nightmares/petal-wisp.png Nightmares/plume-warden.png Nightmares/poppy-sleeper.png Nightmares/pride-guard.png Nightmares/reed-crocodile.png Nightmares/reef-crab.png Nightmares/salt-husk.png Nightmares/scythe-cricket.png Nightmares/skeleton-minion.png Nightmares/skeleton-warrior.png Nightmares/strangler-vine.png Nightmares/sun-scarab.png Nightmares/sunmane.png Nightmares/surf-stallion.png Nightmares/swarm-scout.png Nightmares/thorn-warden.png Nightmares/troll-raider.png Nightmares/ver.png Nightmares/waste-vulture.png Nightmares/wax-golem.png Nightmares/werewolf.png Nightmares/wolf.png Nightmares/wrecker.png Persons/custos.png Persons/flammea.png Persons/fontana.png Persons/lentus.png Persons/litora.png Persons/mellita.png Persons/mercus.png Persons/nauta.png Persons/nuntius.png Persons/pomaria.png Persons/pugnax.png Persons/quieta.png Persons/salinus.png Persons/sana.png Persons/unda.png Persons/venator.png Persons/verna.png Persons/vetus.png Places/barefoot-past-the-pride.png Places/do-not-lie-down.png Places/follow-no-water.png Places/from-well-to-well.png Places/half-remembered.png Places/healer-trial.png Places/let-them-land.png Places/mystic-trial.png Places/rest-at-noon.png Places/shade-by-shade.png Places/somebody-to-keep-watch.png Places/still-as-the-tree.png Places/supper-for-four.png Places/tell-the-bees.png Places/the-empty-chair.png Places/the-hay-that-hums.png Places/the-one-who-sleeps.png Places/the-watch-goes-round.png Places/three-cold-hearths.png Places/until-it-fades.png Places/what-the-well-breathes.png Places/what-winter-forgot.png Places/where-the-boots-stop.png Places/where-the-petals-go.png Places/where-the-water-was.png Places/yesterdays-path.png Things/bee-baths.png Things/blooming-shoots.png Things/blown-ribbons.png Things/blown-saplings.png Things/bone-heaps.png Things/buried-wells.png Things/date-palms.png Things/fallen-sheaves.png Things/false-lanterns.png Things/ferry-bell.png Things/ferry-ice.png Things/first-things.png Things/frozen-shirts.png Things/full-cups.png Things/great-bud.png Things/house-signs.png Things/lost-bales.png Things/nave-lamps.png Things/old-hives.png Things/old-lamps.png Things/petal-heaps.png Things/ribbon-pole.png Things/rush-mats.png Things/salt-graves.png Things/sand-glass.png Things/sea-chests.png Things/sluices.png Things/smudge-pots.png Things/spare-pillow.png Things/stolen-spoons.png Things/street-lamps.png Things/sun-mirrors.png Things/tall-poppies.png Things/thorn-branches.png Things/tide-stakes.png Things/town-pages.png Things/troll-kettles.png Things/wake-bells.png Things/warm-wax.png Things/wax-pipes.png Things/waymarks.png Things/wolf-traps.png Things/wooden-bear.png Fonts/alegreya-sans-400.woff2 Fonts/alegreya-sans-500.woff2 Fonts/alegreya-sans-700.woff2 Fonts/grenze-500.woff2 Fonts/grenze-600.woff2 Fonts/grenze-700.woff2 icon-sword.png icon-raise.png icon-close.png icon-menu.png Items/dagger.png Items/cudgel.png Items/sword.png Items/mace.png Items/buckler.png Items/shield.png Items/moonstone.png Items/wand.png Items/bone-dagger.png Items/sabre.png Items/war-axe.png Items/iron-buckler.png Items/skull-shield.png Items/skull-staff.png Items/cap.png Items/cap-t2.png Items/cap-t3.png Items/cap-t4.png Items/cap-t5.png Items/cap-fighter-t1.png Items/cap-healer-t1.png Items/cap-mystic-t1.png Items/cap-fighter-t5.png Items/cap-healer-t5.png Items/cap-mystic-t5.png Items/cap-fighter-t3.png Items/cap-healer-t3.png Items/cap-mystic-t3.png Items/shoulders.png Items/shoulders-t2.png Items/shoulders-t3.png Items/shoulders-t4.png Items/shoulders-t5.png Items/shoulders-fighter-t1.png Items/shoulders-healer-t1.png Items/shoulders-mystic-t1.png Items/shoulders-fighter-t5.png Items/shoulders-healer-t5.png Items/shoulders-mystic-t5.png Items/shoulders-fighter-t3.png Items/shoulders-healer-t3.png Items/shoulders-mystic-t3.png Items/tunic.png Items/tunic-t2.png Items/tunic-t3.png Items/tunic-t4.png Items/tunic-t5.png Items/tunic-fighter-t1.png Items/tunic-healer-t1.png Items/tunic-mystic-t1.png Items/tunic-fighter-t5.png Items/tunic-healer-t5.png Items/tunic-mystic-t5.png Items/tunic-fighter-t3.png Items/tunic-healer-t3.png Items/tunic-mystic-t3.png Items/gloves.png Items/gloves-t2.png Items/gloves-t3.png Items/gloves-t4.png Items/gloves-t5.png Items/gloves-fighter-t1.png Items/gloves-healer-t1.png Items/gloves-mystic-t1.png Items/gloves-fighter-t5.png Items/gloves-healer-t5.png Items/gloves-mystic-t5.png Items/gloves-fighter-t3.png Items/gloves-healer-t3.png Items/gloves-mystic-t3.png Items/trousers.png Items/trousers-t2.png Items/trousers-t3.png Items/trousers-t4.png Items/trousers-t5.png Items/trousers-fighter-t1.png Items/trousers-healer-t1.png Items/trousers-mystic-t1.png Items/trousers-fighter-t5.png Items/trousers-healer-t5.png Items/trousers-mystic-t5.png Items/trousers-fighter-t3.png Items/trousers-healer-t3.png Items/trousers-mystic-t3.png Items/boots.png Items/boots-t2.png Items/boots-t3.png Items/boots-t4.png Items/boots-t5.png Items/boots-fighter-t1.png Items/boots-healer-t1.png Items/boots-mystic-t1.png Items/boots-fighter-t5.png Items/boots-healer-t5.png Items/boots-mystic-t5.png Items/boots-fighter-t3.png Items/boots-healer-t3.png Items/boots-mystic-t3.png Items/amulet.png Items/amulet-t2.png Items/amulet-t3.png Items/amulet-t4.png Items/amulet-t5.png Items/amulet-fighter-t1.png Items/amulet-healer-t1.png Items/amulet-mystic-t1.png Items/amulet-fighter-t5.png Items/amulet-healer-t5.png Items/amulet-mystic-t5.png Items/amulet-fighter-t3.png Items/amulet-healer-t3.png Items/amulet-mystic-t3.png Items/bracelet.png Items/bracelet-t2.png Items/bracelet-t3.png Items/bracelet-t4.png Items/bracelet-t5.png Items/bracelet-fighter-t1.png Items/bracelet-healer-t1.png Items/bracelet-mystic-t1.png Items/bracelet-fighter-t5.png Items/bracelet-healer-t5.png Items/bracelet-mystic-t5.png Items/bracelet-fighter-t3.png Items/bracelet-healer-t3.png Items/bracelet-mystic-t3.png; do
+            if [[ ! -f "assets/UI/${file}" ]]; then
+              echo "ERROR: asset pack is missing UI/${file}" >&2
+              exit 1
+            fi
+          done
+          for file in cloud.webp cloud-night.webp; do
+            if [[ ! -f "assets/Web/Maps/${file}" ]]; then
+              echo "ERROR: asset pack is missing Web/Maps/${file}" >&2
+              exit 1
+            fi
+          done
+          unpictured=0
+          for sector in packages/core/fixtures/sectors/*.somnio-sector; do
+            picture="Web/Maps/$(basename "$sector" .somnio-sector).webp"
+            if [[ ! -f "assets/${picture}" ]]; then
+              echo "ERROR: asset pack is missing ${picture}" >&2
+              unpictured=1
+            fi
+          done
+          if [[ "$unpictured" == 1 ]]; then exit 1; fi
+          node Scripts/check-audio-pack.mjs packages/core/data/SoundRegistry.json assets/Web/Audio
+      - name: Bundle the pack as the web image does
+        # Whatever else the script refuses, such as a model that names a missing file, would fail the
+        # web image alone.
+        run: SOMNIO_ASSET_SOURCE="$GITHUB_WORKSPACE/assets" SOMNIO_WEB_ASSET_DEST="$RUNNER_TEMP/assets" Scripts/bundle-web-assets.sh
+
   publish-server:
     # A run on main that passes every gate publishes its commit; there is no release step, tag, or
     # version number. This job and `publish-web` push the two images under the same `sha-<short>`
@@ -193,7 +271,7 @@ jobs:
     # the commit before until a later run publishes both.
     name: Publish Server Image
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke]
+    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke, asset-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -239,7 +317,7 @@ jobs:
     # Publishes beside `publish-server`, under the same rules.
     name: Publish Web Image
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke]
+    needs: [static-checks, unit-tests, integration-tests, wire-conformance, docker-smoke, asset-pack]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -257,6 +335,8 @@ jobs:
           # reaches this repo; ASSETS_DEPLOY_KEY is a read-only SSH deploy key scoped to
           # somnio-assets. `packages/web/Dockerfile` reads the pack from `assets/` in the context.
           repository: tobihagemann/somnio-assets
+          # The commit `asset-pack` checked, because the pack's `main` may have moved on by now.
+          ref: ${{ needs.asset-pack.outputs.commit }}
           ssh-key: ${{ secrets.ASSETS_DEPLOY_KEY }}
           path: assets
           persist-credentials: false
@@ -265,47 +345,6 @@ jobs:
           sparse-checkout: |
             Web
             UI
-      - name: Verify the asset pack has what the client needs
-        # Fail here rather than shipping a site with unstyled panels, blank HUD icons, no favicon
-        # and wordmark, or silent moments. `bundle-web-assets.sh` also hard-fails on a missing UI/
-        # subtree, UI file, brand file, or clip the SoundRegistry binds. That runs inside the image
-        # build, where the error is buried in build output, so this check names the problem up front.
-        # That script leaves the maps' pictures to this check, since taking one needs a bundled pack.
-        run: |
-          for subtree in Web/Models Web/Branding UI Web/Audio Web/Maps; do
-            if [[ ! -d "assets/${subtree}" ]]; then
-              echo "ERROR: asset pack is missing ${subtree}/" >&2
-              exit 1
-            fi
-          done
-          for file in somnio-icon-64.png somnio-icon-dark-64.png somnio-icon-180.png somnio-icon-192.png somnio-icon-512.png somnio-wordmark.png; do
-            if [[ ! -f "assets/Web/Branding/${file}" ]]; then
-              echo "ERROR: asset pack is missing Web/Branding/${file}" >&2
-              exit 1
-            fi
-          done
-          for file in Kit/banner.png Kit/bar.png Kit/belt.png Kit/button-blue-down.png Kit/button-blue.png Kit/button-down.png Kit/button-red-down.png Kit/button-red.png Kit/button.png Kit/chip.png Kit/close.png Kit/coin.png Kit/coins.png Kit/divider.png Kit/globe-back.png Kit/globe-front.png Kit/lock.png Kit/map-ring.png Kit/moon.png Kit/panel-thin-raised.png Kit/panel-thin.png Kit/panel.png Kit/quest-offer.png Kit/quest-ready.png Kit/ring-gold.png Kit/ring-raised.png Kit/ring.png Kit/slot-lit.png Kit/slot-rim.png Kit/slot.png Kit/sun.png Kit/walk.png Cursors/attack-2x.png Cursors/attack.png Cursors/door-2x.png Cursors/door.png Cursors/fist-2x.png Cursors/fist.png Cursors/notice-2x.png Cursors/notice.png Cursors/open-2x.png Cursors/open.png Cursors/point-2x.png Cursors/point.png Cursors/stool-2x.png Cursors/stool.png Cursors/talk-2x.png Cursors/talk.png Abilities/attack.png Abilities/bind.png Abilities/brace.png Abilities/call-shade.png Abilities/calm.png Abilities/challenge.png Abilities/cleave.png Abilities/creeping-dark.png Abilities/deep-mend.png Abilities/dream-bolt.png Abilities/flurry.png Abilities/lunge.png Abilities/mend.png Abilities/moonstrike.png Abilities/radiance.png Abilities/raise.png Abilities/rally.png Abilities/recall-shade.png Abilities/renewal.png Abilities/shared-light.png Abilities/shield-wall.png Abilities/veil.png Abilities/ward.png Abilities/weaken.png Trophies/aestas.png Trophies/bloom-mantis.png Trophies/bloom-thrall.png Trophies/blossom-stag.png Trophies/boar.png Trophies/bogey.png Trophies/briar-fox.png Trophies/bronze-sentinel.png Trophies/bud-shaman.png Trophies/chaff-rat.png Trophies/comb-drone.png Trophies/den-lioness.png Trophies/drowned-cantor.png Trophies/drowned-deckhand.png Trophies/dusk-chafer.png Trophies/dust-devil.png Trophies/dust-rhino.png Trophies/field-bee.png Trophies/ghost.png Trophies/grass-hyena.png Trophies/hive-guard.png Trophies/hive-queen.png Trophies/horned-viper.png Trophies/lantern-moth.png Trophies/meadow-hare.png Trophies/melt-newt.png Trophies/mirage.png Trophies/moon-scorpion.png Trophies/moss-troll.png Trophies/mud-toad.png Trophies/necromancer.png Trophies/nettle-sprite.png Trophies/noon-witch.png Trophies/orchard-crow.png Trophies/petal-wisp.png Trophies/plume-warden.png Trophies/poppy-sleeper.png Trophies/pride-guard.png Trophies/reed-crocodile.png Trophies/reef-crab.png Trophies/salt-husk.png Trophies/scythe-cricket.png Trophies/skeleton-minion.png Trophies/skeleton-warrior.png Trophies/strangler-vine.png Trophies/sun-scarab.png Trophies/sunmane.png Trophies/surf-stallion.png Trophies/swarm-scout.png Trophies/thorn-warden.png Trophies/troll-raider.png Trophies/ver.png Trophies/waste-vulture.png Trophies/wax-golem.png Trophies/werewolf.png Trophies/wolf.png Trophies/wrecker.png Nightmares/aestas.png Nightmares/bloom-mantis.png Nightmares/bloom-thrall.png Nightmares/blossom-stag.png Nightmares/boar.png Nightmares/bogey.png Nightmares/briar-fox.png Nightmares/bronze-sentinel.png Nightmares/brood-egg.png Nightmares/bud-shaman.png Nightmares/chaff-rat.png Nightmares/comb-drone.png Nightmares/den-lioness.png Nightmares/drowned-cantor.png Nightmares/drowned-deckhand.png Nightmares/dusk-chafer.png Nightmares/dust-devil.png Nightmares/dust-rhino.png Nightmares/field-bee.png Nightmares/ghost.png Nightmares/grass-hyena.png Nightmares/hive-guard.png Nightmares/hive-queen.png Nightmares/horned-viper.png Nightmares/lantern-moth.png Nightmares/meadow-hare.png Nightmares/melt-newt.png Nightmares/mirage.png Nightmares/moon-scorpion.png Nightmares/moss-troll.png Nightmares/mud-toad.png Nightmares/necromancer.png Nightmares/nettle-sprite.png Nightmares/newt-egg.png Nightmares/noon-witch.png Nightmares/orchard-crow.png Nightmares/petal-wisp.png Nightmares/plume-warden.png Nightmares/poppy-sleeper.png Nightmares/pride-guard.png Nightmares/reed-crocodile.png Nightmares/reef-crab.png Nightmares/salt-husk.png Nightmares/scythe-cricket.png Nightmares/skeleton-minion.png Nightmares/skeleton-warrior.png Nightmares/strangler-vine.png Nightmares/sun-scarab.png Nightmares/sunmane.png Nightmares/surf-stallion.png Nightmares/swarm-scout.png Nightmares/thorn-warden.png Nightmares/troll-raider.png Nightmares/ver.png Nightmares/waste-vulture.png Nightmares/wax-golem.png Nightmares/werewolf.png Nightmares/wolf.png Nightmares/wrecker.png Persons/custos.png Persons/flammea.png Persons/fontana.png Persons/lentus.png Persons/litora.png Persons/mellita.png Persons/mercus.png Persons/nauta.png Persons/nuntius.png Persons/pomaria.png Persons/pugnax.png Persons/quieta.png Persons/salinus.png Persons/sana.png Persons/unda.png Persons/venator.png Persons/verna.png Persons/vetus.png Places/barefoot-past-the-pride.png Places/do-not-lie-down.png Places/follow-no-water.png Places/from-well-to-well.png Places/half-remembered.png Places/healer-trial.png Places/let-them-land.png Places/mystic-trial.png Places/rest-at-noon.png Places/shade-by-shade.png Places/somebody-to-keep-watch.png Places/still-as-the-tree.png Places/supper-for-four.png Places/tell-the-bees.png Places/the-empty-chair.png Places/the-hay-that-hums.png Places/the-one-who-sleeps.png Places/the-watch-goes-round.png Places/three-cold-hearths.png Places/until-it-fades.png Places/what-the-well-breathes.png Places/what-winter-forgot.png Places/where-the-boots-stop.png Places/where-the-petals-go.png Places/where-the-water-was.png Places/yesterdays-path.png Things/bee-baths.png Things/blooming-shoots.png Things/blown-ribbons.png Things/blown-saplings.png Things/bone-heaps.png Things/buried-wells.png Things/date-palms.png Things/fallen-sheaves.png Things/false-lanterns.png Things/ferry-bell.png Things/ferry-ice.png Things/first-things.png Things/frozen-shirts.png Things/full-cups.png Things/great-bud.png Things/house-signs.png Things/lost-bales.png Things/nave-lamps.png Things/old-hives.png Things/old-lamps.png Things/petal-heaps.png Things/ribbon-pole.png Things/rush-mats.png Things/salt-graves.png Things/sand-glass.png Things/sea-chests.png Things/sluices.png Things/smudge-pots.png Things/spare-pillow.png Things/stolen-spoons.png Things/street-lamps.png Things/sun-mirrors.png Things/tall-poppies.png Things/thorn-branches.png Things/tide-stakes.png Things/town-pages.png Things/troll-kettles.png Things/wake-bells.png Things/warm-wax.png Things/wax-pipes.png Things/waymarks.png Things/wolf-traps.png Things/wooden-bear.png Fonts/alegreya-sans-400.woff2 Fonts/alegreya-sans-500.woff2 Fonts/alegreya-sans-700.woff2 Fonts/grenze-500.woff2 Fonts/grenze-600.woff2 Fonts/grenze-700.woff2 icon-sword.png icon-raise.png icon-close.png icon-menu.png Items/dagger.png Items/cudgel.png Items/sword.png Items/mace.png Items/buckler.png Items/shield.png Items/moonstone.png Items/wand.png Items/bone-dagger.png Items/sabre.png Items/war-axe.png Items/iron-buckler.png Items/skull-shield.png Items/skull-staff.png Items/cap.png Items/cap-t2.png Items/cap-t3.png Items/cap-t4.png Items/cap-t5.png Items/cap-fighter-t1.png Items/cap-healer-t1.png Items/cap-mystic-t1.png Items/cap-fighter-t5.png Items/cap-healer-t5.png Items/cap-mystic-t5.png Items/cap-fighter-t3.png Items/cap-healer-t3.png Items/cap-mystic-t3.png Items/shoulders.png Items/shoulders-t2.png Items/shoulders-t3.png Items/shoulders-t4.png Items/shoulders-t5.png Items/shoulders-fighter-t1.png Items/shoulders-healer-t1.png Items/shoulders-mystic-t1.png Items/shoulders-fighter-t5.png Items/shoulders-healer-t5.png Items/shoulders-mystic-t5.png Items/shoulders-fighter-t3.png Items/shoulders-healer-t3.png Items/shoulders-mystic-t3.png Items/tunic.png Items/tunic-t2.png Items/tunic-t3.png Items/tunic-t4.png Items/tunic-t5.png Items/tunic-fighter-t1.png Items/tunic-healer-t1.png Items/tunic-mystic-t1.png Items/tunic-fighter-t5.png Items/tunic-healer-t5.png Items/tunic-mystic-t5.png Items/tunic-fighter-t3.png Items/tunic-healer-t3.png Items/tunic-mystic-t3.png Items/gloves.png Items/gloves-t2.png Items/gloves-t3.png Items/gloves-t4.png Items/gloves-t5.png Items/gloves-fighter-t1.png Items/gloves-healer-t1.png Items/gloves-mystic-t1.png Items/gloves-fighter-t5.png Items/gloves-healer-t5.png Items/gloves-mystic-t5.png Items/gloves-fighter-t3.png Items/gloves-healer-t3.png Items/gloves-mystic-t3.png Items/trousers.png Items/trousers-t2.png Items/trousers-t3.png Items/trousers-t4.png Items/trousers-t5.png Items/trousers-fighter-t1.png Items/trousers-healer-t1.png Items/trousers-mystic-t1.png Items/trousers-fighter-t5.png Items/trousers-healer-t5.png Items/trousers-mystic-t5.png Items/trousers-fighter-t3.png Items/trousers-healer-t3.png Items/trousers-mystic-t3.png Items/boots.png Items/boots-t2.png Items/boots-t3.png Items/boots-t4.png Items/boots-t5.png Items/boots-fighter-t1.png Items/boots-healer-t1.png Items/boots-mystic-t1.png Items/boots-fighter-t5.png Items/boots-healer-t5.png Items/boots-mystic-t5.png Items/boots-fighter-t3.png Items/boots-healer-t3.png Items/boots-mystic-t3.png Items/amulet.png Items/amulet-t2.png Items/amulet-t3.png Items/amulet-t4.png Items/amulet-t5.png Items/amulet-fighter-t1.png Items/amulet-healer-t1.png Items/amulet-mystic-t1.png Items/amulet-fighter-t5.png Items/amulet-healer-t5.png Items/amulet-mystic-t5.png Items/amulet-fighter-t3.png Items/amulet-healer-t3.png Items/amulet-mystic-t3.png Items/bracelet.png Items/bracelet-t2.png Items/bracelet-t3.png Items/bracelet-t4.png Items/bracelet-t5.png Items/bracelet-fighter-t1.png Items/bracelet-healer-t1.png Items/bracelet-mystic-t1.png Items/bracelet-fighter-t5.png Items/bracelet-healer-t5.png Items/bracelet-mystic-t5.png Items/bracelet-fighter-t3.png Items/bracelet-healer-t3.png Items/bracelet-mystic-t3.png; do
-            if [[ ! -f "assets/UI/${file}" ]]; then
-              echo "ERROR: asset pack is missing UI/${file}" >&2
-              exit 1
-            fi
-          done
-          for file in cloud.webp cloud-night.webp; do
-            if [[ ! -f "assets/Web/Maps/${file}" ]]; then
-              echo "ERROR: asset pack is missing Web/Maps/${file}" >&2
-              exit 1
-            fi
-          done
-          unpictured=0
-          for sector in packages/core/fixtures/sectors/*.somnio-sector; do
-            picture="Web/Maps/$(basename "$sector" .somnio-sector).webp"
-            if [[ ! -f "assets/${picture}" ]]; then
-              echo "ERROR: asset pack is missing ${picture}" >&2
-              unpictured=1
-            fi
-          done
-          if [[ "$unpictured" == 1 ]]; then exit 1; fi
-          node Scripts/check-audio-pack.mjs packages/core/data/SoundRegistry.json assets/Web/Audio
       - name: Resolve the build version
         id: version
         # The short sha is what the image bakes in (the `somnio-web <version>` stamp) and what its

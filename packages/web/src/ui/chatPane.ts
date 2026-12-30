@@ -47,9 +47,13 @@ export class ChatPane {
   private hovered = false;
   private idle = false;
   private activeAtMs = 0;
+  /** Whether the reader is at the newest line. A scroll that only comes of the lines wrapping anew does not change it. */
+  private atNewest = true;
+  /** The width the observer last reported, in px. Until it reports a new one, the lines may already be wrapped at another. */
+  private wrappedAt = 0;
   private shownLines: { count: number; newest: ChatLine | undefined } | undefined;
 
-  constructor(callbacks: ChatPaneCallbacks, tables: CatalogTables, locale: CatalogLocale, coarse: boolean, now: () => number) {
+  constructor(callbacks: ChatPaneCallbacks, tables: CatalogTables, locale: CatalogLocale, coarse: boolean, now: () => number, signal: AbortSignal) {
     this.callbacks = callbacks;
     this.tables = tables;
     this.locale = locale;
@@ -58,6 +62,17 @@ export class ChatPane {
       className: 'chat-scrollback',
       attributes: { role: 'log', 'aria-live': 'polite', 'aria-label': t('Chat') },
     });
+    // Lines that wrap anew can move the scroll by themselves before the observer reports the width. Such a scroll says nothing about the reader.
+    this.scrollback.addEventListener('scroll', () => {
+      if (this.scrollback.clientWidth === this.wrappedAt) this.atNewest = this.scrollbackAtNewest();
+    });
+    // At another width its lines wrap anew, which leaves a reader of the newest line short of it.
+    const watch = new ResizeObserver(() => {
+      this.wrappedAt = this.scrollback.clientWidth;
+      if (!this.open || this.atNewest) this.scrollToNewest();
+    });
+    watch.observe(this.scrollback);
+    signal.addEventListener('abort', () => watch.disconnect());
     // No `maxlength`: the attribute counts UTF-16 code units, while `PROTOCOL_BYTE_CAPS.say` is a
     // UTF-8 byte cap, so for non-ASCII text it is both too permissive and too restrictive.
     // `submitChat` truncates in bytes through `truncateToUTF8Bytes`, the bound the server enforces.
@@ -158,6 +173,7 @@ export class ChatPane {
 
   scrollToNewest(): void {
     this.scrollback.scrollTop = this.scrollback.scrollHeight;
+    this.atNewest = true;
   }
 
   /** Drops a draft, which belongs to the dreamer who began it. */

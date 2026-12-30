@@ -29,6 +29,16 @@ export function blankUnderFade(rows: readonly TextRow[], foot: number, depth: nu
   return Math.max(0, foot - Math.max(bottom, (top + bottom + depth) / 2));
 }
 
+/** Where the fade at the foot of `box` starts and ends, in px over the foot, by the sums of the mask of `.fantasy-scroll` in `chrome.css`. */
+export function fadeSpan(box: HTMLElement): { from: number; to: number } {
+  const style = getComputedStyle(box);
+  // A browser that leaves the registered properties out draws no fade either.
+  const px = (name: string): number => Number.parseFloat(style.getPropertyValue(`--somnio-scroll-${name}`)) || 0;
+  const below = px('below');
+  const to = Math.min(px('blank'), below);
+  return { from: to + Math.min(px('fade-depth'), below), to };
+}
+
 /** Has the fade of `box` end where a row shows. */
 function endOnRow(box: HTMLElement): void {
   const left = box.scrollHeight - box.clientHeight - box.scrollTop;

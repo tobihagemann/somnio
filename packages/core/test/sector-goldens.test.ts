@@ -5,13 +5,14 @@ import { EDGE_TOLERANCE, distance, distanceToRect, distanceToShape, modelToWorld
 import type { Point } from '../src/geometry.ts';
 import { angularDistance } from '../src/heading.ts';
 import { bodyPeople, bundledModelRegistry, objectModel } from '../src/modelRegistry.ts';
-import { HATCHING, TELEGRAPHS, isBossKindId, monsterKind } from '../src/monsterKinds.ts';
+import { BUD_MODEL_ID, HATCHING, TELEGRAPHS, isBossKindId, monsterKind, rotationMoves } from '../src/monsterKinds.ts';
 import { PEOPLES } from '../src/people.ts';
 import { findPath, rasterizeWalkable, walkRasterInputs } from '../src/pathfinding.ts';
 import { TRIAL_QUESTS } from '../src/progression.ts';
 import { quest, reachedAt } from '../src/quests.ts';
 import { sectorPointInSpace, sectorRect, spawnArea, spawnRouteLegs } from '../src/sector.ts';
 import type { MonsterSpawn, Sector } from '../src/sector.ts';
+import { thingChanges } from '../src/things.ts';
 import { OUTDOOR_SPACE_ID, buildWorld, doorContains, neighborSectors, resolveDoor, sectorAt } from '../src/world.ts';
 import type { Space } from '../src/world.ts';
 import { SPRING_BUILT } from './support/committedQuests.ts';
@@ -792,12 +793,18 @@ describe('the committed world', () => {
     expect(new Set(placements.map((placement) => placement.yaw)).size).toBeGreaterThan(1);
   });
 
-  it('places every nature model the registry holds somewhere', () => {
-    const placed = new Set(sectors.flatMap((sector) => sector.placements.map((placement) => placement.modelId)));
-    const nature = bundledModelRegistry()
-      .objectModels.map((rule) => rule.id)
-      .filter((id) => /^(tree-|autumn-pine-|pine-tree|bush-|rock-)/.test(id));
-    expect(nature.filter((id) => !placed.has(id))).toEqual([]);
+  /** By id, since two rows may draw one model: a row no sector places, and nothing in play turns another into, asks the pack for a model nobody sees. */
+  it('uses every object model the registry holds somewhere', () => {
+    const placed = sectors.flatMap(({ placements }) => placements.map(({ modelId }) => modelId));
+    const done = sectors.flatMap(({ things }) => things.flatMap(thingChanges).map(({ doneModelId }) => doneModelId));
+    const fought = sectors.flatMap(({ monsterSpawns }) =>
+      monsterSpawns.flatMap(({ kind }) => {
+        const { charge, buds } = rotationMoves(kind) ?? {};
+        return [...(charge === undefined ? [] : [charge.rocks.cracked, charge.rocks.down]), ...(buds === undefined ? [] : [BUD_MODEL_ID])];
+      }),
+    );
+    const used = new Set<string>([...placed, ...done, ...fought]);
+    expect(bundledModelRegistry().objectModels.flatMap(({ id }) => (used.has(id) ? [] : [id]))).toEqual([]);
   });
 
   /** The camera looks in over the low front walls, and the door is a threshold of the room's wall set in a gap in them. */

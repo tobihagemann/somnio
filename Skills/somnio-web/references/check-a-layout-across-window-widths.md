@@ -22,7 +22,8 @@ A hidden part's rect reads zero: open a window from the menu first, and give the
 for w in 1440 1100 860 760 540; do
   agent-browser set viewport $w 700
   agent-browser eval --stdin <<'JS'
-(() => {
+(async () => {
+  for (let frame = 0; frame < 4; frame += 1) await new Promise(requestAnimationFrame)
   const rect = (selector) => document.querySelector(selector).getBoundingClientRect()
   const box = rect('.fallen-notice')
   const self = rect('.hud-unit--self')

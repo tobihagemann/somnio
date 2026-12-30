@@ -4280,6 +4280,34 @@ describe('the Character window', () => {
     expect(hole()).toEqual(['', '', '', '']);
   });
 
+  it("closes the window's plate over the body where its page fades out at the foot", () => {
+    const { hud, $ } = makeHUD();
+    const window = $('.hud-window--character');
+    const fade = () => ['from', 'to'].map((end) => window.style.getPropertyValue(`--hud-hole-fade-${end}`));
+    vi.spyOn(window, 'getBoundingClientRect').mockReturnValue(new DOMRect(900, 100, 388, 300));
+    vi.spyOn(hud.bodyPage, 'getBoundingClientRect').mockReturnValue(new DOMRect(910, 180, 370, 200));
+    const cutAtFoot = new DOMRect(964, 180, 256, 200);
+    const scrolls = (below: number, blank: number): void => {
+      Object.entries({ below, blank, 'fade-depth': 32 }).forEach(([name, px]) => hud.bodyPage.style.setProperty(`--somnio-scroll-${name}`, `${px}px`));
+    };
+
+    scrolls(300, 0);
+    hud.openHoles(cutAtFoot, NO_RECT);
+    expect(fade()).toEqual(['32px', '0px']);
+    // The fade ends over the foot, on a row that shows.
+    scrolls(300, 14);
+    hud.openHoles(cutAtFoot, NO_RECT);
+    expect(fade()).toEqual(['46px', '14px']);
+    // A body whose foot stands 20 px over the page's reaches only the start of the fade.
+    scrolls(300, 0);
+    hud.openHoles(new DOMRect(964, 180, 256, 180), NO_RECT);
+    expect(fade()).toEqual(['12px', '-20px']);
+    // Scrolled to the page's end, nothing fades.
+    scrolls(0, 0);
+    hud.openHoles(cutAtFoot, NO_RECT);
+    expect(fade()).toEqual(['0px', '0px']);
+  });
+
   it("cuts the body's rect out of every part under the Character window that reaches it, and out of no window opened after it", () => {
     const { hud, $ } = makeHUD();
     const talents = $('.hud-window--talents');
@@ -4887,10 +4915,35 @@ describe("a finger's HUD", () => {
     scrollback.scrollTop = 100;
     hud.setKeyboard({ hiddenFoot: 186, seenHeight: 157 });
     expect([typing(), scrollback.scrollTop]).toEqual([true, 400]);
-    // Its lines wrap anew as it stands narrower again.
+    // A reader who scrolled back meanwhile stays there as the keyboard goes.
     scrollback.scrollTop = 350;
     hud.setKeyboard(undefined);
-    expect([typing(), scrollback.scrollTop]).toEqual([false, 400]);
+    expect([typing(), scrollback.scrollTop]).toEqual([false, 350]);
+  });
+
+  it('keeps the chat at its newest line as its lines wrap anew, but for a reader who scrolled back in the open one', () => {
+    const resized = watchedSizes();
+    const { hud, $ } = makeHUD();
+    const scrollback = $('.hud-chat .chat-scrollback');
+    const laidOut = { scrollHeight: 400, clientHeight: 100, clientWidth: 300 };
+    for (const name of ['scrollHeight', 'clientHeight', 'clientWidth'] as const) Object.defineProperty(scrollback, name, { get: () => laidOut[name] });
+    const scrollTo = (top: number): void => {
+      scrollback.scrollTop = top;
+      scrollback.dispatchEvent(new Event('scroll'));
+    };
+    /** The browser moves the scroll with the lines and says so before it reports the new width. */
+    const wrapAt = (clientWidth: number, scrollHeight: number, top: number): number => {
+      Object.assign(laidOut, { clientWidth, scrollHeight });
+      scrollTo(top);
+      resized(scrollback);
+      return scrollback.scrollTop;
+    };
+
+    expect(wrapAt(260, 500, 340)).toBe(500);
+    hud.openChat();
+    expect(wrapAt(240, 600, 420)).toBe(600);
+    scrollTo(30);
+    expect(wrapAt(220, 700, 40)).toBe(40);
   });
 
   it('folds the tracker to the quest that last moved, unfolds the rest from "+N more", and gives way to a window', () => {

@@ -22,8 +22,8 @@
 // for exactly the same reason (a check that normalized differently from the consumer would pass
 // strings the consumer still escapes with).
 //
-// Node rather than Python because the only places this runs — a developer's web build and the
-// `packages/web/Dockerfile` build stage — are guaranteed to have Node and are not guaranteed to have
+// Node rather than Python because everywhere this runs (a developer's web build, CI's pack check, and
+// the `packages/web/Dockerfile` build stage) is guaranteed to have Node and not guaranteed to have
 // Python. The asset repo keeps its own Python copy for the producing side; this repo is public and
 // cannot import from that one.
 

@@ -2956,12 +2956,13 @@
 /*
  * The fill leaves the body's rect open (`CharacterWindow.openBodyHole`), so the body the scene draws
  * on the canvas under it shows. The rect is told from the window's corner and is empty until it is
- * placed.
+ * placed. Its foot closes with the fade of the page the body lies on.
  */
 .hud-window--character::after {
   mask:
-    linear-gradient(#000 0 0) calc(var(--hud-hole-left, 0px) - var(--somnio-fill-inset))
-      calc(var(--hud-hole-top, 0px) - var(--somnio-frame-top) - var(--somnio-fill-inset)) / var(--hud-hole-width, 0px) var(--hud-hole-height, 0px) no-repeat,
+    linear-gradient(#000 calc(100% - var(--hud-hole-fade-from, 0px)), transparent calc(100% - var(--hud-hole-fade-to, 0px)))
+      calc(var(--hud-hole-left, 0px) - var(--somnio-fill-inset)) calc(var(--hud-hole-top, 0px) - var(--somnio-frame-top) - var(--somnio-fill-inset)) /
+      var(--hud-hole-width, 0px) var(--hud-hole-height, 0px) no-repeat,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
 }
@@ -4822,12 +4823,20 @@
   --hud-between-left: calc(var(--somnio-edge-left) + var(--hud-stick-zone) + 6px);
   --hud-between-right: calc(var(--somnio-edge-right) + var(--hud-thumb-width) + 6px);
   --hud-map-across: 0px;
+  /* The widest a window or a panel down the right edge is, and what stands clear of it. */
+  --hud-side-panel-width: 360px;
+  --hud-beside-panel: calc(var(--somnio-edge-right) + var(--hud-side-panel-width) + 8px);
   /* The chat's icon and the ≡, each with its gap. */
   --hud-clock-room: calc(var(--hud-map-across) + 104px);
 }
 
 .hud--coarse.hud--map-shown {
   --hud-map-across: var(--hud-map-column);
+}
+
+/* An open window or panel takes the actions' place and reaches further in. Talents and the big map leave no room beside them. */
+.hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--talents, .hud-window--map)):not(.hidden)) {
+  --hud-between-right: var(--hud-beside-panel);
 }
 
 /* One strip along the top: the player's frame, the target's, then the chat's icon and ≡ at the right. */
@@ -5099,7 +5108,7 @@
 
 /* Left of an open window or panel, but for Talents, which leaves no room beside it. */
 .hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--talents)):not(.hidden)) > .fallen-notice {
-  --fallen-right: calc(var(--somnio-edge-right) + 360px + 8px);
+  --fallen-right: var(--hud-beside-panel);
 }
 
 /* A quest a dreamer shares: between the stick and slots 2 to 6, over Balance, and tight, so the story shows over what the quest asks and pays on a phone's low screen. */
@@ -5112,7 +5121,7 @@
 .hud--coarse:has(> :is(.service-panel, .hud-window:not(.hud-window--talents, .hud-window--map)):not(.hidden))
   .hud-under-target:has(> .quest-offer-prompt:not(.hidden)) {
   left: var(--hud-between-left);
-  width: clamp(280px, 100% - var(--hud-between-left) - var(--somnio-edge-right) - 360px - 8px, 344px);
+  width: clamp(280px, 100% - var(--hud-between-left) - var(--hud-between-right), 344px);
   transform: none;
 }
 
@@ -5549,7 +5558,7 @@
   top: 8px;
   right: var(--somnio-edge-right);
   bottom: 8px;
-  width: min(360px, calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
+  width: min(var(--hud-side-panel-width), calc(100% - var(--somnio-edge-left) - var(--somnio-edge-right)));
   padding: 0 20px 16px;
 }
 

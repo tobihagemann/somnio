@@ -716,11 +716,11 @@ function searchCells(
   const parent = new Int32Array(firstGap + gaps.length);
   const closed = new Uint8Array(firstGap + gaps.length);
   const open = new CellHeap();
-  /** The cell, or where a gap's point stands, counted in cells with their fractions. */
+  /** The cell, or where a gap's point stands in cells and fractions of one. Whole numbers are cell centers, so a point on a cell's corner is not taken for that cell (`edgeKey`). */
   const cellAt = (index: number): Cell => {
     if (index < firstGap) return { column: window.column + (index % columns), row: window.row + Math.floor(index / columns) };
     const { x, z } = gaps[index - firstGap]!.point;
-    return { column: x / PATHFINDING.cell, row: z / PATHFINDING.cell };
+    return { column: x / PATHFINDING.cell - 0.5, row: z / PATHFINDING.cell - 0.5 };
   };
   const centerOf = (index: number): Point =>
     index < firstGap ? cellCenter(window.column + (index % columns), window.row + Math.floor(index / columns)) : gaps[index - firstGap]!.point;

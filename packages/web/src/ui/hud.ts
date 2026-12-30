@@ -592,6 +592,7 @@ export class GameHUD {
       options.locale,
       this.coarse,
       now,
+      options.signal,
     );
     this.chatInput = this.chat.input;
 
@@ -973,8 +974,8 @@ export class GameHUD {
     if (typing === this.root.classList.contains('hud--typing')) return;
     this.root.classList.toggle('hud--typing', typing);
     if (typing) this.letGoOfStick();
-    // Its lines wrap anew in either width.
-    this.chat.scrollToNewest();
+    // Its two newest rows are all it shows there.
+    if (typing) this.chat.scrollToNewest();
   }
 
   /**

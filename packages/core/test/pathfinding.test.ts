@@ -581,6 +581,20 @@ describe('a dreamer in a tight spot', () => {
     }
   });
 
+  it('goes through a gap whose way out begins on a corner of four cells, though the edges on from one of them are left out', () => {
+    // Out of the gap the way leads on from (10, 5.25), a corner of the cell in column 40 and row 21.
+    const wide = 2 * RADIUS + 0.02;
+    const space = field([blocker('west', 0, 4.8, 10 - wide / 2, 0.4), blocker('east', 10 + wide / 2, 4.8, 10 - wide / 2, 0.4)]);
+    expect(space.grid.rasters[0]!.gaps!.map(({ point }) => point)).toContainEqual({ x: 10, z: 5.25 });
+    const from = { x: 5, z: 2 };
+    const to = { x: 5, z: 8 };
+
+    const path = findPath(space.grid, from, to, [], new Set(['40,21:39,22', '40,21:40,22']));
+
+    expect(path.reached).toBe(true);
+    expect(distance(walk(space, from, path), to)).toBeLessThan(1e-9);
+  });
+
   it('feels its way out of a nook whose mouth lies off every cell and every straight line', () => {
     // The mouth is 0.7 m wide and half a meter long, about x 10.25, which lies halfway between two cells.
     const space = field([

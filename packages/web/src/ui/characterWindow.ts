@@ -29,6 +29,7 @@ import type { Tip } from './hudTooltip';
 import { itemIcon } from './itemIcons';
 import { comparable, compareSlots, idleText, itemTip, itemTitle, levelRefusal, lineRefusal, slotName } from './itemText';
 import type { ItemReader } from './itemText';
+import { fadeSpan } from './scrollFade';
 import { statGroups } from './characterStats';
 
 /** What a press in the Character window does. */
@@ -351,14 +352,20 @@ export class CharacterWindow {
   /**
    * Leaves the window's plate open over the body's rect, so the body the scene draws on the canvas
    * under it shows. `body` is the part of the body's rect on the page that shows, empty while none does.
+   * Where the page fades out at its foot (`.fantasy-scroll`), the plate closes over the body by the same fade (`fadeSpan`).
    */
   openBodyHole(body: PageRect): void {
     const frame = this.root.getBoundingClientRect();
-    const hole = body.width > 0 && body.height > 0 ? [body.left - frame.left, body.top - frame.top, body.width, body.height].map(Math.round) : undefined;
+    let hole: number[] | undefined;
+    if (body.width > 0 && body.height > 0) {
+      const { from, to } = fadeSpan(this.bodyPage);
+      const over = this.bodyPage.getBoundingClientRect().bottom - (body.top + body.height);
+      hole = [body.left - frame.left, body.top - frame.top, body.width, body.height, from - over, to - over].map(Math.round);
+    }
     const shown = JSON.stringify(hole ?? null);
     if (shown === this.hole) return;
     this.hole = shown;
-    const names = ['--hud-hole-left', '--hud-hole-top', '--hud-hole-width', '--hud-hole-height'];
+    const names = ['--hud-hole-left', '--hud-hole-top', '--hud-hole-width', '--hud-hole-height', '--hud-hole-fade-from', '--hud-hole-fade-to'];
     names.forEach((name, index) => {
       if (hole === undefined) this.root.style.removeProperty(name);
       else this.root.style.setProperty(name, `${hole[index]}px`);
