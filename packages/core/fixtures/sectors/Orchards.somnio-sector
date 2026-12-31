@@ -1370,10 +1370,13 @@
       "characterModelId": "sarcina",
       "dialog": [
         {
-          "text": "I carry what Mercus sells, so you don't have to walk back to Edaria."
+          "text": "I packed this for you this morning, $name. Tomorrow I pack again. My back knows."
         },
         {
           "text": "And I buy whatever the road gives you. Most of it, anyway."
+        },
+        {
+          "text": "I repair gear, too. Don't carry it back to Edaria. I know what carrying is."
         },
         {
           "text": "Three shoots from Lupinus, $name? Cut them fresh, and I'll have the water ready.",

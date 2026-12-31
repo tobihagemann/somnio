@@ -108,8 +108,9 @@ const FAVORED_SHARE = 0.5;
  * there is one, and otherwise any line left.
  */
 function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, random: () => number, favored: readonly AffixId[]): RolledAffix[] {
-  const base = baseItem(baseId);
-  const pool = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(base.slot) && affix(affixId).tiers[tier] !== undefined);
+  const { slot } = baseItem(baseId);
+  if (slot === undefined) throw new Error(`${baseId} is never rolled`);
+  const pool = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(slot) && affix(affixId).tiers[tier] !== undefined);
   const count = rollWithin(AFFIX_COUNTS[rarity], random);
   if (count > pool.length) throw new Error(`${baseId} rolls at most ${pool.length} affixes at tier ${tier}`);
   const affixes: RolledAffix[] = [];
@@ -125,8 +126,8 @@ function rollAffixes(baseId: BaseItemId, tier: Tier, rarity: NeutralRarity, rand
 
 /**
  * An item of the base rolled at the tier and rarity, requiring the level, with the affixes the
- * rarity rolls, leaning to the `favored` lines. `random` gives rolls in `[0, 1)`. The Moonstone is
- * never rolled.
+ * rarity rolls, leaning to the `favored` lines. `random` gives rolls in `[0, 1)`. The Moonstone and
+ * an item to use up are never rolled.
  */
 export function rollItem(
   baseId: BaseItemId,

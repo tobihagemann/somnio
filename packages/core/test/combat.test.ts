@@ -16,6 +16,7 @@ import {
   engageAction,
   fullPools,
   gaitAllowed,
+  handAllows,
   harmTaken,
   shieldedHarm,
   maxPools,
@@ -710,6 +711,16 @@ describe('statsOf', () => {
     expect(countingStats(equipment, { talents: [], level: 7 })).toEqual(statsOf(equipment, { talents: [], level: 7 }));
     expect(swingFor(countingEquipment(equipment, 6).mainHand, NO_STATS)).toEqual(swingFor(undefined, NO_STATS));
     expect(swingFor(countingEquipment(equipment, 7).mainHand, NO_STATS)).toEqual(swingFor(sword, NO_STATS));
+  });
+
+  it('counts nothing of an item worn out, and swings bare-handed for such a weapon, while a worn-out shield still serves the kit', () => {
+    const wearing = (wear: number): Equipment => ({ mainHand: { ...common('sword'), wear }, offHand: { ...common('shield'), wear } });
+    const whole: Equipment = { mainHand: common('sword'), offHand: common('shield') };
+    expect(countingStats(wearing(99), { talents: [], level: 1 })).toEqual(statsOf(whole, { talents: [] }));
+    expect(countingStats(wearing(100), { talents: [], level: 1 })).toEqual(NO_STATS);
+    expect(swingFor(countingEquipment(wearing(99), 1).mainHand, NO_STATS)).toEqual(swingFor(whole.mainHand, NO_STATS));
+    expect(swingFor(countingEquipment(wearing(100), 1).mainHand, NO_STATS)).toEqual(swingFor(undefined, NO_STATS));
+    expect(handAllows('shield', wearing(100))).toBe(true);
   });
 });
 

@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest';
 import { COMBAT, monsterKind, reachDistance } from '@somnio/core';
 import { seededRandom } from '../../src/world/random.ts';
-import { CUDGEL, RESPAWN_MS, STRIKER, engage, face, payloads, wearing } from '../support/combat.ts';
-import { collectMessages, entities } from '../support/frames.ts';
+import { CUDGEL, RESPAWN_MS, STRIKER, coinsLying, engage, face, payloads, wearing } from '../support/combat.ts';
+import { collectMessages, entities, recordingOutbox } from '../support/frames.ts';
 import { attachPlayer, makeClockedSpace } from '../support/sectorFactory.ts';
 import { fixtureWorld, standableNear } from './support/harness.ts';
 
@@ -23,8 +23,10 @@ it('a Ghost of the committed Arena is fought until it falls and lies its lie tim
   const [ghost] = entities(await collectMessages(scout.outbox)).filter((entity) => entity.kind === 'monster');
   if (ghost === undefined) throw new Error('no Ghost spawned in the Arena');
 
+  const { outbox, sent: fight } = recordingOutbox();
   const fighter = attachPlayer(space, standableNear(space, ghost, reachDistance(GHOST.radius)), 'fighter', {
     spaceId: 'EdariaArena',
+    outbox,
     character: STRIKER,
     inventory: wearing(CUDGEL),
   });
@@ -35,14 +37,14 @@ it('a Ghost of the committed Arena is fought until it falls and lies its lie tim
     clock.ms += 50;
     space.step(0.05);
   };
-  for (let count = 0; count < 400 && space.snapshotForPlayer(fighter.entityId)!.inventory.coins === 0; count += 1) step();
+  for (let count = 0; count < 400 && coinsLying(fight) === 0; count += 1) step();
   // Its lie.
   for (let count = 0; count < COMBAT.lieSeconds.nightmare / 0.05; count += 1) step();
-  // Its bounty is what put coins in her purse.
-  expect(space.snapshotForPlayer(fighter.entityId)!.inventory.coins).toBe(GHOST.bounty);
+  // Its bounty lies for her, and her purse stays empty until she picks it up.
+  expect(coinsLying(fight)).toBe(GHOST.bounty);
+  expect(space.snapshotForPlayer(fighter.entityId)!.inventory.coins).toBe(0);
   expect(space.isFallen(fighter.entityId)).toBe(false);
   space.handOver(fighter.entityId, true);
-  const fight = await collectMessages(fighter.outbox);
   expect(payloads(fight, 'blow').filter((blow) => blow.attackerId === fighter.entityId && blow.hit)).toHaveLength(3);
   expect(
     payloads(fight, 'condition')

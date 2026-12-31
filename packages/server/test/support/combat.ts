@@ -12,6 +12,7 @@ import {
   monsterKind,
   peopleStats,
   setPieceItem,
+  commonInstance,
 } from '@somnio/core';
 import type { Character, EliteTraitId, Inventory, ItemInstance, ModelRegistry, NeutralInstance, Point, Progression, Sector, TalentId } from '@somnio/core';
 import type { Energy, Role, SomnioMessage } from '@somnio/protocol';
@@ -37,6 +38,9 @@ export const WAND: NeutralInstance = { id: '00000000-0000-7000-8000-000000000003
 
 export { carrying };
 
+/** So many caps, each under an id of its own. */
+export const caps = (count: number): ItemInstance[] => Array.from({ length: count }, () => commonInstance('cap'));
+
 /** Armor and jewelry bases whose own stats touch no swing, worn in this order by `setWorn`. */
 const SET_BASES = ['cap', 'shoulders', 'tunic', 'trousers', 'boots', 'amulet'] as const;
 
@@ -59,6 +63,9 @@ export function wearing(...worn: ItemInstance[]): Inventory {
 export function energy(overrides: Partial<Energy> = {}): Energy {
   return { ...fullPools(NO_STATS), ...overrides };
 }
+
+/** A dreamer with no Health left. */
+export const FALLEN: Partial<Character> = { energy: energy({ healthCurrent: 0 }) };
 
 /** Every pool of a Vigil, the people a test's dreamer is, at the maximum their lean gives. */
 export const FULL_VIGIL: Energy = fullPools(peopleStats('vigils'));
@@ -211,6 +218,13 @@ export function coinsOf(space: SpaceActor, entityId: string): number {
 /** The seconds left of the effect the dreamer holds, or `undefined` for one they hold not, read as they leave the space. */
 export function secondsOf(space: SpaceActor, entityId: string, effectId: string): number | undefined {
   return space.handOver(entityId, false)!.transient.effects.find((held) => held.effectId === effectId)?.seconds;
+}
+
+/** The coins in the piles lying for the dreamer alone, as the frames they were sent leave them. */
+export function coinsLying(messages: readonly SomnioMessage[]): number {
+  const gone = new Set(payloads(messages, 'lootGone').map(({ lootId }) => lootId));
+  const own = payloads(messages, 'loot').filter(({ lootId, shared }) => shared !== true && !gone.has(lootId));
+  return own.reduce((sum, { contents }) => sum + (contents.kind === 'coins' ? contents.amount : 0), 0);
 }
 
 type PayloadOf<T extends SomnioMessage['tag']> = Extract<SomnioMessage, { tag: T }>['payload'];

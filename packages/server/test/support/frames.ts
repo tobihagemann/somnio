@@ -34,9 +34,8 @@ export function entities(messages: readonly SomnioMessage[]): EntityMessage[] {
   return messages.flatMap((message) => (message.tag === 'entity' ? [message.payload] : []));
 }
 
-/** An outbox whose frames are read as they are sent, so one test can look at them more than once. */
-export function recordingOutbox(): { outbox: ConnectionOutbox; sent: SomnioMessage[] } {
-  const outbox = new ConnectionOutbox(4096);
+/** An outbox, new unless one is given, whose frames are read as they are sent, so one test can look at them more than once. */
+export function recordingOutbox(outbox = new ConnectionOutbox(4096)): { outbox: ConnectionOutbox; sent: SomnioMessage[] } {
   const sent: SomnioMessage[] = [];
   const send = outbox.send.bind(outbox);
   outbox.send = (frame) => {

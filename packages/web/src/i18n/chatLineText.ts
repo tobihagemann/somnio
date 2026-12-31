@@ -21,6 +21,7 @@ import { lookupIn } from '@somnio/core/catalog';
 import type { CatalogLocale, CatalogTables } from '@somnio/core/catalog';
 import { bountyTitleIn } from './placeNames';
 import type { Lookup } from './placeNames';
+import { wholeNumberIn } from './numbers';
 
 /**
  * Renders a chat line to its localized text. Exhaustive over every `ChatLine`
@@ -32,6 +33,7 @@ import type { Lookup } from './placeNames';
  */
 export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: CatalogLocale): string {
   const lookup = (key: string, ...args: string[]): string => lookupIn(tables, locale, key, args);
+  const coins = (count: number): string => wholeNumberIn(locale, count);
 
   switch (line.kind) {
     case 'spokenByOwn':
@@ -79,23 +81,35 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
     case 'startupGreeting':
       return lookup('Welcome to Somnio!');
     case 'purseBalance':
-      return lookup('You own %@c.', String(line.coins));
+      return lookup('You own %@c.', coins(line.coins));
     case 'coinsGained':
-      return lookup('You receive %@c.', String(line.coins));
+      return lookup('You receive %@c.', coins(line.coins));
     case 'bought':
-      return lookup('%1$@ bought for %2$@c.', itemName(line.baseId, line.tier, line.line, lookup), String(line.coins));
+      return lookup('%1$@ bought for %2$@c.', stackedItemName(line, lookup), coins(line.coins));
     case 'sold':
-      return lookup('%1$@ sold for %2$@c.', itemName(line.baseId, line.tier, line.line, lookup), String(line.coins));
+      return lookup('%1$@ sold for %2$@c.', stackedItemName(line, lookup), coins(line.coins));
     case 'boughtBack':
-      return lookup('%1$@ bought back for %2$@c.', itemName(line.baseId, line.tier, line.line, lookup), String(line.coins));
+      return lookup('%1$@ bought back for %2$@c.', stackedItemName(line, lookup), coins(line.coins));
+    case 'repaired':
+      return line.item === undefined
+        ? lookup('Your gear is repaired for %@c.', coins(line.coins))
+        : lookup('%1$@ repaired for %2$@c.', itemName(line.item.baseId, line.item.tier, line.item.line, lookup), coins(line.coins));
+    case 'resetPaid':
+      return lookup('Talents reset for %@c.', coins(line.coins));
+    case 'shelfBought':
+      return lookup('New shelf bought for %@c.', coins(line.coins));
     case 'dropped':
-      return lookup('%@ dropped.', lootName(line.contents, lookup));
+      return lookup('%@ dropped.', lootName(line.contents, lookup, locale));
     case 'pickedUp':
-      return lookup('%@ picked up.', lootName(line.contents, lookup));
+      return lookup('%@ picked up.', lootName(line.contents, lookup, locale));
     case 'rewarded':
-      return lookup('%@ received.', lootName(line.contents, lookup));
+      return lookup('%@ received.', lootName(line.contents, lookup, locale));
     case 'bagFull':
       return lookup('Your bag is full.');
+    case 'gearRefused':
+      return line.refusal === 'fallen' ? lookup('Not while you lie fallen.') : lookup('Not while a nightmare fights you.');
+    case 'openSkyOnly':
+      return lookup('Only under the open sky.');
     case 'becameRole':
       return lookup('You are now a %@.', lookup(roleLabelKey(line.role)));
     case 'becamePath':
@@ -136,7 +150,7 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
         ? lookup('Your bounty ran out as the board turned.')
         : lookup('Your %@ bounties ran out as the board turned.', String(line.count));
     case 'fell':
-      return lookup('Your health gives out. You fall.');
+      return lookup('Your health gives out. You fall, and your gear wears.');
     case 'shadeFell':
       return lookup('Your Shade fell. You can call it again in %@ s.', String(line.seconds));
     case 'raised':
@@ -166,7 +180,7 @@ export function renderChatLine(line: ChatLine, tables: CatalogTables, locale: Ca
     case 'stoppedFollowingYou':
       return lookup('%@ stopped following you.', line.name);
     case 'wokeWeakened':
-      return lookup('You let go and wake, weakened.');
+      return lookup('You let go and wake, weakened. Your gear wears further.');
     case 'walking':
       return lookup('You walk.');
     case 'running':
@@ -363,15 +377,26 @@ export function itemName(baseId: string, tier: number, line: Role | undefined, l
   return key === undefined ? baseId : lookup(key);
 }
 
-/** What a drop is called in the lookup's locale: an item's name, or a trophy's. A kind this build does not know renders raw, as an item does. */
-export function lootName(contents: LootContentsMessage, lookup: Lookup): string {
+/** A stack's name: an item's, with how many it holds when more than one. */
+export function stackName(name: string, count: number | undefined, lookup: Lookup): string {
+  return count === undefined ? name : lookup('%1$@ ×%2$@', name, String(count));
+}
+
+function stackedItemName({ baseId, tier, line, count }: { baseId: string; tier: number; line?: Role; count?: number }, lookup: Lookup): string {
+  return stackName(itemName(baseId, tier, line, lookup), count, lookup);
+}
+
+/** What a drop is called in the lookup's locale: an item's name, a trophy's, or how many coins a pile holds. A kind this build does not know renders raw, as an item does. */
+export function lootName(contents: LootContentsMessage, lookup: Lookup, locale: CatalogLocale): string {
   switch (contents.kind) {
     case 'item':
-      return itemName(contents.baseId, contents.tier, contents.line, lookup);
+      return stackedItemName(contents, lookup);
     case 'trophy': {
       const key = trophyLabelKey(contents.monsterKind);
       return key === undefined ? contents.monsterKind : lookup(key);
     }
+    case 'coins':
+      return contents.amount === 1 ? lookup('1 coin') : lookup('%@ coins', wholeNumberIn(locale, contents.amount));
   }
 }
 

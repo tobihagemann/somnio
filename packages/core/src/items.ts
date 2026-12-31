@@ -92,13 +92,18 @@ export function isBraceletSlot(slot: EquipSlot): slot is BraceletSlot {
   return (BRACELET_SLOTS as readonly EquipSlot[]).includes(slot);
 }
 
+export function isHand(slot: EquipSlot): slot is Hand {
+  return (HANDS as readonly EquipSlot[]).includes(slot);
+}
+
 /** The kind of slot a base fits: a slot of its own, or `bracelet`, which fits either bracelet slot. */
 export type SlotKind = Exclude<EquipSlot, BraceletSlot> | 'bracelet';
 
 /**
  * Where the base is worn and how the catalog names it: a held item by one name whatever its tier, and
  * armor and jewelry, worn anywhere but in a hand, after their design at each tier, a role's set
- * piece after its line's design at each tier the line has one.
+ * piece after its line's design at each tier the line has one. An item to use up is worn nowhere and
+ * goes by one name.
  */
 type BaseItemName =
   | { slot: Hand; labelKey: string; tierLabelKeys?: never; lineLabelKeys?: never }
@@ -107,7 +112,8 @@ type BaseItemName =
       tierLabelKeys: Readonly<Record<Tier, string>>;
       lineLabelKeys: Readonly<Record<Role, Readonly<Record<SetTier, string>>>>;
       labelKey?: never;
-    };
+    }
+  | { slot?: never; labelKey: string; tierLabelKeys?: never; lineLabelKeys?: never };
 
 type BaseItem = BaseItemName & {
   tier: Tier;
@@ -123,6 +129,8 @@ type BaseItem = BaseItemName & {
   shield?: true;
   /** It comes only from the Healer's trial: it is never rolled, dropped, bought, or sold. */
   trialOnly?: true;
+  /** What using one up does. Only such an item stacks (`addItem`), and it is never rolled or dropped by a nightmare. */
+  use?: 'firework';
 };
 
 /**
@@ -131,7 +139,7 @@ type BaseItem = BaseItemName & {
  */
 export const BASE_ITEMS = {
   dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 8, seconds: 0.8 } },
-  cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
+  cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 2, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
   sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 12, balanceCost: 26, seconds: 1.1 } },
   mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 18, balanceCost: 42, seconds: 1.3 } },
   buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, shield: true, implicit: { guard: 2 } },
@@ -241,6 +249,7 @@ export const BASE_ITEMS = {
     value: 50,
     implicit: { damage: 1 },
   },
+  fireworks: { labelKey: 'Fireworks', tier: 1, value: 25, use: 'firework' },
 } as const satisfies Record<string, BaseItem>;
 export type BaseItemId = keyof typeof BASE_ITEMS;
 
@@ -261,11 +270,12 @@ export function isWardrobeBase(baseId: BaseItemId): baseId is WardrobeBaseId {
 
 /**
  * The slots an item of the base is worn in, in the order one is taken: a bracelet's two, a weapon's
- * two hands, the main hand first, and any other base's one. Which of them a dreamer may wear it in
- * is `mayWear`'s.
+ * two hands, the main hand first, any other base's one, and none for an item to use up. Which of
+ * them a dreamer may wear it in is `mayWear`'s.
  */
 export function slotsFor(baseId: BaseItemId): readonly EquipSlot[] {
   const base = baseItem(baseId);
+  if (base.slot === undefined) return [];
   if (base.slot === 'bracelet') return BRACELET_SLOTS;
   return base.weapon === undefined ? [base.slot] : HANDS;
 }
@@ -309,8 +319,16 @@ export interface RolledAffix {
   value: number;
 }
 
+/** How an item stands now, whatever it was made as. */
+interface ItemState {
+  /** The condition it has lost, in percent from 1 to 100; left out on a whole one. */
+  wear?: number;
+  /** How many its stack holds, from 2 to `maxStack`; left out for one. */
+  count?: number;
+}
+
 /** An item of no role's set: its base, the tier it rolled at, and the stat lines its rarity gave it. */
-export interface NeutralItem {
+export interface NeutralItem extends ItemState {
   baseId: BaseItemId;
   tier: Tier;
   rarity: NeutralRarity;
@@ -321,7 +339,7 @@ export interface NeutralItem {
 }
 
 /** A piece of a role's set: epic, of armor or jewelry, at a tier its line has a design at. Its stat lines are its design's (`itemAffixes`), so it holds none of its own. */
-export interface SetPiece {
+export interface SetPiece extends ItemState {
   baseId: WardrobeBaseId;
   tier: SetTier;
   rarity: 'epic';
@@ -364,15 +382,54 @@ export function newItemId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-/** A common item of the base, at the base's tier, requiring that tier's first level: what Mercus sells and a trial gives. */
+/** A common item of the base, at the base's tier, requiring that tier's first level: what the market sells, a trial gives, and a new dreamer holds. */
 export function commonItem(baseId: BaseItemId): NeutralItem {
   const { tier } = baseItem(baseId);
   return { baseId, tier, rarity: 'common', affixes: [], requiredLevel: tierBand(tier).first };
 }
 
 /** A piece of the role's set of the base, at the tier, requiring the level: the one way an epic is made. */
-export function setPieceItem(baseId: WardrobeBaseId, tier: SetTier, role: Role, requiredLevel: number): SetPiece {
-  return { baseId, tier, rarity: 'epic', affixes: [], line: role, requiredLevel };
+export function setPieceItem(baseId: WardrobeBaseId, tier: SetTier, role: Role, requiredLevel: number, state: ItemState = {}): SetPiece {
+  return { baseId, tier, rarity: 'epic', affixes: [], line: role, requiredLevel, ...state };
+}
+
+/** The wear and the count as an item carries them, no wear and a count of one left out. */
+export function itemState({ wear = 0, count = 1 }: { wear?: number | undefined; count?: number | undefined }): ItemState {
+  return { ...(wear === 0 ? {} : { wear }), ...(count === 1 ? {} : { count }) };
+}
+
+/** The condition the item has lost, in percent. */
+export function wearOf(item: Item): number {
+  return item.wear ?? 0;
+}
+
+/** The condition the item has left, in percent: at 0 it adds nothing worn (`countingEquipment`). */
+export function itemCondition(item: Item): number {
+  return 100 - wearOf(item);
+}
+
+/** How many the item is: those in its stack, or one. */
+export function countOf(item: Pick<Item, 'count'>): number {
+  return item.count ?? 1;
+}
+
+/** The condition a fall takes off each worn item that wears out (`wearsOut`), what giving up takes on top, and the condition from which a piece is marked, all in percent. */
+export const WEAR = { fall: 10, giveUp: 10, warnAt: 30 } as const;
+
+/** Whether a condition is so low that the piece is marked: `WEAR.warnAt` or less. */
+export function isNearlyWornOut(condition: number): boolean {
+  return condition <= WEAR.warnAt;
+}
+
+/** Whether an item of the base stays with the dreamer who has it, to be neither sold, thrown, nor put in the chest: the Moonstone. */
+export function staysWithDreamer(baseId: BaseItemId): boolean {
+  return baseItem(baseId).trialOnly === true;
+}
+
+/** Whether an item of the base wears out: a weapon, an off hand, or armor, but no jewelry and not the Moonstone. */
+export function wearsOut(baseId: BaseItemId): boolean {
+  const { slot } = baseItem(baseId);
+  return slot !== undefined && slot !== 'neck' && slot !== 'bracelet' && !staysWithDreamer(baseId);
 }
 
 /** A common item of the base, at the base's tier, under a new id. */
@@ -393,9 +450,18 @@ export function itemOf({
   affixes,
   line,
   requiredLevel,
-}: Pick<Item, 'baseId' | 'tier' | 'requiredLevel'> & { rarity: Rarity; affixes: readonly RolledAffix[]; line: Role | undefined }): Item | undefined {
-  if (line === undefined) return rarity === 'epic' ? undefined : { baseId, tier, rarity, affixes, requiredLevel };
-  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? setPieceItem(baseId, tier, line, requiredLevel) : undefined;
+  wear,
+  count,
+}: Pick<Item, 'baseId' | 'tier' | 'requiredLevel'> & {
+  rarity: Rarity;
+  affixes: readonly RolledAffix[];
+  line: Role | undefined;
+  wear?: number | undefined;
+  count?: number | undefined;
+}): Item | undefined {
+  const state = itemState({ wear, count });
+  if (line === undefined) return rarity === 'epic' ? undefined : { baseId, tier, rarity, affixes, requiredLevel, ...state };
+  return rarity === 'epic' && isWardrobeBase(baseId) && isSetTier(tier) ? setPieceItem(baseId, tier, line, requiredLevel, state) : undefined;
 }
 
 /** What a dreamer wears, by slot. */
@@ -403,22 +469,23 @@ export type Equipment = Partial<Record<EquipSlot, Item>>;
 
 /**
  * What of the equipment counts for a dreamer of the level: each item whose level they reach
- * (`reachesLevel`). An item worn above it stays worn and held, as `handAllows` reads the hands, but
- * adds nothing to the stats, the swings, or a set until they reach its level.
+ * (`reachesLevel`) and that is not worn out (`itemCondition`). Any other stays worn and held, as
+ * `handAllows` reads the hands, but adds nothing to the stats, the swings, or a set until they reach
+ * its level or it is repaired.
  */
 export function countingEquipment(equipment: Equipment, level: number): Equipment {
-  return Object.fromEntries(Object.entries(equipment).filter(([, item]) => reachesLevel(item, level)));
+  return Object.fromEntries(Object.entries(equipment).filter(([, item]) => reachesLevel(item, level) && itemCondition(item) > 0));
 }
 
 /**
  * The slot an item of the base is worn in when a dreamer on the path equips it: the first of the
  * slots it fits for them (`fitsSlot`) that is empty, else the first, whose item it replaces. So a
  * weapon goes to an empty off hand only for a Fighter of two weapons, and replaces the main hand's
- * for anyone else.
+ * for anyone else. `undefined` for an item to use up, which is worn nowhere.
  */
-export function equipSlot(equipment: Equipment, baseId: BaseItemId, spec: Spec | undefined): EquipSlot {
+export function equipSlot(equipment: Equipment, baseId: BaseItemId, spec: Spec | undefined): EquipSlot | undefined {
   const slots = slotsFor(baseId).filter((slot) => fitsSlot(baseId, slot, spec));
-  return slots.find((slot) => equipment[slot] === undefined) ?? slots[0]!;
+  return slots.find((slot) => equipment[slot] === undefined) ?? slots[0];
 }
 
 /** What a dreamer holds in their two hands, which is what slot 1 and the abilities read. */

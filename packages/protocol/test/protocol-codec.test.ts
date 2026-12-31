@@ -122,11 +122,8 @@ describe('tag discrimination', () => {
     expect(() => decodeSomnioMessage('{"tag":"notAVerb","payload":{}}')).toThrow(UnrecognizedTagError);
   });
 
-  it.each([
-    ['useItem', { slot: 2 }],
-    ['equipToggle', { slot: 1, hand: 'right' }],
-  ])('no longer knows %s', (tag, payload) => {
-    expect(() => decodeSomnioMessage(frame(tag, payload))).toThrow(UnrecognizedTagError);
+  it('no longer knows equipToggle', () => {
+    expect(() => decodeSomnioMessage(frame('equipToggle', { slot: 1, hand: 'right' }))).toThrow(UnrecognizedTagError);
   });
 
   it('throws on malformed JSON', () => {
@@ -171,6 +168,8 @@ describe('runtime validation the erased types cannot do', () => {
   const bagged = { place: 0, item };
   const inventory = { coins: 100, equipped: [], bag: [bagged] };
   const loot = { lootId: 'loot-1', x: 1, z: 2, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'uncommon' } };
+  const goods = { carrierId: 'npc:a/b', day: 20817, goods: [item] };
+  const chest = { carrierId: 'fixture:a/b', shelves: 2, items: [{ shelf: 1, place: 0, item }] };
   const outfitPiece = { slot: 'chest', baseId: 'tunic', tier: 3 };
   const apron = { slot: 'chest', wearId: 'apron' };
   const dressedNPC = { ...entity, id: 'npc:EdariaSquare/baker', kind: 'npc', characterModelId: 'dreamer-sopors', name: 'Baker' };
@@ -353,6 +352,15 @@ describe('runtime validation the erased types cannot do', () => {
       { ...inventory, bag: [{ place: 0, item: { ...item, requiredLevel: 1.5 } }] },
       /bag\[0\]\.item\.requiredLevel/,
     ],
+    ['an item worn by nothing', 'inventory', { ...inventory, bag: [{ place: 0, item: { ...item, wear: 0 } }] }, /wear: expected a wear from 1 to 100, got 0/],
+    [
+      'an item worn past the whole',
+      'inventory',
+      { ...inventory, bag: [{ place: 0, item: { ...item, wear: 101 } }] },
+      /wear: expected a wear from 1 to 100, got 101/,
+    ],
+    ['a stack of one', 'inventory', { ...inventory, bag: [{ place: 0, item: { ...item, count: 1 } }] }, /count: expected a stack from 2 to 20, got 1/],
+    ['a stack past the cap', 'inventory', { ...inventory, bag: [{ place: 0, item: { ...item, count: 21 } }] }, /count: expected a stack from 2 to 20, got 21/],
     [
       'a negative affix value',
       'inventory',
@@ -430,6 +438,13 @@ describe('runtime validation the erased types cannot do', () => {
       { ...inventory, trade: { kind: 'sold', baseId: 'cap', tier: 3, rarity: 'rare', line: 'mystic', coins: 60 } },
       /trade\.line: expected no line on an item of rarity "rare", got "mystic"/,
     ],
+    [
+      'a repair of an item without its tier',
+      'inventory',
+      { ...inventory, trade: { kind: 'repaired', coins: 5, item: { baseId: 'cap', rarity: 'rare' } } },
+      /trade\.item\.tier: expected Int32, got nothing/,
+    ],
+    ['a reset for no coins named', 'inventory', { ...inventory, trade: { kind: 'reset' } }, /trade\.coins: expected Int32, got nothing/],
     ['an unknown kind of pick-up', 'inventory', { ...inventory, pickedUp: { kind: 'relic', baseId: 'cap' } }, /pickedUp\.kind: unknown value "relic"/],
     ['an unknown kind of reward', 'inventory', { ...inventory, rewarded: [{ kind: 'relic', baseId: 'cap' }] }, /rewarded\[0\]\.kind: unknown value "relic"/],
     [
@@ -446,7 +461,7 @@ describe('runtime validation the erased types cannot do', () => {
       'inventory',
       // The first item is no object, so only a count checked before the items reports the cap.
       { ...inventory, buyBack: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems }, (_, index) => ({ ...item, id: `i${index}` }))] },
-      /buyBack: exceeds 8 records \(got 9\)/,
+      /buyBack: exceeds 24 records \(got 25\)/,
     ],
     ['one item to buy back held twice', 'inventory', { ...inventory, buyBack: [item, item] }, /buyBack\[1\]\.id: item "[^"]+" held twice/],
     ['an item id outside the id alphabet on a drop', 'dropItem', { itemId: 'Cap 1', heading: 90 }, /itemId: expected an id/],
@@ -454,6 +469,10 @@ describe('runtime validation the erased types cannot do', () => {
     ['a drop with a heading of text', 'dropItem', { itemId: 'cap-1', heading: 'north' }, /heading: expected a finite number/],
     ['a drop with a null heading', 'dropItem', { itemId: 'cap-1', heading: null }, /heading: expected a finite number, got null/],
     ['an unknown kind of drop', 'inventory', { ...inventory, dropped: { kind: 'relic', baseId: 'cap' } }, /dropped\.kind: unknown value "relic"/],
+    ['a throw of no coins', 'dropCoins', { amount: 0, heading: 90 }, /amount: expected an amount of 1 or more, got 0/],
+    ['a throw of part of a coin', 'dropCoins', { amount: 1.5, heading: 90 }, /amount: expected Int32, got fractional 1\.5/],
+    ['a throw of coins with no heading', 'dropCoins', { amount: 10 }, /heading: expected a finite number, got nothing/],
+    ['a use of an item id outside the id alphabet', 'useItem', { itemId: 'Rocket 1' }, /itemId: expected an id/],
     ['a loot id outside the id alphabet', 'pickUp', { lootId: 'Loot 1' }, /lootId: expected an id/],
     ['loot of an unknown kind', 'loot', { ...loot, contents: { kind: 'relic' } }, /contents\.kind: unknown value "relic"/],
     [
@@ -468,6 +487,8 @@ describe('runtime validation the erased types cannot do', () => {
       { ...loot, contents: { kind: 'item', baseId: 'cap', rarity: 'uncommon' } },
       /contents\.tier: expected Int32, got nothing/,
     ],
+    ['a pile of no coins', 'loot', { ...loot, contents: { kind: 'coins', amount: 0 } }, /contents\.amount: expected an amount of 1 or more, got 0/],
+    ['loot of a stack of one', 'loot', { ...loot, contents: { ...loot.contents, count: 1 } }, /contents\.count: expected a stack from 2 to 20, got 1/],
     ['loot of an unknown rarity', 'loot', { ...loot, contents: { ...loot.contents, rarity: 'legendary' } }, /contents\.rarity: unknown value "legendary"/],
     [
       'epic loot without its line',
@@ -493,7 +514,66 @@ describe('runtime validation the erased types cannot do', () => {
     ['loot thrown by a malformed entity', 'loot', { ...loot, from: { x: 0, z: 0, entityId: 7 } }, /from\.entityId: expected a string/],
     ['loot thrown from an unknown hand', 'loot', { ...loot, from: { x: 0, z: 0, entityId: 'a', hand: 'head' } }, /from\.hand: unknown value "head"/],
     ['loot gone without its id', 'lootGone', {}, /lootId: expected a string, got nothing/],
-    ['an over-cap ware on a buy', 'buy', { carrierId: 'npc:a/b', baseId: overCapId }, /baseId: exceeds 64 UTF-8 bytes/],
+    ['an over-cap good on a buy', 'buy', { carrierId: 'npc:a/b', itemId: overCapId }, /itemId: exceeds 64 UTF-8 bytes/],
+    ['a buy naming a base', 'buy', { carrierId: 'npc:a/b', baseId: 'dagger' }, /itemId: expected a string, got nothing/],
+    ['goods asked of no one', 'askGoods', {}, /carrierId: expected a string, got nothing/],
+    ['no wares bought', 'buyWare', { carrierId: 'npc:a/b', baseId: 'fireworks', count: 0 }, /count: expected a count from 1 to 20, got 0/],
+    ['more wares bought than a stack', 'buyWare', { carrierId: 'npc:a/b', baseId: 'fireworks', count: 21 }, /count: expected a count from 1 to 20, got 21/],
+    ['a repair of an item id outside the id alphabet', 'repair', { carrierId: 'npc:a/b', itemId: 'Short Sword' }, /itemId: expected an id/],
+    ['a chest opened nowhere', 'openChest', {}, /carrierId: expected a string, got nothing/],
+    ['an item put on no shelf', 'putInChest', { carrierId: 'fixture:a/b', itemId: 'cap-1' }, /shelf: expected Int32, got nothing/],
+    [
+      'an item put on a shelf past the chest',
+      'putInChest',
+      { carrierId: 'fixture:a/b', itemId: 'cap-1', shelf: 5 },
+      /shelf: expected a shelf from 0 to 4, got 5/,
+    ],
+    [
+      'an item put past the end of a shelf',
+      'putInChest',
+      { carrierId: 'fixture:a/b', itemId: 'cap-1', shelf: 0, place: 24 },
+      /place: expected a chest place from 0 to 23, got 24/,
+    ],
+    [
+      'an item taken to a place past the bag',
+      'takeFromChest',
+      { carrierId: 'fixture:a/b', itemId: 'cap-1', place: 24 },
+      /place: expected a bag place from 0 to 23, got 24/,
+    ],
+    ['a shelf bought past the chest', 'buyShelf', { carrierId: 'fixture:a/b', shelf: 5 }, /shelf: expected a shelf from 0 to 4, got 5/],
+    ['goods of a day before the first', 'goods', { ...goods, day: -1 }, /day: expected a non-negative number/],
+    [
+      'more goods than a day has',
+      'goods',
+      // The first good is no object, so only a count checked before the goods reports the cap.
+      { ...goods, goods: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxDayGoods }, (_, index) => ({ ...item, id: `i${index}` }))] },
+      /goods: exceeds 6 records \(got 7\)/,
+    ],
+    ['one good shown twice', 'goods', { ...goods, goods: [item, item] }, /goods\[1\]\.id: item "[^"]+" held twice/],
+    ['a chest without a shelf', 'chest', { ...chest, shelves: 0, items: [] }, /shelves: expected a count of shelves from 1 to 5, got 0/],
+    ['a chest of more shelves than there are', 'chest', { ...chest, shelves: 6 }, /shelves: expected a count of shelves from 1 to 5, got 6/],
+    ['a chest unavailable with a shelf', 'chest', { ...chest, unavailable: true }, /shelves: expected a count of shelves from 0 to 0, got 2/],
+    [
+      'more items than the shelves of a chest hold',
+      'chest',
+      // The first item is no object, so only a count checked before the items reports the cap.
+      { ...chest, shelves: 1, items: [7, ...Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces }, (_, place) => ({ shelf: 0, place, item }))] },
+      /items: exceeds 24 records \(got 25\)/,
+    ],
+    [
+      'an item on a shelf the chest has not',
+      'chest',
+      { ...chest, items: [{ shelf: 2, place: 0, item }] },
+      /items\[0\]\.shelf: expected a shelf from 0 to 1, got 2/,
+    ],
+    [
+      'two items at one place of a shelf',
+      'chest',
+      { ...chest, items: [chest.items[0], { shelf: 1, place: 0, item: { ...item, id: 'other' } }] },
+      /items\[1\]\.place: place 0 of shelf 1 held twice/,
+    ],
+    ['a firework of half a seed', 'firework', { x: 1, z: 2, seed: 0.5 }, /seed: expected Int32, got fractional 0\.5/],
+    ['a firework past the meter cap', 'firework', { x: SOMNIO_PROTOCOL_CONSTANTS.maxCoordinateMeters + 1, z: 2, seed: 1 }, /x: exceeds 10000 meters/],
     [
       'an outfit of more pieces than there are slots',
       'outfit',
@@ -1116,6 +1196,18 @@ describe('runtime validation the erased types cannot do', () => {
     expect(() => decodeSomnioMessage(frame('inventory', { ...inventory, bag: [{ place: 0, item: { ...item, affixes: atCapAffixes } }] }))).not.toThrow();
     const everySlotWorn = EQUIP_SLOTS.map((slot) => ({ slot, item }));
     expect(() => decodeSomnioMessage(frame('inventory', { ...inventory, equipped: everySlotWorn }))).not.toThrow();
+    const wornAndStacked = [
+      { place: 0, item: { ...item, wear: 1, count: 2 } },
+      { place: 1, item: { ...item, wear: 100, count: 20 } },
+    ];
+    expect(() => decodeSomnioMessage(frame('inventory', { ...inventory, bag: wornAndStacked }))).not.toThrow();
+    const atCapChest = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxChestShelves * SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces }, (_, index) => ({
+      shelf: Math.floor(index / SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces),
+      place: index % SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces,
+      item: { ...item, id: `i${index}` },
+    }));
+    expect(() => decodeSomnioMessage(frame('chest', { ...chest, shelves: SOMNIO_PROTOCOL_CONSTANTS.maxChestShelves, items: atCapChest }))).not.toThrow();
+    expect(() => decodeSomnioMessage(frame('dropCoins', { amount: 1, heading: 0 }))).not.toThrow();
     const atCapMoves = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxMovesPerFrame }, (_, index) => ({ ...move, id: `m${index}` }));
     expect(() => decodeSomnioMessage(frame('moves', { moves: atCapMoves }))).not.toThrow();
     const atCapTalents = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxTalents }, (_, index) => ({ talentId: `t${index}`, rank: 1 }));
@@ -1468,7 +1560,7 @@ describe('string literal sets', () => {
   });
 
   it('pins Service', () => {
-    expect(SERVICES).toEqual(['fighterMaster', 'healerMaster', 'mysticMaster', 'shopkeeper', 'bountyBoard']);
+    expect(SERVICES).toEqual(['fighterMaster', 'healerMaster', 'mysticMaster', 'shopkeeper', 'bountyBoard', 'smith', 'market', 'chest']);
   });
 
   it('pins Locale', () => {
@@ -1508,11 +1600,11 @@ describe('string literal sets', () => {
   });
 
   it('pins TradeKind', () => {
-    expect(TRADE_KINDS).toEqual(['bought', 'sold', 'boughtBack']);
+    expect(TRADE_KINDS).toEqual(['bought', 'sold', 'boughtBack', 'repaired', 'reset', 'shelf']);
   });
 
   it('pins LootKind', () => {
-    expect(LOOT_KINDS).toEqual(['item', 'trophy']);
+    expect(LOOT_KINDS).toEqual(['item', 'trophy', 'coins']);
   });
 
   it('pins NightmareRank', () => {
@@ -1546,7 +1638,7 @@ describe('string literal sets', () => {
  */
 describe('protocol constants', () => {
   it('pins the frame and handshake constants', () => {
-    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(47);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.helloVersion).toBe(48);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxFrameLength).toBe(1_048_576);
     expect(SOMNIO_PROTOCOL_CONSTANTS.frameSizeSlack).toBe(64);
     expect(MAX_WIRE_FRAME_SIZE).toBe(1_048_640);
@@ -1581,7 +1673,11 @@ describe('protocol constants', () => {
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxRaiseHealers).toBe(32);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxBagItems).toBe(24);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxSeatPlaces).toBe(24);
-    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems).toBe(8);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxStack).toBe(20);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems).toBe(24);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxDayGoods).toBe(6);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.maxChestShelves).toBe(5);
+    expect(SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces).toBe(24);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxActiveQuests).toBe(10);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxQuestObjectives).toBe(8);
     expect(SOMNIO_PROTOCOL_CONSTANTS.maxHandledThings).toBe(32);

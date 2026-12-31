@@ -90,16 +90,16 @@ export class PlayersList {
 }
 
 /**
- * An item card's main action and, while it cannot run, why not. A droppable item in the bag also
- * gets a drop. One the shopkeeper buys also gets a sale while his shop is open, whose `run` is
- * `undefined` while a trade holds the lock.
+ * An item card's main action, and `warning` saying why not while an action cannot run. A droppable item
+ * in the bag also gets a drop, and `atCarrier` what the carrier whose panel is open takes it for: a sale
+ * at the shop, or a place in the chest.
  */
 export interface ItemAction {
   label: string;
   run: (() => void) | undefined;
-  warning?: string;
+  warning?: string | undefined;
   drop?: () => void;
-  sell?: { label: string; ariaLabel: string; run: (() => void) | undefined };
+  atCarrier?: { label: string; ariaLabel?: string; run: (() => void) | undefined } | undefined;
 }
 
 /**
@@ -220,7 +220,7 @@ export class ItemCard extends HUDCard {
   open(anchor: HTMLElement, item: ItemInstance, action: ItemAction, focus: boolean, reader: ItemReader, compares: boolean): void {
     if (this.parts?.itemId !== item.id) this.parts = { itemId: item.id, compare: false, sources: false };
     const parts = this.parts;
-    const { drop, sell } = action;
+    const { drop, atCarrier } = action;
     const press = this.button(action.label, action.run);
     const toggle = (label: string, part: 'compare' | 'sources'): HTMLButtonElement => {
       const node = smallButton(label, () => {
@@ -239,10 +239,10 @@ export class ItemCard extends HUDCard {
       ...(drop === undefined ? [] : [this.button(t('Drop'), drop)]),
       press,
     ];
-    if (sell !== undefined) {
-      const sale = this.button(sell.label, sell.run);
-      sale.setAttribute('aria-label', sell.ariaLabel);
-      buttons.push(sale);
+    if (atCarrier !== undefined) {
+      const there = this.button(atCarrier.label, atCarrier.run);
+      if (atCarrier.ariaLabel !== undefined) there.setAttribute('aria-label', atCarrier.ariaLabel);
+      buttons.push(there);
     }
     const lines = tipNodes(
       itemTip(item, action.warning === undefined ? {} : { warning: action.warning }, reader, { compare: compares && parts.compare, sources: parts.sources }),

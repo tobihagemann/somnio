@@ -8,10 +8,14 @@ import {
   handleAbandonQuest,
   handleAcceptQuest,
   handleAnswerQuestOffer,
+  handleAskGoods,
   handleBuy,
   handleBuyBack,
+  handleBuyShelf,
+  handleBuyWare,
   handleChooseSpec,
   handleDrag,
+  handleDropCoins,
   handleDropItem,
   handleEmote,
   handleEngage,
@@ -21,8 +25,11 @@ import {
   handleFollow,
   handleMove,
   handleMoveItem,
+  handleOpenChest,
   handlePickUp,
   handlePush,
+  handlePutInChest,
+  handleRepair,
   handleResetTalents,
   handleSay,
   handleSell,
@@ -32,6 +39,7 @@ import {
   handleSpendTalent,
   handleStand,
   handleSwap,
+  handleTakeFromChest,
   handleTakeSeat,
   handleTarget,
   handleTurn,
@@ -39,6 +47,7 @@ import {
   handleUnequip,
   handleUseAbility,
   handleUseDoor,
+  handleUseItem,
   handleWake,
   stopFollowing,
 } from '../handlers/gameplay.ts';
@@ -158,7 +167,7 @@ export class ConnectionActor {
    * has ended, and taken again as the player leaves the world for the card.
    */
   private readonly reservation: SocketReservation | undefined;
-  /** The socket being driven, so a deadline can close the transport directly. */
+  /** The socket being driven, which `cut` closes directly. */
   private socket: ConnectionSocket | undefined;
   /** The login deadline until authentication, then the card's whenever the player is on the card. */
   private deadline: NodeJS.Timeout | undefined;
@@ -177,7 +186,7 @@ export class ConnectionActor {
     this.clientAddress = clientAddress;
     this.reservation = reservation;
     this.logger = dependencies.logger;
-    this.outbox = new ConnectionOutbox(dependencies.outboxHighWatermark);
+    this.outbox = new ConnectionOutbox(dependencies.outboxHighWatermark, () => this.cut('outbox overflow'));
     this.exited = new Promise((resolve) => {
       this.markExited = resolve;
     });
@@ -275,23 +284,26 @@ export class ConnectionActor {
         break;
       }
     }
-    if (this.outbox.overflowed) void socket.close(CLOSE_POLICY_VIOLATION, 'outbox overflow');
   }
 
   /**
-   * Closes the socket once `ms` pass, frames or not, replacing any deadline already set. The
-   * transport is closed directly, as on an outbox overflow, so the close does not wait behind a
-   * handler that is still running. Ending the loop then runs the exit path, which logs the reason.
+   * Closes the transport directly, so the close waits neither behind a handler that is still running
+   * nor behind a send the peer never reads, and takes no further frame. Ending the loop then runs the
+   * exit path, which logs the reason.
+   */
+  private cut(reason: string): void {
+    void this.socket?.close(CLOSE_POLICY_VIOLATION, reason);
+    this.loopEnd?.({ kind: 'close', code: CLOSE_POLICY_VIOLATION, reason });
+  }
+
+  /**
+   * Cuts the connection once `ms` pass, frames or not, replacing any deadline already set.
    * Nothing is set once the loop has ended, so a handler finishing after it leaves no timer behind.
    */
   private armDeadline(ms: number, reason: string): void {
     clearTimeout(this.deadline);
-    const socket = this.socket;
-    if (socket === undefined || this.loopEnd === undefined) return;
-    this.deadline = setTimeout(() => {
-      void socket.close(CLOSE_POLICY_VIOLATION, reason);
-      this.loopEnd?.({ kind: 'close', code: CLOSE_POLICY_VIOLATION, reason });
-    }, ms);
+    if (this.loopEnd === undefined) return;
+    this.deadline = setTimeout(() => this.cut(reason), ms);
     this.deadline.unref();
   }
 
@@ -373,7 +385,9 @@ export class ConnectionActor {
         case 'unequip':
         case 'moveItem':
         case 'dropItem':
+        case 'dropCoins':
         case 'pickUp':
+        case 'useItem':
         case 'interact':
         case 'handle':
         case 'target':
@@ -389,9 +403,16 @@ export class ConnectionActor {
         case 'resetTalents':
         case 'chooseSpec':
         case 'setBar':
+        case 'askGoods':
         case 'buy':
         case 'sell':
         case 'buyBack':
+        case 'buyWare':
+        case 'repair':
+        case 'openChest':
+        case 'putInChest':
+        case 'takeFromChest':
+        case 'buyShelf':
         case 'wake':
         case 'leaveGame':
         case 'revokeSession':
@@ -411,6 +432,8 @@ export class ConnectionActor {
         case 'serverSay':
         case 'energy':
         case 'inventory':
+        case 'goods':
+        case 'chest':
         case 'loot':
         case 'lootGone':
         case 'leave':
@@ -446,6 +469,7 @@ export class ConnectionActor {
         case 'mend':
         case 'landed':
         case 'poolOfLight':
+        case 'firework':
         case 'sensed':
         case 'tide':
         case 'telegraph':
@@ -499,7 +523,9 @@ export class ConnectionActor {
         case 'unequip':
         case 'moveItem':
         case 'dropItem':
+        case 'dropCoins':
         case 'pickUp':
+        case 'useItem':
         case 'interact':
         case 'handle':
         case 'target':
@@ -515,9 +541,16 @@ export class ConnectionActor {
         case 'resetTalents':
         case 'chooseSpec':
         case 'setBar':
+        case 'askGoods':
         case 'buy':
         case 'sell':
         case 'buyBack':
+        case 'buyWare':
+        case 'repair':
+        case 'openChest':
+        case 'putInChest':
+        case 'takeFromChest':
+        case 'buyShelf':
         case 'wake':
         case 'hello':
         case 'loginResult':
@@ -534,6 +567,8 @@ export class ConnectionActor {
         case 'serverSay':
         case 'energy':
         case 'inventory':
+        case 'goods':
+        case 'chest':
         case 'loot':
         case 'lootGone':
         case 'leave':
@@ -569,6 +604,7 @@ export class ConnectionActor {
         case 'mend':
         case 'landed':
         case 'poolOfLight':
+        case 'firework':
         case 'sensed':
         case 'tide':
         case 'telegraph':
@@ -631,8 +667,14 @@ export class ConnectionActor {
       case 'dropItem':
         handleDropItem(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
+      case 'dropCoins':
+        handleDropCoins(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
       case 'pickUp':
         handlePickUp(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'useItem':
+        handleUseItem(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'interact':
         handleInteract(message.payload, state.entityId, state.spaceId, this.dependencies);
@@ -650,9 +692,9 @@ export class ConnectionActor {
         handleUseAbility(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       case 'useDoor':
-        return this.applyTransfer(handleUseDoor(message.payload, state.entityId, state.spaceId, this, this.dependencies), state.accountId);
+        return this.applyTransfer(handleUseDoor(message.payload, state.entityId, state.spaceId, this, this.dependencies));
       case 'wake':
-        return this.applyTransfer(handleWake(state.entityId, state.spaceId, this, this.dependencies), state.accountId);
+        return this.applyTransfer(handleWake(state.entityId, state.spaceId, this, this.dependencies));
       case 'acceptQuest':
         handleAcceptQuest(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
@@ -680,6 +722,9 @@ export class ConnectionActor {
       case 'setBar':
         handleSetBar(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
+      case 'askGoods':
+        handleAskGoods(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
       case 'buy':
         handleBuy(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
@@ -688,6 +733,24 @@ export class ConnectionActor {
         return { kind: 'keepOpen' };
       case 'buyBack':
         handleBuyBack(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'buyWare':
+        handleBuyWare(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'repair':
+        handleRepair(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'openChest':
+        handleOpenChest(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'putInChest':
+        handlePutInChest(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'takeFromChest':
+        handleTakeFromChest(message.payload, state.entityId, state.spaceId, this.dependencies);
+        return { kind: 'keepOpen' };
+      case 'buyShelf':
+        handleBuyShelf(message.payload, state.entityId, state.spaceId, this.dependencies);
         return { kind: 'keepOpen' };
       // Revocation is accepted only once authenticated; the connection's own account scopes the delete.
       case 'revokeSession':
@@ -718,6 +781,8 @@ export class ConnectionActor {
       case 'serverSay':
       case 'energy':
       case 'inventory':
+      case 'goods':
+      case 'chest':
       case 'loot':
       case 'lootGone':
       case 'leave':
@@ -753,6 +818,7 @@ export class ConnectionActor {
       case 'mend':
       case 'landed':
       case 'poolOfLight':
+      case 'firework':
       case 'sensed':
       case 'tide':
       case 'telegraph':
@@ -769,7 +835,7 @@ export class ConnectionActor {
   }
 
   /**
-   * Spends the account's budget for a frame that fans out to other players. Past it the frame is
+   * Spends the account's budget for a frame that has one (`FRAME_KINDS`). Past it the frame is
    * dropped, and nobody else hears of it. A dropped move gets no `correction`: the next move
    * accepted is measured from the last one, under the allowance as ever. A dropped `useDoor` is
    * answered `doorRefused`, as a closed door is, which releases the client waiting on it. A
@@ -815,18 +881,13 @@ export class ConnectionActor {
    */
   carriedTo(outcome: TransferOutcome | typeof TRANSFER_LOST): void {
     if (this.state.kind !== 'attached') return;
-    const decision = this.applyTransfer(outcome, this.state.accountId);
+    const decision = this.applyTransfer(outcome);
     if (decision.kind === 'close') this.loopEnd?.(decision);
   }
 
-  private applyTransfer(outcome: TransferOutcome | typeof TRANSFER_LOST | undefined, accountId: string): CloseDecision {
-    if (outcome === TRANSFER_LOST) {
-      // Nothing to snapshot or detach: the player is in no space, so the exit path must
-      // not run against the space they left.
-      this.dependencies.worldRouter.unregister(accountId);
-      this.state = { kind: 'awaitingLogin' };
-      return { kind: 'close', code: CLOSE_GOING_AWAY, reason: 'connection closed' };
-    }
+  /** A player a lost transfer left in no space keeps their account until the exit path has let it go. */
+  private applyTransfer(outcome: TransferOutcome | typeof TRANSFER_LOST | undefined): CloseDecision {
+    if (outcome === TRANSFER_LOST) return { kind: 'close', code: CLOSE_GOING_AWAY, reason: 'connection closed' };
     if (outcome !== undefined) this.setAttached(outcome.spaceId);
     return { kind: 'keepOpen' };
   }
@@ -883,17 +944,18 @@ export class ConnectionActor {
   /**
    * The space hands the player over in one turn, so nothing that happens there during the write (a
    * strike, a raise) is lost from their snapshot, and the snapshot includes any heal tick that fell
-   * due as they left. A drop save still pending for them is dropped, since this snapshot is newer,
-   * and one in flight is waited for before this one is written. A write that fails, one the pool
-   * timed out included, is logged.
+   * due as they left. A save still pending for them is dropped, since this snapshot is newer, and one
+   * in flight is waited for before this one is written. A write that fails, one the pool timed out
+   * included, is logged. A player a lost transfer left in no space has nothing to hand over, and only
+   * the save in flight is waited for.
    */
   private async leaveWorld(leftGame: boolean): Promise<void> {
     const state = this.state;
     if (state.kind !== 'attached') return;
     const handedOver = this.dependencies.worldRouter.space(state.spaceId)?.handOver(state.entityId, leftGame);
+    if (handedOver !== undefined) this.dependencies.worldRouter.departed(state.entityId, handedOver.transient);
+    await this.dependencies.worldRouter.settleCheckpointSaves(state.entityId);
     if (handedOver === undefined) return;
-    this.dependencies.worldRouter.departed(state.entityId, handedOver.transient);
-    await this.dependencies.worldRouter.settleDropSaves(state.entityId);
     await persistPlayerCheckpoint(handedOver.checkpoint, this.dependencies.characters, this.logger, {
       origin: 'disconnect',
       space: state.spaceId,
@@ -902,11 +964,11 @@ export class ConnectionActor {
 
   /**
    * The account stays registered until the player's snapshot has been written, so a login racing it is
-   * answered `alreadyLoggedIn` rather than reading the row from before, or rows a drop save is about to
-   * replace. A write that fails releases the account all the same, so a stalled database holds a
-   * dreamer out of the world only as long as the pool's timeouts. A connection still choosing a
-   * character has nothing to write. A follow ends first, whatever the state, so the leader is told
-   * of a lost transfer's close too.
+   * answered `alreadyLoggedIn` rather than reading the row from before, or rows a save in flight is
+   * about to replace, the chest the account's characters share among them. A write that fails releases
+   * the account all the same, so a stalled database holds a dreamer out of the world only as long as
+   * the pool's timeouts. A connection still choosing a character has nothing to write. A follow ends
+   * first, whatever the state, so the leader is told of a lost transfer's close too.
    */
   private async snapshotAndCleanup(leftGame: boolean): Promise<void> {
     stopFollowing(this, this.dependencies);

@@ -1,7 +1,8 @@
 // Measures the balance of the committed world and prints it as markdown: every fight of
-// `SCENARIOS`, how long spring takes each role and summer each path alone, and every band `npm test` holds but the peoples' parity.
+// `SCENARIOS`, how long spring takes each role and summer each path alone, what their coins buy on
+// the way, and every band `npm test` holds but the peoples' parity.
 //
-// Run by hand from the repository root, after changing combat, gear, or the lands:
+// Run by hand from the repository root, after changing combat, gear, prices, or the lands:
 //
 //     node packages/server/scripts/balance/main.ts [--seeds N]
 //
@@ -9,17 +10,30 @@
 // row there must be was not printed.
 
 import { parseArgs } from 'node:util';
-import { SEASON_LEVELS, SPEC_GRANTS, SPEC_LEVEL, isSpec, monsterKind, nightmareLabelKey, roleLabelKey } from '@somnio/core';
-import type { DropRank } from '@somnio/core';
+import {
+  NEUTRAL_RARITIES,
+  SEASON_LEVELS,
+  SPEC_GRANTS,
+  SPEC_LEVEL,
+  dayGoods,
+  goodPrice,
+  isSpec,
+  monsterKind,
+  nightmareLabelKey,
+  resetPrice,
+  roleLabelKey,
+  specRole,
+} from '@somnio/core';
+import type { DropRank, NeutralItem, NeutralRarity } from '@somnio/core';
 import { ROLES, SPECS } from '@somnio/protocol';
 import type { Role } from '@somnio/protocol';
-import { SCENARIOS, expectedRows, simulateScenario } from '../../test/support/balance.ts';
-import type { ChainFight, Scenario } from '../../test/support/balance.ts';
+import { SCENARIOS, buildOf, expectedRows, simulateScenario } from '../../test/support/balance.ts';
+import type { BuildLevel, ChainFight, Scenario } from '../../test/support/balance.ts';
 import { placeNameIn } from '../../../web/src/i18n/placeNames.ts';
 import { BAND_CHECKS, BalanceMeasures, median, rankOf, written, writtenBand } from './bands.ts';
 import type { Reading } from './bands.ts';
 import { CLIMB_SEASONS, COIN_SOURCES, EXPERIENCE_SOURCES, climbHours } from './playTime.ts';
-import type { CoinSource, ExperienceSource, LandFoe, LandTime, PlayTime } from './playTime.ts';
+import type { CoinSource, CoinStretch, ExperienceSource, LandFoe, LandTime, PlayTime } from './playTime.ts';
 import { BALANCE_TARGETS, FIGHTS_PER_ROW, UNTIMED_LANDS, isWithin } from './targets.ts';
 import type { Band } from './targets.ts';
 
@@ -37,6 +51,10 @@ const EXPERIENCE_NAMES: Record<ExperienceSource, string> = {
   quests: 'Quests',
   bounties: 'Bounties',
 };
+/** The rarities of the traders' goods, by the names dreamers read. */
+const GOOD_NAMES: Record<NeutralRarity, string> = { common: 'Common', uncommon: 'Magic', rare: 'Rare' };
+/** How many dreamers' goods of the day the price of a good is the median over. */
+const GOODS_DREAMERS = 200;
 
 const ROLE_NAMES = ROLES.map(roleLabelKey);
 const PARTY_NAMES = [...new Set(SCENARIOS.filter((scenario) => !onPaths(scenario)).map(partyName))];
@@ -234,6 +252,22 @@ function printPlayTime(): void {
         ['Set pieces at the Heart', ...summers.map(({ time }) => time.atTheHeart.setPieces.toFixed(1))],
       ],
     ),
+    '### What coins buy',
+    "Over the route through spring, and over summer's up to Aestas' Heart, on the coins nightmares, quests, and bounties give, with what selling would add beside them. " +
+      'Each fall is given up and repaired in full, in the kit of the fight it was lost in. ' +
+      `A good's price is the median over the goods of the day of ${GOODS_DREAMERS} dreamers of the season's levels.`,
+    '#### Spring',
+    coinTable(
+      'spring',
+      ROLE_NAMES,
+      times.map(({ time }) => time.spring?.purse),
+    ),
+    "#### Summer, up to Aestas' Heart",
+    coinTable(
+      'summer',
+      summers.map(({ path }) => SPEC_GRANTS[path].labelKey),
+      summers.map(({ time }) => time.purse),
+    ),
     "### The climb to winter's Heart, a projection",
     `A projection, checked against nothing, since neither autumn nor winter is built: from the start of autumn (level ${SEASON_LEVELS.autumn.first}) on, the even ` +
       "kills each level asks for (nightmares of the dreamer's own level), at spring's seconds a kill, with kills giving the share of the experience they gave in spring.",
@@ -249,6 +283,42 @@ function printPlayTime(): void {
       ],
     ),
   );
+}
+
+/** What coins buy over a stretch of the season, a column for each dreamer, which says `not finished` for one who does not finish it. */
+function coinTable(season: 'spring' | 'summer', names: readonly string[], purses: readonly (CoinStretch | undefined)[]): string {
+  const line = (label: string, cell: (purse: CoinStretch) => string): string[] => [
+    label,
+    ...purses.map((purse) => (purse === undefined ? 'not finished' : cell(purse))),
+  ];
+  const { last } = SEASON_LEVELS[season];
+  const goods = goodsOf(season);
+  return table(
+    ['', ...names],
+    [
+      line('Hours', ({ hours }) => hours.toFixed(1)),
+      line('Coins an hour', ({ coinsPerHour }) => coinsPerHour.toFixed(0)),
+      line('Selling all they drop, an hour', ({ salesPerHour }) => salesPerHour.toFixed(0)),
+      line('Falls', ({ falls }) => falls.toFixed(2)),
+      line('Coins to repair after them', ({ repairs }) => repairs.toFixed(0)),
+      line(`Coins for one reset at level ${last}`, () => resetPrice(last).toFixed(0)),
+      ...NEUTRAL_RARITIES.map((rarity) => {
+        const price = median(goods.filter((good) => good.rarity === rarity).map(goodPrice));
+        return line(`Minutes for a ${GOOD_NAMES[rarity]} good of ${price.toFixed(0)} coins`, ({ coinsPerHour }) => ((price / coinsPerHour) * 60).toFixed(1));
+      }),
+    ],
+  );
+}
+
+/** The goods of a day of `GOODS_DREAMERS` dreamers of the season's levels in the kits of their fights, each path and each level in turn, below `SPEC_LEVEL` the path's role. */
+function goodsOf(season: 'spring' | 'summer'): NeutralItem[] {
+  const { first, last } = SEASON_LEVELS[season];
+  return Array.from({ length: GOODS_DREAMERS }, (_, index) => {
+    const path = SPECS[index % SPECS.length]!;
+    const level = (first + (Math.floor(index / SPECS.length) % (last - first + 1))) as BuildLevel;
+    const { role, spec, inventory } = buildOf(level < SPEC_LEVEL ? specRole(path) : path, level);
+    return dayGoods(0, 'trader', { id: `dreamer-${index}`, level, role, spec }, inventory.equipped);
+  }).flat();
 }
 
 /** Every check of `BAND_CHECKS`, a table each, with the number each reads. */

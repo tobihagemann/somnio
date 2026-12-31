@@ -668,7 +668,7 @@ button {
   outline: 2px solid var(--somnio-accent);
 }
 
-/* A window's tabs: names alone, the one shown underlined. */
+/* A window's tabs: names alone, each on one line, the one shown underlined. */
 .hud-tabs {
   display: flex;
   gap: 18px;
@@ -680,6 +680,7 @@ button {
   background: none;
   color: var(--somnio-ink-dim);
   font: 600 var(--somnio-text-lead) / 1 var(--somnio-title-font);
+  white-space: nowrap;
 }
 
 .hud-tab:hover {

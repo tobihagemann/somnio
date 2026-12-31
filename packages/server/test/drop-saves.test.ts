@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { OUTDOOR_SPACE_ID } from '@somnio/core';
+import { describe, expect, it, vi } from 'vitest';
+import { OUTDOOR_SPACE_ID, commonInstance } from '@somnio/core';
 import type { Character, Inventory } from '@somnio/core';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { handleUseDoor } from '../src/handlers/gameplay.ts';
 import type { Logger } from '../src/logging.ts';
-import { DropSaves } from '../src/world/checkpointWriter.ts';
+import { CheckpointSaves } from '../src/world/checkpointWriter.ts';
+import type { CheckpointContext } from '../src/world/checkpointWriter.ts';
 import type { PlayerCheckpoint } from '../src/world/spaceActor.ts';
 import { CUDGEL, WAND, carrying } from './support/combat.ts';
 import { recordingLogger, testLogger } from './support/logger.ts';
@@ -34,6 +35,9 @@ class DeferredCharacterRepository extends StubCharacterRepository {
 /** Lets every settled write's continuation run, however many awaits deep. */
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
+const THROWN: CheckpointContext = { origin: 'drop', space: OUTDOOR_SPACE_ID };
+const PERIODIC: CheckpointContext = { origin: 'periodic', space: OUTDOOR_SPACE_ID };
+
 function snapshots(count: number): PlayerCheckpoint[] {
   const character = makeCharacter({ x: 1, z: 1 });
   return Array.from({ length: count }, (_, index) => ({
@@ -42,12 +46,12 @@ function snapshots(count: number): PlayerCheckpoint[] {
   }));
 }
 
-describe('DropSaves', () => {
+describe('CheckpointSaves', () => {
   it('writes one save at a time per dreamer, then only the latest asked for meanwhile', async () => {
     const characters = new DeferredCharacterRepository();
-    const saves = new DropSaves(characters, testLogger());
+    const saves = new CheckpointSaves(characters, testLogger());
     const asked = snapshots(5);
-    for (const snapshot of asked) saves.request(snapshot, OUTDOOR_SPACE_ID);
+    for (const snapshot of asked) void saves.request(snapshot, THROWN);
     expect(characters.writes.map(({ inventory }) => inventory)).toEqual([asked[0]!.inventory]);
 
     characters.writes[0]!.resolve();
@@ -60,17 +64,17 @@ describe('DropSaves', () => {
     await settle();
     expect(characters.writes).toHaveLength(2);
     // With nothing in flight, the dreamer's next save is written at once.
-    saves.request(asked[4]!, OUTDOOR_SPACE_ID);
+    void saves.request(asked[4]!, THROWN);
     expect(characters.writes).toHaveLength(3);
   });
 
-  it('writes the pending save after the one in flight fails, logging the failure as a drop save', async () => {
+  it('writes the pending save after the one in flight fails, logging the failure under who asked for it', async () => {
     const characters = new DeferredCharacterRepository();
     const { logger, records } = recordingLogger();
-    const saves = new DropSaves(characters, logger);
+    const saves = new CheckpointSaves(characters, logger);
     const [first, second] = snapshots(2);
-    saves.request(first!, 'Hall');
-    saves.request(second!, 'Hall');
+    void saves.request(first!, { origin: 'drop', space: 'Hall' });
+    void saves.request(second!, { origin: 'periodic', space: 'Hall' });
 
     characters.writes[0]!.reject();
     await settle();
@@ -80,12 +84,36 @@ describe('DropSaves', () => {
 
   it('keeps the dreamers apart: one in flight for each', () => {
     const characters = new DeferredCharacterRepository();
-    const saves = new DropSaves(characters, testLogger());
+    const saves = new CheckpointSaves(characters, testLogger());
     const [one] = snapshots(1);
     const [other] = snapshots(1);
-    saves.request(one!, OUTDOOR_SPACE_ID);
-    saves.request(other!, OUTDOOR_SPACE_ID);
+    void saves.request(one!, THROWN);
+    void saves.request(other!, THROWN);
     expect(characters.writes.map(({ character }) => character.id)).toEqual([one!.character.id, other!.character.id]);
+  });
+
+  it('answers each request once its snapshot, or a newer one in its place, is written, fails, or is dropped, and no sooner', async () => {
+    const characters = new DeferredCharacterRepository();
+    const saves = new CheckpointSaves(characters, testLogger());
+    const ended: string[] = [];
+    const [first, second, third, fourth] = snapshots(4);
+    const request = (name: string, snapshot: PlayerCheckpoint, context: CheckpointContext) =>
+      void saves.request(snapshot, context).then(() => ended.push(name));
+    request('failed', first!, THROWN);
+    request('replaced', second!, PERIODIC);
+    request('written', third!, THROWN);
+    await settle();
+    expect(ended).toEqual([]);
+
+    characters.writes[0]!.reject();
+    await settle();
+    expect(ended).toEqual(['failed']);
+    request('dropped', fourth!, PERIODIC);
+    characters.writes[1]!.resolve();
+    void saves.settle(first!.character.id);
+    await settle();
+    expect(ended.toSorted()).toEqual(['dropped', 'failed', 'replaced', 'written']);
+    expect(characters.writes.map(({ inventory }) => inventory)).toEqual([first!.inventory, third!.inventory]);
   });
 });
 
@@ -175,5 +203,104 @@ describe('the saves of throws to the ground', () => {
     await drained;
     expect(d.dependencies.worldRouter.register(new ConnectionActor(d.dependencies), d.accountId)).toBe(true);
     expect(records.filter((record) => record['msg'] === 'failed to persist player snapshot').map((record) => record['origin'])).toEqual(['drop', 'disconnect']);
+  });
+});
+
+describe('the periodic saves', () => {
+  /** Each write takes longer than the next throw, so the first dreamer's lane is never idle. */
+  it('reach a second dreamer while the first throws without a pause', async () => {
+    const d = dreamerAtTheDoor();
+    const thrown = Array.from({ length: 3 }, () => commonInstance('dagger'));
+    const thrower = attachPlayer(d.town, { x: 5, z: 5 }, 'thrower', { inventory: carrying({ bag: thrown }) });
+    d.town.handOver(d.entityId, true);
+    const second = attachPlayer(d.town, { x: 15, z: 5 }, 'second');
+    const throwNext = () => d.town.handleDropItem(thrown.shift()!.id, 0, thrower.entityId);
+    throwNext();
+    const pass = d.dependencies.worldRouter.checkpointAll();
+    for (const write of [0, 1]) {
+      throwNext();
+      d.characters.writes[write]!.resolve();
+      await settle();
+    }
+    expect(d.characters.writes.map(({ character }) => character.id).toSorted()).toEqual([
+      ...[thrower.entityId, thrower.entityId, thrower.entityId, second.entityId].toSorted(),
+    ]);
+    for (const { resolve } of d.characters.writes) resolve();
+    await pass;
+  });
+
+  it('take each snapshot as its turn comes, in the space the dreamer stands in by then, and pass over one who has left', async () => {
+    const d = dreamerAtTheDoor();
+    const hall = d.dependencies.worldRouter.space('Hall')!;
+    const walker = attachPlayer(hall, { x: 5, z: 5 }, 'walker', { spaceId: 'Hall' });
+    const leaver = attachPlayer(hall, { x: 6, z: 5 }, 'leaver', { spaceId: 'Hall' });
+    const pass = d.dependencies.worldRouter.checkpointAll();
+    const { checkpoint } = hall.handOver(walker.entityId, false)!;
+    d.town.attach({ ...checkpoint.character, space: OUTDOOR_SPACE_ID }, checkpoint.inventory, walker.outbox, 0, 'en');
+    hall.handOver(leaver.entityId, true);
+    d.characters.writes[0]!.resolve();
+    await settle();
+    expect(d.characters.writes.map(({ character }) => [character.id, character.space])).toEqual([
+      [d.entityId, OUTDOOR_SPACE_ID],
+      [walker.entityId, OUTDOOR_SPACE_ID],
+    ]);
+    d.characters.writes[1]!.resolve();
+    await pass;
+  });
+});
+
+describe('an account is let go', () => {
+  type Dreamer = ReturnType<typeof dreamerAtTheDoor>;
+  const isFree = ({ dependencies, accountId }: Dreamer) => {
+    const free = dependencies.worldRouter.register(new ConnectionActor(dependencies), accountId);
+    if (free) dependencies.worldRouter.unregister(accountId);
+    return free;
+  };
+
+  it('on a disconnect, only once a periodic save under way has ended, the one waiting behind it dropped', async () => {
+    const d = dreamerAtTheDoor();
+    const passes = [d.dependencies.worldRouter.checkpointAll(), d.dependencies.worldRouter.checkpointAll()];
+    const drained = d.connection.drainForShutdown();
+    await settle();
+    expect([d.characters.writes.length, isFree(d)]).toEqual([1, false]);
+    d.characters.writes[0]!.resolve();
+    await settle();
+    expect([d.characters.writes.length, isFree(d)]).toEqual([2, false]);
+    d.characters.writes[1]!.resolve();
+    await Promise.all([drained, ...passes]);
+    expect([d.characters.writes.length, isFree(d)]).toEqual([2, true]);
+  });
+
+  it('after a transfer lost them, only once the save under way has ended, the one waiting behind it dropped', async () => {
+    const d = dreamerAtTheDoor();
+    await d.connection.dispatch({ tag: 'dropItem', payload: { itemId: CUDGEL.id, heading: 0 } });
+    await d.connection.dispatch({ tag: 'dropItem', payload: { itemId: WAND.id, heading: 0 } });
+    for (const space of [d.town, d.dependencies.worldRouter.space('Hall')!]) {
+      vi.spyOn(space, 'attach').mockImplementation(() => {
+        throw new Error('no room');
+      });
+    }
+    expect(await d.connection.dispatch({ tag: 'useDoor', payload: { sector: 'Town', doorId: 'inside' } })).toMatchObject({ kind: 'close' });
+    const drained = d.connection.drainForShutdown();
+    await settle();
+    expect(isFree(d)).toBe(false);
+    d.characters.writes[0]!.resolve();
+    await drained;
+    expect([d.characters.writes.length, isFree(d)]).toEqual([1, true]);
+  });
+
+  it('by a shutdown that stops waiting for them, not at all', async () => {
+    const d = dreamerAtTheDoor();
+    const drain = d.connection.drainForShutdown.bind(d.connection);
+    let drained: Promise<void> | undefined;
+    vi.spyOn(d.connection, 'drainForShutdown').mockImplementation(() => {
+      drained = drain();
+      return Promise.resolve();
+    });
+    await d.dependencies.worldRouter.drainAll();
+    expect(isFree(d)).toBe(false);
+    d.characters.writes[0]!.resolve();
+    await drained;
+    expect(isFree(d)).toBe(true);
   });
 });

@@ -31,7 +31,8 @@ import {
 } from '../src/modelRegistry.ts';
 import type { IdleGesture, ModelRegistry } from '../src/modelRegistry.ts';
 import { rectOutline } from '../src/geometry.ts';
-import { BASE_ITEMS, SET_TIERS } from '../src/items.ts';
+import { BASE_ITEMS, SET_TIERS, baseItem } from '../src/items.ts';
+import type { BaseItemId } from '../src/items.ts';
 import { MONSTER_KIND_IDS, MONSTER_KINDS } from '../src/monsterKinds.ts';
 import { PEOPLES } from '../src/people.ts';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
@@ -206,8 +207,9 @@ describe('the committed registry parses', () => {
 
   /** An item with no hand model draws nothing in the hand, so a base added without one would go unseen. */
   it('gives every item a hand holds a hand model, and none to anything worn elsewhere', () => {
-    for (const [baseId, base] of Object.entries(BASE_ITEMS)) {
-      const held = base.slot === 'mainHand' || base.slot === 'offHand';
+    for (const baseId of Object.keys(BASE_ITEMS) as BaseItemId[]) {
+      const { slot } = baseItem(baseId);
+      const held = slot === 'mainHand' || slot === 'offHand';
       expect(handModelStem(registry, baseId) !== undefined, baseId).toBe(held);
     }
     expect(handModelStem(registry, 'sword')).toBe('HandSword');
@@ -340,6 +342,10 @@ describe('the committed registry parses', () => {
     ]);
   });
 
+  it('draws a coin pile as its own coin and pouch', () => {
+    expect(registry.coinModels).toEqual({ coin: 'GroundCoin', pouch: 'GroundCoinPouch' });
+  });
+
   it('says of everything a hand holds how it is held, and names the gaits that go with it', () => {
     expect(CARRIES.map((carry) => [carry, registry.handModels.filter((rule) => rule.carry === carry).map(({ id }) => id)])).toEqual([
       ['light', ['dagger', 'moonstone', 'wand', 'bone-dagger']],
@@ -365,7 +371,7 @@ describe('the committed registry parses', () => {
     const lastCharacterIndex = Math.max(...registry.characterModels.map((rule) => stems.indexOf(rule.model.stem)));
     const firstPropIndex = Math.min(...registry.objectModels.map((rule) => stems.indexOf(rule.model.stem)));
     expect(lastCharacterIndex).toBeLessThan(firstPropIndex);
-    // Hand, ground, wardrobe ground, and trophy models are loaded with the rest, in that order,
+    // Hand, ground, wardrobe ground, trophy, and coin models are loaded with the rest, in that order,
     // expecting no clip. A tier-1 wardrobe drop is its base's ground model, listed once.
     const staticStems = [
       ...new Set([
@@ -373,6 +379,8 @@ describe('the committed registry parses', () => {
         ...registry.groundModels.map((rule) => rule.stem),
         ...registry.wardrobe.map((row) => row.ground),
         ...registry.trophyModels.map((rule) => rule.stem),
+        registry.coinModels!.coin,
+        registry.coinModels!.pouch,
       ]),
     ];
     expect(allModelEntries(registry).filter(({ expectedClips }) => expectedClips.includes('Move'))).toHaveLength(registry.movements.length);
@@ -544,6 +552,7 @@ describe('the committed registry parses', () => {
       'small-stove': 'lamp',
       'candle-shrine': 'candle',
       'town-lamp': 'lamp',
+      'town-smithy': 'lamp',
       'building-townhall': 'lamp',
       'building-tavern': 'lamp',
       'building-house': 'lamp',
@@ -662,6 +671,7 @@ describe('structural invariants the JSON shape cannot express', () => {
     handModels: [{ id: 'sword', stem: 'HandSword', carry: 'blade' }],
     groundModels: [{ id: 'sword', stem: 'GroundSword' }, ...wardrobeBases.map((base) => ({ id: base, stem: `Ground-${base}-1` }))],
     trophyModels: [{ id: 'ghost', stem: 'GroundGhostlyWisp' }],
+    coinModels: { coin: 'GroundCoin', pouch: 'GroundCoinPouch' },
     // The role rows come first, so a lookup that ignored the line would find one of them in place of the neutral row.
     wardrobe: [
       ...wardrobeBases.flatMap((base) => SET_TIERS.flatMap((tier) => ROLES.map((role) => rawRow(base, tier, role)))),
@@ -838,6 +848,7 @@ describe('structural invariants the JSON shape cannot express', () => {
       (registry: typeof valid) => (registry.trophyModels[0]!.id = 'dragon'),
       /trophyModels\[0\]\.id: no nightmare kind "dragon"/,
     ],
+    ['coin models without a pouch', (registry: typeof valid) => (registry.coinModels.pouch = ''), /coinModels\.pouch: expected a non-empty string/],
     [
       'a wardrobe missing a tier',
       (registry: typeof valid) => (registry.wardrobe = registry.wardrobe.filter((candidate) => candidate !== row(registry, 'tunic', 3))),

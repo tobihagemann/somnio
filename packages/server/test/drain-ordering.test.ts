@@ -81,7 +81,7 @@ describe('drain before close', () => {
     expect(socket.closeInfo).toEqual({ code: CLOSE_PROTOCOL_ERROR, reason: 'frame validation failed' });
   });
 
-  it('the writer closes with policyViolation after draining when the outbox overflows', async () => {
+  it('closes with policyViolation as the outbox overflows, though the peer never reads the frame being sent, and neither sends nor takes in anything after', async () => {
     const watermark = 4;
     const socket = new BlockingSocket(1);
     const connection = new ConnectionActor(makeStubConnectionDependencies({ outboxHighWatermark: watermark }));
@@ -89,13 +89,16 @@ describe('drain before close', () => {
     await socket.waitUntilParked();
     // The hello holds one inflight slot; `watermark` more sends push past the watermark.
     for (let index = 0; index < watermark; index += 1) connection.outbox.send(`frame-${index}`);
-    expect(connection.outbox.overflowed).toBe(true);
+    expect(socket.events).toEqual(['close']);
+    const refused = { code: CLOSE_POLICY_VIOLATION, reason: 'outbox overflow' };
+    expect(socket.closeInfo).toEqual(refused);
+    // The socket still hands on what comes until it is closed. A frame taken in would end the loop as malformed.
+    socket.deliver('not json');
+    await new Promise((resolve) => setImmediate(resolve));
     socket.releaseGate();
-    await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(socket.closeInfo).toEqual({ code: CLOSE_POLICY_VIOLATION, reason: 'outbox overflow' });
-    expect(socket.events).toEqual([...Array<string>(watermark).fill('write'), 'close']);
-    socket.peerClose();
     await run;
+    expect(socket.events).toEqual(['close', 'write', 'close']);
+    expect(socket.closeInfo).toEqual(refused);
   });
 
   it('an admin kick maps keepOpen to a goingAway close after the hello drains', async () => {

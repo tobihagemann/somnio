@@ -7,7 +7,7 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
    * The client holds the one the server sends to strict equality: a mismatch in either direction rejects the
    * connection rather than degrading it. Bump it when the wire breaks.
    */
-  helloVersion: 47,
+  helloVersion: 48,
   maxFrameLength: 1 << 20,
 
   /** UTF-8 byte cap for `email` on login/registration, for a character's name, for item ids, and for the record ids inside a sector. */
@@ -68,6 +68,8 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   maxRaiseHealers: 32,
   /** The most items a dreamer's bag holds, which bounds the bag an `inventory` frame carries. */
   maxBagItems: 24,
+  /** The most items one stack holds, which bounds the count an item carries. */
+  maxStack: 20,
   /** The most places one seat offers, those of a seat that runs round something, as a well's step does, which bounds the place a seat names. */
   maxSeatPlaces: 24,
   /** The most entries one place of a seat has, a one-place seat's ring of eight, which bounds the entry a `stand` names. */
@@ -75,7 +77,12 @@ export const SOMNIO_PROTOCOL_CONSTANTS = {
   /** The quarter turns of a whole turn, which bounds the turn a sitter's body takes on the spot, counted from the way they sat. */
   seatTurns: 4,
   /** The most items the shopkeeper holds for a dreamer to buy back, which bounds the list an `inventory` frame carries. */
-  maxBuyBackItems: 8,
+  maxBuyBackItems: 24,
+  /** The most goods a trader shows a dreamer a day, which bounds the list a `goods` frame carries. */
+  maxDayGoods: 6,
+  /** The most shelves an account's chest has, and the places of each, which bound the items a `chest` frame carries. */
+  maxChestShelves: 5,
+  chestShelfPlaces: 24,
   /** The most quests a dreamer holds at once, which bounds the held quests a `quests` frame carries. */
   maxActiveQuests: 10,
   /** The most objectives one quest asks for, generous over the three the most asks for now. */

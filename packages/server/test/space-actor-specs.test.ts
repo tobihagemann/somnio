@@ -90,6 +90,7 @@ describe('the bar', () => {
       character: {
         progression: progression('fighter', { strike: 3 }, { level: 5, bars: { [OWN_BAR]: [undefined, undefined, undefined, undefined, undefined] } }),
       },
+      inventory: carrying({ coins: 250 }),
     });
     recorded.sent.splice(0);
     space.handleSpendTalent('cleave', alice.entityId);

@@ -132,7 +132,7 @@ describe('SpaceActor.attach', () => {
     const outbox = new ConnectionOutbox(1024);
     expect(() => space.attach(makeCharacter({ x: 2, z: 2 }), wearing(), outbox, 0, 'en')).toThrow();
     expect(await collectMessages(outbox)).toEqual([]);
-    expect(space.snapshotForCheckpoint()).toEqual([]);
+    expect(space.playerIds()).toEqual([]);
   });
 
   it('refuses a position no sector of the space holds', () => {
@@ -150,7 +150,7 @@ describe('a checkpoint', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const { space } = actor();
     const { character, entityId } = attachPlayer(space, { x: 2, z: 2 }, 'alice');
-    const taken = [space.snapshotForCheckpoint()[0]!, space.snapshotForPlayer(entityId)!, space.handOver(entityId, true)!.checkpoint];
+    const taken = [space.snapshotForPlayer(entityId)!, space.snapshotForPlayer(entityId)!, space.handOver(entityId, true)!.checkpoint];
     const joined = character.lastSeen.getTime();
     expect(joined).toBe(Date.now());
     expect(taken.map((checkpoint) => checkpoint.character.lastSeen.getTime())).toEqual([joined + 1, joined + 2, joined + 3]);

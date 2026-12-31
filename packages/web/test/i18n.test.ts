@@ -265,6 +265,16 @@ describe('renderChatLine', () => {
     { kind: 'coinsGained', coins: 4 },
     { kind: 'bought', baseId: 'dagger', tier: 1, coins: 60 },
     { kind: 'sold', baseId: 'sword', tier: 1, coins: 75 },
+    { kind: 'boughtBack', baseId: 'fireworks', tier: 1, count: 5, coins: 62 },
+    { kind: 'repaired', item: { baseId: 'cap', tier: 1 }, coins: 4 },
+    { kind: 'repaired', coins: 9 },
+    { kind: 'resetPaid', coins: 600 },
+    { kind: 'shelfBought', coins: 500 },
+    { kind: 'dropped', contents: { kind: 'coins', amount: 1 } },
+    { kind: 'pickedUp', contents: { kind: 'coins', amount: 40 } },
+    { kind: 'gearRefused', refusal: 'fight' },
+    { kind: 'gearRefused', refusal: 'fallen' },
+    { kind: 'openSkyOnly' },
     { kind: 'pickedUp', contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'common' } },
     { kind: 'pickedUp', contents: { kind: 'trophy', monsterKind: 'skeleton-warrior' } },
     { kind: 'rewarded', contents: { kind: 'item', baseId: 'tunic', tier: 1, rarity: 'rare' } },
@@ -312,6 +322,19 @@ describe('renderChatLine', () => {
       expect(rendered).not.toContain('%@');
       expect(rendered).not.toContain('$@');
     }
+  });
+
+  it('counts coins and a stack in the lines about them, and names what a repair mended', () => {
+    const said = (line: ChatLine) => CATALOG_LOCALES.map((locale) => renderChatLine(line, catalogTables, locale)).toSorted();
+    expect(said({ kind: 'dropped', contents: { kind: 'coins', amount: 1 } })).toEqual(['1 Münze fallen gelassen.', '1 coin dropped.']);
+    expect(said({ kind: 'pickedUp', contents: { kind: 'coins', amount: 40 } })).toEqual(['40 Münzen aufgehoben.', '40 coins picked up.']);
+    expect(said({ kind: 'dropped', contents: { kind: 'coins', amount: 1355 } })).toEqual(['1,355 coins dropped.', '1.355 Münzen fallen gelassen.']);
+    expect(said({ kind: 'shelfBought', coins: 10_000 })).toEqual(['Neues Fach für 10.000c gekauft.', 'New shelf bought for 10,000c.']);
+    expect(said({ kind: 'bought', baseId: 'fireworks', tier: 1, count: 5, coins: 125 })).toEqual([
+      'Feuerwerk ×5 für 125c gekauft.',
+      'Fireworks ×5 bought for 125c.',
+    ]);
+    expect(said({ kind: 'repaired', coins: 9 })).toEqual(['Deine Ausrüstung wurde für 9c repariert.', 'Your gear is repaired for 9c.']);
   });
 
   /** Rendered as "Bad credentials.", it would tell a player with the right password that it is wrong. */

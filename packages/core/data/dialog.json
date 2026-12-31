@@ -43,9 +43,13 @@
     "en": "Welcome, $name!",
     "de": "Willkommen, $name!"
   },
-  "Have a look around. There is not much yet.": {
-    "en": "Have a look around. There is not much yet.",
-    "de": "Sieh dich ruhig um. Viel ist es noch nicht."
+  "I chose everything on this shelf for you. Tomorrow I will choose again.": {
+    "en": "I chose everything on this shelf for you. Tomorrow I will choose again.",
+    "de": "Alles in diesem Regal habe ich für dich ausgesucht. Morgen suche ich neu aus."
+  },
+  "Worn gear is no shame. I repair it while you count out the coins.": {
+    "en": "Worn gear is no shame. I repair it while you count out the coins.",
+    "de": "Abgenutzte Ausrüstung ist keine Schande. Ich repariere sie, während du die Münzen abzählst."
   },
   "Well, $name? Stand up straight when you speak to me.": {
     "en": "Well, $name? Stand up straight when you speak to me.",
@@ -307,17 +311,17 @@
     "en": "Oriens says I can stay until I've found my feet. He's stopped asking which month.",
     "de": "Oriens sagt, ich kann bleiben, bis ich mich eingelebt habe. Nach dem Monat fragt er nicht mehr."
   },
-  "You can look, $name. But don't fall in love with the jug. I was first.": {
-    "en": "You can look, $name. But don't fall in love with the jug. I was first.",
-    "de": "Anschauen darfst du, $name. Aber verlieb dich nicht in den Krug. Ich war zuerst da."
+  "Look all you like, $name. The fireworks are for sale. The jug isn't.": {
+    "en": "Look all you like, $name. The fireworks are for sale. The jug isn't.",
+    "de": "Schau dich ruhig um, $name. Das Feuerwerk ist zu haben. Der Krug nicht."
   },
   "I've priced the jug four times. Each time I like it more.": {
     "en": "I've priced the jug four times. Each time I like it more.",
     "de": "Viermal habe ich den Krug schon ausgezeichnet. Und jedes Mal gefällt er mir besser."
   },
-  "What would I do with coins? Buy the jug?": {
-    "en": "What would I do with coins? Buy the jug?",
-    "de": "Was soll ich denn mit Münzen? Den Krug kaufen?"
+  "Fireworks only go off under the open sky. Good. The jug sleeps indoors.": {
+    "en": "Fireworks only go off under the open sky. Good. The jug sleeps indoors.",
+    "de": "Feuerwerk geht nur unter freiem Himmel los. Zum Glück. Der Krug schläft drinnen."
   },
   "Two more stalls are coming. I told them the best spot was taken. By the jug.": {
     "en": "Two more stalls are coming. I told them the best spot was taken. By the jug.",
@@ -339,21 +343,21 @@
     "en": "The violet coat is for Tacita. She hasn't ordered one. She doesn't know yet.",
     "de": "Der violette Mantel ist für Tacita. Bestellt hat sie keinen. Sie weiß es noch nicht."
   },
-  "...Careful, $name. That's hot. Well. It will be.": {
-    "en": "...Careful, $name. That's hot. Well. It will be.",
-    "de": "...Vorsicht, $name. Das ist heiß. Also. Es wird mal heiß."
+  "...Careful, $name. That's hot. This time it is.": {
+    "en": "...Careful, $name. That's hot. This time it is.",
+    "de": "...Vorsicht, $name. Das ist heiß. Diesmal wirklich."
   },
   "...The anvil came first, with four carriers. I carried it in. They carried the bill.": {
     "en": "...The anvil came first, with four carriers. I carried it in. They carried the bill.",
     "de": "...Der Amboss kam zuerst, mit vier Trägern. Ich trug ihn rein. Sie trugen die Rechnung."
   },
-  "...Bring me what's broken once the roof is on. Not before. I'd only lose it.": {
-    "en": "...Bring me what's broken once the roof is on. Not before. I'd only lose it.",
-    "de": "...Bring mir Kaputtes, wenn das Dach drauf ist. Nicht vorher. Ich verlege es sonst nur."
+  "...The roof is on. So bring me what's worn. I don't lose things anymore. Hardly ever.": {
+    "en": "...The roof is on. So bring me what's worn. I don't lose things anymore. Hardly ever.",
+    "de": "...Das Dach ist drauf. Also bring mir, was abgenutzt ist. Ich verlege nichts mehr. Fast nichts."
   },
-  "...Pugnax asks every morning if I'm open. I point up. He looks. There's still sky.": {
-    "en": "...Pugnax asks every morning if I'm open. I point up. He looks. There's still sky.",
-    "de": "...Pugnax fragt jeden Morgen, ob ich offen habe. Ich zeige nach oben. Er schaut. Noch Himmel."
+  "...Pugnax was here first, with everything he wears. He said he never fell. I hadn't asked.": {
+    "en": "...Pugnax was here first, with everything he wears. He said he never fell. I hadn't asked.",
+    "de": "...Pugnax war zuerst da, mit allem, was er trägt. Er sei nie hingefallen. Ich habe nicht gefragt."
   },
   "Don't lean on that wall, $name. It's the only one I'm sure of.": {
     "en": "Don't lean on that wall, $name. It's the only one I'm sure of.",
@@ -783,13 +787,17 @@
     "en": "One of ours! I'll pay you fair, $name. Fair enough, anyway.",
     "de": "Aus unserem Volk! Ich zahle dir einen fairen Preis, $name. Fair genug jedenfalls."
   },
-  "I carry what Mercus sells, so you don't have to walk back to Edaria.": {
-    "en": "I carry what Mercus sells, so you don't have to walk back to Edaria.",
-    "de": "Ich führe, was Mercus verkauft. Du musst also nicht nach Edaria zurück."
+  "I packed this for you this morning, $name. Tomorrow I pack again. My back knows.": {
+    "en": "I packed this for you this morning, $name. Tomorrow I pack again. My back knows.",
+    "de": "Das habe ich heute früh für dich gepackt, $name. Morgen packe ich neu. Mein Rücken weiß es."
   },
   "And I buy whatever the road gives you. Most of it, anyway.": {
     "en": "And I buy whatever the road gives you. Most of it, anyway.",
     "de": "Und ich kaufe, was dir unterwegs zufällt. Fast alles jedenfalls."
+  },
+  "I repair gear, too. Don't carry it back to Edaria. I know what carrying is.": {
+    "en": "I repair gear, too. Don't carry it back to Edaria. I know what carrying is.",
+    "de": "Ausrüstung repariere ich auch. Trag sie nicht zurück nach Edaria. Ich weiß, was Tragen heißt."
   },
   "Mind the ice, $name. It goes before it groans.": {
     "en": "Mind the ice, $name. It goes before it groans.",
@@ -1043,9 +1051,9 @@
     "en": "She rests, $name. For now, spring remembers itself. The other seasons still wait.",
     "de": "Sie ruht, $name. Fürs Erste erinnert sich der Frühling. Die anderen Jahreszeiten warten noch."
   },
-  "Out in the Orchards, Sarcina sells what I sell. Handy, once you have gone that far.": {
-    "en": "Out in the Orchards, Sarcina sells what I sell. Handy, once you have gone that far.",
-    "de": "In den Obstgärten verkauft Sarcina dasselbe wie ich. Praktisch, wenn du so weit gekommen bist."
+  "Sarcina in the Orchards chooses differently. Look in on her, once you have gone that far.": {
+    "en": "Sarcina in the Orchards chooses differently. Look in on her, once you have gone that far.",
+    "de": "Sarcina in den Obstgärten wählt anders aus. Schau bei ihr vorbei, wenn du so weit kommst."
   },
   "Turn back if your sword still feels heavy, $name. This is no meadow for beginners.": {
     "en": "Turn back if your sword still feels heavy, $name. This is no meadow for beginners.",
@@ -1223,13 +1231,21 @@
     "en": "Good cloth, $name. Smells of camel. I tell people it's well traveled and charge more.",
     "de": "Guter Stoff, $name. Riecht nach Kamel. Ich nenne ihn weit gereist und nehme mehr dafür."
   },
-  "I carry what Mercus carries. He has a roof and a town. I have a camel. I had a camel.": {
-    "en": "I carry what Mercus carries. He has a roof and a town. I have a camel. I had a camel.",
-    "de": "Ich führe, was Mercus führt. Der hat ein Dach und eine Stadt. Ich habe ein Kamel. Ich hatte eins."
+  "Mercus has a roof and a town. I have a camel. I had a camel.": {
+    "en": "Mercus has a roof and a town. I have a camel. I had a camel.",
+    "de": "Mercus hat ein Dach und eine Stadt. Ich habe ein Kamel. Ich hatte eins."
+  },
+  "I picked these for you, $name. New ones tomorrow. Nobody asks if I sleep.": {
+    "en": "I picked these for you, $name. New ones tomorrow. Nobody asks if I sleep.",
+    "de": "Das habe ich für dich ausgesucht, $name. Morgen kommt Neues. Ob ich schlafe, fragt keiner."
   },
   "The road goes no farther, so neither do I. I buy, too. Don't look so pleased.": {
     "en": "The road goes no farther, so neither do I. I buy, too. Don't look so pleased.",
     "de": "Weiter geht die Straße nicht, also ich auch nicht. Ich kaufe auch an. Freu dich nicht zu früh."
+  },
+  "I repair gear, too. Put it down. I'll sigh, but the sigh is free.": {
+    "en": "I repair gear, too. Put it down. I'll sigh, but the sigh is free.",
+    "de": "Ausrüstung repariere ich auch. Leg sie hin. Ich seufze dabei, aber das Seufzen kostet nichts."
   },
   "Our people give their light away, $name. Very noble. Somebody has to sell the lamp oil.": {
     "en": "Our people give their light away, $name. Very noble. Somebody has to sell the lamp oil.",

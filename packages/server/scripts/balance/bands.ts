@@ -5,7 +5,7 @@ import type { Role, Spec } from '@somnio/protocol';
 import { OLDER_LANDS, SCENARIOS, buildOf, committed, fullPoolsOf, simulateFight, simulateScenario, whileMoved } from '../../test/support/balance.ts';
 import type { ChainFight, Encounter, Member, Play, Scenario } from '../../test/support/balance.ts';
 import { fightMeasure, playTime, summerTime } from './playTime.ts';
-import type { FightLookup, FightMeasure, PlayTime, SeasonTime } from './playTime.ts';
+import type { FightLookup, FightMeasure, KitLookup, PlayTime, SeasonTime } from './playTime.ts';
 import { BALANCE_TARGETS, FIGHTS_PER_ROW, TIMING_FIGHTS, UNTIMED_LANDS, isWithin, offMean } from './targets.ts';
 import type { Band } from './targets.ts';
 
@@ -107,7 +107,7 @@ export class BalanceMeasures {
   playTime(role: Role): PlayTime {
     const known = this.times.get(role);
     if (known !== undefined) return known;
-    const time = playTime({ sectors: committed(), role, fights: this.soloFights(role) });
+    const time = playTime({ sectors: committed(), role, fights: this.soloFights(role), kits: soloKits(role) });
     this.times.set(role, time);
     return time;
   }
@@ -115,20 +115,33 @@ export class BalanceMeasures {
   /** The play time alone through summer of a dreamer who takes the path at `SPEC_LEVEL`. */
   summerTime(path: Spec): SeasonTime {
     const role = specRole(path);
-    return summerTime({ sectors: committed(), role, fights: this.soloFights(role, [path]) });
+    return summerTime({ sectors: committed(), role, fights: this.soloFights(role, [path]), kits: soloKits(role, [path]) });
   }
 
   /** The role's fights alone. An elite's are the mean over its traits, and those against a kind of `SPEC_LEVEL` or more the mean over `paths`. */
   private soloFights(role: Role, paths: readonly Spec[] = specsOf(role)): FightLookup {
-    const alone: readonly Member[] = [role, ...paths];
     return (kindId, rank) => {
-      const rows = SCENARIOS.filter(
-        (scenario) => scenario.encounter.kindId === kindId && rankOf(scenario) === rank && scenario.party.length === 1 && alone.includes(scenario.party[0]!),
-      );
+      const rows = soloRows(kindId, role, paths).filter((scenario) => rankOf(scenario) === rank);
       if (rows.length === 0) return undefined;
       return meanMeasure(rows.map((scenario) => fightMeasure(this.loneFights(scenario))));
     };
   }
+}
+
+/** What the role wears in its fights alone against a kind, on one of `paths` from `SPEC_LEVEL`. */
+function soloKits(role: Role, paths: readonly Spec[] = specsOf(role)): KitLookup {
+  return (kindId) => {
+    const kits = new Set(soloRows(kindId, role, paths).map(({ party, level }) => buildOf(party[0]!, level).inventory));
+    const [kit] = kits;
+    if (kit === undefined || kits.size > 1) throw new Error(`a ${role} meets a ${kindId} alone in ${kits.size} kits, not one`);
+    return kit;
+  };
+}
+
+/** The rows of the role, or of one of `paths`, alone against a kind. */
+function soloRows(kindId: MonsterKindId, role: Role, paths: readonly Spec[]): Scenario[] {
+  const alone: readonly Member[] = [role, ...paths];
+  return SCENARIOS.filter(({ encounter, party }) => encounter.kindId === kindId && party.length === 1 && alone.includes(party[0]!));
 }
 
 function meanMeasure(measures: readonly FightMeasure[]): FightMeasure {

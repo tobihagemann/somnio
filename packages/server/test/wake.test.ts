@@ -1,11 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { OUTDOOR_SPACE_ID, headingFromCardinal, worldSecondsAtWallTime } from '@somnio/core';
-import type { Character, Point, Sector } from '@somnio/core';
+import { describe, expect, it, vi } from 'vitest';
+import { OUTDOOR_SPACE_ID, headingFromCardinal, inventoryMessage, worldSecondsAtWallTime } from '@somnio/core';
+import type { Character, Inventory, ItemInstance, Point, Sector } from '@somnio/core';
 import { STARTER_SECTOR } from '@somnio/data';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
 import { handleUseDoor, handleWake } from '../src/handlers/gameplay.ts';
+import { common } from '../../core/test/support/items.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { energy, payloads } from './support/combat.ts';
+import { CUDGEL, energy, payloads, wearing } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeDoor, makeNPC, makeSector } from './support/sectorFactory.ts';
 import { NOON_WALL_MS, makeStubConnectionDependencies } from './support/stubDependencies.ts';
@@ -15,6 +16,15 @@ const JOIN_FRAMES = 9;
 const FELL_AT: Point = { x: 10, z: 9.7 };
 const FALLEN: Partial<Character> = { people: 'sopors', energy: energy({ healthCurrent: 0, balanceCurrent: 3, spiritCurrent: 60 }) };
 const INN_SPAWN = { x: 3, z: 4, facing: headingFromCardinal('east') };
+
+/** Trousers that add 46 Health, 6 of it their own, at `wear`. */
+const trousers = (wear: number): ItemInstance => ({
+  id: '00000000-0000-7000-8000-000000000051',
+  ...common('trousers'),
+  rarity: 'rare',
+  affixes: [{ affixId: 'health', value: 40 }],
+  wear,
+});
 
 const INN = 'EdariaInn';
 
@@ -26,17 +36,19 @@ function world(inn: Partial<Sector> = { spawn: INN_SPAWN }): Sector[] {
   ];
 }
 
-function attached(character: Partial<Character>, sectors = world()) {
+function attached(character: Partial<Character>, sectors = world(), inventory = wearing()) {
   const dependencies = makeStubConnectionDependencies({ sectors });
   const connection = new ConnectionActor(dependencies);
   const { entityId } = attachPlayer(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!, FELL_AT, 'dreamer', {
     outbox: connection.outbox,
     worldSeconds: WORLD_SECONDS,
     character,
+    inventory,
   });
   connection.markAttached(entityId, OUTDOOR_SPACE_ID, crypto.randomUUID());
   const snapshotIn = (spaceId: string) => dependencies.worldRouter.space(spaceId)!.snapshotForPlayer(entityId)?.character;
-  return { connection, dependencies, entityId, snapshotIn };
+  const inventoryIn = (spaceId: string): Inventory | undefined => dependencies.worldRouter.space(spaceId)!.snapshotForPlayer(entityId)?.inventory;
+  return { connection, dependencies, entityId, snapshotIn, inventoryIn };
 }
 
 describe('handleWake', () => {
@@ -76,6 +88,30 @@ describe('handleWake', () => {
     handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies);
     // Half, whole, of a Vigil's 103 Health, 103 Balance, and 102 Spirit.
     expect(w.snapshotIn(INN)?.energy).toMatchObject({ healthCurrent: 52, balanceCurrent: 52, spiritCurrent: 51 });
+  });
+
+  it('wears what they wear by 10 more, and wakes them with their share of the maximum it leaves', async () => {
+    const w = attached(FALLEN, world(), wearing({ ...CUDGEL, wear: 10 }, trousers(90)));
+    handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies);
+    const worn = wearing({ ...CUDGEL, wear: 20 }, trousers(100));
+    expect(w.inventoryIn(INN)).toEqual(worn);
+    // A quarter of a Sopor's 108 Health, where the trousers made it 154.
+    expect(w.snapshotIn(INN)?.energy).toMatchObject({ healthCurrent: 27, healthMax: 108 });
+    const arrival = (await collectMessages(w.connection.outbox)).slice(JOIN_FRAMES);
+    expect(payloads(arrival, 'inventory')).toEqual([inventoryMessage(worn)]);
+  });
+
+  it('that fails wears nothing, and the next try wears once', () => {
+    const lying = wearing({ ...CUDGEL, wear: 10 }, trousers(90));
+    const w = attached(FALLEN, world(), lying);
+    vi.spyOn(w.dependencies.worldRouter.space(INN)!, 'attach').mockImplementationOnce(() => {
+      throw new Error('no room at the inn');
+    });
+    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: OUTDOOR_SPACE_ID, arrived: false });
+    expect(w.inventoryIn(OUTDOOR_SPACE_ID)).toEqual(lying);
+    expect(w.snapshotIn(OUTDOOR_SPACE_ID)?.energy).toMatchObject({ healthCurrent: 0, healthMax: 154 });
+    expect(handleWake(w.entityId, OUTDOOR_SPACE_ID, w.connection, w.dependencies)).toEqual({ spaceId: INN, arrived: true });
+    expect(w.inventoryIn(INN)).toEqual(wearing({ ...CUDGEL, wear: 20 }, trousers(100)));
   });
 
   it.each<[string, Sector[]]>([

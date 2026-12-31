@@ -26,8 +26,8 @@ import type { EffectsMessage, Placement, SomnioMessage, TelegraphMessage } from 
 import { DEV_SECTORS_DIRECTORY } from '../src/config.ts';
 import { loadSectorCache, loadWorld } from '../src/sectors/sectorCache.ts';
 import { seededRandom } from '../src/world/random.ts';
-import { CUDGEL, MOONSTONE, WAND, coinsOf, energy, energyOf, engage, face, progression, payloads, walkTo, wearing } from './support/combat.ts';
-import { entities, entityMoves, recordingOutbox, serverSays } from './support/frames.ts';
+import { CUDGEL, MOONSTONE, WAND, coinsLying, coinsOf, energy, energyOf, engage, face, progression, payloads, walkTo, wearing } from './support/combat.ts';
+import { collectMessages, entities, entityMoves, recordingOutbox, serverSays } from './support/frames.ts';
 import { attachPlayer, landsAtCenter, makeClockedSpace, makeMonsterGround, makeSector, makeWorld } from './support/sectorFactory.ts';
 import type { AttachPlayerOptions } from './support/sectorFactory.ts';
 
@@ -143,6 +143,21 @@ describe('a boss and its party', () => {
   const WEST_OF_HER: Point = { x: 9.2, z: 10.5 };
   /** A swing of the striker takes 1142 of her 3800 for one dreamer, and of her 6650 for two. */
   const HIT = 1142;
+
+  it('leaves each sharer five piles of coins of their own that add up to their share, and changes no purse', () => {
+    const world = lair('hive-queen');
+    const [striker, mate] = [recordingOutbox(), recordingOutbox()];
+    // One swing takes all of her 6650 for two dreamers.
+    const strikerId = attachPlayer(world.space, BESIDE_QUEEN, 'striker', { ...hittingAsPeer('hive-queen', 6800), outbox: striker.outbox }).entityId;
+    const mateId = attachPlayer(world.space, WEST_OF_HER, 'mate', { character: peer('hive-queen'), outbox: mate.outbox }).entityId;
+    world.begin();
+    swingOnce(world, strikerId);
+    const piles = [striker, mate].map(({ sent }) => payloads(sent, 'loot').filter(({ contents }) => contents.kind === 'coins'));
+    expect(piles.map((own) => own.length)).toEqual([5, 5]);
+    expect(new Set(piles.flat().map(({ lootId }) => lootId)).size).toBe(10);
+    expect([striker, mate].map(({ sent }) => coinsLying(sent))).toEqual([75, 75]);
+    expect([strikerId, mateId].map((id) => coinsOf(world.space, id))).toEqual([0, 0]);
+  });
 
   /** The Queen's fight begun by a striker of her level alone and struck once, and what they see of her health. */
   function begunAlone() {
@@ -348,7 +363,6 @@ describe('the Hive Queen', () => {
     world.until(8);
     // 6% of her 3800, taken with no blow.
     expect(healthShare(tank.sent)).toBe(0.94);
-    expect(coinsOf(world.space, breakerId)).toBe(0);
     expect(payloads(breaker.sent, 'loot')).toEqual([]);
   });
 
@@ -523,6 +537,29 @@ describe('Ver', () => {
       [28, LAIR_AT, 5],
       [50, BESIDE_VER, 4],
     ]);
+  });
+
+  it('fells a Shieldbearer who takes a share of its harm to a mate only once, though it then strikes them too, so their gear wears once', () => {
+    const world = lair('ver');
+    const tank = recordingOutbox();
+    // The mate is struck first, so the share of their harm has felled the Shieldbearer before the Choke's own harm reaches them.
+    attachPlayer(world.space, BESIDE_VER, 'mate', { character: TOUGH });
+    world.begin();
+    // She chokes at 11 s, too soon for the Shieldbearer to rest.
+    world.until(10.5);
+    const tankId = attachPlayer(world.space, { x: 11, z: 10.9 }, 'tank', {
+      character: { progression: progression('fighter', { 'stand-between': 2 }, { level: 10, spec: 'fighter-tank' }), energy: energy({ healthCurrent: 5 }) },
+      inventory: wearing(CUDGEL),
+      outbox: tank.outbox,
+    }).entityId;
+    world.until(12);
+    const told = tank.sent.flatMap((message) => {
+      if (message.tag === 'landed') return message.payload.targetId === tankId ? ['harm'] : [];
+      return message.tag === 'condition' && message.payload.entityId === tankId ? [message.payload.condition] : [];
+    });
+    expect(told).toEqual(['harm', 'fallen', 'harm']);
+    expect(world.space.snapshotForPlayer(tankId)!.inventory).toEqual(wearing({ ...CUDGEL, wear: 10 }));
+    expect(payloads(tank.sent, 'correction')).toHaveLength(1);
   });
 
   it.each([
@@ -894,18 +931,18 @@ describe('Ver, flinging and tending', () => {
     [toHealer, toFighter, toHealer + 40, toFighter + 40].forEach((heading, index) => expect(headings[index]).toBeCloseTo(heading % 360, 6));
   });
 
-  it("drives her off by a bud's soothing alone, crediting its tender, who shares her though they never struck her", () => {
+  it("drives her off by a bud's soothing alone, crediting its tender, who shares her though they never struck her", async () => {
     const world = lair('ver');
     // 9500 of her 9900 for two dreamers leaves 400, less than a bud's soothing of 480, 8% of her health for one.
-    const fighterId = attachPlayer(world.space, BESIDE_VER, 'fighter', hittingAsPeer('ver', 9500)).entityId;
+    const fighter = attachPlayer(world.space, BESIDE_VER, 'fighter', hittingAsPeer('ver', 9500));
     // In her chamber beyond her notice, inside the bud flung toward them 6.85 m from her.
-    const healerId = attachPlayer(world.space, { x: 10, z: 17.5 }, 'healer', { character: HEALER }).entityId;
+    const healer = attachPlayer(world.space, { x: 10, z: 17.5 }, 'healer', { character: HEALER });
     world.begin();
-    swingOnce(world, fighterId);
+    swingOnce(world, fighter.entityId);
     world.until(15);
     expect(world.timed('budOutcome').map(({ at, payload }) => [at, payload.outcome])).toEqual([[12, 'opened']]);
     // Her bounty of 300, shared by the two.
-    expect([coinsOf(world.space, fighterId), coinsOf(world.space, healerId)]).toEqual([150, 150]);
+    expect([coinsLying(await collectMessages(fighter.outbox)), coinsLying(await collectMessages(healer.outbox))]).toEqual([150, 150]);
   });
 
   it('is harmed from past the edge of her chamber by one she still fights there', () => {

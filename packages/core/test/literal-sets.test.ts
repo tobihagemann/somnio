@@ -95,7 +95,7 @@ describe('literal sets', () => {
   it('pins the base items', () => {
     expect(BASE_ITEMS).toEqual({
       dagger: { labelKey: 'Dagger', slot: 'mainHand', tier: 1, value: 60, weapon: { damage: 6, balanceCost: 8, seconds: 0.8 } },
-      cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 30, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
+      cudgel: { labelKey: 'Cudgel', slot: 'mainHand', tier: 1, value: 2, weapon: { damage: 8, balanceCost: 18, seconds: 1 } },
       sword: { labelKey: 'Short Sword', slot: 'mainHand', tier: 1, value: 150, weapon: { damage: 12, balanceCost: 26, seconds: 1.1 } },
       mace: { labelKey: 'Mace', slot: 'mainHand', tier: 1, value: 240, weapon: { damage: 18, balanceCost: 42, seconds: 1.3 } },
       buckler: { labelKey: 'Buckler', slot: 'offHand', tier: 1, value: 40, shield: true, implicit: { guard: 2 } },
@@ -204,6 +204,7 @@ describe('literal sets', () => {
         value: 50,
         implicit: { damage: 1 },
       },
+      fireworks: { labelKey: 'Fireworks', tier: 1, value: 25, use: 'firework' },
     });
   });
 
@@ -2194,12 +2195,18 @@ describe('literal sets', () => {
       'ability-mend-tick',
       'ability-renewal-tick',
       'action-rope-taut',
+      'firework-launch',
+      'firework-burst',
+      'coin-land',
       'ui-press',
       'ui-release',
       'ui-open',
       'ui-close',
+      'ui-chest-open',
+      'ui-chest-close',
       'ui-error',
       'ui-coin',
+      'ui-repair',
       'ui-pickup',
       'ui-drop',
       'ui-quest-accept',

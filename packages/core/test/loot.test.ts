@@ -2,17 +2,20 @@ import { LEVEL_CAP, ROLES, SPECS } from '@somnio/protocol';
 import type { Role, Spec } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import { affix } from '../src/affixes.ts';
-import { buildSpaceCollision, isLegalMove } from '../src/collision.ts';
+import { buildSpaceCollision, isClear, isLegalMove } from '../src/collision.ts';
 import type { SpaceCollision } from '../src/collision.ts';
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
+import { NO_INVENTORY } from '../src/domain/inventory.ts';
 import { hashString, seededSequence } from '../src/hash.ts';
 import { NEUTRAL_RARITIES, SET_TIERS, baseItem, isSetTier, setPieceItem } from '../src/items.ts';
 import type { Item, SetTier } from '../src/items.ts';
 import { distance } from '../src/geometry.ts';
-import { headingFromVector } from '../src/heading.ts';
+import type { Point } from '../src/geometry.ts';
+import { headingFromVector, pointAhead } from '../src/heading.ts';
 import {
   DROP_ODDS,
   FAVORED_LINES,
+  ITEM_DROP_RADIUS,
   PICKUP_REACH,
   QUEST_GEAR_RARITIES,
   RARE_CERTAIN_AT,
@@ -21,7 +24,11 @@ import {
   BOSS_SET_SLOTS,
   NO_LUCK,
   THROW_DISTANCE,
+  clearLanding,
+  coinPileSize,
+  coinPiles,
   droppableBases,
+  droppableCoins,
   heldSetSlots,
   meanWait,
   missesFor,
@@ -38,13 +45,15 @@ import {
   withMisses,
   withinPickupReach,
 } from '../src/loot.ts';
-import type { DropRoll, Luck, SetSlot } from '../src/loot.ts';
+import type { DropRoll, Luck, LyingDrop, SetSlot } from '../src/loot.ts';
+import { bundledModelRegistry } from '../src/modelRegistry.ts';
 import type { BossKindId } from '../src/monsterKinds.ts';
 import { BOSS_KIND_IDS, MONSTER_KINDS, MONSTER_KIND_IDS, rotationMoves } from '../src/monsterKinds.ts';
 import { PATHFINDING } from '../src/pathfinding.ts';
 import { QUESTS } from '../src/quests.ts';
+import { readSectorFile } from '../src/sectorFile.ts';
 import { specRole } from '../src/specs.ts';
-import { loadSectorFixtures } from './support/sectorFixture.ts';
+import { loadSectorFixtures, readSectorFixture } from './support/sectorFixture.ts';
 import { TEST_REGISTRY, outdoorSector } from './support/worldFixture.ts';
 
 const SAMPLES = 20_000;
@@ -67,10 +76,11 @@ function killsOf(count: number, roll: Omit<DropRoll, 'misses' | 'owned'>, random
   });
 }
 
-/** Every base of tier 1 among the drops, each at tier 1, and never the Moonstone. */
+/** Every base of tier 1 among the drops, each at tier 1, and never the Moonstone or fireworks. */
 function expectEveryTierOneBase(drops: readonly Item[]): void {
   expect(new Set(drops.map((drop) => drop.baseId))).toEqual(new Set(droppableBases(1)));
   expect(droppableBases(1)).not.toContain('moonstone');
+  expect(droppableBases(1)).not.toContain('fireworks');
   expect(droppableBases(1)).toEqual(expect.arrayContaining(['shoulders', 'bracelet']));
   expect(drops.every((drop) => drop.tier === 1 && baseItem(drop.baseId).tier === 1)).toBe(true);
 }
@@ -470,6 +480,43 @@ describe('set pieces in the data', () => {
   });
 });
 
+describe('coinPiles', () => {
+  it("splits a boss's share of 10 coins or more into five piles that add up to it, half in the first, and leaves any other in one", () => {
+    const random = seededSequence(hashString('coin piles'));
+    const broken: string[] = [];
+    let splits = 0;
+    for (let coins = 0; coins <= 600; coins += 1) {
+      for (const rank of ['nightmare', 'elite', 'boss'] as const) {
+        for (let sample = 0; sample < (rank === 'boss' ? 100 : 1); sample += 1) {
+          splits += 1;
+          const piles = coinPiles(coins, rank, random);
+          const count = rank === 'boss' && coins >= 10 ? 5 : Math.min(coins, 1);
+          const whole = piles.every((pile) => Number.isInteger(pile) && pile >= 1);
+          const sum = piles.reduce((total, pile) => total + pile, 0);
+          const half = count < 5 || piles[0] === Math.round(coins / 2);
+          if (piles.length !== count || !whole || sum !== coins || !half) broken.push(`${rank} ${coins}: ${piles.join()}`);
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(splits).toBe(601 * 102);
+  });
+});
+
+describe('coinPileSize', () => {
+  it('grows at 16, 61, and 251 coins', () => {
+    const sizes = [1, 15, 16, 60, 61, 250, 251, 100_000].map((amount) => coinPileSize(amount).id);
+    expect(sizes).toEqual(['few', 'few', 'handful', 'handful', 'heap', 'heap', 'pouch', 'pouch']);
+  });
+});
+
+describe('droppableCoins', () => {
+  it('allows a whole number from 1 to the purse', () => {
+    const allowed = [-1, 0, 0.5, 1, 40, 41, Number.NaN].filter((amount) => droppableCoins({ ...NO_INVENTORY, coins: 40 }, amount));
+    expect(allowed).toEqual([1, 40]);
+  });
+});
+
 describe('PICKUP_REACH', () => {
   /**
    * A path stops where a walker clears a body's disk, which lies up to half a cell's diagonal off the
@@ -521,14 +568,88 @@ describe('throwLanding', () => {
   });
 });
 
+/** The square and the inn of Edaria, with everything that stands in them. */
+const TOWN = (['EdariaSquare', 'EdariaInn'] as const).map((name) => {
+  const sector = readSectorFile(readSectorFixture(name), name);
+  return { name, size: sector.size, collision: buildSpaceCollision({ id: name, sectors: [sector] }, bundledModelRegistry()) };
+});
+
+/** A point with room round it, at least 1 m in from the space's edge, by `random`. */
+function openPoint({ size, collision }: (typeof TOWN)[number], random: () => number): Point {
+  for (;;) {
+    const point = { x: 1 + random() * (size.width - 2), z: 1 + random() * (size.depth - 2) };
+    if (isClear(collision, point, 0.3)) return point;
+  }
+}
+
+const clearOf = (point: Point, radius: number, lying: readonly LyingDrop[]): boolean =>
+  lying.every((drop) => distance(drop.position, point) >= drop.radius + radius);
+
+describe('clearLanding', () => {
+  /** Every spot the rule looks at, read apart from it: each ring's, every 10 degrees from the heading. */
+  const spotsOf = (from: Point, aimed: number): { toward: number; meters: number; point: Point }[] =>
+    [THROW_DISTANCE, 1.25, 1.5, 1.75, 2].flatMap((meters) =>
+      Array.from({ length: 36 }, (_, index) => {
+        const toward = aimed + index * 10;
+        return { toward, meters, point: pointAhead(from, toward, meters) };
+      }),
+    );
+
+  it.each([
+    ['piles of every size, any way', [10, 40, 120, 600], 8, false],
+    ['a few coins, one way', [10], 20, true],
+    ['handfuls, one way', [40], 12, true],
+    ['pouches, any way', [600], 6, false],
+  ] as const)('lands %s, on the nearest clear spot a throw reaches, and over another drop only where there is none', (label, amounts, throws, oneWay) => {
+    const random = seededSequence(hashString(label));
+    const broken: string[] = [];
+    let moved = 0;
+    let behindWalls = 0;
+    for (const space of TOWN) {
+      for (let round = 0; round < 8; round += 1) {
+        const from = openPoint(space, random);
+        const way = random() * 360;
+        const lying: LyingDrop[] = Array.from({ length: Math.floor(random() * 3) }, () => ({
+          position: throwLanding(space.collision, from, random() * 360, 1 + random(), []),
+          radius: ITEM_DROP_RADIUS,
+        }));
+        for (let thrown = 0; thrown < throws; thrown += 1) {
+          const { radius } = coinPileSize(amounts[Math.floor(random() * amounts.length)]!);
+          const aimed = oneWay ? way : random() * 360;
+          const position = clearLanding(space.collision, from, aimed, THROW_DISTANCE, [], radius, lying);
+          const asked = throwLanding(space.collision, from, aimed, THROW_DISTANCE, []);
+          const where = `${space.name}, round ${round}, throw ${thrown}`;
+          if (clearOf(asked, radius, lying)) {
+            if (distance(position, asked) > 0) broken.push(`${where} left a clear landing`);
+          } else {
+            moved += 1;
+            const reached = ({ toward, meters, point }: ReturnType<typeof spotsOf>[number]): boolean =>
+              distance(throwLanding(space.collision, from, toward, meters, []), point) < 1e-6;
+            const spots = spotsOf(from, aimed).filter((spot) => clearOf(spot.point, radius, lying));
+            const taken = spots.find((spot) => distance(spot.point, position) < 1e-6);
+            const nearer = taken === undefined ? spots : spots.filter((spot) => distance(spot.point, asked) < distance(position, asked) - 1e-6);
+            if (taken !== undefined && nearer.length > 0) behindWalls += 1;
+            if (nearer.some(reached)) broken.push(`${where} passed a nearer spot over`);
+            if (taken === undefined ? distance(position, asked) > 0 : !reached(taken)) broken.push(`${where} landed on none of the spots`);
+          }
+          lying.push({ position, radius });
+        }
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(moved).toBeGreaterThan(60);
+    expect(behindWalls).toBeGreaterThan(15);
+  });
+});
+
 describe('scatterLandings', () => {
   const FROM = { x: 10, z: 10 };
   const random = seededSequence(hashString('scatter'));
 
-  it('fans the drops out round where the nightmare stood, no two on one heading, each the scatter distance out in open ground', () => {
+  it('fans drops that have the room out round where the nightmare stood, no two on one heading, each the scatter distance out in open ground', () => {
     for (let count = 1; count <= 6; count += 1) {
       for (let sample = 0; sample < 200; sample += 1) {
-        const landings = scatterLandings(OPEN_FIELD, FROM, count, [], random);
+        const landings = scatterLandings(OPEN_FIELD, FROM, Array<number>(count).fill(0), [], [], random);
         expect(landings).toHaveLength(count);
         for (const landing of landings) {
           expect(distance(FROM, landing)).toBeGreaterThanOrEqual(SCATTER_DISTANCE.min - 1e-9);
@@ -545,10 +666,26 @@ describe('scatterLandings', () => {
     }
   });
 
+  it("lays a boss's coins and items clear of each other and of what lies there, but for a burst in twelve", () => {
+    const square = TOWN[0]!;
+    const bursts = 300;
+    let overlapping = 0;
+    for (let burst = 0; burst < bursts; burst += 1) {
+      const from = openPoint(square, random);
+      const lying = [{ position: throwLanding(square.collision, from, random() * 360, 1.5, []), radius: ITEM_DROP_RADIUS }];
+      const coins = coinPiles([150, 300, 450][burst % 3]!, 'boss', random).map((pile) => coinPileSize(pile).radius);
+      const radii = [...coins, ...Array<number>(4).fill(ITEM_DROP_RADIUS)];
+      const landings = scatterLandings(square.collision, from, radii, [], lying, random);
+      const laid = [...lying, ...landings.map((position, index) => ({ position, radius: radii[index]! }))];
+      if (laid.some((drop, index) => !clearOf(drop.position, drop.radius, laid.slice(0, index)))) overlapping += 1;
+    }
+    expect(overlapping / bursts).toBeLessThan(0.08);
+  });
+
   it('leaves the drops of one driven off in deep water by the shore, where a dreamer comes', () => {
     const lake = { id: 'lake', x: 8, z: 7, width: 5, depth: 6, yaw: 0, deepWater: true as const };
     const collision = buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { blockers: [lake] })] }, TEST_REGISTRY);
-    for (const landing of scatterLandings(collision, FROM, 6, [], random)) {
+    for (const landing of scatterLandings(collision, FROM, Array<number>(6).fill(ITEM_DROP_RADIUS), [], [], random)) {
       expect(landing.x).toBeLessThan(lake.x);
       const stood = { x: lake.x - SOMNIO_CONSTANTS.playerRadius - 0.1, z: FROM.z };
       expect(distance(stood, landing)).toBeLessThanOrEqual(SCATTER_DISTANCE.max + 0.3);
@@ -565,7 +702,7 @@ describe('scatterLandings', () => {
     ];
     const boxed = buildSpaceCollision({ id: 'outdoors', sectors: [outdoorSector('Field', { x: 0, z: 0 }, { blockers: walls })] }, TEST_REGISTRY);
     for (let sample = 0; sample < 200; sample += 1) {
-      for (const landing of scatterLandings(boxed, FROM, 4, [], random)) {
+      for (const landing of scatterLandings(boxed, FROM, Array<number>(4).fill(ITEM_DROP_RADIUS), [], [], random)) {
         expect(Math.abs(landing.x - FROM.x)).toBeLessThan(1.2);
         expect(Math.abs(landing.z - FROM.z)).toBeLessThan(1.2);
       }

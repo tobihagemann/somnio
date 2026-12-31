@@ -26,6 +26,9 @@ import type { SoundEngine, VoiceHandle } from './soundEngine';
 /** How long a nightmare hurt stays quiet after it cried out, a boss longer, since a whole party strikes it for minutes. */
 const CRY_EVERY_MS = { nightmare: 1500, boss: 6000 };
 
+/** How far apart two coins' clinks are at least. */
+const CLINK_APART_MS = 45;
+
 /** The cast each channeled ability sounds while it channels. */
 const CHANNEL_CASTS: Partial<Record<AbilityId, CueId>> = { 'deep-mend': 'ability-deep-mend-cast' };
 
@@ -54,6 +57,8 @@ export class GameSounds implements SceneSoundSink {
   private readonly now: () => number;
   /** When each body last cried out at a blow or sounded a boss's own cue, on `now`'s clock. */
   private readonly criedAt = new Map<string, number>();
+  /** When the coins in the air clink, on `now`'s clock. */
+  private clinksAt: number[] = [];
 
   constructor(
     engine: Pick<SoundEngine, 'play' | 'prewarm' | 'audible' | 'silenceSpace' | 'flights' | 'drags'>,
@@ -96,6 +101,27 @@ export class GameSounds implements SceneSoundSink {
     this.engine.play(`boss-${boss}-${moment}`, { at, fromStart: true });
   }
 
+  /** Its launch from its start, and each burst landing as it goes off. */
+  fireworkLit(at: Point, burstsAt: readonly number[]): void {
+    this.engine.play('firework-launch', { at, fromStart: true });
+    for (const landsIn of burstsAt) this.engine.play('firework-burst', { at, landsIn });
+  }
+
+  /**
+   * A clink as each coin lands, but for one that would land within `CLINK_APART_MS` of another, of
+   * this pile or any, which nobody could tell apart.
+   */
+  coinsThrown(at: Point, landsIn: readonly number[]): void {
+    const now = this.now();
+    this.clinksAt = this.clinksAt.filter((clinkAt) => clinkAt > now - CLINK_APART_MS);
+    for (const seconds of landsIn) {
+      const clinkAt = now + seconds * 1000;
+      if (this.clinksAt.some((other) => Math.abs(other - clinkAt) < CLINK_APART_MS)) continue;
+      this.clinksAt.push(clinkAt);
+      this.engine.play('coin-land', { at, landsIn: seconds });
+    }
+  }
+
   prewarm(cues: readonly CueId[]): void {
     this.engine.prewarm(cues);
   }
@@ -118,6 +144,7 @@ export class GameSounds implements SceneSoundSink {
 
   silenceSpace(): void {
     this.criedAt.clear();
+    this.clinksAt = [];
     this.engine.silenceSpace();
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSpaceCollision, groundHeightAt, groundSlopeAt, isClear, resolveMove } from '../src/collision.ts';
+import { buildSpaceCollision, groundHeightAt, groundHeightUnder, groundSlopeAt, isClear, resolveMove } from '../src/collision.ts';
 import type { SpaceCollision } from '../src/collision.ts';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { SOMNIO_CONSTANTS } from '../src/constants.ts';
@@ -35,6 +35,38 @@ function across(collision: SpaceCollision, degrees: number): { heights: number[]
   }
   return { heights, blocked };
 }
+
+describe('the ground under a disc', () => {
+  it.each(['old-snow-a', 'temple-steps-a', 'temple-steps-corner'])('is the highest of %s anywhere under it', (modelId) => {
+    const collision = alone(modelId, 25);
+    const radius = 0.15;
+    const wrong: unknown[] = [];
+    let raised = 0;
+    for (let x = 8; x <= 12; x += 0.13) {
+      for (let z = 8; z <= 12; z += 0.13) {
+        let highest = 0;
+        for (let out = 0; out <= radius; out += radius / 10) {
+          for (let degrees = 0; degrees < 360; degrees += 10) {
+            const angle = (degrees * Math.PI) / 180;
+            highest = Math.max(highest, groundHeightAt(collision, { x: x + out * Math.sin(angle), z: z + out * Math.cos(angle) }));
+          }
+        }
+        if (highest > 0) raised += 1;
+        if (groundHeightUnder(collision, { x, z }, radius) < highest - 0.002) wrong.push([x, z, highest]);
+      }
+    }
+    expect(wrong).toEqual([]);
+    expect(raised).toBeGreaterThan(100);
+  });
+
+  it('takes in a step the disc reaches over, and none it only comes near', () => {
+    const collision = alone('temple-steps-a');
+    // The north end of its lowest tread, at z -0.85 in the model.
+    const edge = 10 - 0.85;
+    expect(groundHeightUnder(collision, { x: 10, z: edge - 0.17 }, 0.15)).toBe(0);
+    expect(groundHeightUnder(collision, { x: 10, z: edge - 0.13 }, 0.15)).toBe(0.09);
+  });
+});
 
 describe('a mound', () => {
   const mound: Mound = {

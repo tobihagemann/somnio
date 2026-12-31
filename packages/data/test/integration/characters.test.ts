@@ -1,14 +1,14 @@
 import { sql } from 'kysely';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from 'vitest';
 import { NO_LUCK, NO_PROGRESSION, NO_QUESTS, NO_SEEN_GROUND, NO_STATS, fullPools, headingFromCardinal, commonInstance } from '@somnio/core';
-import type { Character, Inventory, Progression, QuestLog } from '@somnio/core';
+import type { Character, Chest, Inventory, Progression, QuestLog } from '@somnio/core';
 import { PostgresAccountRepository } from '../../src/repositories/accounts.ts';
 import { CharacterNameTakenError, PostgresCharacterRepository, hasBeenPlayed } from '../../src/repositories/characters.ts';
 import { RepositoryDecodingError } from '../../src/repositories/errors.ts';
 import { bagOf } from '../../../core/test/support/items.ts';
 import { PostgresItemRepository } from '../../src/repositories/items.ts';
 import { PostgresQuestRepository } from '../../src/repositories/quests.ts';
-import { startDatabase } from './support/harness.ts';
+import { holdLock, startDatabase } from './support/harness.ts';
 import type { DatabaseHarness } from './support/harness.ts';
 
 const NOTHING: Inventory = { coins: 0, equipped: {}, bag: [] };
@@ -53,6 +53,29 @@ describe('character repository', () => {
       spiritMax: 106,
     });
     expect(fetched?.progression).toEqual(NO_PROGRESSION);
+  });
+
+  it("reads the account's characters only once a checkpoint still being written is done, so the chest read next is the one it leaves", async () => {
+    const account = await accounts.create('stuck@example.com', 'hash');
+    const leaving = await characters.create(account.id, 'Stuck', 'vigils', NOTHING);
+    // As many shelves as before, so the row is held by any save and not only by one that buys a shelf.
+    const chest: Chest = { shelves: 1, items: [{ shelf: 0, place: 3, item: commonInstance('sword') }] };
+    const saved = { ...leaving, lastSeen: new Date(Date.now() + 60_000) };
+    /** How many connections wait for a lock with a statement like this one. */
+    const waiting = async (statement: string): Promise<number> =>
+      (await sql`SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE ${statement}`.execute(harness.db)).rows.length;
+    // The checkpoint writes the quests last, so it waits there with all else written and nothing committed.
+    const release = await holdLock(harness.connect(), (transaction) => sql`LOCK TABLE character_quests IN SHARE MODE`.execute(transaction));
+    onTestFinished(release);
+    const written = characters.persistCheckpoint(saved, { ...NOTHING, chest });
+    await expect.poll(() => waiting('delete from "character_quests"%'), { timeout: 10_000 }).toBe(1);
+    const read = characters.findByAccount(account.id);
+    // Under the pool's statement timeout, which would end the checkpoint waiting meanwhile.
+    await expect.poll(() => waiting('%from "accounts"%for share'), { timeout: 4000 }).toBe(1);
+    await release();
+    expect(await written).toBe(true);
+    expect((await read).map(({ id, lastSeen }) => [id, lastSeen])).toEqual([[leaving.id, saved.lastSeen]]);
+    expect(await items.loadChest(account.id)).toEqual(chest);
   });
 
   it('surfaces a taken name and a confusable one as a taken name, leaving no starting items behind', async () => {

@@ -92,7 +92,7 @@ export interface Door {
 }
 
 /** What a carrier, an NPC or a fixture, offers beyond an NPC's dialog. */
-export const SERVICES = ['fighterMaster', 'healerMaster', 'mysticMaster', 'shopkeeper', 'bountyBoard'] as const;
+export const SERVICES = ['fighterMaster', 'healerMaster', 'mysticMaster', 'shopkeeper', 'bountyBoard', 'smith', 'market', 'chest'] as const;
 export type Service = (typeof SERVICES)[number];
 
 /** A service carried by a placement of the sector, as the bounty board is carried by its notice board. */

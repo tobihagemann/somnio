@@ -276,6 +276,32 @@ describe('the sounds of combat', () => {
     ]);
   });
 
+  it('plays a firework from where it stands, its launch at once and a burst landing at each it is told of', () => {
+    const { sounds, played } = bound();
+    sounds.fireworkLit({ x: 7, z: 5 }, [0.8, 1.3]);
+    expect(played).toEqual([
+      ['firework-launch', { at: { x: 7, z: 5 }, fromStart: true }],
+      ['firework-burst', { at: { x: 7, z: 5 }, landsIn: 0.8 }],
+      ['firework-burst', { at: { x: 7, z: 5 }, landsIn: 1.3 }],
+    ]);
+  });
+
+  it('clinks as each coin of a pile lands, but for one within 45 ms of another, of that pile or the next, until the space is left', () => {
+    const { sounds, played, clock } = bound();
+    const at = { x: 7, z: 5 };
+    const clinks = (landsIn: number[]): (number | undefined)[] => {
+      played.length = 0;
+      sounds.coinsThrown(at, landsIn);
+      expect(played.every(([cueId, request]) => cueId === 'coin-land' && request.at === at)).toBe(true);
+      return played.map(([, request]) => request.landsIn);
+    };
+    expect(clinks([0.5, 0.53, 0.56, 0.4])).toEqual([0.5, 0.56, 0.4]);
+    clock.ms += 100;
+    expect(clinks([0.42, 0.6])).toEqual([0.6]);
+    sounds.silenceSpace();
+    expect(clinks([0.42])).toEqual([0.42]);
+  });
+
   it('starts a sound of a thing handled on its moment, at the hands or at the thing', () => {
     const { sounds, played } = bound();
     sounds.handled('handle-dig', { subject: 'clubber' }, 0.05);

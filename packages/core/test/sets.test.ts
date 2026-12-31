@@ -74,6 +74,15 @@ describe('countingSetTier', () => {
     expect([countingSetTier(above, { role: 'fighter', level: 12 }), countingSetTier(above, { role: 'fighter', level: 13 })]).toEqual([1, 3]);
   });
 
+  it('leaves out the pieces worn out', () => {
+    const worn = (wear: number): Equipment => ({
+      ...wearing(2, 'fighter', 1),
+      legs: { ...piece('trousers', 'fighter', 3), wear },
+      feet: { ...piece('boots', 'fighter', 3), wear },
+    });
+    expect([countingSetTier(worn(99), fighter), countingSetTier(worn(100), fighter)]).toEqual([3, 1]);
+  });
+
   it('counts none for no role or no piece of the line worn', () => {
     expect([countingSetTier(wearing(6, 'healer'), { role: undefined, level: 1 }), countingSetTier(wearing(6, 'healer'), { role: 'mystic', level: 1 })]).toEqual(
       [undefined, undefined],

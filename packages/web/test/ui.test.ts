@@ -34,12 +34,13 @@ import {
   fullPools,
   gaitMetersPerSecond,
   headingFromVector,
+  itemMessage,
   quest as questOf,
   seenGrid,
 } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, decodeSomnioMessage, encodeBase64, encodeSomnioMessage } from '@somnio/protocol';
 import type { CharacterSummaryMessage, EntityMessage, ItemPiece, Posture, ProgressionMessage, Service, SomnioMessage, Spec } from '@somnio/protocol';
-import type { Bounty, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
+import type { Bounty, Chest, Inventory, ItemInstance, QuestId, QuestLog, Sector } from '@somnio/core';
 import { canvasOf, entityStateOf } from './helpers/entityState';
 import { recordCanvases } from './helpers/recordedCanvases';
 import { fakeSocketFactory } from './helpers/fakeSocket';
@@ -52,9 +53,10 @@ import { ownShell } from './helpers/shells';
 import { tabTo } from './helpers/visibility';
 import type { FakeSocket } from './helpers/fakeSocket';
 import { interiorSector, outdoorSector } from '../../core/test/support/worldFixture.ts';
-import { carrying, inventoryFrame, item, setOf } from './helpers/inventory';
+import { carrying, chestWith, inventoryFrame, item, setOf } from './helpers/inventory';
 import { clientEntity, enterSpaceFrame, entityFrame, progressionFrame, sectorFrame } from './helpers/worldFixture';
-import type { ChatLine, ClientEntity, ServiceCarrier } from '@/client';
+import type { ChatLine, ClientEntity, ServiceCarrier, ShownChest } from '@/client';
+import type { ServicePanelState } from '@/ui/servicePanel';
 import { WorldScene } from '@/scene/worldScene';
 import type { PressTarget } from '@/scene/worldScene';
 import type * as Lands from '../../core/src/lands.ts';
@@ -1719,25 +1721,46 @@ describe('the service panel', () => {
   /** A dreamer at the first level with no role and no talent. */
   const NONE: ProgressionMessage = { ...NO_PROGRESSION_MESSAGE, level: 1, experience: 0, talents: [] };
   const FIGHTER: ProgressionMessage = { ...NONE, level: 5, role: 'fighter' };
+  /** What the panel is shown by unless a test says otherwise, the windows beside it. */
+  const SHOWN: ServicePanelState = {
+    progression: NONE,
+    people: 'vigils',
+    dreamerName: 'Tessaly',
+    quests: NO_QUESTS,
+    inventory: NOTHING,
+    tradeLocked: false,
+    buyBack: [],
+    beside: true,
+    steppedAside: false,
+    inFight: false,
+    goods: undefined,
+    chest: undefined,
+  };
 
   /** On a mouse unless `coarse`. `wall.now` is the time now in epoch milliseconds, by default five hours before the board turns after day 3. */
   function mount({ coarse = false, wall = { now: boardTurnsAt(3) - 5 * 60 * 60 * 1000 } } = {}) {
     const calls: string[] = [];
+    /** The time between presses, in milliseconds. */
+    const clock = { now: 0 };
     const panel = new ServicePanel(
       {
         onAcceptQuest: (questId) => calls.push(`accept:${questId}`),
         onTurnInQuest: (questId) => calls.push(`turnIn:${questId}`),
         onResetTalents: () => calls.push('resetTalents'),
         onChooseSpec: (spec) => calls.push(`chooseSpec:${spec}`),
-        onBuy: (baseId) => calls.push(`buy:${baseId}`),
+        onBuy: (itemId) => calls.push(`buy:${itemId}`),
         onBuyBack: (itemId) => calls.push(`buyBack:${itemId}`),
-        onSellFromBag: () => calls.push('sellFromBag'),
+        onBuyWare: (baseId, count) => calls.push(`buyWare:${baseId}:${count}`),
+        onRepair: (itemId) => calls.push(`repair:${itemId ?? 'all'}`),
+        onBuyShelf: (shelf) => calls.push(`buyShelf:${shelf}`),
+        onOpenBag: () => calls.push('openBag'),
         onClose: () => calls.push('close'),
         onSettled: () => calls.push('settled'),
         carrierName: (carrierId) => committedNPCNames().get(carrierId) ?? carrierId,
       },
       coarse,
       () => wall.now,
+      () => clock.now,
     );
     /** Renders with the windows beside the panel unless `shop` says otherwise. */
     const render = (
@@ -1745,23 +1768,22 @@ describe('the service panel', () => {
       progression: ProgressionMessage,
       inventory = NOTHING,
       tradeLocked = false,
-      shop: { buyBack?: readonly ItemInstance[]; beside?: boolean; steppedAside?: boolean } = {},
+      shop: { buyBack?: readonly ItemInstance[]; beside?: boolean; steppedAside?: boolean; goods?: readonly ItemInstance[]; chest?: ShownChest } = {},
     ): void =>
-      panel.render(
-        npc,
+      panel.render(npc, {
+        ...SHOWN,
         progression,
-        'vigils',
-        'Tessaly',
-        NO_QUESTS,
         inventory,
         tradeLocked,
-        shop.buyBack ?? [],
-        shop.beside ?? true,
-        shop.steppedAside ?? false,
-      );
+        buyBack: shop.buyBack ?? [],
+        beside: shop.beside ?? true,
+        steppedAside: shop.steppedAside ?? false,
+        goods: shop.goods === undefined ? undefined : { day: 3, items: shop.goods },
+        chest: shop.chest,
+      });
     /** Renders for a dreamer holding the quest, with that much done toward each of its objectives. */
     const holding = (npc: ClientEntity, progression: ProgressionMessage, questId: QuestId, progress: number[], inventory = NOTHING): void =>
-      panel.render(npc, progression, 'vigils', 'Tessaly', { active: [{ questId, progress }], done: [], bounties: [] }, inventory, false, [], true, false);
+      panel.render(npc, { ...SHOWN, progression, quests: { active: [{ questId, progress }], done: [], bounties: [] }, inventory });
     const npc = (service: Service, id = 'npc:EdariaFighterHall/pugnax', name = 'Pugnax') => clientEntity({ id, kind: 'npc', name, service });
     const buttons = (): string[] =>
       [...panel.root.querySelectorAll('button')].map((node) => `${serviceButtonLabel(node)}${node.disabled ? ' (disabled)' : ''}`);
@@ -1774,7 +1796,7 @@ describe('the service panel', () => {
     const quest = (id: string): string => readOut(panel.root.querySelector(`[data-quest="${id}"]`));
     /** Renders for a dreamer whose quest log is this, a level-5 Fighter unless `progression` says otherwise. */
     const reading = (carrier: ServiceCarrier, log: Partial<QuestLog>, inventory = NOTHING, progression = FIGHTER, name = 'Tessaly'): void =>
-      panel.render(carrier, progression, 'vigils', name, { active: [], done: [], bounties: [], ...log }, inventory, false, [], true, false);
+      panel.render(carrier, { ...SHOWN, progression, dreamerName: name, quests: { active: [], done: [], bounties: [], ...log }, inventory });
     /** The list's lines, as a screen reader says them. */
     const lines = (): (string | null)[] => [...panel.root.querySelectorAll('.quest-line')].map((node) => node.getAttribute('aria-label'));
     const open = (id: QuestId): void => panel.root.querySelector<HTMLButtonElement>(`.quest-line[data-quest="${id}"]`)!.click();
@@ -1785,7 +1807,7 @@ describe('the service panel', () => {
     /** What scrolls, and what stands under it out of the scroll. */
     const body = (): string => readOut(panel.root.querySelector('.service-body'));
     const foot = (): string => readOut(panel.root.querySelector('.service-foot:not(.hidden)'));
-    return { panel, render, holding, reading, calls, npc, buttons, press, text, quest, lines, open, page, head, body, foot };
+    return { panel, render, holding, reading, calls, clock, npc, buttons, press, text, quest, lines, open, page, head, body, foot };
   }
 
   beforeEach(() => setLocale('en'));
@@ -1824,7 +1846,7 @@ describe('the service panel', () => {
     const first = control();
     p.render(p.npc('fighterMaster'), progression);
     expect(control()).toBe(first);
-    // A master reads only whether a trial's reward has a place to go, so a bounty landing in the purse leaves the panel standing.
+    // With no talent to reset, a master reads only whether a trial's reward has a place to go, so a bounty landing in the purse leaves the panel standing.
     p.render(p.npc('fighterMaster'), progression, carrying({ coins: 5 }));
     expect(control()).toBe(first);
 
@@ -1920,7 +1942,7 @@ describe('the service panel', () => {
       done: [],
       bounties: [],
     };
-    p.panel.render(p.npc('fighterMaster'), NONE, 'vigils', 'Tessaly', full, NOTHING, false, [], true, false);
+    p.panel.render(p.npc('fighterMaster'), { ...SHOWN, quests: full });
     expect(p.text()).toContain('Your quest log is full. Give up a quest to take this one.');
     expect(p.buttons()).toEqual(['Ask for the trial (disabled)', 'Close']);
   });
@@ -1950,8 +1972,6 @@ describe('the service panel', () => {
     expect(p.buttons()).toEqual(['Close']);
   });
 
-  const headings = (panel: ServicePanel): string[] => [...panel.root.querySelectorAll('h2')].map((node) => node.textContent ?? '');
-
   it('offers a dreamer of its role to take back the talent points they spent, once they spent any, and keeps that offer across a render that changed nothing', () => {
     const p = mount();
     const fighter = (talents: ProgressionMessage['talents']): ProgressionMessage => ({
@@ -1963,19 +1983,19 @@ describe('the service panel', () => {
     });
     // The trial's free rank of Strike is no point spent.
     p.render(p.npc('fighterMaster'), fighter([{ talentId: 'strike', rank: 1 }]));
-    expect(p.text()).toContain('Each level from 2 gives you a talent point. Pugnax takes back every point you spent, free of charge.');
+    expect(p.text()).toContain('Each level from 2 gives you a talent point. For 200c, Pugnax takes back every point you spent.');
     expect(p.buttons()).toEqual(['Three Without a Fall', 'A Word for Verna', 'Close']);
 
     const spent = fighter([
       { talentId: 'strike', rank: 2 },
       { talentId: 'guard', rank: 1 },
     ]);
-    p.render(p.npc('fighterMaster'), spent);
+    p.render(p.npc('fighterMaster'), spent, carrying({ coins: 200 }));
     const before = [...p.panel.root.querySelectorAll('*')];
-    p.render(p.npc('fighterMaster'), spent);
+    p.render(p.npc('fighterMaster'), spent, carrying({ coins: 200 }));
     expectSameElements([...p.panel.root.querySelectorAll('*')], before);
-    expect(p.buttons()).toEqual(['Three Without a Fall', 'A Word for Verna', 'Reset talents', 'Close']);
-    p.press('Reset talents');
+    expect(p.buttons()).toEqual(['Three Without a Fall', 'A Word for Verna', 'Reset talents for 200c', 'Close']);
+    p.press('Reset talents for 200c');
     expect(p.calls).toEqual(['resetTalents']);
   });
 
@@ -2007,7 +2027,7 @@ describe('the service panel', () => {
     expect(p.text()).toContain('Your pathYou can change paths here for free. Each path keeps its own talents and slots.');
     expect(paths()[0]).toContain('You have 1 point spent here.');
     expect(paths()[1]).toContain('Your path');
-    expect(p.text()).toContain('Take back all 4 points you spent as a Fighter and a Twinblade, to spend them anew. It is free.Your Shieldbearer talents stay.');
+    expect(p.text()).toContain('Take back all 4 points you spent as a Fighter and a Twinblade, to spend them anew.Your Shieldbearer talents stay.');
     expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual(['Become a Shieldbearer']);
 
     const full = carrying({
@@ -2019,11 +2039,11 @@ describe('the service panel', () => {
     expect(paths()[0]).toContain('Your bag is full. A Shieldbearer cannot wear the Short Sword in your off hand. Make room for it first.');
     expect(p.buttons().filter((label) => label.startsWith('Become'))).toEqual(['Become a Shieldbearer (disabled)']);
 
-    p.panel.render(p.npc('fighterMaster'), twinblade, 'vigils', 'Tessaly', NO_QUESTS, swords, false, [], true, false, true);
+    p.panel.render(p.npc('fighterMaster'), { ...SHOWN, progression: twinblade, inventory: swords, inFight: true });
     expect(paths()[0]).toContain('Not while a nightmare fights you.');
     expect(p.buttons().filter((label) => label.startsWith('Become') || label.startsWith('Reset'))).toEqual([
       'Become a Shieldbearer (disabled)',
-      'Reset talents (disabled)',
+      'Reset talents for 700c (disabled)',
     ]);
   });
 
@@ -2034,7 +2054,7 @@ describe('the service panel', () => {
     const parts = [...p.panel.root.querySelectorAll('.service-body :is([data-path], [data-quest], button)')].map(
       (node) => node.getAttribute('data-path') ?? node.getAttribute('data-quest') ?? node.textContent,
     );
-    expect(parts).toEqual(['fighter-tank', 'fighter-blades', 'follow-through-task', 'word-for-memor-fighter', 'Reset talents']);
+    expect(parts).toEqual(['fighter-tank', 'fighter-blades', 'follow-through-task', 'word-for-memor-fighter', 'Reset talents50']);
   });
 
   it("offers a master's task as any quest it gives, saying what it asks", () => {
@@ -2048,8 +2068,8 @@ describe('the service panel', () => {
     setLocale('de');
     const p = mount();
     p.render(p.npc('fighterMaster'), { ...NONE, role: 'fighter', talents: [{ talentId: 'strike', rank: 2 }] });
-    expect(p.text()).toContain('Nimm den 1 Punkt zurück, den du als Kämpfer vergeben hast, um ihn neu zu vergeben. Es ist kostenlos.');
-    expect(p.buttons()).toContain('Talente zurücksetzen');
+    expect(p.text()).toContain('Nimm den 1 Punkt zurück, den du als Kämpfer vergeben hast, um ihn neu zu vergeben.Dir fehlen 50c.');
+    expect(p.buttons()).toContain('Talente für 50c zurücksetzen (disabled)');
   });
 
   it("opens an NPC's portrait on a mouse alone, and none for a fixture", () => {
@@ -2146,7 +2166,7 @@ describe('the service panel', () => {
         { questId: 'the-first-green' as const, progress: questOf('the-first-green').objectives.map(() => 0) },
         { questId: 'word-for-memor-fighter' as const, progress: [0] },
       ];
-      p.panel.render(verna(), { ...NONE, role: 'fighter' }, 'vigils', 'Tessaly', { active, done: [], bounties: [] }, NOTHING, false, [], true, false);
+      p.panel.render(verna(), { ...SHOWN, progression: { ...NONE, role: 'fighter' }, quests: { active, done: [], bounties: [] } });
       const rows = [...p.panel.root.querySelectorAll('[data-quest]')].map((row) => row.getAttribute('data-quest'));
       expect(rows).toEqual(['word-for-memor-fighter', 'the-first-green']);
     });
@@ -2178,46 +2198,21 @@ describe('the service panel', () => {
       p.render(undefined, NONE);
       const done = ['restless-graves', 'cracked-skulls'] as QuestId[];
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-      p.panel.render(
-        memor(),
-        NONE,
-        'vigils',
-        'Tessaly',
-        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
-        carrying({ bag: fullBag }),
-        false,
-        [],
-        true,
-        false,
-      );
+      p.panel.render(memor(), {
+        ...SHOWN,
+        quests: { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
+        inventory: carrying({ bag: fullBag }),
+      });
       expect(p.foot()).toBe('Reward: 250c, 810 experience, a piece of gearYour bag is full. Make room in it before you turn this in.Turn in');
       expect(p.buttons()).toEqual(['Turn in (disabled)', 'Close']);
-      p.panel.render(
-        memor(),
-        NONE,
-        'vigils',
-        'Tessaly',
-        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
-        NOTHING,
-        false,
-        [],
-        true,
-        false,
-      );
+      p.panel.render(memor(), { ...SHOWN, quests: { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] } });
       expect(p.buttons()).toEqual(['Turn in', 'Close']);
       // To a dreamer with a role, it pays a piece of that role's set.
-      p.panel.render(
-        memor(),
-        { ...NONE, role: 'healer' },
-        'vigils',
-        'Tessaly',
-        { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
-        NOTHING,
-        false,
-        [],
-        true,
-        false,
-      );
+      p.panel.render(memor(), {
+        ...SHOWN,
+        progression: { ...NONE, role: 'healer' },
+        quests: { active: [{ questId: 'into-the-crypt', progress: [1, 1] }], done, bounties: [] },
+      });
       expect(p.foot()).toContain("Reward: 250c, 810 experience, a piece of your role's set");
     });
   });
@@ -2346,7 +2341,10 @@ describe('the service panel', () => {
       const tacita = p.npc('mysticMaster', 'npc:EdariaMysticTower/tacita', 'Tacita');
       const mystic: ProgressionMessage = { ...NONE, level: 12, role: 'mystic', spec: 'mystic-shadow', talents: [{ talentId: 'dream-bolt', rank: 2 }] };
       p.reading(tacita, {}, NOTHING, mystic);
-      const parts = (): number[] => [p.panel.root.querySelectorAll('[data-path]').length, p.buttons().filter((label) => label === 'Reset talents').length];
+      const parts = (): number[] => [
+        p.panel.root.querySelectorAll('[data-path]').length,
+        p.buttons().filter((label) => label.startsWith('Reset talents')).length,
+      ];
       expect([p.lines(), parts()]).toEqual([['A Word for Verna, New'], [2, 1]]);
       p.open('word-for-memor-mystic');
       expect([p.buttons(), parts()]).toEqual([
@@ -2361,7 +2359,7 @@ describe('the service panel', () => {
       const p = mount();
       p.reading(pomaria, { done });
       const lines = [...p.panel.root.querySelectorAll('*')];
-      p.panel.render(pomaria, FIGHTER, 'vigils', 'Tessaly', { active: [], done, bounties: [] }, NOTHING, false, [], true, false);
+      p.panel.render(pomaria, { ...SHOWN, progression: FIGHTER, quests: { active: [], done, bounties: [] } });
       p.open('the-swollen-comb');
       expect([...p.panel.root.querySelectorAll('*')]).not.toEqual(lines);
       const before = [...p.panel.root.querySelectorAll('*')];
@@ -2418,7 +2416,7 @@ describe('the service panel', () => {
     const GRAVES: Bounty = { day: 3, land: 'Graveyard', monsterKind: 'skeleton-warrior', objective: 'collect', count: 4, reward: { coins: 120, gear: 3 } };
     /** The board shown to a dreamer whose bounties of the day are `bounties`. */
     const show = (p: ReturnType<typeof mount>, quests: QuestLog, bounties: Bounty[] = [ARENA, GRAVES], inventory = NOTHING): void =>
-      p.panel.render(board(), NONE, 'vigils', 'Tessaly', { ...quests, bounties }, inventory, false, [], true, false);
+      p.panel.render(board(), { ...SHOWN, quests: { ...quests, bounties }, inventory });
     const held = (bounty: Bounty, count: number) => ({ questId: bountyIdOf(bounty), progress: [count], definition: bounty });
 
     it('opens under its service as its title, and says so when it has no bounties', () => {
@@ -2545,7 +2543,7 @@ describe('the service panel', () => {
       const memor = keeper(KEEPERS['Barrow']!, 'Memor');
       const libus = keeper(KEEPERS['Fen']!, 'Libus');
       const at = (p: ReturnType<typeof mount>, carrier: ServiceCarrier, quests: QuestLog): void =>
-        p.panel.render(carrier, NONE, 'vigils', 'Tessaly', { ...quests, bounties: [ARENA, BARROW] }, NOTHING, false, [], true, false);
+        p.panel.render(carrier, { ...SHOWN, quests: { ...quests, bounties: [ARENA, BARROW] } });
 
       it("offers its own land's bounty among its quests, and takes it in once done", () => {
         const p = mount();
@@ -2587,21 +2585,20 @@ describe('the service panel', () => {
       const p = mount();
       const progression = NONE;
       const quests: QuestLog = { active: [held(ARENA, 6)], done: [], bounties: [ARENA, GRAVES] };
-      p.panel.render(board(), progression, 'vigils', 'Tessaly', quests, NOTHING, false, [], true, false);
+      p.panel.render(board(), { ...SHOWN, progression, quests });
       const before = [...p.panel.root.querySelectorAll('*')];
       expect(p.panel.root.querySelector(`[data-quest="${bountyIdOf(ARENA)}"] button`)?.textContent).toBe('Turn in');
-      p.panel.render(board(), progression, 'vigils', 'Tessaly', quests, NOTHING, false, [], true, false);
+      p.panel.render(board(), { ...SHOWN, progression, quests });
       expectSameElements([...p.panel.root.querySelectorAll('*')], before);
     });
   });
 
   describe('of the shopkeeper', () => {
     const mercus = () => clientEntity({ id: 'npc:EdariaShop/mercus', kind: 'npc', name: 'Mercus', service: 'shopkeeper' });
-    const wares = (panel: ServicePanel): (string | null)[] => [...panel.root.querySelectorAll('[data-ware]')].map((node) => node.getAttribute('data-ware'));
     /** What a row says in view beside its picture and its price. */
     const inView = (panel: ServicePanel, row: string): string =>
       [...panel.root.querySelectorAll(`${row} > :is(.ware-text, .ware-details)`)].map((node) => node.textContent).join('');
-    const ware = (panel: ServicePanel, id: string): string => inView(panel, `[data-ware="${id}"]`);
+    const good = (panel: ServicePanel, id: string): string => inView(panel, `[data-good="${id}"]`);
     /** What a row's button is described by to a screen reader. */
     const described = (panel: ServicePanel, row: string): string | null | undefined =>
       panel.root.querySelector(`#${panel.root.querySelector(`${row} button`)?.getAttribute('aria-describedby')}`)?.textContent;
@@ -2610,63 +2607,143 @@ describe('the service panel', () => {
     const rare: ItemInstance = { ...item('amulet', 'amulet-rare'), rarity: 'rare', affixes: [{ affixId: 'spirit', value: 6 }] };
     const wimple: ItemInstance = { id: 'wimple', baseId: 'cap', tier: 3, rarity: 'epic', affixes: [], line: 'healer', requiredLevel: 1 };
 
-    it('offers every ware in a row of its name, what it does first or why it cannot be bought, and its price, and lists no bag to sell from', () => {
+    /** Opens the tab of what Mercus holds to buy back. */
+    const showBuyBack = (p: ReturnType<typeof mount>): void => p.panel.root.querySelectorAll<HTMLButtonElement>('.service-tabs [role="tab"]')[1]!.click();
+    const gloves: ItemInstance = {
+      ...item('gloves'),
+      rarity: 'uncommon',
+      affixes: [
+        { affixId: 'health', value: 6 },
+        { affixId: 'guard', value: 3 },
+      ],
+    };
+
+    it("offers the day's goods, each by its name and its price, and lists no bag to sell from", () => {
       const p = mount();
-      p.render(mercus(), NONE, carrying({ coins: 100, worn: [item('dagger')], bag: [item('cudgel'), rare, item('moonstone')] }));
+      const goods = [item('dagger'), gloves];
+      p.render(mercus(), FIGHTER, carrying({ coins: 500, bag: [item('cudgel'), rare] }), false, { goods });
       expect(p.text()).toContain('Shopkeeper');
-      expect(p.text()).toContain('Mercus sells common gear and buys what you find.');
+      expect(p.text()).toContain('Mercus sells and repairs gear, and buys what you find.');
       const purse = p.panel.root.querySelector('.service-purse')!;
-      expect([purse.textContent, purse.getAttribute('aria-label')]).toEqual(['100', 'Your purse']);
+      expect([purse.textContent, purse.getAttribute('aria-label')]).toEqual(['500', 'Your purse']);
       expect(p.panel.root.querySelector('.service-body .service-purse')).toBeNull();
-      expect(headings(p.panel)).toEqual([]);
-      expect(wares(p.panel)).toEqual([
-        'dagger',
-        'cudgel',
-        'sword',
-        'mace',
-        'buckler',
-        'shield',
-        'wand',
-        'cap',
-        'shoulders',
-        'tunic',
-        'gloves',
-        'trousers',
-        'boots',
-        'amulet',
-        'bracelet',
-      ]);
-      expect(ware(p.panel, 'dagger')).toBe('Dagger7.5 damage a second');
-      expect(ware(p.panel, 'shield')).toBe('Round Shield+4 Guard');
-      expect(ware(p.panel, 'wand')).toBe('WandIn the off hand, it lets a Mystic use their abilities.');
-      expect(ware(p.panel, 'sword')).toBe('Short SwordYou need 50c more.');
-      expect(ware(p.panel, 'mace')).toBe('MaceYou need 140c more.');
+      expect(p.panel.root.querySelector('.goods-note')?.textContent).toBe('Picked for a level 5 FighterNew goods in 5 h');
+      expect([good(p.panel, 'dagger-1'), good(p.panel, 'gloves-1')]).toEqual(['Dagger', 'Dispatch Gloves of the BulwarkYou need 250c more.']);
       expect(sold(p.panel)).toEqual([]);
-      expect(p.buttons().filter((label) => !label.startsWith('Buy'))).toEqual(['Close']);
-      expect(p.panel.root.querySelector('[data-ware="gloves"] button')?.textContent).toBe('25');
+      expect(p.panel.root.querySelector('[data-good="gloves-1"] button')?.textContent).toBe('750');
+      expect(p.buttons()).toEqual(['Today', 'Buy back', 'Buy Dagger for 60c', 'Buy Dispatch Gloves of the Bulwark for 750c (disabled)', 'Close']);
       p.press('Buy Dagger for 60c');
-      expect(p.calls).toEqual(['buy:dagger']);
+      expect(p.calls).toEqual(['buy:dagger-1']);
+    });
+
+    it('says whom the goods are picked for before a role is taken, and shows none until they arrive', () => {
+      const p = mount();
+      p.render(mercus(), NONE, NOTHING);
+      expect(p.panel.root.querySelector('.service-body')?.textContent).toBe('');
+      p.render(mercus(), NONE, NOTHING, false, { goods: [item('cap')] });
+      expect(p.panel.root.querySelector('.goods-note')?.textContent).toBe('Picked for level 1New goods in 5 h');
+    });
+
+    it('grays a good the purse falls short of under its name, as the purse changes with the panel open', () => {
+      const p = mount();
+      const goods = [item('dagger')];
+      const shows = (coins: number) => {
+        p.render(mercus(), NONE, carrying({ coins }), false, { goods });
+        return [good(p.panel, 'dagger-1'), p.buttons().find((label) => label.startsWith('Buy Dagger'))];
+      };
+      expect(shows(60)).toEqual(['Dagger', 'Buy Dagger for 60c']);
+      expect(shows(59)).toEqual(['DaggerYou need 1c more.', 'Buy Dagger for 60c (disabled)']);
+    });
+
+    it('repairs everything worn from its foot while anything worn has worn, and grays it with the coins missing', () => {
+      const p = mount();
+      const worn = (wear: number) => [{ ...item('sword'), wear }, item('cap'), item('amulet')];
+      p.render(mercus(), NONE, carrying({ coins: 1500, worn: worn(40) }), false, { goods: [] });
+      expect(p.foot()).toBe('Your gear is wornThe most worn piece has 60% left.Repair all60');
+      p.press('Repair all for 60c');
+      p.render(mercus(), NONE, carrying({ coins: 100, worn: worn(100) }), false, { goods: [] });
+      expect([p.foot(), p.buttons()]).toEqual([
+        'Some of your gear is worn outYou need 50c more.Repair all150',
+        expect.arrayContaining(['Repair all for 150c (disabled)']),
+      ]);
+      p.render(mercus(), NONE, carrying({ coins: 100, worn: worn(0) }), false, { goods: [] });
+      expect([p.foot(), p.calls]).toEqual(['', ['repair:all']]);
     });
 
     it("describes a row's button by all the item does, which only a pointer's tip shows, and says why it cannot be bought in view alone", () => {
       const p = mount();
-      p.render(mercus(), NONE, carrying({ coins: 10 }), false, { buyBack: [rare] });
-      expect(described(p.panel, '[data-ware="dagger"]')).toBe(
+      p.render(mercus(), NONE, carrying({ coins: 10 }), false, { goods: [item('dagger')], buyBack: [rare] });
+      expect(described(p.panel, '[data-good="dagger-1"]')).toBe(
         "Common. Main hand. 7.5 damage a second. A swing every 0.8 s. 6 damage a swing. Your Balance keeps up, so you don't stumble.",
       );
+      showBuyBack(p);
       expect(described(p.panel, '[data-item="amulet-rare"]')).toBe('Rare. Neck. +11 Spirit.');
     });
 
     it('lists what the dreamer sold, newest first, each to buy back under its name for what it fetched', () => {
       const p = mount();
       p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [rare, item('cudgel')] });
-      expect(headings(p.panel)).toEqual(['Buy back']);
+      expect(p.buttons().slice(0, 2)).toEqual(['Today', 'Buy back (2)']);
+      showBuyBack(p);
       expect(sold(p.panel)).toEqual(['amulet-rare', 'cudgel-1']);
-      expect(sale(p.panel, 'amulet-rare')).toBe('Wheat-Ear Pendant of Reverie+11 Spirit');
+      expect(sale(p.panel, 'amulet-rare')).toBe('Wheat-Ear Pendant of Reverie');
       expect(p.panel.root.querySelector('[data-item="amulet-rare"] .ware-name')?.classList.contains('hud-rarity--rare')).toBe(true);
-      expect(sale(p.panel, 'cudgel-1')).toBe('Cudgel8 damage a second');
+      expect(sale(p.panel, 'cudgel-1')).toBe('Cudgel');
       p.press('Buy back Wheat-Ear Pendant of Reverie for 50c');
       expect(p.calls).toEqual(['buyBack:amulet-rare']);
+      p.render(mercus(), NONE, carrying({ coins: 100 }));
+      expect(p.body()).toBe('What you sell can be bought back here for what you got.');
+    });
+
+    it('marks what is worn out or nearly so on its picture, and says how worn a sold item is, to a screen reader on a mouse and in its row on a finger', () => {
+      const buyBack = [0, 20, 50, 100].map((condition) => ({ ...item('boots', `boots-${condition}`), wear: 100 - condition }));
+      const says = ['Worn out. Adds nothing until it is repaired.', 'Nearly worn out: 20% left', 'Condition: 50%', undefined];
+      for (const coarse of [false, true]) {
+        const p = mount({ coarse });
+        p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack });
+        showBuyBack(p);
+        const marks = buyBack.map(({ id }) => p.panel.root.querySelector(`[data-item="${id}"] .hud-item-wear`)?.className);
+        expect(marks).toEqual(['hud-item-wear hud-item-wear--gone', 'hud-item-wear', undefined, undefined]);
+        const told = buyBack.map(({ id }) => (coarse ? sale(p.panel, id) : described(p.panel, `[data-item="${id}"]`))!);
+        expect(told.map((text) => says.find((line) => line !== undefined && text.includes(line)))).toEqual(says);
+      }
+    });
+
+    it('drops the second half of a double press that lands on another button than the first, and takes any other press', () => {
+      const p = mount();
+      const cap = item('cap');
+      const press = (label: string, x = 100): void => {
+        const node = [...p.panel.root.querySelectorAll('button')].find((each) => (each.getAttribute('aria-label') ?? each.textContent) === label)!;
+        node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: 200 }));
+      };
+      const show = (...buyBack: ItemInstance[]): void => p.render(mercus(), NONE, carrying({ coins: 500 }), false, { goods: [item('dagger')], buyBack });
+      show(cap, item('cudgel'));
+      showBuyBack(p);
+      press('Buy back Courier Straw Hat for 12c');
+      show(item('cudgel'));
+      p.clock.now += 299;
+      press('Buy back Cudgel for 1c');
+      expect(p.calls).toEqual(['buyBack:cap-1']);
+      p.clock.now += 1;
+      press('Buy back Cudgel for 1c');
+      expect(p.calls).toEqual(['buyBack:cap-1', 'buyBack:cudgel-1']);
+
+      // A quick press at another spot counts, and so do two on the same button.
+      press('Today', 400);
+      press('Buy Dagger for 60c', 100);
+      press('Buy Dagger for 60c', 100);
+      expect(p.calls.slice(2)).toEqual(['buy:dagger-1', 'buy:dagger-1']);
+    });
+
+    it('opens on the goods of the day again, whichever tab showed as it closed', () => {
+      const p = mount();
+      const tab = () => p.panel.root.querySelector('.service-tabs [aria-selected="true"]')?.textContent;
+      p.render(mercus(), NONE);
+      showBuyBack(p);
+      const before = tab();
+      p.render(undefined, NONE);
+      p.render(mercus(), NONE);
+      expect([before, tab()]).toEqual(['Buy back', 'Today']);
     });
 
     it('says all an item does in its row on a finger, which points at nothing, with its level in red while the reader is below it', () => {
@@ -2674,6 +2751,7 @@ describe('the service panel', () => {
       const helm: ItemInstance = { ...item('cap', 'helm-1'), requiredLevel: 13 };
       const level = () => p.panel.root.querySelector('[data-item="helm-1"] .ware-details > p');
       p.render(mercus(), { ...NONE, level: 12 }, carrying({ coins: 20 }), false, { buyBack: [helm, item('cudgel'), rare] });
+      showBuyBack(p);
       expect([level()?.textContent, level()?.classList.contains('service-text--refused')]).toEqual(['Requires level 13', true]);
       expect(sale(p.panel, 'cudgel-1')).toBe("Cudgel8 damage a secondA swing every 1 s8 damage a swingYour Balance keeps up, so you don't stumble.");
       expect(sale(p.panel, 'amulet-rare')).toBe('Wheat-Ear Pendant of ReverieRare+11 SpiritYou need 30c more.');
@@ -2685,27 +2763,41 @@ describe('the service panel', () => {
       const p = mount();
       const pendant = 'Buy back Wheat-Ear Pendant of Reverie for 50c (disabled)';
       p.render(mercus(), NONE, carrying({ coins: 20 }), false, { buyBack: [rare, item('cudgel')] });
+      showBuyBack(p);
       expect([sale(p.panel, 'amulet-rare'), p.buttons()]).toEqual([
         'Wheat-Ear Pendant of ReverieYou need 30c more.',
-        expect.arrayContaining([pendant, 'Buy back Cudgel for 15c']),
+        expect.arrayContaining([pendant, 'Buy back Cudgel for 1c']),
       ]);
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
       p.render(mercus(), NONE, carrying({ coins: 500, bag: fullBag }), false, { buyBack: [rare] });
       expect([sale(p.panel, 'amulet-rare'), p.buttons()]).toEqual(['Wheat-Ear Pendant of ReverieYour bag is full.', expect.arrayContaining([pendant])]);
+
+      // Fireworks go in with a full bag as far as a stack there has room.
+      const fireworks = (count: number): ItemInstance => ({ ...item('fireworks', `fireworks-${count}`), count });
+      p.render(mercus(), NONE, carrying({ coins: 500, bag: [...fullBag.slice(1), fireworks(18)] }), false, { buyBack: [fireworks(2), fireworks(5)] });
+      expect(p.buttons()).toEqual(expect.arrayContaining(['Buy back Fireworks ×2 for 25c', 'Buy back Fireworks ×5 for 62c (disabled)']));
+      expect([sale(p.panel, 'fireworks-2'), sale(p.panel, 'fireworks-5')]).toEqual(['Fireworks ×2', 'Fireworks ×5Your bag is full.']);
     });
 
     it('offers to sell from the bag only where the windows cannot stand beside it, and steps aside for them', () => {
       const p = mount();
       p.render(mercus(), NONE, NOTHING, false, { beside: false });
-      expect(p.buttons().slice(0, 1)).toEqual(['Sell from bag']);
+      expect(p.buttons().slice(2, 3)).toEqual(['Sell from bag']);
       p.press('Sell from bag');
-      expect(p.calls).toEqual(['sellFromBag']);
+      expect(p.calls).toEqual(['openBag']);
       p.render(mercus(), NONE, NOTHING, false, { beside: true });
       expect(p.buttons()).not.toContain('Sell from bag');
       p.render(mercus(), NONE, NOTHING, false, { beside: false, steppedAside: true });
       expect(p.panel.root.classList.contains('hidden')).toBe(true);
       p.render(mercus(), NONE, NOTHING, false, { beside: false });
       expect(p.panel.root.classList.contains('hidden')).toBe(false);
+    });
+
+    it('says in a row on a finger what an item to use up does', () => {
+      const p = mount({ coarse: true });
+      p.render(mercus(), NONE, NOTHING, false, { buyBack: [item('fireworks')], beside: false });
+      showBuyBack(p);
+      expect(sale(p.panel, 'fireworks-1')).toContain('Goes up where you stand. Everyone near sees and hears it.');
     });
 
     it("says a set piece's set to buy back on a finger, lighting each step a reader of the line's role wears enough for while its set counts", () => {
@@ -2723,6 +2815,7 @@ describe('the service panel', () => {
           !line.classList.contains('service-text--off'),
         ]);
       p.render(mercus(), NONE, carrying({ coins: 1000, worn: setOf(3, 'healer') }), false, { buyBack: [wimple] });
+      showBuyBack(p);
       expect(setSays()).toEqual([
         ...WIMPLE_LINES,
         ['The Votive Flame', true],
@@ -2753,9 +2846,9 @@ describe('the service panel', () => {
       ]);
     });
 
-    it("draws each ware's and each item's to buy back as its icon in a slot framed in its rarity's color, a set piece's as its line's design", () => {
+    it("draws each good's and each item's to buy back as its icon in a slot framed in its rarity's color, a set piece's as its line's design", () => {
       const p = mount();
-      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [rare, { ...item('tunic'), tier: 3 }, wimple] });
+      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { goods: [item('sword'), gloves], buyBack: [rare, { ...item('tunic'), tier: 3 }, wimple] });
       const icon = (row: string) => {
         const node = p.panel.root.querySelector<HTMLImageElement>(`${row} > .hud-item-slot > img`);
         return [
@@ -2764,8 +2857,9 @@ describe('the service panel', () => {
           [...(node?.parentElement?.classList ?? [])].find((name) => name.startsWith('hud-rarity--')),
         ];
       };
-      expect(icon('[data-ware="sword"]')).toEqual([ITEM_ICONS.sword, '', 'hud-rarity--common']);
-      expect(icon('[data-ware="tunic"]')).toEqual([WARDROBE_ICONS.tunic[1], '', 'hud-rarity--common']);
+      expect(icon('[data-good="sword-1"]')).toEqual([ITEM_ICONS.sword, '', 'hud-rarity--common']);
+      expect(icon('[data-good="gloves-1"]')).toEqual([WARDROBE_ICONS.gloves[1], '', 'hud-rarity--uncommon']);
+      showBuyBack(p);
       expect(icon('[data-item="amulet-rare"]')).toEqual([WARDROBE_ICONS.amulet[1], '', 'hud-rarity--rare']);
       expect(icon('[data-item="tunic-1"]')).toEqual(['/assets/UI/Items/tunic-t3.png', '', 'hud-rarity--common']);
       expect(icon('[data-item="wimple"]')).toEqual(['/assets/UI/Items/cap-healer-t3.png', '', 'hud-rarity--epic']);
@@ -2775,20 +2869,9 @@ describe('the service panel', () => {
     it('sells nothing into a full bag, and says so', () => {
       const p = mount();
       const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-      p.render(mercus(), NONE, carrying({ coins: 500, bag: fullBag }));
-      expect(ware(p.panel, 'dagger')).toContain('Your bag is full.');
-      expect(
-        p
-          .buttons()
-          .filter((label) => label.startsWith('Buy'))
-          .every((label) => label.endsWith('(disabled)')),
-      ).toBe(true);
-    });
-
-    it('sells another of a ware the dreamer carries', () => {
-      const p = mount();
-      p.render(mercus(), NONE, carrying({ coins: 500, worn: [item('cudgel')], bag: [item('moonstone')] }));
-      expect(p.buttons()).toContain('Buy Cudgel for 30c');
+      p.render(mercus(), NONE, carrying({ coins: 500, bag: fullBag }), false, { goods: [item('dagger')] });
+      expect(good(p.panel, 'dagger-1')).toContain('Your bag is full.');
+      expect(p.buttons()).toContain('Buy Dagger for 60c (disabled)');
     });
 
     it('keeps the purse current through a trade, and hides it at a master', () => {
@@ -2803,41 +2886,191 @@ describe('the service panel', () => {
     });
 
     /** A recovering pool renders the shell several times a second, and a button replaced under a held pointer never gets its click. */
-    it('keeps its buttons across a render that changed nothing, and locks every trade while one is under way', () => {
+    it('keeps its buttons across a render that changed nothing, and locks every purchase but a buy-back while one is under way', () => {
       const p = mount();
-      const progression = NONE;
-      const inventory = carrying({ coins: 100 });
-      const buyBack = [item('cudgel')];
-      const back = (): Element | null => p.panel.root.querySelector('[data-item="cudgel-1"] button');
-      p.render(mercus(), progression, inventory, false, { buyBack });
-      const first = back();
-      p.render(mercus(), progression, inventory, false, { buyBack });
-      expect(back()).toBe(first);
-      // Of the progression the shop reads only the role, so a frame of experience leaves its buttons standing.
-      p.render(mercus(), { ...NONE, experience: 40 }, inventory, false, { buyBack });
-      expect(back()).toBe(first);
-      p.render(mercus(), progression, inventory, false, { buyBack: [item('cudgel')] });
-      expect(back()).not.toBe(first);
+      const inventory = carrying({ coins: 100, worn: [{ ...item('cap'), wear: 10 }] });
+      const trades = { goods: [item('dagger')], buyBack: [item('cudgel')] };
+      const buy = (): Element | null => p.panel.root.querySelector('[data-good="dagger-1"] button');
+      const render = (progression: ProgressionMessage, tradeLocked = false): void =>
+        p.panel.render(mercus(), { ...SHOWN, progression, inventory, tradeLocked, buyBack: trades.buyBack, goods: shelf });
+      const shelf = { day: 3, items: trades.goods };
+      render(NONE);
+      const first = buy();
+      render(NONE);
+      expect(buy()).toBe(first);
+      // Of the progression the shop reads no experience, so a frame of it leaves its buttons standing.
+      render({ ...NONE, experience: 40 });
+      expect(buy()).toBe(first);
 
-      p.render(mercus(), progression, inventory, true, { buyBack });
-      expect(
-        p
-          .buttons()
-          .filter((label) => label !== 'Close')
-          .every((label) => label.endsWith('(disabled)')),
-      ).toBe(true);
-      expect(p.buttons()).toContain('Buy back Cudgel for 15c (disabled)');
+      render(NONE, true);
+      expect(p.buttons()).toEqual(['Today', 'Buy back (1)', 'Buy Dagger for 60c (disabled)', 'Repair all for 3c (disabled)', 'Close']);
+      showBuyBack(p);
+      expect(p.buttons()).toContain('Buy back Cudgel for 1c');
     });
 
-    it('renders in German, naming each ware and each item to buy back in the locale', () => {
+    it('renders in German, naming each good and each item to buy back in the locale', () => {
       setLocale('de');
       const p = mount();
       const cap: ItemInstance = { ...item('cap'), rarity: 'uncommon', affixes: [{ affixId: 'guard', value: 2 }] };
-      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { buyBack: [cap] });
-      expect(headings(p.panel)).toEqual(['Zurückkaufen']);
-      expect(ware(p.panel, 'sword')).toContain('Kurzschwert');
-      expect(sale(p.panel, 'cap-1')).toBe('Botenstrohhut des Bollwerks+2 Deckung');
+      p.render(mercus(), NONE, carrying({ coins: 100 }), false, { goods: [item('sword')], buyBack: [cap] });
+      expect(good(p.panel, 'sword-1')).toContain('Kurzschwert');
+      expect(p.buttons().slice(0, 2)).toEqual(['Heute', 'Zurückkaufen (1)']);
+      showBuyBack(p);
+      expect(sale(p.panel, 'cap-1')).toBe('Botenstrohhut des Bollwerks');
       expect(p.buttons()).toContain('Botenstrohhut des Bollwerks für 25c zurückkaufen');
+    });
+  });
+
+  describe('of the smith', () => {
+    const incus = () => clientEntity({ id: 'npc:EdariaSquare/incus', kind: 'npc', name: 'Incus', service: 'smith' });
+    const rows = (panel: ServicePanel): (string | null)[] => [...panel.root.querySelectorAll('[data-worn] .ware-text')].map((node) => node.textContent);
+
+    it('lists each worn piece that has worn, the most worn first, and repairs one or all', () => {
+      const p = mount();
+      const worn = [{ ...item('sword'), wear: 40 }, item('cap'), { ...item('trousers'), wear: 100 }, item('amulet')];
+      p.render(incus(), NONE, carrying({ coins: 500, worn, bag: [{ ...item('mace'), wear: 50 }] }));
+      expect(p.text()).toContain('Incus repairs what you wear.');
+      expect(rows(p.panel)).toEqual(['Field PantsWorn out. Adds nothing.', 'Short Sword60% left']);
+      p.press('Repair Short Sword for 60c');
+      p.press('Repair all for 100c');
+      expect(p.calls).toEqual(['repair:sword-1', 'repair:all']);
+    });
+
+    it('grays each repair the purse does not cover, with the coins missing, as the purse changes with the panel open', () => {
+      const p = mount();
+      const worn = [
+        { ...item('sword'), wear: 40 },
+        { ...item('trousers'), wear: 50 },
+      ];
+      const shows = (coins: number) => {
+        p.render(incus(), NONE, carrying({ coins, worn }));
+        return [rows(p.panel), p.buttons().slice(0, 3)];
+      };
+      expect(shows(80)).toEqual([
+        ['Field Pants50% left', 'Short Sword60% left'],
+        ['Repair Field Pants for 20c', 'Repair Short Sword for 60c', 'Repair all for 80c'],
+      ]);
+      expect(shows(59)).toEqual([
+        ['Field Pants50% left', 'Short Sword60% leftYou need 1c more.'],
+        ['Repair Field Pants for 20c', 'Repair Short Sword for 60c (disabled)', 'Repair all for 80c (disabled)'],
+      ]);
+      expect(p.foot()).toContain('You need 21c more.');
+    });
+
+    it('says so where nothing worn needs repair', () => {
+      const p = mount();
+      p.render(incus(), NONE, carrying({ coins: 500, worn: [item('sword')] }));
+      expect([p.body(), p.foot()]).toEqual(['Nothing you wear needs repair.', '']);
+    });
+  });
+
+  describe('of the market', () => {
+    const keeper = () => clientEntity({ id: 'npc:EdariaSquare/nundinus', kind: 'npc', name: 'Nundinus', service: 'market' });
+    const rows = (panel: ServicePanel): (string | null)[] => [...panel.root.querySelectorAll('[data-ware] .ware-text')].map((node) => node.textContent);
+
+    it('sells one or five fireworks, grayed with the reason as the purse and the bag change with the panel open', () => {
+      const p = mount();
+      const shows = (inventory: Inventory) => {
+        p.render(keeper(), NONE, inventory);
+        return [rows(p.panel), p.buttons().slice(0, 2)];
+      };
+      const fits = ['Fireworks', 'Fireworks ×5'].map((name) => `${name}Everyone near sees and hears it.`);
+      expect(shows(carrying({ coins: 125 }))).toEqual([fits, ['Buy Fireworks for 25c', 'Buy Fireworks ×5 for 125c']]);
+      p.press('Buy Fireworks ×5 for 125c');
+      expect(p.calls).toEqual(['buyWare:fireworks:5']);
+      expect(shows(carrying({ coins: 124 }))).toEqual([
+        [fits[0], 'Fireworks ×5You need 1c more.'],
+        ['Buy Fireworks for 25c', 'Buy Fireworks ×5 for 125c (disabled)'],
+      ]);
+      // A full bag whose stack has room for two more.
+      const caps = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 }, (_, index) => item('cap', `cap-${index}`));
+      expect(shows(carrying({ coins: 500, bag: [...caps, { ...item('fireworks'), count: 18 }] }))).toEqual([
+        [fits[0], 'Fireworks ×5Your bag is full.'],
+        ['Buy Fireworks for 25c', 'Buy Fireworks ×5 for 125c (disabled)'],
+      ]);
+    });
+  });
+
+  describe('of the chest', () => {
+    const fixture: ServiceCarrier = { id: 'fixture:EdariaInn/chest', name: undefined, position: { x: 0, z: 0 }, service: 'chest' };
+    const cap = item('cap');
+    const boots = item('boots');
+    const tabs = (p: ReturnType<typeof mount>): string[] =>
+      [...p.panel.root.querySelectorAll('.service-tabs [role="tab"]:not(.hidden)')].map(
+        (node) => `${node.textContent}${node.getAttribute('aria-selected') === 'true' ? '*' : ''}`,
+      );
+    /** The items on the shelf shown, by the place each lies at. */
+    const lying = (p: ReturnType<typeof mount>): string[] =>
+      [...p.panel.root.querySelectorAll('[data-chest] [data-item]')].map(
+        (node) => `${node.parentElement!.getAttribute('data-chest')} ${node.getAttribute('data-item')}`,
+      );
+    const press = (p: ReturnType<typeof mount>, tab: string): void =>
+      [...p.panel.root.querySelectorAll<HTMLButtonElement>('.service-tabs [role="tab"]')].find((node) => node.textContent === tab)!.click();
+
+    it('shows each shelf on a tab of its own, and the next to buy after them, grayed with the coins missing', () => {
+      const p = mount();
+      const chest = chestWith(2, [0, 3, cap], [1, 0, boots]);
+      p.render(fixture, NONE, carrying({ coins: 1999 }), false, { chest });
+      expect([p.panel.root.querySelector('h1')?.textContent, tabs(p), lying(p)]).toEqual(['Your chest', ['Shelf 1*', 'Shelf 2', '+ Shelf'], ['3 cap-1']]);
+      expect(p.text()).toContain('All your dreamers share this chest.1 of 24');
+      press(p, 'Shelf 2');
+      expect([tabs(p), lying(p)]).toEqual([['Shelf 1', 'Shelf 2*', '+ Shelf'], ['24 boots-1']]);
+      press(p, '+ Shelf');
+      expect(p.text()).toContain('Another shelf holds 24 more items, for all your dreamers.You need 1c more.');
+      expect([lying(p), p.buttons()]).toEqual([[], expect.arrayContaining(['Buy a shelf for 2,000c (disabled)'])]);
+      p.render(fixture, NONE, carrying({ coins: 2000 }), false, { chest });
+      p.press('Buy a shelf for 2,000c');
+      expect(p.calls).toEqual(['buyShelf:2']);
+      // Its answer turns the tab open into the shelf bought.
+      p.render(fixture, NONE, NOTHING, false, { chest: { ...chest, shelves: 3 } });
+      expect(tabs(p)).toEqual(['Shelf 1', 'Shelf 2', 'Shelf 3*', '+ Shelf']);
+      p.render(fixture, NONE, NOTHING, false, { chest: { ...chest, shelves: 5 } });
+      expect(tabs(p)).toEqual(['Shelf 1', 'Shelf 2', 'Shelf 3*', 'Shelf 4', 'Shelf 5']);
+    });
+
+    it('brings up the shelf an item lands on, but stays where one lands on the shelf shown', () => {
+      const p = mount();
+      const at = (chest: Chest): string | undefined => {
+        p.render(fixture, NONE, NOTHING, false, { chest });
+        return tabs(p).find((tab) => tab.endsWith('*'));
+      };
+      expect(at(chestWith(2, [1, 0, boots]))).toBe('Shelf 1*');
+      expect(at(chestWith(2, [1, 0, boots], [1, 1, cap]))).toBe('Shelf 2*');
+      expect(at(chestWith(2, [0, 0, boots], [1, 0, cap]))).toBe('Shelf 2*');
+      expect(at(chestWith(2, [1, 0, cap]))).toBe('Shelf 2*');
+    });
+
+    it('keeps the part of an item that still lies where it lay, so a frame between two clicks loses no press', () => {
+      const p = mount();
+      const part = (): Element | null => p.panel.root.querySelector('[data-item="boots-1"]');
+      p.render(fixture, NONE, NOTHING, false, { chest: chestWith(1, [0, 0, cap], [0, 1, boots]) });
+      const first = part();
+      p.render(fixture, NONE, carrying({ coins: 5, bag: [cap] }), false, { chest: chestWith(1, [0, 1, { ...boots }]) });
+      expect([part() === first, lying(p)]).toEqual([true, ['1 boots-1']]);
+    });
+
+    it('opens on its first shelf, and says when it could not be read', () => {
+      const p = mount();
+      const chest = chestWith(2);
+      p.render(fixture, NONE, NOTHING, false, { chest });
+      press(p, 'Shelf 2');
+      p.render(undefined, NONE);
+      p.render(fixture, NONE, NOTHING, false, { chest });
+      expect(tabs(p)[0]).toBe('Shelf 1*');
+      p.render(fixture, NONE, NOTHING, false, { chest: 'unavailable' });
+      const shown = [...p.panel.root.querySelectorAll('.service-body p')].filter((node) => node.closest('.hidden') === null).map((node) => node.textContent);
+      expect(shown).toEqual(["Your chest won't open right now. Everything in it is safe."]);
+    });
+
+    it('offers to put in from the bag only where the windows cannot stand beside it', () => {
+      const p = mount({ coarse: true });
+      const offers = (beside: boolean): boolean => {
+        p.render(fixture, NONE, NOTHING, false, { chest: chestWith(1), beside });
+        return [...p.panel.root.querySelectorAll('button')].find((node) => node.textContent === 'Put in from bag')!.closest('.hidden') === null;
+      };
+      expect([offers(true), offers(false)]).toEqual([false, true]);
+      p.press('Put in from bag');
+      expect(p.calls).toEqual(['openBag']);
     });
   });
 });
@@ -2871,7 +3104,7 @@ describe('the fallen notice', () => {
     expect(n.visible()).toEqual(['Give up']);
     n.press('Give up');
     expect(n.visible()).toEqual(['Stay', 'Wake there']);
-    expect(n.notice.root.textContent).toContain('You will wake at the inn, weakened.');
+    expect(n.notice.root.textContent).toContain('You will wake at the inn, weakened, and your gear wears further.');
     expect(n.wakes()).toBe(0);
     n.press('Stay');
     expect(n.visible()).toEqual(['Give up']);
@@ -3512,6 +3745,44 @@ describe('the play field and the panels through the shell', () => {
     expect([said(), said()]).toEqual([undefined, undefined]);
     covered.mockReturnValue(false);
     expect(said()).toBe('Inn');
+  });
+
+  it('tells what a fall wore once the loading cover goes, for its whole time though the cover rises again, and not to the dreamer played next', () => {
+    const { shell, deliver, said, enterInn } = atTheInn();
+    const notice = (): boolean => !container.querySelector('.hud-wear-notice')!.classList.contains('hidden');
+    const worn = (condition: number): SomnioMessage => inventoryFrame(carrying({ worn: [{ ...item('sword'), wear: 100 - condition }] }));
+    const fallAndRise = (condition: number): void => {
+      deliver({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+      deliver(worn(condition));
+      deliver({ tag: 'condition', payload: { entityId: 'self', condition: 'hurt' } });
+    };
+    deliver(worn(40));
+    const covered = vi.spyOn(shell.controller, 'loadingCovered', 'get').mockReturnValue(true);
+    fallAndRise(30);
+    said();
+    expect(notice()).toBe(false);
+    covered.mockReturnValue(false);
+    said();
+    expect(notice()).toBe(true);
+    covered.mockReturnValue(true);
+    said(20_000);
+    expect(notice()).toBe(false);
+    covered.mockReturnValue(false);
+    said();
+    said(6000);
+    expect(notice()).toBe(true);
+    said(1000);
+    expect(notice()).toBe(false);
+
+    covered.mockReturnValue(true);
+    fallAndRise(0);
+    shell.controller.leaveGame();
+    said();
+    covered.mockReturnValue(false);
+    deliver({ tag: 'characters', payload: { characters: [] } });
+    enterInn();
+    said();
+    expect(notice()).toBe(false);
   });
 
   it('lets go of who was near one dreamer as the player leaves them for another', () => {
@@ -4580,6 +4851,39 @@ describe('the play field and the panels through the shell', () => {
       p.canvas.dispatchEvent(pointer('pointermove', p.shell.pagePointOf('bren')!, mouse));
       throwCap();
       expect(thrown()).toBeCloseTo(heading(HERE, { x: 11, z: 10 }), 6);
+    });
+
+    it("throws coins from the purse's card toward the ground under the cursor's last place over the world", () => {
+      const { p, pointer } = throwing();
+      p.deliver(inventoryFrame({ ...carrying(), coins: 50 }));
+      const open = { x: 30, y: 20 };
+      p.canvas.dispatchEvent(pointer('pointermove', open, mouse));
+      container.querySelector('.hud-purse')!.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true, detail: 1 }));
+      const amount = container.querySelector<HTMLInputElement>('.amount-card__field')!;
+      amount.value = '20';
+      amount.dispatchEvent(new Event('input', { bubbles: true }));
+      container.querySelector<HTMLButtonElement>('.amount-card .fantasy-button--main')!.click();
+      expect(p.sent().at(-1)).toEqual({ tag: 'dropCoins', payload: { amount: 20, heading: expect.closeTo(heading(HERE, groundUnder(p, open)), 6) } });
+    });
+
+    it('lights a firework from the bag outdoors, and none in a room', () => {
+      const { p } = throwing();
+      const lightOne = (): void => {
+        const firework = container.querySelector<HTMLButtonElement>('.hud-window--character [data-place="0"] button')!;
+        firework.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 2 }));
+        firework.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      };
+      const lit = () => p.sent().filter(({ tag }) => tag === 'useItem');
+      p.deliver(inventoryFrame(carrying({ bag: [item('fireworks')] })));
+      lightOne();
+      expect(lit()).toEqual([{ tag: 'useItem', payload: { itemId: 'fireworks-1' } }]);
+
+      p.deliver(enterSpaceFrame('EdariaInn'));
+      p.deliver(sectorFrame(interiorSector('EdariaInn')));
+      p.deliver(entityFrame({ x: 5, z: 5 }));
+      p.deliver(inventoryFrame(carrying({ bag: [item('fireworks')] })));
+      lightOne();
+      expect(lit()).toHaveLength(1);
     });
 
     it('throws from the item card on a finger along the facing, not toward where the finger last touched the world', () => {
@@ -6905,7 +7209,16 @@ describe('the play field and the panels through the shell', () => {
     p.deliver(progressionFrame('fighter', { strike: 1 }));
     expect(panel.textContent).not.toContain('Reset talents');
     p.deliver(progressionFrame('fighter', { strike: 1, guard: 1 }, 2));
-    p.press('Reset talents');
+    const reset = (): HTMLButtonElement => panel.querySelector('.service-reset button')!;
+    const grayed = [99, 100].map((coins) => {
+      p.deliver(inventoryFrame(carrying({ coins })));
+      return [reset().getAttribute('aria-label'), reset().disabled];
+    });
+    expect(grayed).toEqual([
+      ['Reset talents for 100c', true],
+      ['Reset talents for 100c', false],
+    ]);
+    reset().click();
 
     // The `interact` sends the player's position before it, which is no request to the master.
     expect(p.sent().filter((message) => message.tag !== 'move')).toEqual([
@@ -6969,9 +7282,10 @@ describe('the play field and the panels through the shell', () => {
   it("grays a master's Reset in a fight and sends nothing for it", () => {
     const p = playing();
     p.deliver(progressionFrame('fighter', { strike: 1, guard: 1 }, 2));
+    p.deliver(inventoryFrame(carrying({ coins: 100 })));
     p.shell.session.pressEntity(PUGNAX);
     p.deliver({ tag: 'fight', payload: { on: true } });
-    const reset = [...container.querySelectorAll<HTMLButtonElement>('.service-panel button')].find((node) => node.textContent === 'Reset talents')!;
+    const reset = container.querySelector<HTMLButtonElement>('.service-reset button')!;
     expect([reset.disabled, container.querySelector('.service-panel')!.textContent]).toEqual([
       true,
       expect.stringContaining('Not while a nightmare fights you.'),
@@ -7013,16 +7327,18 @@ describe('the play field and the panels through the shell', () => {
     p.deliver(inventoryFrame(carrying({ coins: 100, bag: [cudgel] })));
     p.shell.session.pressEntity(MERCUS);
     const panel = container.querySelector('.service-panel')!;
-    const action = (ware: string): HTMLButtonElement => panel.querySelector(`[data-ware="${ware}"] button`)!;
+    const action = (good: string): HTMLButtonElement => panel.querySelector(`[data-good="${good}"] button`)!;
+    const goods = [item('dagger', 'good-dagger'), item('cap', 'good-cap')].map(itemMessage);
+    p.deliver({ tag: 'goods', payload: { carrierId: MERCUS, day: 3, goods } });
 
-    action('dagger').click();
-    expect(action('cudgel').disabled).toBe(true);
+    action('good-dagger').click();
+    expect(action('good-cap').disabled).toBe(true);
     p.deliver(
       inventoryFrame(carrying({ coins: 40, bag: [cudgel, dagger] }), { trade: { kind: 'bought', baseId: 'dagger', tier: 1, rarity: 'common', coins: 60 } }),
     );
     clock += 600;
     p.shell.session.runTick(clock);
-    expect(action('cudgel').disabled).toBe(false);
+    expect(action('good-cap').disabled).toBe(false);
     // Sold from the bag in the Character window, which stands beside his panel.
     const bagged = container.querySelector('.hud-window--character [data-item="cudgel-1"]')!;
     bagged.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 2 }));
@@ -7032,13 +7348,15 @@ describe('the play field and the panels through the shell', () => {
     );
     clock += 600;
     p.shell.session.runTick(clock);
+    panel.querySelectorAll<HTMLButtonElement>('.service-tabs [role="tab"]')[1]!.click();
     panel.querySelector<HTMLButtonElement>('[data-item="cudgel-1"] button')!.click();
 
     // The tick reports the player's position too, which is no trade.
     expect(p.sent().filter((message) => message.tag !== 'move')).toEqual([
       { tag: 'target', payload: { targetId: MERCUS } },
       { tag: 'interact', payload: { carrierId: MERCUS } },
-      { tag: 'buy', payload: { carrierId: MERCUS, baseId: 'dagger' } },
+      { tag: 'askGoods', payload: { carrierId: MERCUS } },
+      { tag: 'buy', payload: { carrierId: MERCUS, itemId: 'good-dagger' } },
       { tag: 'sell', payload: { carrierId: MERCUS, itemId: cudgel.id } },
       { tag: 'buyBack', payload: { carrierId: MERCUS, itemId: cudgel.id } },
     ]);
@@ -7272,13 +7590,15 @@ describe('the play field and the panels through the shell', () => {
       expect(s.settled()).toEqual({ ...SWAPPED, shop: false });
     });
 
-    it("shows all a ware does in the HUD's tip as the mouse rests on its row", () => {
+    it("shows all a good does, and what it changes against what is worn, in the HUD's tip as the mouse rests on its row", () => {
       const s = shopping('mouse', WIDE);
       s.open();
-      s.panel.querySelector('[data-ware="dagger"] button')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+      s.deliver({ tag: 'goods', payload: { carrierId: MERCUS, day: 3, goods: [itemMessage(item('dagger'))] } });
+      s.panel.querySelector('[data-good="dagger-1"] button')!.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
       const tip = container.querySelector('.hud-tip:not(.hidden)')?.textContent;
       expect(tip).toContain('Dagger');
       expect(tip).toContain('A swing every 0.8 s');
+      expect(tip).toContain('Nothing worn · Main hand');
     });
 
     it('leaves the Character window closed beside the panel in a wide window once the player closes it', () => {
@@ -7313,6 +7633,101 @@ describe('the play field and the panels through the shell', () => {
       expect(both()).toEqual({ panel: false, window: true });
       s.shell.session.pressEntity(carrier);
       expect(both()).toEqual({ panel: true, window: false });
+    });
+
+    it.each([
+      ['the smith', 'smith', 916],
+      ['the chest', 'chest', 956],
+    ] as const)('stands the Character window beside %s, or has it stand in while the panel stays open, as at the shop', (_label, service, wide) => {
+      const s = shopping('mouse', wide);
+      const carrier = `npc:Meadow/${service}`;
+      s.deliver(entityFrame({ id: carrier, kind: 'npc', name: 'Carrier', x: 9, z: 10, service }));
+      s.shell.session.pressEntity(carrier);
+      expect(s.settled()).toEqual({ ...SWAPPED, panel: true });
+      layOut(wide - 1, 600);
+      expect(s.settled()).toEqual(PANEL);
+      s.shell.hud.openWindow('character');
+      expect(s.settled()).toEqual(SWAPPED);
+      container.querySelector<HTMLButtonElement>('button[aria-label="Close Character"]')!.click();
+      expect(s.settled()).toEqual(PANEL);
+    });
+
+    it('brings the bag in for the chest on a finger, and closes both as the player walks off', () => {
+      const s = shopping('finger');
+      const carrier = 'npc:Meadow/chest';
+      s.deliver(entityFrame({ id: carrier, kind: 'npc', name: 'Chest', x: 9, z: 10, service: 'chest' }));
+      s.shell.session.pressEntity(carrier);
+      s.deliver({ tag: 'chest', payload: { carrierId: carrier, shelves: 1, items: [] } });
+      expect(s.settled()).toMatchObject({ panel: true, character: false });
+      s.press('Put in from bag');
+      expect(s.settled()).toEqual(SWAPPED);
+      s.deliver({ tag: 'correction', payload: { x: 30, z: 30 } });
+      s.shell.session.runTick(performance.now());
+      expect(s.settled()).toMatchObject({ panel: false, shop: false, character: false });
+    });
+
+    it('drags an item from the bag to a place in the chest, within it, and back, as the requests it asks for', () => {
+      const s = shopping('mouse', 1200);
+      const carrier = 'npc:Meadow/chest';
+      const [cap, boots] = [item('cap'), item('boots')];
+      s.deliver(entityFrame({ id: carrier, kind: 'npc', name: 'Chest', x: 9, z: 10, service: 'chest' }));
+      s.shell.session.pressEntity(carrier);
+      const lies = (items: [number, ItemInstance][]) =>
+        s.deliver({
+          tag: 'chest',
+          payload: { carrierId: carrier, shelves: 1, items: items.map(([place, held]) => ({ shelf: 0, place, item: itemMessage(held) })) },
+        });
+      lies([[0, boots]]);
+      const drag = (itemId: string, onto: string): void => {
+        const point = (node: EventTarget, type: string, at: number): boolean =>
+          node.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX: at, clientY: at }));
+        point(container.querySelector(`[data-item="${itemId}"]`)!, 'pointerdown', 10);
+        const under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(container.querySelector(onto));
+        point(document.body, 'pointermove', 60);
+        point(document.body, 'pointerup', 60);
+        under.mockRestore();
+      };
+      drag('cap-1', '[data-chest="5"]');
+      s.deliver(inventoryFrame(carrying({ coins: 100 })));
+      lies([
+        [0, boots],
+        [5, cap],
+      ]);
+      drag('cap-1', '[data-chest="0"]');
+      lies([
+        [0, cap],
+        [5, boots],
+      ]);
+      drag('boots-1', '[data-place="7"]');
+      expect(s.sent().filter(({ tag }) => tag === 'putInChest' || tag === 'takeFromChest')).toEqual([
+        { tag: 'putInChest', payload: { carrierId: carrier, itemId: 'cap-1', shelf: 0, place: 5 } },
+        { tag: 'putInChest', payload: { carrierId: carrier, itemId: 'cap-1', shelf: 0, place: 0 } },
+        { tag: 'takeFromChest', payload: { carrierId: carrier, itemId: 'boots-1', place: 7 } },
+      ]);
+    });
+
+    it('puts an item in on a double click onto the shelf shown, or the last one owned while the next is offered', () => {
+      const s = shopping('mouse', 1200);
+      const carrier = 'npc:Meadow/chest';
+      s.deliver(entityFrame({ id: carrier, kind: 'npc', name: 'Chest', x: 9, z: 10, service: 'chest' }));
+      s.shell.session.pressEntity(carrier);
+      s.deliver({ tag: 'chest', payload: { carrierId: carrier, shelves: 2, items: [] } });
+      s.deliver(inventoryFrame(carrying({ coins: 100, bag: [item('cap'), item('boots'), item('gloves')] })));
+      const putOn = (label: string, itemId: string): void => {
+        s.press(label);
+        const node = container.querySelector(`[data-item="${itemId}"]`)!;
+        node.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0 }));
+        node.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+        node.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+      };
+      putOn('Shelf 1', 'cap-1');
+      putOn('Shelf 2', 'boots-1');
+      putOn('+ Shelf', 'gloves-1');
+      expect(s.sent().flatMap(({ tag, payload }) => (tag === 'putInChest' ? [payload] : []))).toEqual([
+        { carrierId: carrier, itemId: 'cap-1', shelf: 0 },
+        { carrierId: carrier, itemId: 'boots-1', shelf: 1 },
+        { carrierId: carrier, itemId: 'gloves-1', shelf: 1 },
+      ]);
     });
 
     it('keeps the shop open beside a window that fits where the Character window does not', () => {

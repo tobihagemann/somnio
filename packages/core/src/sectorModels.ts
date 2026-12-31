@@ -77,17 +77,19 @@ export function sectorStandingModels(sector: Sector, registry: ModelRegistry): M
 
 /**
  * Every model a drop of the sector's nightmares can lie as, round each spawn: their trophies, the
- * neutral designs of their tier with the lower bases that have one design alone, and a boss's set pieces.
+ * neutral designs of their tier with the lower bases that have one design alone, a boss's set pieces, and
+ * the coins of those that pay any.
  */
 export function sectorDropModels(sector: Sector, registry: ModelRegistry): ModelPlace[] {
   return sector.monsterSpawns.flatMap((spawn) => {
-    const { tier } = monsterKind(spawn.kind);
+    const { tier, bounty } = monsterKind(spawn.kind);
     const neutral = droppableBases(tier).map((baseId) => lyingStem(registry, baseId, tier));
     const pieces =
       isBossKindId(spawn.kind) && isSetTier(tier)
         ? BOSS_SET_SLOTS[spawn.kind].flatMap((slot) => ROLES.map((role) => lyingStem(registry, setSlotBase(slot), tier, role)))
         : [];
-    const stems = [trophyModelStem(registry, spawn.kind), ...neutral, ...pieces].filter((stem) => stem !== undefined);
+    const coins = bounty === 0 ? [] : [registry.coinModels?.coin, registry.coinModels?.pouch];
+    const stems = [trophyModelStem(registry, spawn.kind), ...neutral, ...pieces, ...coins].filter((stem) => stem !== undefined);
     return placesOf(stems, spawnArea(sector, spawn));
   });
 }

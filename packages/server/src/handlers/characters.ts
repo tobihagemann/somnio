@@ -111,13 +111,13 @@ export async function handleDeleteCharacter(
 }
 
 /**
- * Joins the world as `character`: its inventory and its quest log, then its `last_seen` written,
- * then the attach. The write makes a resume find it played last, and lets the snapshot's
- * stale-write guard accept a corrected spawn. Its `last_seen` follows the stored one by
- * `nextLastSeen`, so a host clock stepped back since the last save cannot leave the join and every
- * checkpoint after it skipped as stale. What the character carried as they last left the world
- * runs on from there, by the time away. `false`, answered `characterResult(failure)`, leaves the
- * player choosing.
+ * Joins the world as `character`: its inventory with the account's chest (`withChest`) and its quest
+ * log, then its `last_seen` written, then the attach. The write makes a resume find it played last, and
+ * lets the snapshot's stale-write guard accept a corrected spawn. Its `last_seen` follows the stored one
+ * by `nextLastSeen`, so a host clock stepped back since the last save cannot leave the join and every
+ * checkpoint after it skipped as stale. What the character carried as they last left the world runs on
+ * from there, by the time away. `false`, answered `characterResult(failure)`, leaves the player
+ * choosing.
  *
  * A bounty held that the world no longer sets, of a kind this build does not know or one its land
  * no longer keeps, is given up: the log without it is written before the attach, which tells the
@@ -133,7 +133,7 @@ export async function joinCharacter(
   const outbox = connection.outbox;
   const logger = dependencies.logger;
   try {
-    const inventory = await dependencies.items.load(character.id);
+    const inventory = await withChest(await dependencies.items.load(character.id), accountId, dependencies);
     const loaded = await dependencies.quests.load(character.id);
     const spawn = resolvedSpawn(character, dependencies.worldRouter);
     const space = dependencies.worldRouter.space(spawn.space)!;
@@ -155,6 +155,20 @@ export async function joinCharacter(
     logger.error({ error: String(error) }, 'join failed');
     sendCharacterResult(outbox, 'failure', logger);
     return false;
+  }
+}
+
+/**
+ * The inventory with the account's chest. A failed read of the chest is logged and swallowed, and the
+ * inventory then has none, so that one row this build cannot decode locks none of the account's
+ * characters out, and no save touches the chest.
+ */
+async function withChest(inventory: Inventory, accountId: string, { items, logger }: Pick<ConnectionDependencies, 'items' | 'logger'>): Promise<Inventory> {
+  try {
+    return { ...inventory, chest: await items.loadChest(accountId) };
+  } catch (error) {
+    logger.error({ error: String(error), account_id: accountId }, 'chest read failed');
+    return inventory;
   }
 }
 

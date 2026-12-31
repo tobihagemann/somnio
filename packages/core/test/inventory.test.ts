@@ -1,11 +1,13 @@
-import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
+import { EQUIP_SLOTS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  addItem,
   bagFreePlaces,
   bagHasRoom,
   buyBackOf,
   equipItem,
   firstFreePlace,
+  gearRefusal,
   grantItem,
   grantPlace,
   inventoryMessage,
@@ -14,10 +16,14 @@ import {
   stowedFor,
   unequipItem,
   withItem,
+  withoutItem,
+  wornBy,
+  withRepaired,
 } from '../src/domain/inventory.ts';
 import type { Inventory } from '../src/domain/inventory.ts';
-import { equipSlot, commonInstance, setPieceItem, slotsFor } from '../src/items.ts';
-import type { ItemInstance } from '../src/items.ts';
+import type { Chest } from '../src/chest.ts';
+import { WEAR, equipSlot, commonInstance, setPieceItem, slotsFor } from '../src/items.ts';
+import type { BaseItemId, EquipSlot, ItemInstance } from '../src/items.ts';
 import { bagOf } from './support/items.ts';
 
 const capsOf = (count: number) => bagOf(Array.from({ length: count }, (_, index) => ({ ...commonInstance('cap'), id: `cap-${index}` })));
@@ -312,6 +318,155 @@ describe('the hands', () => {
   });
 });
 
+describe('an item found or bought', () => {
+  const { maxBagItems } = SOMNIO_PROTOCOL_CONSTANTS;
+  const fireworks = (id: string, count: number): ItemInstance => ({ ...item('fireworks', id), ...(count === 1 ? {} : { count }) });
+  /** A full bag, whose last places hold the stacks. */
+  const fullWith = (...stacks: ItemInstance[]): Inventory => ({
+    coins: 0,
+    equipped: {},
+    bag: bagOf([...capsOf(maxBagItems - stacks.length).map((bagged) => bagged.item), ...stacks]),
+  });
+  /** The stacks in the bag, by their ids and counts. */
+  const stacksOf = (inventory: Inventory | undefined) =>
+    inventory?.bag.flatMap(({ item: { id, baseId, count } }) => (baseId === 'fireworks' ? [[id, count ?? 1]] : []));
+
+  it('goes into a full bag only as far as the stacks of its base have room, whole or not at all', () => {
+    expect(stacksOf(addItem(fullWith(fireworks('lying', 18)), fireworks('new', 2)))).toEqual([['lying', 20]]);
+    expect(addItem(fullWith(fireworks('lying', 18)), fireworks('new', 5))).toBeUndefined();
+    expect(stacksOf(addItem(fullWith(fireworks('first', 18), fireworks('second', 1)), fireworks('new', 5)))).toEqual([
+      ['first', 20],
+      ['second', 4],
+    ]);
+    expect(addItem(fullWith(), fireworks('new', 1))).toBeUndefined();
+  });
+
+  it('fills the stacks before it takes a free place with what is left, which keeps its id', () => {
+    const inventory: Inventory = { coins: 0, equipped: {}, bag: bagOf([fireworks('lying', 18)]) };
+    expect(stacksOf(addItem(inventory, fireworks('new', 2)))).toEqual([['lying', 20]]);
+    expect(stacksOf(addItem(inventory, fireworks('new', 5)))).toEqual([
+      ['lying', 20],
+      ['new', 3],
+    ]);
+    // One left over is a single item again, which carries no count.
+    expect(addItem(inventory, fireworks('new', 3))!.bag[1]!.item).toEqual(item('fireworks', 'new'));
+  });
+
+  it('never merges two pieces of gear, alike or not', () => {
+    const inventory: Inventory = { coins: 0, equipped: {}, bag: bagOf([item('sword', 'first')]) };
+    expect(placesOf(addItem(inventory, { ...item('sword', 'second'), wear: 40 })!)).toEqual([
+      [0, 'first'],
+      [1, 'second'],
+    ]);
+    expect(addItem(fullWith(), item('cap', 'another-cap'))).toBeUndefined();
+  });
+
+  it('is worn nowhere when it is one to use up', () => {
+    const inventory: Inventory = { coins: 0, equipped: {}, bag: bagOf([fireworks('stack', 5)]) };
+    expect([equipItem(inventory, 'fighter', undefined, 1, 'stack'), equipItem(inventory, 'fighter', undefined, 1, 'stack', 'mainHand')]).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(grantPlace(inventory, fireworks('new', 1), 1)).toBe('bag');
+  });
+});
+
+describe('the wear of a fall', () => {
+  /** An item in every slot, each worn by `wear`. */
+  const dressed = (wear: number, offHand: BaseItemId = 'shield'): Inventory => {
+    const bases: Record<EquipSlot, BaseItemId> = {
+      mainHand: 'sword',
+      offHand,
+      head: 'cap',
+      shoulders: 'shoulders',
+      chest: 'tunic',
+      hands: 'gloves',
+      legs: 'trousers',
+      feet: 'boots',
+      neck: 'amulet',
+      bracelet1: 'bracelet',
+      bracelet2: 'bracelet',
+    };
+    const equipped = Object.fromEntries(EQUIP_SLOTS.map((slot) => [slot, { ...item(bases[slot], slot), ...(wear === 0 ? {} : { wear }) }]));
+    return { coins: 5, equipped, bag: bagOf([item('mace', 'mace')]) };
+  };
+  const wearsOf = (inventory: Inventory) => EQUIP_SLOTS.map((slot) => inventory.equipped[slot]!.wear ?? 0);
+
+  it.each([
+    [0, 10],
+    [95, 100],
+    [100, 100],
+  ])('takes a weapon, an off hand, and armor worn by %i to %i, never past 100, and leaves jewelry and the bag alone', (wear, after) => {
+    const worn = wornBy(dressed(wear), WEAR.fall);
+    expect(wearsOf(worn)).toEqual([after, after, after, after, after, after, after, after, wear, wear, wear]);
+    expect([worn.coins, worn.bag]).toEqual([5, dressed(wear).bag]);
+  });
+
+  it('wears a focus and a weapon in the off hand, and never the Moonstone', () => {
+    expect((['wand', 'dagger', 'moonstone'] as const).map((offHand) => wornBy(dressed(0, offHand), WEAR.fall).equipped.offHand!.wear)).toEqual([
+      10,
+      10,
+      undefined,
+    ]);
+  });
+
+  it('gives new gear where anything wore, and the same inventory where nothing did', () => {
+    const whole = dressed(0);
+    expect(wornBy(whole, WEAR.fall).equipped).not.toBe(whole.equipped);
+    expect(whole).toEqual(dressed(0));
+    const spent = dressed(100);
+    expect(wornBy(spent, WEAR.giveUp)).toBe(spent);
+  });
+});
+
+describe("the account's chest", () => {
+  it('stays with the inventory through a fall, a repair, a change of path, and an item given', () => {
+    const chest: Chest = { shelves: 2, items: [{ shelf: 1, place: 4, item: item('mace', 'kept') }] };
+    const inventory: Inventory = {
+      coins: 5,
+      equipped: { mainHand: { ...item('sword', 'sword'), wear: 40 }, offHand: item('dagger', 'dagger') },
+      bag: [],
+      chest,
+    };
+    const changed = {
+      fall: wornBy(inventory, WEAR.fall),
+      repair: withRepaired(inventory),
+      path: stowedFor(inventory, 'fighter', 'fighter-tank')!,
+      gift: grantItem(inventory, item('wand', 'gift'), 1)!,
+    };
+    for (const after of Object.values(changed)) expect(after).not.toBe(inventory);
+    expect(Object.values(changed).map((after) => after.chest)).toEqual([chest, chest, chest, chest]);
+  });
+});
+
+describe('when gear can be changed', () => {
+  const worn: Inventory = {
+    coins: 0,
+    equipped: { mainHand: item('sword', 'sword'), offHand: item('shield', 'shield'), head: item('cap', 'cap') },
+    bag: bagOf([item('dagger', 'dagger'), item('cap', 'other-cap')]),
+  };
+  const wear = (itemId: string) => equipItem(worn, 'fighter', undefined, 1, itemId)!;
+  const refusals = (after: Inventory) => [gearRefusal(worn, after, false, false), gearRefusal(worn, after, true, false), gearRefusal(worn, after, true, true)];
+
+  it('refuses a fallen dreamer every change of what they wear, and one in a fight all but the hands', () => {
+    const changes: Record<string, [Inventory, ...ReturnType<typeof refusals>]> = {
+      'a weapon put on': [wear('dagger'), undefined, undefined, 'fallen'],
+      'a cap put on': [wear('other-cap'), undefined, 'fight', 'fallen'],
+      'a shield put away': [unequipItem(worn, 'fighter', undefined, 1, 'offHand')!, undefined, undefined, 'fallen'],
+      'a cap put away': [moveItem(worn, 'fighter', undefined, 1, 'cap', 7)!, undefined, 'fight', 'fallen'],
+      'a sword thrown': [withoutItem(worn, 'sword'), undefined, undefined, 'fallen'],
+      'a cap thrown': [withoutItem(worn, 'cap'), undefined, 'fight', 'fallen'],
+    };
+    for (const [change, [after, ...expected]] of Object.entries(changes)) expect(refusals(after), change).toEqual(expected);
+  });
+
+  it('leaves the bag to sort in both, and what wears out in place worn', () => {
+    expect(refusals(moveItem(worn, 'fighter', undefined, 1, 'dagger', 9)!)).toEqual([undefined, undefined, undefined]);
+    expect(refusals(withoutItem(worn, 'dagger'))).toEqual([undefined, undefined, undefined]);
+    expect(refusals(wornBy(worn, WEAR.fall))).toEqual([undefined, undefined, undefined]);
+  });
+});
+
 describe('the inventory frame', () => {
   const sword = { ...commonInstance('sword'), rarity: 'uncommon' as const, affixes: [{ affixId: 'damage' as const, value: 2 }] };
   const wimple = { id: 'wimple', ...setPieceItem('cap', 3, 'healer', 1) };
@@ -330,6 +485,19 @@ describe('the inventory frame', () => {
     expect(message.bag.map(({ item }) => item.line)).toEqual([undefined, 'healer']);
     expect(message.trade).toEqual({ kind: 'bought', baseId: 'cap', tier: 1, rarity: 'common', coins: 5 });
     expect(inventoryOf(message)).toEqual(inventory);
+  });
+
+  it('carries the wear and the count of an item, a set piece included, and leaves both out of a whole single one', () => {
+    const used: Inventory = {
+      coins: 0,
+      equipped: { mainHand: { ...sword, wear: 40 }, head: { ...wimple, wear: 100 } },
+      bag: [{ place: 0, item: { ...commonInstance('fireworks'), count: 20 } }],
+    };
+    const message = inventoryMessage(used, {}, [{ ...commonInstance('fireworks'), count: 3 }]);
+    expect(inventoryOf(message)).toEqual(used);
+    expect(buyBackOf(message).map(({ count }) => count)).toEqual([3]);
+    const [whole] = inventoryMessage({ coins: 0, equipped: { mainHand: { ...sword, wear: 0, count: 1 } }, bag: [] }).equipped;
+    expect([Object.hasOwn(whole!.item, 'wear'), Object.hasOwn(whole!.item, 'count')]).toEqual([false, false]);
   });
 
   /** Only a build the server's items outrun reads such a frame; it shows what it knows rather than what it would mislabel. */

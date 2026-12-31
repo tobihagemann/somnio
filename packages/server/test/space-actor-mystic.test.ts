@@ -8,7 +8,6 @@ import { talents } from '../../core/test/support/talents.ts';
 import type { SpaceActor } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
-  COINS,
   CUDGEL,
   FULL_VIGIL,
   FALLEN_BESIDE_GHOST,
@@ -21,7 +20,7 @@ import {
   attackGhost,
   carrying,
   characterOf,
-  coinsOf,
+  coinsLying,
   energyOf,
   engage,
   face,
@@ -40,6 +39,8 @@ import { attachPlayer, makeMonsterSpawn, makeNPC } from './support/sectorFactory
 const MYSTIC: Partial<Character> = {
   progression: progression('mystic', { ward: 1, weaken: 1, bind: 1, 'dream-bolt': 1, veil: 1, 'sense-the-fallen': 1 }),
 };
+/** A purse that covers a reset up to level 4. */
+const RESET_PURSE = carrying({ coins: 200 });
 /** A Ghost's strike interval, in steps of 50 ms. */
 const STRIKE_STEPS = monsterKind('ghost').strikeSeconds * 20;
 /** Dream-Bolt's reach: the Ghost's radius and the dreamer's, and its range beyond contact. */
@@ -59,18 +60,18 @@ const healthOf = (space: SpaceActor, entityId: string) => energyOf(space, entity
 const sensed = (messages: readonly SomnioMessage[]) => payloads(messages, 'sensed').map(({ bearings }) => bearings);
 
 describe('Ward', () => {
-  it('counts its Mystic among those who fought each nightmare its holder fights, so they share it from beyond the share radius', () => {
+  it('counts its Mystic among those who fought each nightmare its holder fights, so they share it from beyond the share radius', async () => {
     const { clock, space } = arena();
     const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: STRIKER, inventory: wearing(CUDGEL) });
     // 5.9 m from Bob, within Ward's reach, and 6.6 m from the Ghost, beyond its notice and the share radius.
-    const alice = attachPlayer(space, { x: 10, z: 16.6 }, 'alice', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
+    const alice = attachPlayer(space, { x: 10, z: 16.6 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
     attackGhost(space, bob.entityId);
     space.step(0);
     space.handleTarget(bob.entityId, alice.entityId);
     space.handleUseAbility('ward', alice.entityId);
     clock.ms += 1000;
     runSwings({ space, clock }, 2);
-    expect(coinsOf(space, alice.entityId)).toBe(COINS + monsterKind('ghost').bounty / 2);
+    expect(coinsLying(await collectMessages(alice.outbox))).toBe(monsterKind('ghost').bounty / 2);
   });
 
   it("takes whole hits in its holder's place until it is spent, then ends, and a hit it takes all of costs no balance", async () => {
@@ -194,10 +195,10 @@ describe('an effect on a nightmare', () => {
     ]);
   });
 
-  it('from a Veiled Mystic at rest counts them in no fight it begins after, so they share nothing of its fall', () => {
+  it('from a Veiled Mystic at rest counts them in no fight it begins after, so they share nothing of its fall', async () => {
     const { clock, space } = arena();
     // 6.5 m off: within Weaken's reach, beyond its notice and the share radius.
-    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
+    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
     space.handleUseAbility('veil', alice.entityId);
     clock.ms += 1000;
     space.handleTarget(GHOST, alice.entityId);
@@ -207,7 +208,7 @@ describe('an effect on a nightmare', () => {
     attackGhost(space, bob.entityId);
     clock.ms += 1000;
     runSwings({ space, clock }, 3);
-    expect([alice, bob].map((player) => coinsOf(space, player.entityId))).toEqual([COINS, monsterKind('ghost').bounty]);
+    expect([coinsLying(await collectMessages(alice.outbox)), coinsLying(await collectMessages(bob.outbox))]).toEqual([0, monsterKind('ghost').bounty]);
   });
 });
 
@@ -359,16 +360,16 @@ describe('Bind', () => {
     expect(healthOf(space, bob.entityId)).toBe(91);
   });
 
-  it('has its caster share the nightmare another drives off, from beyond the share radius', () => {
+  it('has its caster share the nightmare another drives off, from beyond the share radius', async () => {
     const { clock, space } = arena();
     // 6.5 m off: within Bind's reach, beyond the share radius.
-    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
+    const alice = attachPlayer(space, { x: 10, z: 16.5 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
     const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: STRIKER, inventory: wearing(CUDGEL) });
     space.handleTarget(GHOST, alice.entityId);
     space.handleUseAbility('bind', alice.entityId);
     attackGhost(space, bob.entityId);
     runSwings({ space, clock }, 3);
-    expect(coinsOf(space, alice.entityId)).toBe(COINS + monsterKind('ghost').bounty / 2);
+    expect(coinsLying(await collectMessages(alice.outbox))).toBe(monsterKind('ghost').bounty / 2);
   });
 });
 
@@ -444,8 +445,9 @@ describe('Dream-Bolt', () => {
 
   it('lands nothing on a nightmare another bolt drove off while it flew', () => {
     const { space, clock, steps } = arena({}, { ground: 9 });
-    const alice = attachPlayer(space, { x: 10, z: 15 }, 'alice', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
-    const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
+    const { outbox, sent } = recordingOutbox();
+    const alice = attachPlayer(space, { x: 10, z: 15 }, 'alice', { outbox, character: MYSTIC, inventory: wearing(WAND) });
+    const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: MYSTIC, inventory: wearing(WAND) });
     for (const { entityId } of [alice, bob]) space.handleTarget(GHOST, entityId);
     // Four bolts leave the Ghost 12 of its 60, all landing in one step.
     for (let bolt = 0; bolt < 4; bolt += 1) {
@@ -453,26 +455,27 @@ describe('Dream-Bolt', () => {
       clock.ms += 3000;
     }
     space.step(0);
-    const before = coinsOf(space, alice.entityId);
+    expect(coinsLying(sent)).toBe(0);
     space.handleUseAbility('dream-bolt', alice.entityId);
     space.handleUseAbility('dream-bolt', bob.entityId);
     steps(flightSteps(0.7));
-    expect(coinsOf(space, alice.entityId)).toBe(before + monsterKind('ghost').bounty / 2);
+    expect(coinsLying(sent)).toBe(monsterKind('ghost').bounty / 2);
     steps(flightSteps(5));
-    expect(coinsOf(space, alice.entityId)).toBe(before + monsterKind('ghost').bounty / 2);
+    expect(coinsLying(sent)).toBe(monsterKind('ghost').bounty / 2);
   });
 
   it('drives the nightmare off at none, paying the Mystic who did it from beyond the share radius', async () => {
     const { space, clock } = arena({}, { ground: 9 });
-    const alice = attachPlayer(space, { x: 10, z: 18 }, 'alice', { character: MYSTIC, inventory: carrying({ coins: COINS, worn: [WAND] }) });
+    const alice = attachPlayer(space, { x: 10, z: 18 }, 'alice', { character: MYSTIC, inventory: wearing(WAND) });
     space.handleTarget(GHOST, alice.entityId);
     for (let bolt = 0; bolt < 5; bolt += 1) {
       space.handleUseAbility('dream-bolt', alice.entityId);
       clock.ms += 3000;
     }
     space.step(0);
-    expect(payloads(await collectMessages(alice.outbox), 'condition').at(-1)).toEqual({ entityId: GHOST, condition: 'fallen' });
-    expect(coinsOf(space, alice.entityId)).toBe(COINS + monsterKind('ghost').bounty);
+    const messages = await collectMessages(alice.outbox);
+    expect(payloads(messages, 'condition').at(-1)).toEqual({ entityId: GHOST, condition: 'fallen' });
+    expect(coinsLying(messages)).toBe(monsterKind('ghost').bounty);
   });
 
   it('drives the nightmare off for a Mystic fallen while it flew, who still shares in its bounty and experience', async () => {
@@ -487,7 +490,7 @@ describe('Dream-Bolt', () => {
     space.step(0);
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', {
       character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 1 }), ...wounded(5) },
-      inventory: carrying({ coins: COINS, worn: [WAND] }),
+      inventory: wearing(WAND),
     });
     space.handleTarget(GHOST, alice.entityId);
     space.handleUseAbility('dream-bolt', alice.entityId);
@@ -495,8 +498,8 @@ describe('Dream-Bolt', () => {
     expect(space.isFallen(alice.entityId)).toBe(true);
     steps(flightSteps(0.7));
     expect((await ghostNow(space)).condition).toBe('fallen');
-    expect(coinsOf(space, alice.entityId)).toBeGreaterThan(COINS);
     expect(characterOf(space, alice.entityId).progression.experience).toBeGreaterThan(0);
+    expect(coinsLying(await collectMessages(alice.outbox))).toBeGreaterThan(0);
   });
 
   it('lands from outside the spawn area of a nightmare at rest, which then chases the Mystic', async () => {
@@ -676,6 +679,7 @@ describe('Sense the Fallen', () => {
     const alice = attachPlayer(space, { x: 4, z: 5 }, 'alice', {
       outbox: recorded.outbox,
       character: { progression: progression('mystic', { ward: 1, 'dream-bolt': 2, 'sense-the-fallen': 1 }, { level: 4 }) },
+      inventory: RESET_PURSE,
     });
     attachPlayer(space, { x: 5, z: 5 }, 'bob', { character: wounded(0) });
     recorded.sent.splice(0);
@@ -700,6 +704,7 @@ describe('the Mystic master', () => {
     const alice = attachPlayer(space, AT_TACITA, 'alice', {
       outbox: recorded.outbox,
       character: { progression: progression('mystic', SPENT, { level: 3, experience: 12 }) },
+      inventory: RESET_PURSE,
     });
     recorded.sent.splice(0);
     space.handleResetTalents(TACITA, alice.entityId);
@@ -710,11 +715,20 @@ describe('the Mystic master', () => {
 
   it('resets no other role, no Mystic at another master, and no one beyond speaking distance', async () => {
     const { space } = tower();
-    const healer = attachPlayer(space, AT_TACITA, 'healer', { character: { progression: progression('healer', { touch: 2 }, { level: 2 }) } });
+    const healer = attachPlayer(space, AT_TACITA, 'healer', {
+      character: { progression: progression('healer', { touch: 2 }, { level: 2 }) },
+      inventory: RESET_PURSE,
+    });
     space.handleResetTalents(TACITA, healer.entityId);
-    const atSana = attachPlayer(space, { x: 16, z: 5 }, 'atSana', { character: { progression: progression('mystic', SPENT, { level: 3 }) } });
+    const atSana = attachPlayer(space, { x: 16, z: 5 }, 'atSana', {
+      character: { progression: progression('mystic', SPENT, { level: 3 }) },
+      inventory: RESET_PURSE,
+    });
     space.handleResetTalents('npc:TestSector/sana', atSana.entityId);
-    const far = attachPlayer(space, { x: 4, z: 7 }, 'far', { character: { progression: progression('mystic', SPENT, { level: 3 }) } });
+    const far = attachPlayer(space, { x: 4, z: 7 }, 'far', {
+      character: { progression: progression('mystic', SPENT, { level: 3 }) },
+      inventory: RESET_PURSE,
+    });
     space.handleResetTalents(TACITA, far.entityId);
     for (const { entityId, outbox } of [healer, atSana, far]) {
       expect(payloads(await collectMessages(outbox), 'progression')).toHaveLength(1);

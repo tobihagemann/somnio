@@ -45,7 +45,7 @@ import type {
   SeenGround,
 } from '@somnio/core';
 import type { LootMessage, Role, SensedBearingMessage } from '@somnio/protocol';
-import { lootName, t } from '@/i18n';
+import { currentLocale, lootName, t } from '@/i18n';
 import { committedNPCNames, committedSectors } from '@/splash/sectors';
 import { placeName } from './placeNames';
 import { objectiveCount, questAsks, questTitle, returnLine } from './questText';
@@ -289,7 +289,7 @@ export function dotsOf(ground: MapGround, standing: StandingMarks, { asked }: Pi
   }
   const drops = [...bodies.loot.values()]
     .filter(({ shared }) => shared !== true)
-    .map(({ x, z, contents }): MapDot => ({ space, at: { x, z }, look: 'drop', says: named(lootName(contents, t)), quests: [] }));
+    .map(({ x, z, contents }): MapDot => ({ space, at: { x, z }, look: 'drop', says: named(lootName(contents, t, currentLocale())), quests: [] }));
   const fallen = bodies.sensed.map(({ name, x, z }): MapDot => ({ space, at: { x, z }, look: 'fallen', says: named(name), quests: [] }));
   return [...standing.doors, ...people, ...drops, ...nightmares, ...dreamers, ...fallen, ...hunters];
 }

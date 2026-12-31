@@ -31,7 +31,7 @@ describe('inventory round trip', () => {
   it('register then login surfaces the starter inventory in the inventory frame', async () => {
     const joined = await joinFreshPlayer(server.url, 'starter');
     expect(joinInventory(joined)).toEqual({
-      coins: 100,
+      coins: 0,
       equipped: [{ slot: 'mainHand', item: { id: expect.any(String), baseId: 'cudgel', tier: 1, rarity: 'common', affixes: [], requiredLevel: 1 } }],
       bag: [],
     });
@@ -44,14 +44,14 @@ describe('inventory round trip', () => {
     joined.client.send(frame({ tag: 'unequip', payload: { slot: 'mainHand' } }));
     const unequipped = await joined.client.until('inventory');
     expect(unequipped.target.tag === 'inventory' ? unequipped.target.payload : undefined).toEqual({
-      coins: 100,
+      coins: 0,
       equipped: [],
       bag: [{ place: 0, item: cudgel }],
     });
     joined.client.send(frame({ tag: 'equip', payload: { itemId: cudgel.id } }));
     const equipped = await joined.client.until('inventory');
     expect(equipped.target.tag === 'inventory' ? equipped.target.payload : undefined).toEqual({
-      coins: 100,
+      coins: 0,
       equipped: [{ slot: 'mainHand', item: cudgel }],
       bag: [],
     });

@@ -1,9 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ABILITIES, COMBAT, PATHS, scaled, statsOf, swingFor, takenRank, wholeAmount } from '@somnio/core';
-import type { MonsterSpawn, SwingFooting } from '@somnio/core';
+import {
+  ABILITIES,
+  COMBAT,
+  NO_QUESTS,
+  PATHS,
+  dayBounties,
+  scaled,
+  statsOf,
+  swingFor,
+  takenRank,
+  wholeAmount,
+  withAccepted,
+  withAcceptedBounty,
+} from '@somnio/core';
+import type { Inventory, MonsterKindId, MonsterSpawn, SwingFooting } from '@somnio/core';
 import type { BlowMessage, SomnioMessage } from '@somnio/protocol';
 import type * as Combat from '../../core/src/combat.ts';
-import { SpawnSupply } from '../scripts/balance/playTime.ts';
+import { carrying, common } from '../../core/test/support/items.ts';
+import { coinStretch, SpawnSupply } from '../scripts/balance/playTime.ts';
 import { SpaceActor } from '../src/world/spaceActor.ts';
 import { BUILDS, STEP_SECONDS, buildOf, dreamerId, fullPoolsOf, simulateChain, simulateEndurance, simulateFight } from './support/balance.ts';
 import type { FrameWatcher, SeenFrame } from './support/balance.ts';
@@ -310,5 +324,43 @@ describe('the spawn supply', () => {
     });
 
     expect(stood).toEqual([0, 0, 0, 50, 100, 150, 200]);
+  });
+});
+
+describe('the coins of a stretch', () => {
+  const worn = (...baseIds: Parameters<typeof common>[0][]): Inventory => carrying({ worn: baseIds.map((baseId) => ({ id: baseId, ...common(baseId) })) });
+  /** What both wears of a fall cost to repair: 30 for the sword of 150, and nothing for the amulet. */
+  const WISP_KIT = worn('sword', 'amulet');
+  /** 1 for the cudgel of 2, rounded up, and 18 for the shield of 90. */
+  const CROW_KIT = worn('cudgel', 'shield');
+  const KITS: Partial<Record<MonsterKindId, Inventory>> = { 'petal-wisp': WISP_KIT, 'orchard-crow': CROW_KIT };
+
+  it("are the pay of nightmares, quests, and bounties an hour, and each fall's repair by the kit of its fight, a run on average", () => {
+    const [bounty] = dayBounties(0, [{ name: 'Orchards', kinds: [{ kind: 'orchard-crow', alive: 5 }], wayLevel: 0 }]);
+    const turnedIn = withAcceptedBounty(withAccepted(NO_QUESTS, 'newcomer-errand'), bounty!).active;
+    const fight = { kind: 'fight', land: 'Orchards', ranks: [{ rank: 'nightmare', share: 1 }], experience: 0 } as const;
+    const stretch = coinStretch(
+      [
+        { kind: 'walk', land: undefined, seconds: 3000 },
+        { ...fight, monsterKind: 'petal-wisp', seconds: 300, losses: 0.5 },
+        { kind: 'carrier', land: undefined, seconds: 300, carrier: 'npc:Town/anyone', turnedIn, taken: [] },
+        { ...fight, monsterKind: 'orchard-crow', seconds: 1800, losses: 1.5 },
+        // An egg, which nobody has a kit against.
+        { ...fight, monsterKind: 'brood-egg', seconds: 1800, losses: 0 },
+      ],
+      2,
+      {
+        role: 'fighter',
+        kits: (kindId) => {
+          const kit = KITS[kindId];
+          if (kit === undefined) throw new Error(`no kit against a ${kindId}`);
+          return kit;
+        },
+      },
+    );
+
+    // 8 for the wisp, 19 for the crow, 15 for the errand, and 95 for the bounty, in two hours over both runs.
+    expect(stretch).toMatchObject({ hours: 1, coinsPerHour: 137 / 2, falls: 1, repairs: (0.5 * 30 + 1.5 * 19) / 2 });
+    expect(stretch.salesPerHour).toBeGreaterThan(0);
   });
 });

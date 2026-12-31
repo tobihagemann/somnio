@@ -103,6 +103,8 @@ export const HUD_ICONS = {
   ),
   /** A tunic, for what the player wears. */
   character: drawn('<path d="M8 3L1.8 6.2l2 5.5 3.2-1.2V21h10V10.5l3.2 1.2 2-5.5L16 3c-.7 1.8-2.2 2.7-4 2.7S8.7 4.8 8 3z"/>'),
+  /** An anvil, for gear that wears and what repairs it. */
+  anvil: drawn('<path d="M1 6h6v5C4 11 1.5 9 1 6zm7-1h15v3c-4 0-6 2-6 5l3 4v2H8v-2l3-3c0-1-1-2-3-2z"/>'),
   /** An open book, the quest log. */
   quests: drawn('<path d="M11 6.2C8.8 4.7 5.9 4.2 2 4.3v14c3.9-.1 6.8.4 9 1.9zM13 6.2c2.2-1.5 5.1-2 9-1.9v14c-3.9-.1-6.8.4-9 1.9z"/>'),
   /** A sheet folded in three, the big map. */

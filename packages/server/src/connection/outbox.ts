@@ -4,36 +4,38 @@ import { encodeOrWarn } from './encodeFrame.ts';
 
 /**
  * Enqueue-only mailbox the space actor pushes broadcasts into. `send` never blocks; once the
- * in-flight count exceeds the high watermark the outbox marks itself overflowed and finishes, so
- * the writer drains what is queued and closes the socket with `outbox overflow` rather than
- * back-pressuring the space's broadcast loop on one slow client.
+ * in-flight count exceeds the high watermark the outbox drops what is queued, finishes, and calls
+ * `onOverflow` rather than back-pressuring the space's broadcast loop on one slow client.
  */
 export class ConnectionOutbox {
   private readonly highWatermark: number;
+  private readonly onOverflow: () => void;
   private readonly queue: string[] = [];
   private inflight = 0;
   private finished = false;
-  private overflowedFlag = false;
   private wake: (() => void) | undefined;
 
-  constructor(highWatermark: number) {
+  constructor(highWatermark: number, onOverflow: () => void = () => {}) {
     this.highWatermark = highWatermark;
+    this.onOverflow = onOverflow;
   }
 
   send(frame: string): void {
-    if (this.finished || this.overflowedFlag) return;
+    if (this.finished) return;
     this.inflight += 1;
     if (this.inflight > this.highWatermark) {
-      this.overflowedFlag = true;
-      this.finished = true;
-      this.notify();
+      this.queue.length = 0;
+      this.finish();
+      this.onOverflow();
       return;
     }
     this.queue.push(frame);
     this.notify();
   }
 
+  /** Encodes nothing once the outbox is finished, so a client that stopped reading costs no more than its requests. */
   sendEncoded(message: SomnioMessage, logger: Logger): void {
+    if (this.finished) return;
     const frame = encodeOrWarn(message, logger);
     if (frame !== undefined) this.send(frame);
   }
@@ -46,10 +48,6 @@ export class ConnectionOutbox {
   finish(): void {
     this.finished = true;
     this.notify();
-  }
-
-  get overflowed(): boolean {
-    return this.overflowedFlag;
   }
 
   /** Yields queued frames until the outbox is finished and drained. */

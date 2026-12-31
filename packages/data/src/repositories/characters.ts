@@ -26,7 +26,7 @@ import type { SomnioDatabase } from '../db.ts';
 import { confusableSkeleton } from '../namePolicy/namePolicy.ts';
 import type { Database } from '../schema.ts';
 import { RepositoryDecodingError, isUniqueViolation } from './errors.ts';
-import { insertItems } from './items.ts';
+import { insertItems, replaceItems } from './items.ts';
 import { replaceQuests } from './quests.ts';
 
 /** Surfaced from the unique-name constraint race, so the handler answers `nameExists`. */
@@ -41,7 +41,12 @@ export class CharacterNameTakenError extends Error {
 export interface CharacterRepository {
   /** Provisions the character with its starting coins and items in one transaction, never played. */
   create(accountId: string, name: string, people: People, starterInventory: Inventory): Promise<Character>;
-  /** The account's characters in `compareCharacters` order. */
+  /**
+   * The account's characters in `compareCharacters` order. A checkpoint with a chest in it whose commit is
+   * still under way, also one the pool's timeouts gave up on, is waited for, so what a join reads next, the
+   * chest above all, is never older than what it leaves. The read fails where that takes longer than the
+   * statement timeout. It waits for no other write, so the account's saves are settled first.
+   */
   findByAccount(accountId: string): Promise<Character[]>;
   findByName(name: string): Promise<Character | undefined>;
   /**
@@ -52,8 +57,9 @@ export interface CharacterRepository {
   snapshot(character: Character): Promise<boolean>;
   /**
    * Atomically persists the character with its coins and replaces its talent, bar, luck, item, quest, and
-   * bounty rows in one transaction, gated by the same `last_seen` skip-if-stale guard. Returns `false`
-   * (touching neither) when the character update was skipped as stale.
+   * bounty rows in one transaction, gated by the same `last_seen` skip-if-stale guard. With a chest in the
+   * inventory it replaces the account's chest, its shelves and its item rows, as well, and without one it
+   * leaves the chest alone. Returns `false` (touching none of it) when the character update was skipped as stale.
    */
   persistCheckpoint(character: Character, inventory: Inventory): Promise<boolean>;
   /** Deletes one of the account's characters with its talent, bar, luck, item, quest, and bounty rows; `false` when the account has no such character. */
@@ -323,18 +329,17 @@ async function insertCharacter(db: Kysely<Database>, accountId: string, characte
 }
 
 /**
- * The guarded update both persistence paths share: `RETURNING id` so the row count comes back
- * through the result rows, and `last_seen <` so an older snapshot never overwrites a newer one.
+ * The guarded update both persistence paths share: `last_seen <` so an older snapshot never
+ * overwrites a newer one, and the row's account returned, or `undefined` when it was skipped.
  */
-async function guardedUpdate(db: Kysely<Database>, character: Character): Promise<boolean> {
-  const updated = await db
+async function guardedUpdate(db: Kysely<Database>, character: Character): Promise<{ account_id: string } | undefined> {
+  return db
     .updateTable('characters')
     .set(characterColumns(character))
     .where('id', '=', character.id)
     .where('last_seen', '<', character.lastSeen)
-    .returning('id')
-    .execute();
-  return updated.length > 0;
+    .returning('account_id')
+    .executeTakeFirst();
 }
 
 export class PostgresCharacterRepository implements CharacterRepository {
@@ -349,7 +354,7 @@ export class PostgresCharacterRepository implements CharacterRepository {
     try {
       await this.db.transaction().execute(async (transaction) => {
         await insertCharacter(transaction, accountId, character, starterInventory.coins);
-        await insertItems(transaction, character.id, starterInventory);
+        await insertItems(transaction, accountId, character.id, starterInventory);
       });
     } catch (error) {
       if (isUniqueViolation(error, CHARACTER_NAME_CONSTRAINTS)) throw new CharacterNameTakenError();
@@ -359,6 +364,8 @@ export class PostgresCharacterRepository implements CharacterRepository {
   }
 
   async findByAccount(accountId: string): Promise<Character[]> {
+    // A checkpoint updates the account's row with the chest and holds it until its commit is done.
+    await this.db.selectFrom('accounts').select('id').where('id', '=', accountId).forShare().execute();
     const rows = await this.db.selectFrom('characters').select(CHARACTER_COLUMNS).where('account_id', '=', accountId).execute();
     return (await this.withProgressionRows(rows)).sort(compareCharacters);
   }
@@ -390,13 +397,14 @@ export class PostgresCharacterRepository implements CharacterRepository {
     );
   }
 
-  snapshot(character: Character): Promise<boolean> {
-    return guardedUpdate(this.db, character);
+  async snapshot(character: Character): Promise<boolean> {
+    return (await guardedUpdate(this.db, character)) !== undefined;
   }
 
   persistCheckpoint(character: Character, inventory: Inventory): Promise<boolean> {
     return this.db.transaction().execute(async (transaction) => {
-      if (!(await guardedUpdate(transaction, character))) return false;
+      const updated = await guardedUpdate(transaction, character);
+      if (updated === undefined) return false;
       await transaction.deleteFrom('character_talents').where('character_id', '=', character.id).execute();
       const talentRows = character.progression.talents.map((held) => ({ character_id: character.id, talent_id: held.talentId, rank: held.rank }));
       if (talentRows.length > 0) await transaction.insertInto('character_talents').values(talentRows).execute();
@@ -409,8 +417,10 @@ export class PostgresCharacterRepository implements CharacterRepository {
       const luckRows = luckRowsOf(character.id, character.luck);
       if (luckRows.length > 0) await transaction.insertInto('character_luck').values(luckRows).execute();
       await transaction.updateTable('characters').set({ coins: inventory.coins }).where('id', '=', character.id).execute();
-      await transaction.deleteFrom('items').where('character_id', '=', character.id).execute();
-      await insertItems(transaction, character.id, inventory);
+      if (inventory.chest !== undefined) {
+        await transaction.updateTable('accounts').set({ chest_shelves: inventory.chest.shelves }).where('id', '=', updated.account_id).execute();
+      }
+      await replaceItems(transaction, updated.account_id, character.id, inventory);
       await replaceQuests(transaction, character.id, character.quests);
       return true;
     });

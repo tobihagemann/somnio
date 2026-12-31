@@ -70,6 +70,8 @@ export type GameplayMessage = Extract<
       | 'serverSay'
       | 'energy'
       | 'inventory'
+      | 'goods'
+      | 'chest'
       | 'loot'
       | 'lootGone'
       | 'progression'
@@ -88,6 +90,7 @@ export type GameplayMessage = Extract<
       | 'mend'
       | 'landed'
       | 'poolOfLight'
+      | 'firework'
       | 'vitals'
       | 'nearbyVitals'
       | 'threat'
@@ -795,6 +798,8 @@ export class ConnectionController {
       case 'serverSay':
       case 'energy':
       case 'inventory':
+      case 'goods':
+      case 'chest':
       case 'loot':
       case 'lootGone':
       case 'progression':
@@ -813,6 +818,7 @@ export class ConnectionController {
       case 'mend':
       case 'landed':
       case 'poolOfLight':
+      case 'firework':
       case 'vitals':
       case 'nearbyVitals':
       case 'threat':

@@ -1,4 +1,5 @@
 import type { WorldEntityKind } from '@somnio/core';
+import type { Service } from '@somnio/protocol';
 import type { PressTarget } from '@/scene/worldScene';
 import { preloadPictures } from './framePictures';
 
@@ -12,6 +13,7 @@ export const CURSOR_PICTURES = {
   notice: '/assets/UI/Cursors/notice.png 1x, /assets/UI/Cursors/notice-2x.png 2x',
   door: '/assets/UI/Cursors/door.png 1x, /assets/UI/Cursors/door-2x.png 2x',
   stool: '/assets/UI/Cursors/stool.png 1x, /assets/UI/Cursors/stool-2x.png 2x',
+  chest: '/assets/UI/Cursors/chest.png 1x, /assets/UI/Cursors/chest-2x.png 2x',
 };
 export type CursorShape = keyof typeof CURSOR_PICTURES;
 export type CursorName = Exclude<CursorShape, 'fist'>;
@@ -29,10 +31,11 @@ export const HOTSPOTS: Readonly<Record<CursorShape, readonly [x: number, y: numb
   notice: [4, 6],
   door: [6, 8],
   stool: [6, 8],
+  chest: [12, 4],
 };
 
-/** The cursor over what a press on the play field would land on, saying what a mouse's left press does there. */
-export function cursorFor(target: PressTarget | undefined, entityKind: WorldEntityKind | undefined): CursorName {
+/** The cursor over what a press on the play field would land on, saying what a mouse's left press does there. `service` is a fixture's. */
+export function cursorFor(target: PressTarget | undefined, entityKind: WorldEntityKind | undefined, service: Service | undefined): CursorName {
   switch (target?.kind) {
     case 'loot':
     case 'thing':
@@ -40,7 +43,7 @@ export function cursorFor(target: PressTarget | undefined, entityKind: WorldEnti
     case 'entity':
       return entityKind === 'monster' ? 'attack' : entityKind === 'npc' ? 'talk' : 'point';
     case 'fixture':
-      return 'notice';
+      return service === 'chest' ? 'chest' : 'notice';
     case 'seat':
       return 'stool';
     case 'door':

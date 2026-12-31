@@ -91,6 +91,9 @@ const TROPHY_TAG = {
   },
 } as const;
 
+/** The plate a pile's number stands on, in the same pixels: the text's own, with room for the picture of a coin before it, which it holds in shares of its height. */
+const COIN_PLATE = { ink: '#f7f0dc', textLeft: 27, picture: { left: 0.18, top: 0.1, size: 0.8 } } as const;
+
 export interface RasterArt {
   canvas: HTMLCanvasElement;
   /** Footprint in overlay pixels; the scene scales it into world meters. */
@@ -318,10 +321,23 @@ export function cssColor(color: number): string {
 
 /** A line of text in `ink` on a flat dark plate the world shows through. */
 export function renderTextPlate(text: string, ink: string): RasterArt {
-  return renderPlate(text, ink, TEXT_PLATE.sidePadding, (context, width, height) => {
-    context.fillStyle = TEXT_PLATE.color;
-    context.fillRect(0, 0, width, height);
+  return renderPlate(text, ink, TEXT_PLATE.sidePadding, paintTextPlate);
+}
+
+/** How many coins a pile holds, behind the picture of a coin, on the plate of any other text. The picture's place stays empty without it. */
+export function renderCoinPlate(amount: string, picture: HTMLImageElement | undefined): RasterArt {
+  return renderPlate(amount, COIN_PLATE.ink, COIN_PLATE.textLeft, (context, width, height) => {
+    paintTextPlate(context, width, height);
+    if (picture === undefined) return;
+    const { left, top, size } = COIN_PLATE.picture;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(picture, height * left, height * top, height * size, height * size);
   });
+}
+
+function paintTextPlate(context: CanvasRenderingContext2D, width: number, height: number): void {
+  context.fillStyle = TEXT_PLATE.color;
+  context.fillRect(0, 0, width, height);
 }
 
 /** A trophy's name on a leather tag, pointed at the left, behind a small skull. */

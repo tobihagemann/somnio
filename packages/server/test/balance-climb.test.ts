@@ -10,6 +10,7 @@ const SPRING: SpringTime = {
   hoursPerRare: 1,
   hoursPerSetPiece: 1,
   coinsPerHour: { nightmares: 0, sales: 0, quests: 0, bounties: 0 },
+  purse: { hours: 4, coinsPerHour: 0, salesPerHour: 0, falls: 0, repairs: 0 },
   level: 7,
   hoursPerLevel: 1,
   experiencePerHour: { nightmares: 300, quests: 200, bounties: 100 },
@@ -34,14 +35,14 @@ describe("the climb to winter's Heart", () => {
 
 describe('the balance report', () => {
   // The report fights every row once with one seed, about 10 s alone and longer beside the rest of the suite.
-  it('runs to its summary, the play time, the climb, and the bands printed', { timeout: 120_000 }, () => {
+  it('runs to its summary, the play time, what coins buy, the climb, and the bands printed', { timeout: 120_000 }, () => {
     const report = execFileSync(process.execPath, [fileURLToPath(new URL('../scripts/balance/main.ts', import.meta.url)), '--seeds', '1'], {
       encoding: 'utf8',
       maxBuffer: 16 * 1024 * 1024,
       // Below the test's own timeout, so a report that hangs is ended and fails the test rather than holding its worker.
       timeout: 100_000,
     });
-    for (const heading of ['## Fights', '## Play time', "### The climb to winter's Heart, a projection", '## Bands', '## Summary'])
+    for (const heading of ['## Fights', '## Play time', '### What coins buy', "### The climb to winter's Heart, a projection", '## Bands', '## Summary'])
       expect(report, heading).toContain(`\n${heading}\n`);
     // The climb is summed from the level after summer's last, which its text and its total both name.
     expect(report).toContain('built: from the start of autumn (level 13) on, the even kills');

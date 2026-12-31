@@ -19,6 +19,34 @@
     "en": "%1$@ bought back for %2$@c.",
     "de": "%1$@ für %2$@c zurückgekauft."
   },
+  "%1$@ ×%2$@": {
+    "en": "%1$@ ×%2$@",
+    "de": "%1$@ ×%2$@"
+  },
+  "%1$@ repaired for %2$@c.": {
+    "en": "%1$@ repaired for %2$@c.",
+    "de": "%1$@ für %2$@c repariert."
+  },
+  "Your gear is repaired for %@c.": {
+    "en": "Your gear is repaired for %@c.",
+    "de": "Deine Ausrüstung wurde für %@c repariert."
+  },
+  "Talents reset for %@c.": {
+    "en": "Talents reset for %@c.",
+    "de": "Talente für %@c zurückgesetzt."
+  },
+  "New shelf bought for %@c.": {
+    "en": "New shelf bought for %@c.",
+    "de": "Neues Fach für %@c gekauft."
+  },
+  "1 coin": {
+    "en": "1 coin",
+    "de": "1 Münze"
+  },
+  "%@ coins": {
+    "en": "%@ coins",
+    "de": "%@ Münzen"
+  },
   "%1$@ bought for %2$@c.": {
     "en": "%1$@ bought for %2$@c.",
     "de": "%1$@ für %2$@c gekauft."
@@ -235,9 +263,9 @@
     "en": "...outside a fight",
     "de": "...außerhalb eines Kampfes"
   },
-  "Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.": {
-    "en": "Each level from 2 gives you a talent point. %@ takes back every point you spent, free of charge.",
-    "de": "Ab Stufe 2 gibt dir jede Stufe einen Talentpunkt. %@ nimmt jeden ausgegebenen Punkt kostenlos zurück."
+  "Each level from 2 gives you a talent point. For %1$@c, %2$@ takes back every point you spent.": {
+    "en": "Each level from 2 gives you a talent point. For %1$@c, %2$@ takes back every point you spent.",
+    "de": "Ab Stufe 2 gibt dir jede Stufe einen Talentpunkt. Für %1$@c nimmt %2$@ jeden ausgegebenen Punkt zurück."
   },
   "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.": {
     "en": "Emotes: /wave, /cheer, /bow, /salute, /point, /laugh, /cry, /dance, /kneel, /sit, /lie, /pushups, /situps, /stand. On your target: /swap, /push, /drag, /follow. Hold E to choose one.",
@@ -655,9 +683,9 @@
     "en": "%@ s to answer",
     "de": "Noch %@ s zum Antworten"
   },
-  "%@ sells common gear and buys what you find.": {
-    "en": "%@ sells common gear and buys what you find.",
-    "de": "%@ verkauft gewöhnliche Ausrüstung und kauft, was du findest."
+  "%@ sells and repairs gear, and buys what you find.": {
+    "en": "%@ sells and repairs gear, and buys what you find.",
+    "de": "%@ verkauft und repariert Ausrüstung und kauft, was du findest."
   },
   "%@ has a quest for you.": {
     "en": "%@ has a quest for you.",
@@ -1258,6 +1286,14 @@
   "Fits only the %@ slot.": {
     "en": "Fits only the %@ slot.",
     "de": "Passt nur in den Platz „%@“."
+  },
+  "Not for wearing": {
+    "en": "Not for wearing",
+    "de": "Nicht zum Anlegen"
+  },
+  "You can't wear this.": {
+    "en": "You can't wear this.",
+    "de": "Das kannst du nicht anlegen."
   },
   "Fullscreen": {
     "en": "Fullscreen",
@@ -1991,6 +2027,18 @@
     "en": "Shop",
     "de": "Laden"
   },
+  "Smith": {
+    "en": "Smith",
+    "de": "Schmied"
+  },
+  "Market": {
+    "en": "Market",
+    "de": "Markt"
+  },
+  "Your chest": {
+    "en": "Your chest",
+    "de": "Deine Truhe"
+  },
   "Shopkeeper": {
     "en": "Shopkeeper",
     "de": "Krämer"
@@ -2267,6 +2315,14 @@
     "en": "This door opens only at night.",
     "de": "Diese Tür öffnet sich nur bei Nacht."
   },
+  "Not while you lie fallen.": {
+    "en": "Not while you lie fallen.",
+    "de": "Nicht, solange du kampfunfähig bist."
+  },
+  "Only under the open sky.": {
+    "en": "Only under the open sky.",
+    "de": "Nur unter freiem Himmel."
+  },
   "This stays with you.": {
     "en": "This stays with you.",
     "de": "Das bleibt dir erhalten."
@@ -2415,9 +2471,9 @@
     "en": "You hold another master's trial. One trial at a time. You can give it up in your quest log.",
     "de": "Du legst schon die Prüfung eines anderen Meisters ab. Nur eine Prüfung zur Zeit. Du kannst sie in deinem Questlog aufgeben."
   },
-  "You let go and wake, weakened.": {
-    "en": "You let go and wake, weakened.",
-    "de": "Du lässt los und wachst geschwächt auf."
+  "You let go and wake, weakened. Your gear wears further.": {
+    "en": "You let go and wake, weakened. Your gear wears further.",
+    "de": "Du lässt los und wachst geschwächt auf. Deine Ausrüstung nutzt sich weiter ab."
   },
   "You lose hold of %@.": {
     "en": "You lose hold of %@.",
@@ -2459,9 +2515,9 @@
     "en": "You took on %1$@ from %2$@.",
     "de": "Du hast %1$@ von %2$@ angenommen."
   },
-  "You will wake at the inn, weakened.": {
-    "en": "You will wake at the inn, weakened.",
-    "de": "Du wachst geschwächt im Gasthaus auf."
+  "You will wake at the inn, weakened, and your gear wears further.": {
+    "en": "You will wake at the inn, weakened, and your gear wears further.",
+    "de": "Du wachst geschwächt im Gasthaus auf, und deine Ausrüstung nutzt sich weiter ab."
   },
   "You're speaking too fast.": {
     "en": "You're speaking too fast.",
@@ -2499,9 +2555,9 @@
     "en": "Your dreamer, wearing what is equipped. Drag to turn.",
     "de": "Dein Träumer mit allem, was er trägt. Ziehen zum Drehen."
   },
-  "Your health gives out. You fall.": {
-    "en": "Your health gives out. You fall.",
-    "de": "Deine Gesundheit ist aufgebraucht. Du bist kampfunfähig."
+  "Your health gives out. You fall, and your gear wears.": {
+    "en": "Your health gives out. You fall, and your gear wears.",
+    "de": "Deine Gesundheit ist aufgebraucht. Du bist kampfunfähig, und deine Ausrüstung nutzt sich ab."
   },
   "Your password could not be saved.": {
     "en": "Your password could not be saved.",
@@ -3155,13 +3211,13 @@
     "en": "Strike every nightmare in front of you at once.",
     "de": "Triff jeden Albtraum vor dir auf einmal."
   },
-  "Take back all %1$@ points you spent as a %2$@, to spend them anew. It is free.": {
-    "en": "Take back all %1$@ points you spent as a %2$@, to spend them anew. It is free.",
-    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ vergeben hast, um sie neu zu vergeben. Es ist kostenlos."
+  "Take back all %1$@ points you spent as a %2$@, to spend them anew.": {
+    "en": "Take back all %1$@ points you spent as a %2$@, to spend them anew.",
+    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ vergeben hast, um sie neu zu vergeben."
   },
-  "Take back the 1 point you spent as a %@, to spend it anew. It is free.": {
-    "en": "Take back the 1 point you spent as a %@, to spend it anew. It is free.",
-    "de": "Nimm den 1 Punkt zurück, den du als %@ vergeben hast, um ihn neu zu vergeben. Es ist kostenlos."
+  "Take back the 1 point you spent as a %@, to spend it anew.": {
+    "en": "Take back the 1 point you spent as a %@, to spend it anew.",
+    "de": "Nimm den 1 Punkt zurück, den du als %@ vergeben hast, um ihn neu zu vergeben."
   },
   "Take half the harm, but you move slowly.": {
     "en": "Take half the harm, but you move slowly.",
@@ -3207,9 +3263,9 @@
     "en": "With the Moonstone in hand, Mend heals the dreamer you target, or you.",
     "de": "Mit dem Mondstein in der Hand heilst du den Träumer, den du als Ziel gewählt hast, oder dich selbst."
   },
-  "You chose %1$@. %2$@ can reset your talents for free.": {
-    "en": "You chose %1$@. %2$@ can reset your talents for free.",
-    "de": "Du hast %1$@ gewählt. %2$@ kann deine Talente kostenlos zurücksetzen."
+  "You chose %1$@. %2$@ resets your talents for %3$@c.": {
+    "en": "You chose %1$@. %2$@ resets your talents for %3$@c.",
+    "de": "Du hast %1$@ gewählt. %2$@ setzt deine Talente für %3$@c zurück."
   },
   "You learned %1$@, rank %2$@.": {
     "en": "You learned %1$@, rank %2$@.",
@@ -3663,6 +3719,10 @@
     "en": "Not in a fight",
     "de": "Nicht im Kampf"
   },
+  "Open sky only": {
+    "en": "Open sky only",
+    "de": "Nur im Freien"
+  },
   "Put an ability here from Talents, under Abilities.": {
     "en": "Put an ability here from Talents, under Abilities.",
     "de": "Leg hier eine Fähigkeit ab, aus den Talenten unter Fähigkeiten."
@@ -3703,13 +3763,13 @@
     "en": "Your bag is full. A %1$@ cannot wear the %2$@ in your off hand. Make room for it first.",
     "de": "Deine Tasche ist voll. Als %1$@ kannst du „%2$@“ nicht in der Nebenhand tragen. Schaffe zuerst Platz dafür."
   },
-  "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew. It is free.": {
-    "en": "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew. It is free.",
-    "de": "Nimm den 1 Punkt zurück, den du als %1$@ und %2$@ vergeben hast, um ihn neu zu vergeben. Es ist kostenlos."
+  "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew.": {
+    "en": "Take back the 1 point you spent as a %1$@ and a %2$@, to spend it anew.",
+    "de": "Nimm den 1 Punkt zurück, den du als %1$@ und %2$@ vergeben hast, um ihn neu zu vergeben."
   },
-  "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew. It is free.": {
-    "en": "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew. It is free.",
-    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ und %3$@ vergeben hast, um sie neu zu vergeben. Es ist kostenlos."
+  "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew.": {
+    "en": "Take back all %1$@ points you spent as a %2$@ and a %3$@, to spend them anew.",
+    "de": "Nimm alle %1$@ Punkte zurück, die du als %2$@ und %3$@ vergeben hast, um sie neu zu vergeben."
   },
   "Your %@ talents stay.": {
     "en": "Your %@ talents stay.",
@@ -3882,5 +3942,257 @@
   "You are too slow walking backward. Tap the lock to turn around, then run.": {
     "en": "You are too slow walking backward. Tap the lock to turn around, then run.",
     "de": "Rückwärts bist du zu langsam. Tipp auf das Schloss, um dich umzudrehen, und lauf."
+  },
+  "%@ repairs what you wear.": {
+    "en": "%@ repairs what you wear.",
+    "de": "%@ repariert, was du trägst."
+  },
+  "%@ sells what nobody needs and everybody wants.": {
+    "en": "%@ sells what nobody needs and everybody wants.",
+    "de": "%@ verkauft, was niemand braucht und alle wollen."
+  },
+  "Today": {
+    "en": "Today",
+    "de": "Heute"
+  },
+  "Buy back (%@)": {
+    "en": "Buy back (%@)",
+    "de": "Zurückkaufen (%@)"
+  },
+  "What you sell can be bought back here for what you got.": {
+    "en": "What you sell can be bought back here for what you got.",
+    "de": "Was du verkaufst, kannst du hier zum selben Preis zurückkaufen."
+  },
+  "Picked for level %@": {
+    "en": "Picked for level %@",
+    "de": "Für Stufe %@"
+  },
+  "Picked for a level %1$@ %2$@": {
+    "en": "Picked for a level %1$@ %2$@",
+    "de": "Für %2$@, Stufe %1$@"
+  },
+  "New goods in %@": {
+    "en": "New goods in %@",
+    "de": "Neue Waren in %@"
+  },
+  "Nothing you wear needs repair.": {
+    "en": "Nothing you wear needs repair.",
+    "de": "Nichts, was du trägst, muss repariert werden."
+  },
+  "Worn out. Adds nothing.": {
+    "en": "Worn out. Adds nothing.",
+    "de": "Verschlissen. Wirkt nicht mehr."
+  },
+  "%@%% left": {
+    "en": "%@%% left",
+    "de": "Noch %@ %%"
+  },
+  "Repair %1$@ for %2$@c": {
+    "en": "Repair %1$@ for %2$@c",
+    "de": "%1$@ für %2$@c reparieren"
+  },
+  "Some of your gear is worn out": {
+    "en": "Some of your gear is worn out",
+    "de": "Ausrüstung verschlissen"
+  },
+  "Your gear is worn": {
+    "en": "Your gear is worn",
+    "de": "Ausrüstung abgenutzt"
+  },
+  "The most worn piece has %@%% left.": {
+    "en": "The most worn piece has %@%% left.",
+    "de": "Schlechtestes Stück: noch %@ %%."
+  },
+  "Repair all": {
+    "en": "Repair all",
+    "de": "Alles reparieren"
+  },
+  "Repair all for %@c": {
+    "en": "Repair all for %@c",
+    "de": "Alles für %@c reparieren"
+  },
+  "Everyone near sees and hears it.": {
+    "en": "Everyone near sees and hears it.",
+    "de": "Alle in der Nähe sehen und hören es."
+  },
+  "Your chest won't open right now. Everything in it is safe.": {
+    "en": "Your chest won't open right now. Everything in it is safe.",
+    "de": "Deine Truhe lässt sich gerade nicht öffnen. Alles darin ist sicher."
+  },
+  "All your dreamers share this chest.": {
+    "en": "All your dreamers share this chest.",
+    "de": "Für alle deine Träumer."
+  },
+  "Shelf %@": {
+    "en": "Shelf %@",
+    "de": "Fach %@"
+  },
+  "+ Shelf": {
+    "en": "+ Shelf",
+    "de": "+ Fach"
+  },
+  "Another shelf holds %@ more items, for all your dreamers.": {
+    "en": "Another shelf holds %@ more items, for all your dreamers.",
+    "de": "Ein weiteres Fach fasst %@ Gegenstände mehr, für alle deine Träumer."
+  },
+  "Buy a shelf for %@c": {
+    "en": "Buy a shelf for %@c",
+    "de": "Fach für %@c kaufen"
+  },
+  "Put in from bag": {
+    "en": "Put in from bag",
+    "de": "Aus der Tasche hineinlegen"
+  },
+  "Drag items across, or double-click them.": {
+    "en": "Drag items across, or double-click them.",
+    "de": "Zieh Gegenstände hinüber oder doppelklicke sie."
+  },
+  "Double-click an item here to take it out, and one in your bag to put it in.": {
+    "en": "Double-click an item here to take it out, and one in your bag to put it in.",
+    "de": "Doppelklick hier zum Herausnehmen, in deiner Tasche zum Hineinlegen."
+  },
+  "Tap an item here or in your bag to move it.": {
+    "en": "Tap an item here or in your bag to move it.",
+    "de": "Zum Bewegen hier oder in der Tasche antippen."
+  },
+  "Right-click or double-click to take it out.": {
+    "en": "Right-click or double-click to take it out.",
+    "de": "Rechtsklick oder Doppelklick zum Herausnehmen."
+  },
+  "Take out": {
+    "en": "Take out",
+    "de": "Herausnehmen"
+  },
+  "Take it off first": {
+    "en": "Take it off first",
+    "de": "Erst ablegen"
+  },
+  "Take it off first.": {
+    "en": "Take it off first.",
+    "de": "Leg es zuerst ab."
+  },
+  "Into your bag first": {
+    "en": "Into your bag first",
+    "de": "Erst in die Tasche"
+  },
+  "Put it in your bag first.": {
+    "en": "Put it in your bag first.",
+    "de": "Leg es zuerst in deine Tasche."
+  },
+  "Chest full": {
+    "en": "Chest full",
+    "de": "Truhe voll"
+  },
+  "Your chest is full.": {
+    "en": "Your chest is full.",
+    "de": "Deine Truhe ist voll."
+  },
+  "Reset talents for %@c": {
+    "en": "Reset talents for %@c",
+    "de": "Talente für %@c zurücksetzen"
+  },
+  "Shift-click to drop some.": {
+    "en": "Shift-click to drop some.",
+    "de": "Umschalt+Klick, um welche fallen zu lassen."
+  },
+  "Drop coins": {
+    "en": "Drop coins",
+    "de": "Münzen fallen lassen"
+  },
+  "Drop how many coins?": {
+    "en": "Drop how many coins?",
+    "de": "Wie viele Münzen fallen lassen?"
+  },
+  "How many coins": {
+    "en": "How many coins",
+    "de": "Anzahl der Münzen"
+  },
+  "%@ fewer": {
+    "en": "%@ fewer",
+    "de": "%@ weniger"
+  },
+  "%@ more": {
+    "en": "%@ more",
+    "de": "%@ mehr"
+  },
+  "Half": {
+    "en": "Half",
+    "de": "Hälfte"
+  },
+  "All": {
+    "en": "All",
+    "de": "Alle"
+  },
+  "%@ stay in your purse": {
+    "en": "%@ stay in your purse",
+    "de": "%@ bleiben im Geldbeutel"
+  },
+  "1 stays in your purse": {
+    "en": "1 stays in your purse",
+    "de": "1 bleibt im Geldbeutel"
+  },
+  "This empties your purse": {
+    "en": "This empties your purse",
+    "de": "Das leert deinen Geldbeutel"
+  },
+  "Worn out. Adds nothing until it is repaired.": {
+    "en": "Worn out. Adds nothing until it is repaired.",
+    "de": "Verschlissen. Wirkt erst nach einer Reparatur wieder."
+  },
+  "Nearly worn out: %@%% left": {
+    "en": "Nearly worn out: %@%% left",
+    "de": "Fast verschlissen: noch %@ %%"
+  },
+  "Condition: %@%%": {
+    "en": "Condition: %@%%",
+    "de": "Zustand: %@ %%"
+  },
+  "Repair it for %@c.": {
+    "en": "Repair it for %@c.",
+    "de": "Reparatur für %@c."
+  },
+  "To use up": {
+    "en": "To use up",
+    "de": "Zum Verbrauchen"
+  },
+  "Goes up where you stand. Everyone near sees and hears it.": {
+    "en": "Goes up where you stand. Everyone near sees and hears it.",
+    "de": "Steigt auf, wo du stehst. Alle in der Nähe sehen und hören es."
+  },
+  "Right-click or double-click to light one.": {
+    "en": "Right-click or double-click to light one.",
+    "de": "Rechtsklick oder Doppelklick zum Anzünden."
+  },
+  "Right-click or double-click to put it in the chest.": {
+    "en": "Right-click or double-click to put it in the chest.",
+    "de": "Rechtsklick oder Doppelklick zum Hineinlegen in die Truhe."
+  },
+  "Light one": {
+    "en": "Light one",
+    "de": "Eins anzünden"
+  },
+  "Put in chest": {
+    "en": "Put in chest",
+    "de": "In die Truhe"
+  },
+  "Some of your gear is nearly worn out": {
+    "en": "Some of your gear is nearly worn out",
+    "de": "Ausrüstung fast verschlissen"
+  },
+  "Your %@ wore out and adds nothing until repaired.": {
+    "en": "Your %@ wore out and adds nothing until repaired.",
+    "de": "„%@“ ist verschlissen und wirkt erst nach einer Reparatur wieder."
+  },
+  "%@ pieces of your gear are worn out. They add nothing until they are repaired.": {
+    "en": "%@ pieces of your gear are worn out. They add nothing until they are repaired.",
+    "de": "%@ Teile deiner Ausrüstung sind verschlissen und wirken erst nach einer Reparatur wieder."
+  },
+  "Your %@ will soon be worn out. Any trader repairs gear.": {
+    "en": "Your %@ will soon be worn out. Any trader repairs gear.",
+    "de": "„%@“ ist fast verschlissen. Jeder Händler repariert Ausrüstung."
+  },
+  "%@ pieces of your gear are nearly worn out. Any trader repairs them.": {
+    "en": "%@ pieces of your gear are nearly worn out. Any trader repairs them.",
+    "de": "%@ Teile deiner Ausrüstung sind fast verschlissen. Jeder Händler repariert sie."
   }
 }

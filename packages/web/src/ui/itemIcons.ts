@@ -6,8 +6,8 @@ import { element, picture } from './dom';
 /**
  * Each item's icon: a colored picture of its own model on a transparent ground, which the asset
  * pipeline renders into the pack's `UI/Items/`, where `Scripts/bundle-web-assets.sh` names each one.
- * No rarity is drawn in it: the slot it stands in takes the rarity's color. A weapon, a shield, or a
- * focus has one picture for its base, armor and jewelry one for its design at each tier, and a set
+ * No rarity is drawn in it: the slot it stands in takes the rarity's color. A weapon, a shield, a
+ * focus, or an item to use up has one picture for its base, armor and jewelry one for its design at each tier, and a set
  * piece one for its line's design.
  */
 export const ITEM_ICONS: Record<Exclude<BaseItemId, WardrobeBaseId>, string> = {
@@ -25,6 +25,7 @@ export const ITEM_ICONS: Record<Exclude<BaseItemId, WardrobeBaseId>, string> = {
   'iron-buckler': '/assets/UI/Items/iron-buckler.png',
   'skull-shield': '/assets/UI/Items/skull-shield.png',
   'skull-staff': '/assets/UI/Items/skull-staff.png',
+  fireworks: '/assets/UI/Items/fireworks.png',
 };
 
 export const WARDROBE_ICONS: Record<WardrobeBaseId, Record<Tier, string>> = {
@@ -134,9 +135,14 @@ export function itemIcon(design: ItemDesign): HTMLImageElement {
   return picture(itemIconSource(design), 'hud-item-icon');
 }
 
-/** An item's icon in a slot of its own, the slot's frame in its rarity's color. */
-export function itemSlot(item: ItemDesign & { rarity: Rarity }): HTMLElement {
-  return element('span', { className: `hud-item-slot hud-rarity--${item.rarity}`, children: [itemIcon(item)] });
+/** How many a stack holds, over its picture's corner, nothing for a single item. */
+export function stackCount(count = 1): HTMLElement[] {
+  return count === 1 ? [] : [element('span', { className: 'hud-item-count', text: String(count), attributes: { 'aria-hidden': 'true' } })];
+}
+
+/** An item's icon in a slot of its own, with how many its stack holds, the slot's frame in its rarity's color. */
+export function itemSlot(item: ItemDesign & { rarity: Rarity; count?: number }): HTMLElement {
+  return element('span', { className: `hud-item-slot hud-rarity--${item.rarity}`, children: [itemIcon(item), ...stackCount(item.count)] });
 }
 
 function itemIconSource(design: ItemDesign): string {

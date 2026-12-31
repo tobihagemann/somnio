@@ -22,6 +22,7 @@ import { down as handledThingsDown, up as handledThingsUp } from './migrations/0
 import { down as dayBountiesDown, up as dayBountiesUp } from './migrations/0018_day_bounties.ts';
 import { down as bossTrophiesDown, up as bossTrophiesUp } from './migrations/0019_boss_trophies.ts';
 import { down as seenGroundDown, up as seenGroundUp } from './migrations/0020_seen_ground.ts';
+import { down as wearStacksChestDown, up as wearStacksChestUp } from './migrations/0021_wear_stacks_chest.ts';
 
 /** The migration list, in order. In memory rather than a filesystem walk: nothing compiles the tree. */
 export const MIGRATIONS: Record<string, Migration> = {
@@ -45,6 +46,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '0018_day_bounties': { up: dayBountiesUp, down: dayBountiesDown },
   '0019_boss_trophies': { up: bossTrophiesUp, down: bossTrophiesDown },
   '0020_seen_ground': { up: seenGroundUp, down: seenGroundDown },
+  '0021_wear_stacks_chest': { up: wearStacksChestUp, down: wearStacksChestDown },
 };
 
 const provider: MigrationProvider = {

@@ -164,7 +164,7 @@ describe('leaving the game', () => {
     expect(p.characters.log).toEqual(['written', 'read']);
   });
 
-  it('leaves an account released meanwhile, as a dragger loses the dreamer in a door, to whoever logs in next', async () => {
+  it('leaves the budget to whoever logs in next once a dragger has lost the dreamer in a door meanwhile', async () => {
     const p = await playing();
     p.spendTransfers();
     const socket = new QuietSocket();
@@ -172,13 +172,12 @@ describe('leaving the game', () => {
     socket.deliver(LEAVE);
     await settle();
     p.connection.carriedTo(TRANSFER_LOST);
-    expect(p.dependencies.worldRouter.register(new ConnectionActor(p.dependencies), p.accountId)).toBe(true);
     p.clock.ms += FRAME_LIMITS.transfer.refillMs;
     await run;
     expect(p.connection.state.kind).toBe('awaitingLogin');
     // The one door earned back meanwhile is still the new session's to take.
     expect(p.frameLimiter.admit('transfer', p.accountId)).toBe(true);
-    expect(p.dependencies.worldRouter.register(new ConnectionActor(p.dependencies), p.accountId)).toBe(false);
+    expect(p.dependencies.worldRouter.register(new ConnectionActor(p.dependencies), p.accountId)).toBe(true);
   });
 
   /** A browser that resumed asks before it hears whether its last dreamer joined. */

@@ -11,7 +11,7 @@ import {
   arena,
   attackGhost,
   characterOf,
-  coinsOf,
+  coinsLying,
   energy,
   energyOf,
   face,
@@ -296,7 +296,7 @@ describe('Rally', () => {
     expect(stumbles()).toBe(1);
   });
 
-  it('counts the Fighter among those who fought each nightmare a dreamer it reaches fights, so they share it from beyond the share radius', () => {
+  it('counts the Fighter among those who fought each nightmare a dreamer it reaches fights, so they share it from beyond the share radius', async () => {
     const { clock, space } = arena();
     const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: { progression: progression('fighter', { strike: 5 }) }, inventory: wearing(CUDGEL) });
     // 6.5 m from the Ghost, beyond its notice and the share radius.
@@ -306,7 +306,7 @@ describe('Rally', () => {
     space.handleUseAbility('rally', alice.entityId);
     clock.ms += 1000;
     runSwings({ space, clock }, 2);
-    expect(coinsOf(space, alice.entityId)).toBe(monsterKind('ghost').bounty / 2);
+    expect(coinsLying(await collectMessages(alice.outbox))).toBe(monsterKind('ghost').bounty / 2);
   });
 });
 

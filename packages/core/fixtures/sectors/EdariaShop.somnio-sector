@@ -20,10 +20,13 @@
       "characterModelId": "merchant",
       "dialog": [
         {
-          "text": "Have a look around. There is not much yet."
+          "text": "I chose everything on this shelf for you. Tomorrow I will choose again."
         },
         {
-          "text": "Out in the Orchards, Sarcina sells what I sell. Handy, once you have gone that far."
+          "text": "Worn gear is no shame. I repair it while you count out the coins."
+        },
+        {
+          "text": "Sarcina in the Orchards chooses differently. Look in on her, once you have gone that far."
         }
       ],
       "facing": 0,

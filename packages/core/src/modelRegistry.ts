@@ -1,4 +1,4 @@
-import { EQUIP_SLOTS, HANDS, ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
+import { EQUIP_SLOTS, ROLES, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { Hand, ItemPiece, OutfitPiece, Placement, Role } from '@somnio/protocol';
 import registryJSON from '../data/ModelRegistry.json' with { type: 'json' };
 import { SOMNIO_CONSTANTS } from './constants.ts';
@@ -6,7 +6,7 @@ import { centeredRect, rectContains, rectOutline, rectsOverlap } from './geometr
 import type { Corner, Outline, Point, Rect, Size } from './geometry.ts';
 import { cardinalStep, heading, headingVector } from './heading.ts';
 import type { Heading } from './heading.ts';
-import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
+import { BASE_ITEMS, SET_TIERS, TIERS, isBaseItemId, isBraceletSlot, isHand, isSetTier, isTier, isWardrobeBase, slotsFor } from './items.ts';
 import type { BaseItemId, BraceletSlot, EquipSlot, Tier } from './items.ts';
 import { isRole } from './progression.ts';
 import { isMonsterKindId } from './monsterKinds.ts';
@@ -18,7 +18,7 @@ import { registryReaders } from './registryReaders.ts';
 /**
  * The model registry: character model ids to character model stems (each with its clip-presence
  * contract), each people to the body its dreamers are drawn in, the items a dreamer holds to the
- * stems drawn in their hands, the items that can drop and the trophies nightmares leave to the stems
+ * stems drawn in their hands, the items that can drop, the trophies nightmares leave, and coins to the stems
  * drawn lying on the ground, armor and jewelry by tier and role line to the stems they lie and are worn as, the
  * pieces only NPCs wear to the stems they are worn as, and semantic object ids to prop stems with their collision geometry. It references only filename
  * stems, so one file describes the pack for the browser, the editor, the server's collision, and
@@ -82,6 +82,26 @@ export function moundHeightAt({ x, z, cell, rows }: Mound, at: Point): number {
   const north = northern[column]! + (northern[column + 1]! - northern[column]!) * east;
   const next = southern[column]! + (southern[column + 1]! - southern[column]!) * east;
   return (north + (next - north) * south) / 100;
+}
+
+/** How many points of a disc's rim are read for the highest ground under it, close enough that none between two stands more than a few millimeters higher. */
+const RIM_POINTS = 16;
+
+/** How high the mound stands at most under a level disc of `radius` about a point of its model's space: at the disc's middle, round its rim, and at the grid's corners under it. */
+export function moundHeightUnder(mound: Mound, at: Point, radius: number): number {
+  let height = moundHeightAt(mound, at);
+  for (let index = 0; index < RIM_POINTS; index += 1) {
+    const angle = (index / RIM_POINTS) * Math.PI * 2;
+    height = Math.max(height, moundHeightAt(mound, { x: at.x + radius * Math.sin(angle), z: at.z + radius * Math.cos(angle) }));
+  }
+  const { x, z, cell, rows } = mound;
+  for (let row = Math.max(0, Math.ceil((at.z - radius - z) / cell)); row < rows.length && z + row * cell <= at.z + radius; row += 1) {
+    const heights = rows[row]!;
+    for (let column = Math.max(0, Math.ceil((at.x - radius - x) / cell)); column < heights.length && x + column * cell <= at.x + radius; column += 1) {
+      if (Math.hypot(x + column * cell - at.x, z + row * cell - at.z) <= radius) height = Math.max(height, heights[column]! / 100);
+    }
+  }
+  return height;
 }
 
 /** The outlines a model blocks with at about one `elevation`. */
@@ -264,6 +284,12 @@ export interface TrophyModelRule {
   stem: string;
 }
 
+/** The static models a coin pile lies on the ground as: one coin, drawn once for each coin of the poured shape its size takes (`POURED_PILES`), and the pouch beside a great many. */
+export interface CoinModels {
+  coin: string;
+  pouch: string;
+}
+
 /** The regions of a dreamer's body, each a mesh of the body a worn piece hides while it covers it. */
 export const BODY_REGIONS = ['BootL', 'BootR', 'Crown', 'Face', 'HandL', 'HandR', 'SleeveL', 'SleeveR', 'ThighL', 'ThighR', 'Torso'] as const;
 export type BodyRegion = (typeof BODY_REGIONS)[number];
@@ -319,6 +345,8 @@ export interface ModelRegistry {
   groundModels: ItemModelRule[];
   /** What a trophy draws, lying on the ground as a drop of an item does. */
   trophyModels: TrophyModelRule[];
+  /** What a coin pile draws, the coin's origin the middle of its underside. Without it a pile draws its amount alone. */
+  coinModels?: CoinModels;
   /** What armor and jewelry draw, one neutral row per base and tier and one per base and role at each of `SET_TIERS`. Each base's neutral tier-1 ground stem is its `groundModels` stem too. */
   wardrobe: WardrobeRow[];
   /** The pieces only NPCs wear, by id, each worn as a piece fitted to each people, else one for every people, as a wardrobe row is. */
@@ -344,7 +372,7 @@ export const PLACEHOLDER_REGISTRY: ModelRegistry = {
 /**
  * Validates the structural invariants the JSON shape cannot express: non-empty stems and ids, no duplicate ids,
  * characters expecting at least one clip, one body of a character model for every people, at a positive scale
- * on every axis, hand and ground models of known items, trophy models of known nightmare kinds, a wardrobe that
+ * on every axis, hand and ground models of known items, trophy models of known nightmare kinds, both coin models or none, a wardrobe that
  * is absent, empty, or whole, whose every piece resolves and whose tier-1 drops are the ground models, NPC-only
  * pieces of unique ids that resolve for every people, a tool held in a hand among them covering nothing and
  * tucking no hair, idle gestures of a model expecting `Idle` between two whole frames in order, positive sizes,
@@ -383,6 +411,7 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
   const carryGaits = root['carryGaits'] === undefined ? undefined : parseModelEntry(root['carryGaits'], 'registry.carryGaits', true);
   const groundModels = parseStemRules(root['groundModels'], 'registry.groundModels', isBaseItemId, 'item');
   const trophyModels = parseStemRules(root['trophyModels'], 'registry.trophyModels', isMonsterKindId, 'nightmare kind');
+  const coinModels = root['coinModels'] === undefined ? undefined : parseCoinModels(root['coinModels'], 'registry.coinModels');
   const wardrobe = parseWardrobe(root['wardrobe'], groundModels);
   const npcWear = parseNPCWear(root['npcWear']);
 
@@ -416,6 +445,7 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
     ...(carryGaits === undefined ? {} : { carryGaits }),
     groundModels,
     trophyModels,
+    ...(coinModels === undefined ? {} : { coinModels }),
     wardrobe,
     npcWear,
     objectModels,
@@ -515,10 +545,6 @@ export function heldInHand(piece: OutfitPiece): piece is OutfitPiece & { slot: H
   return isHand(piece.slot);
 }
 
-function isHand(slot: EquipSlot): slot is Hand {
-  return HANDS.some((hand) => hand === slot);
-}
-
 /** The stem the trophy of `monsterKind` lies on the ground as, or `undefined` for a kind whose trophy has no model. */
 export function trophyModelStem(registry: ModelRegistry, monsterKind: string): string | undefined {
   return registry.trophyModels.find((rule) => rule.id === monsterKind)?.stem;
@@ -579,7 +605,7 @@ export function movementBetween(registry: ModelRegistry, from: string, to: strin
 
 /**
  * Every entry, character models first, then object models, then movements, then the gaits with full hands, then
- * hand, ground, wardrobe ground, and trophy models, dropping duplicate stems. A hand, ground, or trophy model expects no clip. A worn
+ * hand, ground, wardrobe ground, trophy, and coin models, dropping duplicate stems. A hand, ground, trophy, or coin model expects no clip. A worn
  * piece is no entry: it loads when a dreamer first wears it.
  */
 export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
@@ -593,6 +619,7 @@ export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
       ...registry.groundModels.map((rule) => rule.stem),
       ...registry.wardrobe.map((row) => row.ground),
       ...registry.trophyModels.map((rule) => rule.stem),
+      ...(registry.coinModels === undefined ? [] : [registry.coinModels.coin, registry.coinModels.pouch]),
     ].map((stem) => ({ stem, expectedClips: [] })),
   ];
   const seen = new Set<string>();
@@ -771,6 +798,11 @@ function parseStemRules<Id extends string>(raw: unknown, path: string, isKnown: 
     path,
   );
   return rules;
+}
+
+function parseCoinModels(raw: unknown, path: string): CoinModels {
+  const record = requireRecord(raw, path);
+  return { coin: requireNonEmptyString(record['coin'], `${path}.coin`), pouch: requireNonEmptyString(record['pouch'], `${path}.pouch`) };
 }
 
 function parseHandModels(raw: unknown): HandModelRule[] {

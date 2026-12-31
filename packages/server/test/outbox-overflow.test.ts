@@ -1,26 +1,49 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type { SomnioMessage } from '@somnio/protocol';
 import { ConnectionOutbox, collectOutbox } from '../src/connection/outbox.ts';
+import { testLogger } from './support/logger.ts';
 
 describe('ConnectionOutbox', () => {
-  it('sending past the high watermark trips overflow and finishes the stream', async () => {
+  it('sending past the high watermark says so once, and drops what is queued', async () => {
     const watermark = 4;
-    const outbox = new ConnectionOutbox(watermark);
-    for (let index = 0; index < watermark + 1; index += 1) outbox.send(`frame-${index}`);
-    expect(outbox.overflowed).toBe(true);
-    const received = await collectOutbox(outbox);
-    expect(received.length).toBeLessThanOrEqual(watermark);
+    const overflowed = vi.fn();
+    const outbox = new ConnectionOutbox(watermark, overflowed);
+    for (let index = 0; index < watermark; index += 1) outbox.send(`frame-${index}`);
+    expect(overflowed).not.toHaveBeenCalled();
+    outbox.send('one too many');
+    outbox.send('and another');
+    expect(overflowed).toHaveBeenCalledTimes(1);
+    expect(await collectOutbox(outbox)).toEqual([]);
+  });
+
+  it('encodes a frame while it takes any, and none once it has overflowed', () => {
+    const outbox = new ConnectionOutbox(1);
+    const read = vi.fn();
+    const message = {
+      tag: 'lootGone',
+      get payload() {
+        read();
+        return { lootId: 'a' };
+      },
+    } as SomnioMessage;
+    outbox.sendEncoded(message, testLogger());
+    expect(read).toHaveBeenCalled();
+    outbox.send('one too many');
+    read.mockClear();
+    outbox.sendEncoded(message, testLogger());
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("recordWrite decrements inflight so steady-state senders don't overflow", () => {
-    const outbox = new ConnectionOutbox(2);
+    const overflowed = vi.fn();
+    const outbox = new ConnectionOutbox(2, overflowed);
     outbox.send('1');
     outbox.send('2');
-    expect(outbox.overflowed).toBe(false);
     outbox.recordWrite();
     outbox.send('3');
-    expect(outbox.overflowed).toBe(false);
+    expect(overflowed).not.toHaveBeenCalled();
     outbox.send('4');
-    expect(outbox.overflowed).toBe(true);
+    expect(overflowed).toHaveBeenCalled();
   });
 
   it('finish closes the outbox idempotently', async () => {

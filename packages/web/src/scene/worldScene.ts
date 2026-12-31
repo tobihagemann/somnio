@@ -36,6 +36,7 @@ import {
   isCompanionKind,
   gaitMetersPerSecond,
   groundHeightAt,
+  groundHeightUnder,
   groundSlopeAt,
   carryOf,
   handModelStem,
@@ -138,6 +139,7 @@ import type {
   Condition,
   Emote,
   EquipSlot,
+  FireworkMessage,
   ForcedMove,
   Gait,
   Hand,
@@ -160,7 +162,7 @@ import type {
   Thing,
   ThingAlso,
 } from '@somnio/protocol';
-import { t } from '@/i18n';
+import { t, wholeNumber, stackName } from '@/i18n';
 import {
   BODY_TURN_SECONDS,
   COMING_OUT_CLIPS,
@@ -224,6 +226,7 @@ import {
   strikeDelay,
 } from './combatEffects';
 import type { BudModel, CombatSound } from './combatEffects';
+import { CoinPile, coinMesh, hasPouch } from './coinPiles';
 import { HEALTH_LOW_TEXT, sayCombatText } from './combatText';
 import type { BlowTold, MendTold } from './combatText';
 import { phraseBag } from './dancePhrases';
@@ -251,6 +254,7 @@ import { EliteAuras } from './eliteAuras';
 import { Sea, seaShore } from './sea';
 import { ExpressionMarks } from './expressionMarks';
 import { FadeOccluders } from './fadeOccluders';
+import { FIREWORK_BURSTS_AT, Fireworks } from './fireworks';
 import type { KeptBody } from './fadeOccluders';
 import { RestingObject } from './restingObject';
 import { RestoredContext } from './restoredContext';
@@ -273,7 +277,7 @@ import type { WadingBody } from './wading';
 import { ContactMaps, SectorContacts, contactRect } from './contactMaps';
 import type { ContactCompiler, Standing } from './contactMaps';
 import { BURST_ARC, LootMarkers, THROW_ARC } from './lootMarkers';
-import type { LootThrow } from './lootMarkers';
+import type { LootThrow, ShownLoot, SingleContents } from './lootMarkers';
 import { DottedTrail } from './dottedTrail';
 import type { TrailMark } from './dottedTrail';
 import type { BubbleMode, BubbleRequest, ScreenDisc, ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
@@ -1042,6 +1046,10 @@ export interface SceneSoundSink extends HandlingSoundSink {
   sound(event: CombatSound): VoiceHandle | undefined;
   /** A fight changing its boss's chamber, heard from the point it changes round: its rocks beginning to topple, or the sea to take the beach. */
   chamberChanged(boss: BossKindId, moment: 'rockfall' | 'tide', at: Point): void;
+  /** A firework lit at a point, bursting at each of `burstsAt`, in seconds from now. */
+  fireworkLit(at: Point, burstsAt: readonly number[]): void;
+  /** A pile of coins let go to land at a point, each coin after one of `landsIn`, in seconds from now. */
+  coinsThrown(at: Point, landsIn: readonly number[]): void;
   /** The nightmares drawn standing this frame, which a flier's wings sound at. */
   standing(sightings: readonly Sighting[]): void;
   /** The fallen dreamers held on a rope and drawn lying this frame, which a drag's scrape sounds at. */
@@ -1476,6 +1484,7 @@ export class WorldScene implements WorldRenderSurface {
   private readonly sea = new Sea();
   /** The drops lying on the ground for the player. They hang on the scene and go with each new space. */
   private readonly loot: LootMarkers;
+  private readonly fireworks: Fireworks;
   private readonly auras: EliteAuras;
   /** The ropes the fallen are dragged by. They hang on the scene and go with each new space. */
   private readonly ropes = new Ropes();
@@ -1541,6 +1550,7 @@ export class WorldScene implements WorldRenderSurface {
       ...Object.values(MONSTER_KINDS).flatMap(({ characterModelId }) => modelForCharacter(registry, characterModelId)?.stem ?? []),
       ...[...registry.groundModels, ...registry.trophyModels].map(({ stem }) => stem),
       ...registry.wardrobe.map(({ ground }) => ground),
+      ...(registry.coinModels === undefined ? [] : [registry.coinModels.coin, registry.coinModels.pouch]),
     ]);
     this.standingStems = new Set([...registry.objectModels.map(({ model }) => model.stem), ...registry.movements.map(({ stem }) => stem)]);
     this.reducedMotion = reducedMotion;
@@ -1560,14 +1570,21 @@ export class WorldScene implements WorldRenderSurface {
     this.loot = new LootMarkers(
       OVERLAY_ORIENTATION,
       (contents) => {
-        const model = contents.kind === 'item' ? this.assets.ground(contents.baseId, contents.tier, contents.line) : this.assets.trophy(contents.monsterKind);
+        const model = this.groundModelOf(contents);
         if (model !== undefined) enableShadows(model, MOVING_SHADOW_LAYER);
         return model;
+      },
+      (loot, amount) => {
+        const pile = this.coinPile(loot, amount);
+        if (pile !== undefined) enableShadows(pile.root, MOVING_SHADOW_LAYER);
+        return pile;
       },
       () => (this.cameraFollowId === undefined ? undefined : this.entityStates.get(this.cameraFollowId)?.position),
       reducedMotion,
       this.occluders.hang,
+      (at, landsIn) => this.soundSink?.coinsThrown(at, landsIn),
     );
+    this.fireworks = new Fireworks(OVERLAY_ORIENTATION, reducedMotion);
     this.auras = new EliteAuras(reducedMotion);
     this.expressions = new ExpressionMarks(OVERLAY_ORIENTATION, reducedMotion, this.occluders.hang);
     this.questMarkers = new QuestMarkers(OVERLAY_ORIENTATION, this.occluders.hang);
@@ -1643,6 +1660,7 @@ export class WorldScene implements WorldRenderSurface {
       this.doorSpill.target,
       this.effects.root,
       this.loot.root,
+      this.fireworks.root,
       this.refusals.root,
       this.ropes.root,
       this.expressions.root,
@@ -1732,7 +1750,7 @@ export class WorldScene implements WorldRenderSurface {
    * Warms the cache, then re-resolves everything still rendering a placeholder. While the models are
    * streamed (`streamModels`) it waits for none of them. Given the renderer,
    * it meanwhile compiles every combat effect's program, the sea's, a drop's, an elite's aura's, a quest
-   * mark's, a thing's glint's, a rope's, a laugh's and a cry's marks', the wading marks', the contact maps',
+   * mark's, a thing's glint's, a firework's, a rope's, a laugh's and a cry's marks', the wading marks', the contact maps',
    * the bodies' shade's, a ground ring's, and the turf's, which a first use would compile mid-play. Once the
    * models are cached, it compiles every model that is, the flowers, and the pebbles as play draws them, and
    * the programs a fade draws each nightmare's body and each drop's model with, and a see-through spot each
@@ -1759,12 +1777,16 @@ export class WorldScene implements WorldRenderSurface {
   private async warmUp(renderer: PrewarmRenderer | undefined): Promise<void> {
     this.compiler = renderer;
     const streams = this.modelOrder !== undefined;
-    if (renderer !== undefined) this.questMarkers.loadPictures();
+    if (renderer !== undefined) {
+      this.questMarkers.loadPictures();
+      this.loot.loadPictures();
+    }
     await Promise.all([
       streams ? undefined : this.assets.prewarm(),
       renderer === undefined ? undefined : this.effects.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.sea.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.loot.compile(renderer, this.camera, this.scene),
+      renderer === undefined ? undefined : this.fireworks.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.auras.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.questMarkers.compile(renderer, this.camera, this.scene),
       renderer === undefined ? undefined : this.glints.compile(renderer, this.camera, this.scene),
@@ -1809,6 +1831,7 @@ export class WorldScene implements WorldRenderSurface {
       ...this.registry.handModels.map((rule) => this.assets.hand(rule.id)),
       ...this.groundDrops(),
       ...this.registry.trophyModels.map((rule) => this.assets.trophy(rule.id)),
+      ...this.coinPieces(),
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
       ...this.registry.movements.map((rule) => this.assets.movement(rule.stem)),
     ].filter((model) => model !== undefined);
@@ -1833,6 +1856,7 @@ export class WorldScene implements WorldRenderSurface {
       ...[...new Set(Object.values(MONSTER_KINDS).map((kind) => kind.characterModelId))].map((id) => this.assets.character(id)),
       ...this.groundDrops(),
       ...this.registry.trophyModels.map((rule) => this.assets.trophy(rule.id)),
+      ...this.coinPieces(),
     ].filter((model) => model !== undefined);
     const objects = [
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
@@ -1880,7 +1904,7 @@ export class WorldScene implements WorldRenderSurface {
     const { info } = this.compiler;
     const renderer = this.compilerPastSpace(this.compiler);
     const compileOne = async (compile: (model: THREE.Object3D) => Promise<unknown>, soon = false): Promise<void> => {
-      const model = copy();
+      const model = stem === this.registry.coinModels?.coin ? coinMesh(copy()) : copy();
       const known = info.programs?.length ?? 0;
       const compiled = compile(model);
       const isNew = (info.programs?.length ?? 0) > known;
@@ -1932,6 +1956,12 @@ export class WorldScene implements WorldRenderSurface {
       ...this.registry.groundModels.map((rule) => this.assets.ground(rule.id, 1)),
       ...this.registry.wardrobe.filter((row) => row.tier > 1 || row.line !== undefined).map((row) => this.assets.ground(row.base, row.tier, row.line)),
     ];
+  }
+
+  /** What a pile of coins draws, the coin as a pile draws it. */
+  private coinPieces(): (THREE.Object3D | undefined)[] {
+    const coin = this.assets.coin('coin');
+    return [coin === undefined ? undefined : coinMesh(coin), this.assets.coin('pouch')];
   }
 
   /**
@@ -1999,6 +2029,7 @@ export class WorldScene implements WorldRenderSurface {
     this.wading.clear();
     this.soundSink?.silenceSpace();
     this.loot.clear();
+    this.fireworks.clear();
     this.auras.clear();
     this.ropes.clear();
     this.questMarkers.clear();
@@ -2983,6 +3014,7 @@ export class WorldScene implements WorldRenderSurface {
       const contact = grassContact(model, measuredReach(this.lyingReaches, key, model), FLAT_TILT, IMPACT_PRESS_RATE);
       if (contact !== undefined) contacts.push(contact);
     }
+    for (const pile of this.loot.piles()) contacts.push({ ...pile, lean: FLAT_TILT, pressRate: IMPACT_PRESS_RATE });
     let plantsLean = this.plantsGone;
     for (const batch of this.grass.step(contacts, dt)) {
       for (const attribute of this.bending.get(batch) ?? []) attribute.needsUpdate = true;
@@ -3542,15 +3574,35 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * A drop of a base or a trophy of a kind this build does not know is not drawn, so nothing can be
    * pressed for it. A trophy lies as its kind's model, or as its name alone for a kind with none.
-   * One shown as it falls is thrown there. Under reduced motion or in a stalled
-   * tab it lies there at once, and a hand it left empties with the `outfit` that follows.
+   * Coins lie as a pile of the size their number gives (`CoinPile`). One shown as it falls is thrown
+   * there. Under reduced motion or in a stalled tab it lies there at once, and a hand it left empties
+   * with the `outfit` that follows.
    */
   showLoot({ lootId, x, z, contents, from }: LootMessage): void {
-    const labelKey = contents.kind === 'item' ? itemLabelKey(contents.baseId, contents.tier, contents.line) : trophyLabelKey(contents.monsterKind);
-    if (labelKey === undefined) return;
+    const name = lootPlateText(contents);
+    if (name === undefined) return;
     const item = contents.kind === 'item' ? contents : undefined;
     const thrown = from === undefined || this.effects.stalled(this.now()) ? undefined : this.throwFrom(from, item?.baseId);
-    this.loot.show({ lootId, at: { x, z, height: this.groundHeight({ x, z }) }, contents, name: t(labelKey) }, this.reducedMotion ? undefined : thrown);
+    this.loot.show({ lootId, at: { x, z, height: this.groundHeight({ x, z }) }, contents, name }, this.reducedMotion ? undefined : thrown);
+  }
+
+  private groundModelOf(contents: SingleContents): THREE.Object3D | undefined {
+    switch (contents.kind) {
+      case 'item':
+        return this.assets.ground(contents.baseId, contents.tier, contents.line);
+      case 'trophy':
+        return this.assets.trophy(contents.monsterKind);
+    }
+  }
+
+  /** The pile the coins lie in, looking the same each time the drop is drawn, or `undefined` while a model it draws is not here. */
+  private coinPile({ lootId, at }: ShownLoot, amount: number): CoinPile | undefined {
+    const coin = this.assets.coin('coin');
+    const pouch = hasPouch(amount) ? this.assets.coin('pouch') : undefined;
+    if (coin === undefined || (pouch === undefined && hasPouch(amount))) return undefined;
+    return new CoinPile(amount, hashString(lootId), at, { coin, pouch }, (point, radius) =>
+      this.ground === undefined ? 0 : groundHeightUnder(this.ground(), point, radius),
+    );
   }
 
   /**
@@ -3608,6 +3660,13 @@ export class WorldScene implements WorldRenderSurface {
 
   removeLoot(lootId: string, taken: boolean): void {
     this.loot.remove(lootId, taken);
+  }
+
+  /** Lights a firework where it stands, seen over the world and heard from there. A stalled tab shows and hears none. */
+  showFirework({ x, z, seed }: FireworkMessage): void {
+    if (this.effects.stalled(this.now())) return;
+    this.fireworks.light(new THREE.Vector3(x, this.groundHeight({ x, z }), z), seed);
+    this.soundSink?.fireworkLit({ x, z }, FIREWORK_BURSTS_AT);
   }
 
   /**
@@ -4755,6 +4814,7 @@ export class WorldScene implements WorldRenderSurface {
     this.openSpots(dt);
     // After the clips move on, so a drop leaving a hand leaves it where this frame draws the hand.
     this.loot.tick(this.sceneClock, stalled);
+    this.fireworks.tick(this.sceneClock, stalled, this.metersPerPixel());
     this.stepDeparting(dt, stalled);
     this.auras.tick(this.sceneClock, (id) => 1 - this.hiddenShare(this.entityStates.get(id)!));
     this.questMarkers.place((carrierId) => {
@@ -4776,7 +4836,7 @@ export class WorldScene implements WorldRenderSurface {
     // After the effects, so a rope ends on a hand or a wrist where a stagger moves it.
     this.ropes.tick(this.sceneClock, stalled, (entityId) => this.entityStates.get(entityId));
     // After the effects too, so a mark leaves the head where a stagger moves it.
-    this.expressions.tick(this.entityStates, stalled, this.viewportHeight === undefined ? 0 : (this.camera.top - this.camera.bottom) / this.viewportHeight);
+    this.expressions.tick(this.entityStates, stalled, this.metersPerPixel());
     this.shadeBodies();
     this.stirWater();
     this.laySelection();
@@ -4805,6 +4865,11 @@ export class WorldScene implements WorldRenderSurface {
       return false;
     });
     this.placeQueueTrail();
+  }
+
+  /** How many meters of the world a CSS pixel of the canvas covers, or 0 before the canvas has a size. */
+  private metersPerPixel(): number {
+    return this.viewportHeight === undefined ? 0 : (this.camera.top - this.camera.bottom) / this.viewportHeight;
   }
 
   /**
@@ -7339,8 +7404,7 @@ export class WorldScene implements WorldRenderSurface {
     for (const { rule, away } of this.awaitedPlacements(within)) yield { stem: rule.model.stem, away };
     for (const [stem, away] of this.joining?.stems ?? []) yield { stem, away };
     for (const { contents, at } of this.loot.bare()) {
-      const stem = lootStem(this.registry, contents);
-      if (stem !== undefined) yield { stem, away: distance(this.focus, at) };
+      for (const stem of lootStems(this.registry, contents)) yield { stem, away: distance(this.focus, at) };
     }
   }
 
@@ -9323,9 +9387,35 @@ function halfDiagonal({ width, depth }: Size): number {
   return Math.hypot(width, depth) / 2;
 }
 
-/** The stem of what a drop lies on the ground as. */
-function lootStem(registry: ModelRegistry, contents: LootMessage['contents']): string | undefined {
-  return contents.kind === 'item' ? lyingStem(registry, contents.baseId, contents.tier, contents.line) : trophyModelStem(registry, contents.monsterKind);
+/** The stems of what a drop lies on the ground as. */
+function lootStems(registry: ModelRegistry, contents: LootMessage['contents']): string[] {
+  const { coinModels } = registry;
+  const stems = (): (string | undefined)[] => {
+    switch (contents.kind) {
+      case 'item':
+        return [lyingStem(registry, contents.baseId, contents.tier, contents.line)];
+      case 'trophy':
+        return [trophyModelStem(registry, contents.monsterKind)];
+      case 'coins':
+        return [coinModels?.coin, ...(hasPouch(contents.amount) ? [coinModels?.pouch] : [])];
+    }
+  };
+  return stems().filter((stem) => stem !== undefined);
+}
+
+/** What the plate under a drop says: its name, with how many a stack holds, or how many coins a pile holds. `undefined` for a drop that is not drawn. */
+function lootPlateText(contents: LootMessage['contents']): string | undefined {
+  const named = (key: string | undefined): string | undefined => (key === undefined ? undefined : t(key));
+  switch (contents.kind) {
+    case 'item': {
+      const name = named(itemLabelKey(contents.baseId, contents.tier, contents.line));
+      return name === undefined ? undefined : stackName(name, contents.count, t);
+    }
+    case 'trophy':
+      return named(trophyLabelKey(contents.monsterKind));
+    case 'coins':
+      return wholeNumber(contents.amount);
+  }
 }
 
 /** The rect round the extent's rect and a copy of it shifted away from the light by the shadow its highest top throws cast from `direction`. */

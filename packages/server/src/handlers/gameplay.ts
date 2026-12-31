@@ -2,12 +2,16 @@ import { SOMNIO_PROTOCOL_CONSTANTS, utf8ByteLength } from '@somnio/protocol';
 import type {
   AbandonQuestMessage,
   AnswerQuestOfferMessage,
+  AskGoodsMessage,
   BuyBackMessage,
   BuyMessage,
+  BuyShelfMessage,
+  BuyWareMessage,
   CarrierQuestMessage,
   ChooseSpecMessage,
   ClientSayMessage,
   DragMessage,
+  DropCoinsMessage,
   DropItemMessage,
   EmoteMessage,
   EngageMessage,
@@ -18,25 +22,31 @@ import type {
   InteractMessage,
   MoveItemMessage,
   MoveMessage,
+  OpenChestMessage,
   PickUpMessage,
+  PutInChestMessage,
+  RepairMessage,
   ResetTalentsMessage,
   SellMessage,
   SetBarMessage,
   ShareQuestMessage,
   SpendTalentMessage,
   StandMessage,
+  TakeFromChestMessage,
   TakeSeatMessage,
   TargetMessage,
   TurnMessage,
   UnequipMessage,
   UseAbilityMessage,
   UseDoorMessage,
+  UseItemMessage,
 } from '@somnio/protocol';
-import { SOMNIO_CONSTANTS, doorContains, doorOpenAt, wokenEnergy } from '@somnio/core';
-import type { Character } from '@somnio/core';
+import { SOMNIO_CONSTANTS, WEAR, doorContains, doorOpenAt, wokenEnergy, wornBy } from '@somnio/core';
 import type { ConnectionActor } from '../connection/connectionActor.ts';
 import type { ConnectionDependencies } from '../connection/dependencies.ts';
 import { counterpartOf, doorIn } from '../sectors/sectorCache.ts';
+import { maximaOf } from '../world/spaceActor.ts';
+import type { PlayerCheckpoint } from '../world/spaceActor.ts';
 
 /**
  * Where the player stands after a transfer; it must replace the source space on the connection.
@@ -152,8 +162,16 @@ export function handleDropItem(message: DropItemMessage, entityId: string, space
   dependencies.worldRouter.space(spaceId)?.handleDropItem(message.itemId, message.heading, entityId);
 }
 
+export function handleDropCoins(message: DropCoinsMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleDropCoins(message.amount, message.heading, entityId);
+}
+
 export function handlePickUp(message: PickUpMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
   dependencies.worldRouter.space(spaceId)?.handlePickUp(message.lootId, entityId);
+}
+
+export function handleUseItem(message: UseItemMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleUseItem(message.itemId, entityId);
 }
 
 export function handleInteract(message: InteractMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
@@ -212,8 +230,12 @@ export function handleSetBar(message: SetBarMessage, entityId: string, spaceId: 
   dependencies.worldRouter.space(spaceId)?.handleSetBar(message.places, entityId);
 }
 
+export function handleAskGoods(message: AskGoodsMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleAskGoods(message.carrierId, entityId);
+}
+
 export function handleBuy(message: BuyMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
-  dependencies.worldRouter.space(spaceId)?.handleBuy(message.carrierId, message.baseId, entityId);
+  dependencies.worldRouter.space(spaceId)?.handleBuy(message.carrierId, message.itemId, entityId);
 }
 
 export function handleSell(message: SellMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
@@ -224,18 +246,42 @@ export function handleBuyBack(message: BuyBackMessage, entityId: string, spaceId
   dependencies.worldRouter.space(spaceId)?.handleBuyBack(message.carrierId, message.itemId, entityId);
 }
 
+export function handleBuyWare(message: BuyWareMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleBuyWare(message.carrierId, message.baseId, message.count, entityId);
+}
+
+export function handleRepair(message: RepairMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleRepair(message.carrierId, message.itemId, entityId);
+}
+
+export function handleOpenChest(message: OpenChestMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleOpenChest(message.carrierId, entityId);
+}
+
+export function handlePutInChest(message: PutInChestMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handlePutInChest(message.carrierId, message.itemId, message.shelf, message.place, entityId);
+}
+
+export function handleTakeFromChest(message: TakeFromChestMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleTakeFromChest(message.carrierId, message.itemId, message.place, entityId);
+}
+
+export function handleBuyShelf(message: BuyShelfMessage, entityId: string, spaceId: string, dependencies: ConnectionDependencies): void {
+  dependencies.worldRouter.space(spaceId)?.handleBuyShelf(message.carrierId, message.shelf, entityId);
+}
+
 /**
  * Moves a player from one space to where `arrive` places them, with `enterSpace` first in what they
  * are sent. The source hands the player over before the attach, so any heal tick due as they leave
- * arrives with them, and a failed attach puts them back where they came from. The effects and
- * cooldowns the source hands back go with the player either way. The restoring `enterSpace` is
- * what releases a client waiting on the transfer. If even the restore fails, the loss is reported
- * so the actor closes. `door` names the door taken on the `leave` everyone in the source is sent.
+ * arrives with them, and a failed attach puts them back where they came from, as they left. The
+ * effects and cooldowns the source hands back go with the player either way. The restoring
+ * `enterSpace` is what releases a client waiting on the transfer. If even the restore fails, the
+ * loss is reported so the actor closes. `door` names the door taken on the `leave` everyone in the source is sent.
  */
 function transferPlayer(
   entityId: string,
   spaceId: string,
-  arrive: (character: Character) => Character,
+  arrive: (player: PlayerCheckpoint) => PlayerCheckpoint,
   connection: ConnectionActor,
   dependencies: ConnectionDependencies,
   door?: UseDoorMessage,
@@ -244,9 +290,9 @@ function transferPlayer(
   const oldSpace = dependencies.worldRouter.space(spaceId)!;
   const worldSeconds = dependencies.worldClock.currentWorldSeconds();
   const { checkpoint, transient } = oldSpace.handOver(entityId, false, door)!;
-  const moved = arrive(checkpoint.character);
+  const { character: moved, inventory } = arrive(checkpoint);
   try {
-    dependencies.worldRouter.space(moved.space)!.attach(moved, checkpoint.inventory, connection.outbox, worldSeconds, connection.locale, transient);
+    dependencies.worldRouter.space(moved.space)!.attach(moved, inventory, connection.outbox, worldSeconds, connection.locale, transient);
     return { spaceId: moved.space, arrived: true };
   } catch (error) {
     logger.error({ error: String(error), space: moved.space }, 'failed to attach after transfer');
@@ -291,7 +337,10 @@ export function handleUseDoor(
     return undefined;
   }
   const { spaceId: newSpaceId, resolved: arrival } = counterpartOf(world, source.door);
-  const arrive = (character: Character): Character => ({ ...character, space: newSpaceId, position: arrival.arrival, facing: arrival.facing });
+  const arrive = ({ character, inventory }: PlayerCheckpoint): PlayerCheckpoint => ({
+    character: { ...character, space: newSpaceId, position: arrival.arrival, facing: arrival.facing },
+    inventory,
+  });
   const door = { sector: message.sector, doorId: message.doorId };
   // Read before the transfer, since the dragger's leaving lets go of the body.
   const heldId = oldSpace.holdOf(entityId);
@@ -311,7 +360,7 @@ function bringHeldThrough(
   heldId: string,
   holderId: string,
   spaceId: string,
-  arrive: (character: Character) => Character,
+  arrive: (player: PlayerCheckpoint) => PlayerCheckpoint,
   door: UseDoorMessage,
   dependencies: ConnectionDependencies,
 ): void {
@@ -324,7 +373,8 @@ function bringHeldThrough(
 
 /**
  * Giving up: a fallen dreamer wakes at the world's wake-point with every pool at their people's
- * share of its maximum (`wokenEnergy`).
+ * share of its maximum (`wokenEnergy`), in gear giving up has worn further (`WEAR.giveUp`), which
+ * gives the maxima. A wake that fails wears nothing.
  * `undefined` leaves the player where they are, which is all a standing dreamer's `wake` does.
  */
 export function handleWake(
@@ -336,6 +386,10 @@ export function handleWake(
   const world = dependencies.worldRouter.world;
   const oldSpace = dependencies.worldRouter.space(spaceId);
   if (oldSpace === undefined || !oldSpace.isFallen(entityId)) return undefined;
-  const wake = (character: Character): Character => ({ ...character, ...world.wakeSpawn, energy: wokenEnergy(character.energy, character.people) });
+  const wake = ({ character, inventory }: PlayerCheckpoint): PlayerCheckpoint => {
+    const worn = wornBy(inventory, WEAR.giveUp);
+    const energy = wokenEnergy({ ...character.energy, ...maximaOf(character, worn) }, character.people);
+    return { character: { ...character, ...world.wakeSpawn, energy }, inventory: worn };
+  };
   return transferPlayer(entityId, spaceId, wake, connection, dependencies);
 }

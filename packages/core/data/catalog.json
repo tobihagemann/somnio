@@ -1067,6 +1067,10 @@
     "en": "Find the hidden places Tacita speaks of.",
     "de": "Finde die verborgenen Orte, von denen Tacita spricht."
   },
+  "Fireworks": {
+    "en": "Fireworks",
+    "de": "Feuerwerk"
+  },
   "Follow-Through": {
     "en": "Follow-Through",
     "de": "Nachsetzen"
@@ -5691,13 +5695,13 @@
     "en": "Signpost",
     "de": "Wegweiser"
   },
-  "The smithy, half built": {
-    "en": "The smithy, half built",
-    "de": "Die Schmiede, halb fertig"
+  "The smithy": {
+    "en": "The smithy",
+    "de": "Die Schmiede"
   },
-  "The chimney is finished. It has nothing to smoke about yet.": {
-    "en": "The chimney is finished. It has nothing to smoke about yet.",
-    "de": "Der Schornstein ist fertig. Zu rauchen hat er noch nichts."
+  "The horseshoe on the anvil still glows. Nobody in Edaria has a horse.": {
+    "en": "The horseshoe on the anvil still glows. Nobody in Edaria has a horse.",
+    "de": "Das Hufeisen auf dem Amboss glüht noch. In Edaria hat niemand ein Pferd."
   },
   "The tailor's, half built": {
     "en": "The tailor's, half built",
@@ -5719,9 +5723,9 @@
     "en": "A market stall, half built",
     "de": "Ein Marktstand, halb fertig"
   },
-  "All it lacks is someone willing to part with something.": {
-    "en": "All it lacks is someone willing to part with something.",
-    "de": "Es fehlt nur noch jemand, der etwas hergeben will."
+  "What stands on the counter is not for sale. What lies under it is.": {
+    "en": "What stands on the counter is not for sale. What lies under it is.",
+    "de": "Was auf dem Tisch steht, ist unverkäuflich. Was darunter liegt, nicht."
   },
   "Half a roof. Whoever comes first gets the shade.": {
     "en": "Half a roof. Whoever comes first gets the shade.",

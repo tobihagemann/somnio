@@ -1,4 +1,4 @@
-import { PROTOCOL_BYTE_CAPS, assertNever, decodeBase64, truncateToUTF8Bytes } from '@somnio/protocol';
+import { PROTOCOL_BYTE_CAPS, assertNever, decodeBase64, truncateToUTF8Bytes, SERVICES } from '@somnio/protocol';
 import type {
   AbilityPhase,
   Condition,
@@ -67,13 +67,16 @@ import {
   abilitiesTaught,
   activeBuild,
   angularDistance,
+  addItem,
   attackRefusal,
-  bagFreePlaces,
   bagHasRoom,
+  baseItem,
   barMessage,
   mayPlace,
   moonlitEdgeMends,
   buyBackOf,
+  chestOf,
+  commonItem,
   bountyIdOf,
   bountyKeeper,
   bountyOf,
@@ -83,13 +86,16 @@ import {
   distance,
   doorContains,
   doorOpenAt,
+  droppableCoins,
   droppableItem,
   effect,
   engageAction,
   entryAt,
+  equipItem,
   experienceBetween,
   footingAfterBlow,
   FRESH_FOOTING,
+  gearRefusal,
   floorSitTurns,
   handAllows,
   heading,
@@ -98,6 +104,7 @@ import {
   facingToward,
   inventoryOf,
   isAbilityId,
+  isBaseItemId,
   isBountyId,
   isEffectId,
   isEliteTraitId,
@@ -106,6 +113,8 @@ import {
   isMonsterKindId,
   isQuestId,
   isTalentId,
+  itemCondition,
+  knownItem,
   looksAround,
   MASTER_NAMES,
   mayTake,
@@ -132,6 +141,7 @@ import {
   poolShare,
   conditionMidpoint,
   pushLanding,
+  putInChest,
   quest,
   questComplete,
   raiseReach,
@@ -144,20 +154,27 @@ import {
   slidesTo,
   seatExit,
   seatOf,
+  sellableItem,
   specRefusal,
   speechReadSeconds,
   stowedFor,
   straightLegClear,
   sureStepped,
   swingFreed,
+  takeFromChest,
   trialRole,
   turnInExperience,
   turnInGrant,
   turnedFacing,
+  unequipItem,
+  WEAR,
   withinPickupReach,
   withinSpeakingDistance,
+  withoutItem,
   thingStanding,
   worldToModel,
+  itemState,
+  masterRole,
 } from '@somnio/core';
 import type {
   Ability,
@@ -170,6 +187,7 @@ import type {
   Bounty,
   BountyId,
   Build,
+  Chest,
   CueId,
   EffectId,
   EngageAction,
@@ -583,9 +601,12 @@ interface PendingSeat {
   passes: readonly number[];
 }
 
-/** How long the shop's trades wait for an answer. A refused trade gets none, so the lock gives way on its own. */
+/**
+ * How long a purchase, a sale, and a move to, from, or within the chest wait for an answer. A refused
+ * one gets none, so the wait gives way on its own.
+ */
 const TRADE_ANSWER_TIMEOUT_MS = 1500;
-/** How long they stay locked after the answer, so a double click trades once. */
+/** How long purchases stay locked after the answer, so a double click buys once. */
 const TRADE_SETTLE_MS = 500;
 /** How long an ability use waits for the server's `cooldowns` answer. A refused use gets none, so the wait gives way on its own. */
 const ABILITY_ANSWER_TIMEOUT_MS = 1000;
@@ -628,6 +649,38 @@ const QUEST_NEWS_CUES: Readonly<Record<QuestNews['kind'], CueId | undefined>> = 
   turnedIn: 'ui-quest-complete',
 };
 
+/**
+ * What the player carries with the drop picked up, or `undefined` for an item that does not go into the
+ * bag whole. A trophy and coins never enter it. An item of a base this build does not know changes
+ * nothing, so the server judges it.
+ */
+function withDrop(inventory: Inventory, { lootId, contents }: LootMessage): Inventory | undefined {
+  if (contents.kind !== 'item' || !isBaseItemId(contents.baseId)) return inventory;
+  return addItem(inventory, { id: lootId, ...commonItem(contents.baseId), ...itemState(contents) });
+}
+
+/** Where the item lies: its shelf and place in the chest, or the bag, or `undefined` for one in neither. */
+function itemPlace({ inventory, chest }: Pick<GameplaySession, 'inventory' | 'chest'>, itemId: string): string | undefined {
+  const chested = typeof chest === 'object' ? chest.items.find(({ item }) => item.id === itemId) : undefined;
+  if (chested !== undefined) return `${chested.shelf}:${chested.place}`;
+  return inventory.bag.some(({ item }) => item.id === itemId) ? 'bag' : undefined;
+}
+
+/** The goods a trader shows the player, and the UTC day they are of. */
+export interface DayGoods {
+  day: number;
+  items: readonly ItemInstance[];
+}
+
+/** The chest as the session holds it: `'unavailable'` for one the server could not read, `undefined` until it arrives. */
+export type ShownChest = Chest | 'unavailable' | undefined;
+
+/** The worn pieces a fall, and giving up after it, wore out, and those they brought down to `WEAR.warnAt` or less. */
+export interface GearWorn {
+  gone: readonly ItemInstance[];
+  low: readonly ItemInstance[];
+}
+
 export class GameplaySession {
   readonly predictor: GameplayPredictor;
   readonly zoom = new PlayerZoom();
@@ -636,6 +689,18 @@ export class GameplaySession {
   inventory: Inventory = NO_INVENTORY;
   /** What the shopkeeper holds for the player to buy back, newest first, as the last `inventory` frame said. */
   buyBackItems: readonly ItemInstance[] = [];
+  /**
+   * The condition of each worn piece, by the item, that the player has been told of. A fall and giving up take off
+   * more, told once the player stands again (`tellGearWorn`), so it outlasts the change of space a wake makes. A
+   * player who joins fallen starts with what each piece had before that fall (`keepConditions`).
+   */
+  private conditionsTold: ReadonlyMap<string, number> = new Map();
+  /** Whether the space was entered by waking, until its first `inventory` frame says what giving up wore. */
+  private wokeHere = false;
+  /** What the last `goods` frame of this space showed, and the trader it is from. */
+  private shownGoods: ({ carrierId: string } & DayGoods) | undefined;
+  /** The account's chest, as the last `chest` frame of this space said. */
+  chest: ShownChest;
   /** The player's level, the experience gathered since, their role, their path, their talents, and their bar, as the last `progression` frame said. */
   progression: ProgressionMessage = NO_PROGRESSION_MESSAGE;
   /** The build the last `progression` frame put in use, kept with the frame it was read from. */
@@ -755,8 +820,10 @@ export class GameplaySession {
   private readonly boltedAt = new Set<string>();
   /** When each Creeping Dark the player cast in this space runs out, by the nightmare it holds, which a set's `secondDarkFree` reads. */
   private readonly darkEndsAtMs = new Map<string, number>();
-  /** When the shop's trades give way, or 0 once the tick has redrawn them free. */
+  /** When the lock on purchases gives way, or 0 once the tick has redrawn them free. */
   private tradeLockedUntilMs = 0;
+  /** Each item a sale or a move to, from, or within the chest was sent for, with where it lay then (`itemPlace`), until an answer moves it from there or `untilMs`. */
+  private readonly itemsAsked = new Map<string, { from: string | undefined; untilMs: number }>();
 
   private readonly controller: ConnectionController;
   private readonly send: (message: SomnioMessage) => void;
@@ -892,6 +959,7 @@ export class GameplaySession {
         this.following.awaitSinceMs = this.now();
       }
       if (this.waking) this.controller.appendChat({ kind: 'wokeWeakened' });
+      this.wokeHere = this.waking;
       this.waking = false;
     };
     this.controller.onEntityReset = (entityId) => {
@@ -948,6 +1016,8 @@ export class GameplaySession {
       this.facingFree = false;
       this.energy = ZERO_ENERGY;
       this.inventory = NO_INVENTORY;
+      this.conditionsTold = new Map();
+      this.wokeHere = false;
       this.buyBackItems = [];
       this.progression = NO_PROGRESSION_MESSAGE;
       this.pathsInUse.clear();
@@ -990,6 +1060,9 @@ export class GameplaySession {
     this.boltedAt.clear();
     this.darkEndsAtMs.clear();
     this.tradeLockedUntilMs = 0;
+    this.itemsAsked.clear();
+    this.shownGoods = undefined;
+    this.chest = undefined;
     // The server holds the target per space, so a new space starts with nothing targeted there either.
     this.target = undefined;
     this.takenUpInLeap = undefined;
@@ -1872,13 +1945,13 @@ export class GameplaySession {
   }
 
   /**
-   * Asks for a drop still lying there, and keeps that it was asked for until its answer. A full bag,
-   * which the server would refuse an item for, is said in chat and over the drop instead, and the drop stays.
+   * Asks for a drop still lying there, and keeps that it was asked for until its answer. An item the
+   * bag has no room for, which the server would refuse, is said in chat and over the drop instead, and the drop stays.
    */
   private pickUp(lootId: string): void {
     const loot = this.loot.get(lootId);
     if (loot === undefined || this.holding) return;
-    if (loot.contents.kind === 'item' && !bagHasRoom(this.inventory)) {
+    if (withDrop(this.inventory, loot) === undefined) {
       this.refuseFullBag(lootId);
       return;
     }
@@ -1898,8 +1971,8 @@ export class GameplaySession {
    * The pickup key: the nearest of the player's own drops within `PICKUP_KEY_REACH_METERS` of where
    * they stand, neither queued nor asked for, joins the pickup queue, to be walked to and picked up as
    * a press on it is. Nearest is measured from the drop queued or asked for last in this run of
-   * presses, else from the player. While the bag has no room past the items queued and asked for,
-   * items are passed over and the nearest of them is said to be refused, but a trophy is still taken.
+   * presses, else from the player. An item the bag has no room for past those queued and asked for is
+   * passed over, so a trophy and coins are still taken, and with nothing else to take the nearest is said to be refused.
    * With no such drop and none queued, the key handles the nearest thing a quest asks for within
    * `THING_KEY_REACH_METERS`, as a press on it does. While the stick is held, it walks nowhere and
    * queues nothing (`pickUpInReach`). Nothing happens while the player cannot act or drags a body.
@@ -1913,15 +1986,12 @@ export class GameplaySession {
       this.pickUpInReach(self.position);
       return;
     }
-    const reserved = new Set([...this.pickupQueue, ...this.pickupsAsked.keys()]);
-    const itemsReserved = [...reserved].filter((lootId) => this.loot.get(lootId)?.contents.kind === 'item').length;
-    const room = bagFreePlaces(this.inventory) > itemsReserved;
+    const reserved = this.reservedDrops;
+    const ahead = this.inventoryAhead;
     const origin = this.pickupOrigin(self.position);
     const candidates = [...this.loot.values()]
       .filter((loot) => loot.shared !== true && !reserved.has(loot.lootId) && distance(self.position, loot) <= PICKUP_KEY_REACH_METERS)
       .sort((a, b) => distance(origin, a) - distance(origin, b));
-    const refused = room ? undefined : candidates.find((loot) => loot.contents.kind === 'item');
-    if (refused !== undefined) this.refuseFullBag(refused.lootId);
     if (candidates.length === 0 && this.pickupQueue.length === 0) {
       const near = this.openThings()
         .filter((placed) => metersFrom(placed, self.position) <= THING_KEY_REACH_METERS)
@@ -1929,25 +1999,48 @@ export class GameplaySession {
       if (near !== undefined) this.pressThing(near.id);
       return;
     }
-    const next = candidates.find((loot) => room || loot.contents.kind !== 'item');
-    if (next === undefined) return;
+    const next = candidates.find((loot) => withDrop(ahead, loot) !== undefined);
+    if (next === undefined) {
+      if (candidates[0] !== undefined) this.refuseFullBag(candidates[0].lootId);
+      return;
+    }
     this.pickupQueue = [...this.pickupQueue, next.lootId];
     if (this.walkOwner !== 'pickup') this.walkToPickup();
     this.showPickupMarks();
   }
 
+  /** The drops queued and those asked for. */
+  private get reservedDrops(): ReadonlySet<string> {
+    return new Set([...this.pickupQueue, ...this.pickupsAsked.keys()]);
+  }
+
+  /** What the player carries once every reserved drop the bag has room for is picked up. */
+  private get inventoryAhead(): Inventory {
+    return [...this.reservedDrops].reduce((inventory, lootId) => {
+      const loot = this.loot.get(lootId);
+      return (loot === undefined ? undefined : withDrop(inventory, loot)) ?? inventory;
+    }, this.inventory);
+  }
+
   /**
-   * Asks at once for the nearest of the player's own drops within `PICKUP_REACH` not yet asked for,
-   * but for none while a door has yet to answer. The report the heartbeat holds back goes first, since the server measures from the last one.
+   * Asks at once for the nearest of the player's own drops within `PICKUP_REACH` not yet asked for
+   * that the bag has room for past those that are, so an item it has none for keeps nothing behind it.
+   * With room for none of them, the nearest is said to be refused. Nothing while a door has yet to
+   * answer. The report the heartbeat holds back goes first, since the server measures from the last one.
    */
   private pickUpInReach(from: Point): void {
     if (this.predictor.doorPending) return;
-    const nearest = [...this.loot.values()]
+    const ahead = this.inventoryAhead;
+    const inReach = [...this.loot.values()]
       .filter((loot) => loot.shared !== true && !this.pickupsAsked.has(loot.lootId) && withinPickupReach(from, loot))
-      .sort((a, b) => distance(from, a) - distance(from, b))[0];
-    if (nearest === undefined) return;
+      .sort((a, b) => distance(from, a) - distance(from, b));
+    const next = inReach.find((loot) => withDrop(ahead, loot) !== undefined);
+    if (next === undefined) {
+      if (inReach[0] !== undefined) this.refuseFullBag(inReach[0].lootId);
+      return;
+    }
     this.predictor.flush();
-    this.pickUp(nearest.lootId);
+    this.pickUp(next.lootId);
   }
 
   /** Where the run of pickup presses goes on from: the drop queued last, else the drop asked for last while its answer is awaited, else the player. */
@@ -3121,15 +3214,18 @@ export class GameplaySession {
   private openServicePanel(carrier: ServiceCarrier): void {
     if (this.servicePanel?.id === carrier.id) return;
     this.servicePanel = carrier;
-    this.onInterfaceSound?.('ui-open');
+    this.askGoods();
+    if (carrier.service === 'chest') this.send({ tag: 'openChest', payload: { carrierId: carrier.id } });
+    this.onInterfaceSound?.(carrier.service === 'chest' ? 'ui-chest-open' : 'ui-open');
     this.onStateChanged?.();
   }
 
   /** Closes the carrier's panel, `byPlayer` when the player asked for it, rather than the game. */
   closeServicePanel(byPlayer = false): void {
-    if (this.servicePanel === undefined) return;
+    const { servicePanel: closed } = this;
+    if (closed === undefined) return;
     this.servicePanel = undefined;
-    if (byPlayer) this.onInterfaceSound?.('ui-close');
+    if (byPlayer) this.onInterfaceSound?.(closed.service === 'chest' ? 'ui-chest-close' : 'ui-close');
     this.onStateChanged?.();
   }
 
@@ -3157,8 +3253,35 @@ export class GameplaySession {
     } else {
       // Standing again without an `enterSpace` means a raise came first, and the `wake` was dropped.
       this.waking = false;
+      if (this.seen.inventory) this.tellGearWorn();
     }
     this.onStateChanged?.();
+  }
+
+  /**
+   * Keeps what each worn piece had left before it wore, until the player is told (`tellGearWorn`). A
+   * piece put on or repaired counts as told as it is. One of a player who joins fallen counts as it was
+   * before that fall. Each `inventory` frame keeps the higher of the two, so neither which frame wore
+   * the gear matters nor whether it came before the fall or after.
+   */
+  private keepConditions(): void {
+    const fallen = this.fallen ? WEAR.fall : 0;
+    this.conditionsTold = new Map(
+      Object.values(this.inventory.equipped).map((item) => {
+        const condition = itemCondition(item);
+        return [item.id, Math.max(condition, this.conditionsTold.get(item.id) ?? condition + fallen)];
+      }),
+    );
+  }
+
+  /** Says once what the player's last fall, and giving up after it, wore out or nearly so, as they stand again. */
+  private tellGearWorn(): void {
+    const worn = Object.values(this.inventory.equipped);
+    const crossed = (item: ItemInstance, threshold: number): boolean => itemCondition(item) <= threshold && (this.conditionsTold.get(item.id) ?? 0) > threshold;
+    const gone = worn.filter((item) => crossed(item, 0));
+    const low = worn.filter((item) => itemCondition(item) > 0 && crossed(item, WEAR.warnAt));
+    this.conditionsTold = new Map(worn.map((item) => [item.id, itemCondition(item)]));
+    if (gone.length > 0 || low.length > 0) this.onGearWorn?.({ gone, low });
   }
 
   /**
@@ -3343,42 +3466,86 @@ export class GameplaySession {
   /**
    * Wears an item in `slot`, or in the slot the server chooses for it; from the bag, whatever that
    * slot wore takes its place there, and a worn bracelet or weapon changes slots with the other's.
+   * Nothing while a fight or a fall keeps the player from it (`refuseGearChange`).
    */
   equip(itemId: string, slot?: EquipSlot): void {
-    if (this.controller.connectionState !== 'attached') return;
+    const { role, spec, level } = this.progression;
+    if (this.controller.connectionState !== 'attached' || this.refuseGearChange(equipItem(this.inventory, role, spec, level, itemId, slot))) return;
     this.send({ tag: 'equip', payload: { itemId, ...(slot === undefined ? {} : { slot }) } });
   }
 
-  /** Puts what the slot wears into the bag, which a full bag refuses as the server does. */
+  /** Puts what the slot wears into the bag, which a full bag refuses as the server does, and a fight or a fall too (`refuseGearChange`). */
   unequip(slot: EquipSlot): void {
+    const { role, spec, level } = this.progression;
     if (this.controller.connectionState !== 'attached' || !bagHasRoom(this.inventory)) return;
+    if (this.refuseGearChange(unequipItem(this.inventory, role, spec, level, slot))) return;
     this.send({ tag: 'unequip', payload: { slot } });
   }
 
-  /** Moves an item to a place in the bag, a worn one put away there, as `moveItem` rules it on both sides. */
+  /** Moves an item to a place in the bag, a worn one put away there, as `moveItem` rules it on both sides, unless a fight or a fall keeps the player from it (`refuseGearChange`). */
   moveItem(itemId: string, place: number): void {
-    if (
-      this.controller.connectionState !== 'attached' ||
-      moveItem(this.inventory, this.progression.role, this.progression.spec, this.progression.level, itemId, place) === undefined
-    )
-      return;
+    const { role, spec, level } = this.progression;
+    const moved = moveItem(this.inventory, role, spec, level, itemId, place);
+    if (this.controller.connectionState !== 'attached' || moved === undefined || this.refuseGearChange(moved)) return;
     this.send({ tag: 'moveItem', payload: { itemId, place } });
   }
 
   /**
-   * Throws an item the player carries or wears to the ground: toward `toward`, else the way they
-   * face. They face the throw until the next tick's facing rule turns them. The held-back report goes
-   * first, since the server throws from where it judges they stand. A fallen player throws
-   * nothing, and neither does one who drags a body. A worn item leaves its slot as it goes, so a
-   * full bag does not keep it.
+   * Whether a fight or a fall keeps the player from changing what they wear to what `after` wears,
+   * which is then said in chat with the error cue. The bag is theirs to sort in both.
+   */
+  private refuseGearChange(after: Inventory | undefined): boolean {
+    const refusal = after === undefined ? undefined : gearRefusal(this.inventory, after, this.inFight, this.fallen);
+    if (refusal === undefined) return false;
+    this.controller.appendChat({ kind: 'gearRefused', refusal });
+    this.onInterfaceSound?.('ui-error');
+    return true;
+  }
+
+  /**
+   * Throws an item the player carries or wears to the ground (`throwToward`). A worn item leaves its
+   * slot as it goes, so a full bag does not keep it, but a fight or a fall does (`refuseGearChange`).
    */
   dropItem(itemId: string, toward?: Point): void {
+    if (this.controller.connectionState !== 'attached' || droppableItem(this.inventory, itemId) === undefined) return;
+    if (this.refuseGearChange(withoutItem(this.inventory, itemId))) return;
+    this.throwToward(toward, (heading) => ({ tag: 'dropItem', payload: { itemId, heading } }));
+  }
+
+  /** Throws `amount` of the player's coins to the ground in one pile (`throwToward`): a whole number, from 1 to all in their purse. */
+  dropCoins(amount: number, toward?: Point): void {
+    if (droppableCoins(this.inventory, amount)) this.throwToward(toward, (heading) => ({ tag: 'dropCoins', payload: { amount, heading } }));
+  }
+
+  /**
+   * Sends a throw toward `toward`, else the way the player faces. They face the throw until the next
+   * tick's facing rule turns them. The held-back report goes first, since the server throws from where
+   * it judges they stand. A fallen player throws nothing, and neither does one who drags a body.
+   */
+  private throwToward(toward: Point | undefined, request: (heading: Heading) => SomnioMessage): void {
     const self = this.self;
     if (this.controller.connectionState !== 'attached' || this.fallen || this.holding || self === undefined || this.predictor.doorPending) return;
-    if (droppableItem(this.inventory, itemId) === undefined) return;
     if (toward !== undefined) self.facing = facingToward(self.position, toward, self.facing);
     this.predictor.flush();
-    this.send({ tag: 'dropItem', payload: { itemId, heading: self.facing } });
+    this.send(request(self.facing));
+  }
+
+  /**
+   * Uses one of a stack in the bag up where the player stands: a firework, which they light only under
+   * the open sky, and are told so anywhere else. The held-back report goes first, since the server lights
+   * it where it judges they stand. A fallen player lights none, and neither does one who drags a body.
+   */
+  useItem(itemId: string): void {
+    const item = this.inventory.bag.find((bagged) => bagged.item.id === itemId)?.item;
+    if (this.controller.connectionState !== 'attached' || this.fallen || this.holding || this.predictor.doorPending) return;
+    if (item === undefined || baseItem(item.baseId).use === undefined) return;
+    if (this.controller.world?.underSky !== true) {
+      this.controller.appendChat({ kind: 'openSkyOnly' });
+      this.onInterfaceSound?.('ui-error');
+      return;
+    }
+    this.predictor.flush();
+    this.send({ tag: 'useItem', payload: { itemId } });
   }
 
   /** Takes the quest on from the carrier whose panel is open. */
@@ -3441,9 +3608,13 @@ export class GameplaySession {
     this.send({ tag: 'spendTalent', payload: { talentId } });
   }
 
-  /** Asks the master whose panel is open to take back every talent point the player spent in their role's tree and the tree of the path in use, outside a fight. */
+  /** Asks the master whose panel is open to take back every talent point the player spent in their role's tree and the tree of the path in use, for `resetPrice` coins, outside a fight. */
   resetTalents(): void {
-    if (this.servicePanel !== undefined && !this.inFight) this.send({ tag: 'resetTalents', payload: { carrierId: this.servicePanel.id } });
+    if (this.inFight) return;
+    this.purchase(
+      SERVICES.filter((service) => masterRole(service) !== undefined),
+      (carrierId) => ({ tag: 'resetTalents', payload: { carrierId } }),
+    );
   }
 
   /**
@@ -3475,32 +3646,99 @@ export class GameplaySession {
     return unplaced;
   }
 
-  /** Asks the shopkeeper whose panel is open to sell one of a ware. */
-  buy(baseId: string): void {
-    this.trade((carrierId) => ({ tag: 'buy', payload: { carrierId, baseId } }));
+  /** The goods the trader whose panel is open shows the player, and the UTC day they are of; `undefined` until his `goods` frame arrives. */
+  get goods(): DayGoods | undefined {
+    return this.shownGoods?.carrierId === this.servicePanel?.id ? this.shownGoods : undefined;
   }
 
-  /** Asks the shopkeeper whose panel is open to buy an item from the bag. */
-  sell(itemId: string): void {
-    this.trade((carrierId) => ({ tag: 'sell', payload: { carrierId, itemId } }));
+  /** Asks the trader whose panel is open for his goods of the day. */
+  private askGoods(): void {
+    const carrier = this.servicePanel;
+    if (carrier?.service === 'shopkeeper') this.send({ tag: 'askGoods', payload: { carrierId: carrier.id } });
   }
 
-  /** Asks the shopkeeper whose panel is open to sell back an item the player sold him. */
-  buyBack(itemId: string): void {
-    this.trade((carrierId) => ({ tag: 'buyBack', payload: { carrierId, itemId } }));
+  /** Asks the shopkeeper whose panel is open to sell one of his goods, by its id there. */
+  buy(itemId: string): void {
+    this.purchase(['shopkeeper'], (carrierId) => ({ tag: 'buy', payload: { carrierId, itemId } }));
   }
 
-  /** Whether the shop's trades are locked, from a trade until a moment after its answer. */
+  /** Asks the market keeper whose panel is open to sell `count` of a ware. */
+  buyWare(baseId: string, count: number): void {
+    this.purchase(['market'], (carrierId) => ({ tag: 'buyWare', payload: { carrierId, baseId, count } }));
+  }
+
+  /** Asks the smith or the shopkeeper whose panel is open to repair the worn item named, or everything worn. */
+  repair(itemId?: string): void {
+    this.purchase(['smith', 'shopkeeper'], (carrierId) => ({ tag: 'repair', payload: { carrierId, ...(itemId === undefined ? {} : { itemId }) } }));
+  }
+
+  /** Buys the shelf of the chest whose panel is open, counted from 0, which must be the first the account does not own. */
+  buyShelf(shelf: number): void {
+    this.purchase(['chest'], (carrierId) => ({ tag: 'buyShelf', payload: { carrierId, shelf } }));
+  }
+
+  /** Whether purchases are locked, from one until a moment after its answer: a good, a ware, a repair, a shelf, or a reset of talents. */
   tradeLocked(): boolean {
     return this.now() < this.tradeLockedUntilMs;
   }
 
-  private trade(request: (carrierId: string) => SomnioMessage): void {
+  /** Asks the carrier whose panel is open for a purchase, while it offers one of `services` and no purchase holds the lock, which this one then takes. */
+  private purchase(services: readonly Service[], request: (carrierId: string) => SomnioMessage): void {
     const carrier = this.servicePanel;
-    if (carrier?.service !== 'shopkeeper' || this.tradeLocked()) return;
+    if (carrier?.service === undefined || !services.includes(carrier.service) || this.tradeLocked()) return;
     this.send(request(carrier.id));
     this.tradeLockedUntilMs = this.now() + TRADE_ANSWER_TIMEOUT_MS;
     this.onStateChanged?.();
+  }
+
+  /** Asks the shopkeeper whose panel is open to buy an item from the bag, whatever other trade is under way. */
+  sell(itemId: string): void {
+    const carrier = this.servicePanel;
+    if (carrier?.service !== 'shopkeeper' || sellableItem(this.inventory, itemId) === undefined) return;
+    this.askForItem(itemId, { tag: 'sell', payload: { carrierId: carrier.id, itemId } });
+  }
+
+  /** Asks the shopkeeper whose panel is open to sell back an item the player sold him. */
+  buyBack(itemId: string): void {
+    const carrier = this.servicePanel;
+    if (carrier?.service === 'shopkeeper') this.send({ tag: 'buyBack', payload: { carrierId: carrier.id, itemId } });
+  }
+
+  /**
+   * Puts an item of the bag on a shelf of the chest whose panel is open, or moves one already in the
+   * chest there, as `putInChest` rules it on both sides. Sends nothing for one that would stay where it lies.
+   */
+  putInChest(itemId: string, shelf: number, place?: number): void {
+    const carrier = this.servicePanel;
+    if (carrier?.service !== 'chest' || typeof this.chest !== 'object') return;
+    const moved = putInChest(this.inventory, this.chest, itemId, shelf, place);
+    if (moved === undefined || itemPlace(moved, itemId) === itemPlace(this, itemId)) return;
+    this.askForItem(itemId, { tag: 'putInChest', payload: { carrierId: carrier.id, itemId, shelf, ...(place === undefined ? {} : { place }) } });
+  }
+
+  /** Takes an item out of the chest whose panel is open into the bag, as `takeFromChest` rules it on both sides. */
+  takeFromChest(itemId: string, place?: number): void {
+    const carrier = this.servicePanel;
+    if (carrier?.service !== 'chest' || typeof this.chest !== 'object') return;
+    if (takeFromChest(this.inventory, this.chest, itemId, place) === undefined) return;
+    this.askForItem(itemId, { tag: 'takeFromChest', payload: { carrierId: carrier.id, itemId, ...(place === undefined ? {} : { place }) } });
+  }
+
+  /** Whether an item waits for the answer to its sale or its move to, from, or within the chest. */
+  itemAsked(itemId: string): boolean {
+    return this.now() < (this.itemsAsked.get(itemId)?.untilMs ?? 0);
+  }
+
+  /** Sends a sale or a chest's move of the item, unless it still waits for the answer to one. */
+  private askForItem(itemId: string, request: SomnioMessage): void {
+    if (this.itemAsked(itemId)) return;
+    this.itemsAsked.set(itemId, { from: itemPlace(this, itemId), untilMs: this.now() + TRADE_ANSWER_TIMEOUT_MS });
+    this.send(request);
+  }
+
+  /** Lets go of each item asked for that the frame just taken in moved from where it lay. */
+  private settleItemsAsked(): void {
+    for (const [itemId, { from }] of this.itemsAsked) if (itemPlace(this, itemId) !== from) this.itemsAsked.delete(itemId);
   }
 
   /** Gives up: the server answers a fallen dreamer with the `enterSpace` of the wake-point. */
@@ -3546,13 +3784,14 @@ export class GameplaySession {
         if (trade !== undefined) {
           // A trade is its own news: the coins it moved are not announced again.
           this.announceTrade(trade);
-          this.tradeLockedUntilMs = this.now() + TRADE_SETTLE_MS;
+          // A sale and a buy-back take no lock, so neither settles a purchase still on its way.
+          if (trade.kind !== 'sold' && trade.kind !== 'boughtBack') this.tradeLockedUntilMs = this.now() + TRADE_SETTLE_MS;
         } else if (dropped !== undefined) {
           this.controller.appendChat({ kind: 'dropped', contents: dropped });
-          this.onInterfaceSound?.('ui-drop');
+          this.onInterfaceSound?.(dropped.kind === 'coins' ? 'ui-coin' : 'ui-drop');
         } else if (pickedUp !== undefined) {
           this.controller.appendChat({ kind: 'pickedUp', contents: pickedUp });
-          this.onInterfaceSound?.('ui-pickup');
+          this.onInterfaceSound?.(pickedUp.kind === 'coins' ? 'ui-coin' : 'ui-pickup');
         } else {
           const gained = message.payload.coins - this.inventory.coins;
           if (this.seen.inventory && gained > 0) this.controller.appendChat({ kind: 'coinsGained', coins: gained });
@@ -3567,10 +3806,28 @@ export class GameplaySession {
         }
         this.seen.inventory = true;
         this.inventory = inventory;
+        this.keepConditions();
+        if (this.wokeHere) this.tellGearWorn();
+        this.wokeHere = false;
         this.buyBackItems = buyBackOf(message.payload);
+        this.settleItemsAsked();
         this.onStateChanged?.();
         return;
       }
+      case 'goods': {
+        const { carrierId, day, goods } = message.payload;
+        this.shownGoods = { carrierId, day, items: goods.flatMap((good) => knownItem(good) ?? []) };
+        this.onStateChanged?.();
+        return;
+      }
+      case 'chest':
+        this.chest = chestOf(message.payload) ?? 'unavailable';
+        this.settleItemsAsked();
+        this.onStateChanged?.();
+        return;
+      case 'firework':
+        this.controller.renderSurface.showFirework(message.payload);
+        return;
       case 'loot':
         this.loot.set(message.payload.lootId, message.payload);
         this.controller.renderSurface.showLoot(message.payload);
@@ -3591,6 +3848,7 @@ export class GameplaySession {
         // The reminder ends once the server puts the ability on the bar, never on a placing it may still refuse.
         if (this.unplaced !== undefined && this.bar.includes(this.unplaced)) this.unplaced = undefined;
         this.showQuestMarkers();
+        if (before.level !== this.progression.level || before.role !== this.progression.role || before.spec !== this.progression.spec) this.askGoods();
         const rose = seen && this.progression.level > before.level;
         if (rose) this.controller.appendChat({ kind: 'levelReached', level: this.progression.level });
         this.onStateChanged?.();
@@ -3619,6 +3877,8 @@ export class GameplaySession {
         if (offered !== undefined && !quests.bounties.some(({ day }) => day === offered.day)) this.offer = undefined;
         this.showQuestMarkers();
         this.showThings(seen);
+        // The server sends the quests as it turns the day, which brings new goods too.
+        this.askGoods();
         this.onStateChanged?.();
         return;
       }
@@ -3820,6 +4080,8 @@ export class GameplaySession {
   onExperienceGained: ((gathered: number, rose: { from: number; to: number } | undefined) => void) | undefined;
   /** Hears a master take back the talent points the player spent, with the points they then have to spend. */
   onTalentsReset: ((pointsToSpend: number) => void) | undefined;
+  /** Hears what a fall wore out or nearly so, once for each fall, as the player stands again. */
+  onGearWorn: ((worn: GearWorn) => void) | undefined;
   /** Hears a path taken at the master. */
   onPathTaken: ((taken: PathTaken) => void) | undefined;
 
@@ -3853,8 +4115,23 @@ export class GameplaySession {
   }
 
   private announceTrade(trade: TradeMessage): void {
-    this.controller.appendChat({ kind: trade.kind, ...designOf(trade), coins: trade.coins });
-    this.onInterfaceSound?.('ui-coin');
+    switch (trade.kind) {
+      case 'bought':
+      case 'sold':
+      case 'boughtBack':
+        this.controller.appendChat({ kind: trade.kind, ...designOf(trade), ...(trade.count === undefined ? {} : { count: trade.count }), coins: trade.coins });
+        break;
+      case 'repaired':
+        this.controller.appendChat({ kind: 'repaired', ...(trade.item === undefined ? {} : { item: designOf(trade.item) }), coins: trade.coins });
+        break;
+      case 'reset':
+        this.controller.appendChat({ kind: 'resetPaid', coins: trade.coins });
+        break;
+      case 'shelf':
+        this.controller.appendChat({ kind: 'shelfBought', coins: trade.coins });
+        break;
+    }
+    this.onInterfaceSound?.(trade.kind === 'repaired' ? 'ui-repair' : 'ui-coin');
   }
 
   /** An item newly worn sounds as its kind does: one put on from the bag, or swapped in for another. */

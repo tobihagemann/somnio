@@ -85,12 +85,17 @@ export async function bootTestServer(
 
 /**
  * Real repositories over `db` plus a router over the fixture world, for handler-level suites. The
- * world clock and the bounty board's day read `wallNow`, frozen at `NOON_WALL_MS` unless given.
+ * world clock and the bounty board's day read `wallNow`, frozen at `NOON_WALL_MS` unless given. A
+ * suite may hand in a world, a character repository, or the router's monotonic clock of its own.
  */
-export function makeDatabaseDependencies(db: SomnioDatabase, wallNow: () => number = () => NOON_WALL_MS): ConnectionDependencies {
+export function makeDatabaseDependencies(
+  db: SomnioDatabase,
+  wallNow: () => number = () => NOON_WALL_MS,
+  options: { world?: LoadedWorld; characters?: PostgresCharacterRepository; now?: () => number } = {},
+): ConnectionDependencies {
   const logger = testLogger();
-  const characters = new PostgresCharacterRepository(db);
-  const worldRouter = WorldRouter.create(fixtureWorld(), characters, logger, logger, undefined, wallNow);
+  const characters = options.characters ?? new PostgresCharacterRepository(db);
+  const worldRouter = WorldRouter.create(options.world ?? fixtureWorld(), characters, logger, logger, options.now, wallNow);
   return {
     accounts: new PostgresAccountRepository(db),
     characters,

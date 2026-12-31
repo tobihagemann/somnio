@@ -211,7 +211,7 @@ describe('inbound sequencing', () => {
     expect(connection.state.kind).toBe('awaitingLogin');
     expect(world.dependencies.worldRouter.loggedInPlayerCount()).toBe(0);
     // Detached from the space and the account slot released, not merely a reset actor state.
-    expect(world.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
+    expect(world.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.playerIds()).toEqual([]);
     expect(world.dependencies.worldRouter.register(new ConnectionActor(world.dependencies), world.accountId)).toBe(true);
   });
 
@@ -239,7 +239,7 @@ describe('inbound sequencing', () => {
     characters.hold();
     socket.peerClose();
     await settle();
-    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
+    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.playerIds()).toEqual([]);
     expect(isRegistered()).toBe(true);
 
     characters.release();
@@ -276,7 +276,7 @@ describe('inbound sequencing', () => {
     await settle();
     socket.peerClose();
     await settle();
-    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
+    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.playerIds()).toEqual([]);
     expect(isRegistered()).toBe(true);
 
     characters.release();
@@ -303,7 +303,7 @@ describe('inbound sequencing', () => {
 
     await connection.drainForShutdown();
     expect(socket.events.at(-1)).toBe('close:1001');
-    expect(world.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
+    expect(world.dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.playerIds()).toEqual([]);
     await run;
   });
 
@@ -342,8 +342,8 @@ describe('inbound sequencing', () => {
     await drain;
     await run;
     expect(connection.state.kind).toBe('awaitingLogin');
-    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.snapshotForCheckpoint()).toEqual([]);
-    expect(dependencies.worldRouter.space('B')?.snapshotForCheckpoint()).toEqual([]);
+    expect(dependencies.worldRouter.space(OUTDOOR_SPACE_ID)?.playerIds()).toEqual([]);
+    expect(dependencies.worldRouter.space('B')?.playerIds()).toEqual([]);
   });
 
   it('a shutdown drain is bounded when the socket never finishes writing', async () => {

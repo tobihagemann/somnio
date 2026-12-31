@@ -6,7 +6,8 @@
  * Where it has the room, the name stands clear of the model, and below the feet of a body standing on
  * the drop, so a press on it reaches a drop under a body. Where it would cover another name, or another
  * drop's model, it moves aside (`layoutLabels`). A rare or an epic drop raises a beam of light in its color, and an
- * uncommon, a rare, or an epic one glows on the ground under its model. A trophy lies as its kind's model the same way. A
+ * uncommon, a rare, or an epic one glows on the ground under its model. A trophy lies as its kind's model the same way. Coins
+ * lie in a pile as large as they are many (`CoinPile`), with their number behind a picture of a coin. A
  * drop draws its name alone while its model is not loaded, and for good when it has none.
  *
  * A drop shown as it falls is thrown there, as Diablo pops its loot: released from where it was
@@ -16,7 +17,8 @@
  * the hand until the release and goes from it then, and the drop's model leaves from where it was
  * drawn, turned as it was, and eases into the arc's turning over. A weapon's, a shield's, and a
  * focus's ground model is their hand model's own piece laid down, which the drop finds by matching
- * the two models' vertices, so one item leaves the hand.
+ * the two models' vertices, so one item leaves the hand. Each coin of a pile flies by itself, and the
+ * number shows once the last one lies still.
  *
  * The markers come from a pool of fixed size, which draws the drops nearest the player. A drop lies
  * as long as the server says, so with more lying than the pool holds, those further off wait
@@ -37,17 +39,23 @@
 import * as THREE from 'three';
 import type { LootContentsMessage, Rarity } from '@somnio/protocol';
 import { hashString } from '@somnio/core';
+import type { Point } from '@somnio/core';
 import type { ScreenPoint, ScreenRect, ScreenSize } from './bubbleLayout';
+import type { CoinArc, CoinPile } from './coinPiles';
 import { GROUND_RING_LIFT } from './combatEffects';
 import { fadeOut } from './fadeOut';
 import type { FadeOut } from './fadeOut';
 import { lightMaterial, whiteTexture } from './lightMaterials';
 import { layoutLabels } from './lootLabelLayout';
 import { prototypeMeshesOf } from './modelAssets';
-import { cssColor, overlayTexture, renderTextPlate, renderTrophyTag } from './overlayArt';
+import { cssColor, overlayTexture, renderCoinPlate, renderTextPlate, renderTrophyTag } from './overlayArt';
+import type { RasterArt } from './overlayArt';
 
 /** The name of the group every drop hangs on. */
 export const LOOT_MARKERS_NAME = 'somnio-loot';
+
+/** The picture before the number of a pile of coins. */
+const COIN_PICTURE_URL = '/assets/UI/Kit/coin.png';
 
 /** The names of a drop's name, the glow under it, and the beam rising from it. */
 export const LOOT_LABEL_NAME = 'somnio-loot-label';
@@ -81,19 +89,20 @@ const BEAM_PULSE_SECONDS = 2.4;
 const BEAM_PULSE_DEPTH = 0.25;
 /**
  * How a drop flies: for how many seconds, how high its arc rises over the line it flies along, how
- * many times it turns over on the way, and how high it hops as it lands.
+ * many times it turns over on the way, how high it hops as it lands, and how the coins of a pile fly instead.
  */
 interface Arc {
   seconds: number;
   rise: number;
   turns: number;
   bounce: number;
+  coins: CoinArc;
 }
 
 /** A dreamer's throw: a short toss from the hand, low over its line. */
-export const THROW_ARC: Arc = { seconds: 0.45, rise: 0.35, turns: 1, bounce: 0.06 };
+export const THROW_ARC: Arc = { seconds: 0.45, rise: 0.35, turns: 1, bounce: 0.06, coins: { seconds: 0.42, rise: 0.34 } };
 /** A nightmare's drops bursting out of it as it falls, as Diablo's loot does: high over the bodies, spinning, and longer. */
-export const BURST_ARC: Arc = { seconds: 0.65, rise: 1, turns: 2, bounce: 0.1 };
+export const BURST_ARC: Arc = { seconds: 0.65, rise: 1, turns: 2, bounce: 0.1, coins: { seconds: 0.62, rise: 0.95 } };
 /** How long a drop that goes takes to fade out. */
 export const LOOT_FADE_SECONDS = 0.5;
 /** How long a drop hops as it lands. */
@@ -103,7 +112,10 @@ const SAME_PIECE_METERS = 1e-4;
 const UNIT_SCALE = new THREE.Vector3(1, 1, 1);
 const IDENTITY = new THREE.Matrix4();
 
-/** A drop as the scene draws it: where it lies, at the height a body there stands at, the item or trophy it is, and its name. */
+/** What a drop that lies as one model is: an item or a trophy. */
+export type SingleContents = Exclude<LootContentsMessage, { kind: 'coins' }>;
+
+/** A drop as the scene draws it: where it lies, at the height a body there stands at, the item, trophy, or pile of coins it is, and its name, for coins their number. */
 export interface ShownLoot {
   lootId: string;
   at: { x: number; z: number; height: number };
@@ -154,6 +166,8 @@ interface Marker {
   holder: THREE.Object3D;
   /** The model lying in the holder, or `undefined` while it has none. */
   model: THREE.Object3D | undefined;
+  /** The pile the model is, for coins. */
+  pile: CoinPile | undefined;
   /** Where the model lies in the world, which a press lands on it within. */
   bounds: THREE.Box3;
   glow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
@@ -186,8 +200,12 @@ export class LootMarkers {
   /** From the world into the screen's own axes: right, up, and toward the camera. */
   private readonly toScreen: THREE.Matrix4;
   /** A clone of the model a drop of the contents lies on the ground as, or `undefined` while there is none. */
-  private readonly groundModel: (contents: LootContentsMessage) => THREE.Object3D | undefined;
+  private readonly groundModel: (contents: SingleContents) => THREE.Object3D | undefined;
+  /** A pile of `amount` coins lying as the drop does, or `undefined` while its models are not here. */
+  private readonly coinPile: (loot: ShownLoot, amount: number) => CoinPile | undefined;
   private readonly reducedMotion: boolean;
+  /** Tells of a pile let go, with when each of its coins lands, in seconds from now. */
+  private readonly coinsThrown: (at: Point, landsIn: readonly number[]) => void;
   /** Has a beam draw over the see-through spots (`FadeOccluders.hang`). */
   private readonly hang: (object: THREE.Object3D) => void;
   /** Turns a beam about the vertical to face the camera, which looks from one fixed yaw. */
@@ -208,24 +226,30 @@ export class LootMarkers {
   private namesDue = false;
   /** The scene's clock as the last tick left it, which a flight is timed by. */
   private clock = 0;
+  private coinPicture: HTMLImageElement | undefined;
+  private coinPictureAsked = false;
   /** By base, the transform from its hand model's frame to its ground model's, or `undefined` where the two are not one piece. */
   private readonly laidDown = new Map<string, THREE.Matrix4 | undefined>();
 
   /** `orientation` turns a plane to face the camera, as the plaques are turned. */
   constructor(
     orientation: THREE.Quaternion,
-    groundModel: (contents: LootContentsMessage) => THREE.Object3D | undefined,
+    groundModel: (contents: SingleContents) => THREE.Object3D | undefined,
+    coinPile: (loot: ShownLoot, amount: number) => CoinPile | undefined,
     viewpoint: () => { x: number; z: number } | undefined,
     reducedMotion: boolean,
     hang: (object: THREE.Object3D) => void,
+    coinsThrown: (at: Point, landsIn: readonly number[]) => void,
   ) {
     this.orientation = orientation;
     this.hang = hang;
+    this.coinsThrown = coinsThrown;
     this.viewpoint = viewpoint;
     this.screenRight = new THREE.Vector3(1, 0, 0).applyQuaternion(orientation);
     this.screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(orientation);
     this.toScreen = new THREE.Matrix4().makeRotationFromQuaternion(orientation).invert();
     this.groundModel = groundModel;
+    this.coinPile = coinPile;
     this.reducedMotion = reducedMotion;
     this.beamYaw = new THREE.Euler().setFromQuaternion(orientation, 'YXZ').y;
     const glow = glowTexture();
@@ -325,14 +349,24 @@ export class LootMarkers {
   }
 
   /**
-   * The drops on the ground, lying where they landed or hopping as they land, each with its model
+   * The items and trophies on the ground, lying where they landed or hopping as they land, each with its model
    * and a key for what the model is, one per base, tier, and line or trophy kind. A drop without a model, or
    * one in the air, is left out.
    */
   lying(): { key: string; model: THREE.Object3D }[] {
-    return this.markers.flatMap(({ loot, model, flight }) =>
-      loot === undefined || model === undefined || (flight !== undefined && !this.touchedDown(flight)) ? [] : [{ key: modelKey(loot.contents), model }],
-    );
+    return this.markers.flatMap(({ loot, model, flight }) => {
+      if (loot === undefined || loot.contents.kind === 'coins' || model === undefined || (flight !== undefined && !this.touchedDown(flight))) return [];
+      return [{ key: modelKey(loot.contents), model }];
+    });
+  }
+
+  /** The round of ground each pile of coins covers, from its first coin's touch on. */
+  piles(): { x: number; z: number; radius: number }[] {
+    return this.markers.flatMap(({ loot, pile, flight }) => {
+      if (loot === undefined || pile === undefined) return [];
+      if (flight !== undefined && (flight.offset === undefined || !pile.touched(this.clock - flight.releaseAt, flight.arc.coins))) return [];
+      return [{ x: loot.at.x, z: loot.at.z, radius: pile.size.radius }];
+    });
   }
 
   /** Whether a thrown drop has come down where it lies, its hop as it lands included. */
@@ -391,6 +425,19 @@ export class LootMarkers {
     const marker = this.markerOf(lootId);
     if (marker === undefined) return undefined;
     return marker.root.position.clone().addScaledVector(this.screenUp, this.screenReach(marker, 1) + gap);
+  }
+
+  /** Asks for the picture of a coin once, and draws it on the plates of the piles shown as it comes in. One that fails leaves its place empty. */
+  loadPictures(): void {
+    if (this.coinPictureAsked) return;
+    this.coinPictureAsked = true;
+    new THREE.ImageLoader()
+      .loadAsync(COIN_PICTURE_URL)
+      .then((picture) => {
+        this.coinPicture = picture;
+        for (const marker of this.markers) if (marker.loot?.contents.kind === 'coins') this.drawPlate(marker, marker.loot);
+      })
+      .catch((error: unknown) => console.error('a pile of coins has no picture', error));
   }
 
   /** Compiles the name's, the glow's, and the beam's programs, so the first drop compiles nothing. */
@@ -484,6 +531,7 @@ export class LootMarkers {
       toss,
       holder,
       model: undefined,
+      pile: undefined,
       bounds: new THREE.Box3(),
       glow,
       beam,
@@ -500,22 +548,36 @@ export class LootMarkers {
     this.rest(marker);
     marker.loot = loot;
     marker.root.position.set(loot.at.x, loot.at.height, loot.at.z);
-    marker.holder.rotation.y = lootYaw(loot.lootId);
+    // A pile turns itself, but for one with a pouch, whose front faces the camera.
+    marker.holder.rotation.y = loot.contents.kind === 'coins' ? 0 : lootYaw(loot.lootId);
     this.layModel(marker, loot);
     this.showLanded(marker);
     const rarity = rarityOf(loot.contents);
     if (rarity !== 'common') marker.glow.material = this.glowMaterials[rarity];
     if (raisesBeam(rarity)) marker.beam.material = this.beamMaterials[rarity];
-    const { texture, width, height } = overlayTexture(
-      loot.contents.kind === 'trophy' ? renderTrophyTag(loot.name) : renderTextPlate(loot.name, cssColor(RARITY_COLORS[rarity])),
-    );
+    this.drawPlate(marker, loot);
+    marker.root.visible = true;
+    this.namesDue = true;
+  }
+
+  private drawPlate(marker: Marker, loot: ShownLoot): void {
+    const { texture, width, height } = overlayTexture(this.plateArt(loot));
     marker.plate.material.map?.dispose();
     marker.plate.material.map = texture;
     marker.plate.scale.set(width, height, 1);
     // Its top edge at the label's origin, centered under the drop.
     marker.plate.position.set(0, -height / 2, 0);
-    marker.root.visible = true;
-    this.namesDue = true;
+  }
+
+  private plateArt({ contents, name }: ShownLoot): RasterArt {
+    switch (contents.kind) {
+      case 'item':
+        return renderTextPlate(name, cssColor(RARITY_COLORS[contents.rarity]));
+      case 'trophy':
+        return renderTrophyTag(name);
+      case 'coins':
+        return renderCoinPlate(name, this.coinPicture);
+    }
   }
 
   /** Takes the drop up into the air until its release; its name and its light wait for it to land. */
@@ -548,6 +610,11 @@ export class LootMarkers {
     }
     const { offset, arc } = flight;
     const elapsed = this.clock - flight.releaseAt;
+    if (marker.pile !== undefined) {
+      // Coins whose model came only once their number stood lie there already.
+      if (marker.label.visible || !marker.pile.fly(elapsed, offset!, arc.coins)) this.land(marker);
+      return;
+    }
     const share = elapsed / arc.seconds;
     if (share < 1) {
       const ease = share * share * (3 - 2 * share);
@@ -589,6 +656,7 @@ export class LootMarkers {
     this.letGo(flight);
     if (flight.offset.x !== 0 || flight.offset.z !== 0) flight.axis.set(-flight.offset.z, 0, flight.offset.x).normalize();
     marker.toss.visible = true;
+    if (marker.pile !== undefined && marker.loot !== undefined) this.coinsThrown(marker.loot.at, marker.pile.touches(flight.arc.coins));
   }
 
   /**
@@ -635,19 +703,24 @@ export class LootMarkers {
 
   /** Ends any flight, taking a hand's model it has not let go of yet from the hand, and sets the model where the drop lies. */
   private rest(marker: Marker): void {
-    if (marker.flight !== undefined) this.letGo(marker.flight);
+    if (marker.flight !== undefined) {
+      this.letGo(marker.flight);
+      marker.pile?.lie();
+    }
     marker.flight = undefined;
     marker.toss.visible = true;
     settle(marker.toss);
   }
 
-  /**
-   * Puts the drop's model in the holder in place of any other and measures where it lies. The model is
-   * the cache's clone, so it is let go, never disposed.
-   */
+  /** Puts the drop's model in the holder in place of any other and measures where it lies. */
   private layModel(marker: Marker, loot: ShownLoot): void {
-    marker.model?.removeFromParent();
-    marker.model = this.groundModel(loot.contents);
+    this.takeModel(marker);
+    if (loot.contents.kind === 'coins') {
+      marker.pile = this.coinPile(loot, loot.contents.amount);
+      marker.model = marker.pile?.root;
+    } else {
+      marker.model = this.groundModel(loot.contents);
+    }
     if (marker.model !== undefined) {
       marker.holder.add(marker.model);
       // Measured where it lies, not where a flight has it; the next tick poses the flight again.
@@ -656,6 +729,14 @@ export class LootMarkers {
       marker.bounds.setFromObject(marker.model);
       this.namesDue = true;
     }
+  }
+
+  /** Takes the marker's model out of it. The model is the cache's clone, so it is let go, never disposed, but a pile's instances are its own. */
+  private takeModel(marker: Marker): void {
+    marker.model?.removeFromParent();
+    marker.model = undefined;
+    marker.pile?.dispose();
+    marker.pile = undefined;
   }
 
   /**
@@ -701,7 +782,13 @@ export class LootMarkers {
   }
 
   /** What a drop's model covers of the screen as it lies. */
-  private modelRect({ bounds }: Marker): ScreenRect {
+  private modelRect({ bounds, pile, root }: Marker): ScreenRect {
+    if (pile !== undefined) {
+      const across = pile.reachAlong(this.screenRight);
+      const up = pile.reachAlong(this.screenUp);
+      const at = { x: root.position.dot(this.screenRight), y: root.position.dot(this.screenUp) };
+      return { left: at.x + across.from, right: at.x + across.to, bottom: at.y + up.from, top: at.y + up.to };
+    }
     const { min, max } = bounds.clone().applyMatrix4(this.toScreen);
     return { left: min.x, right: max.x, bottom: min.y, top: max.y };
   }
@@ -719,8 +806,7 @@ export class LootMarkers {
     marker.fading?.fade.end(true);
     marker.fading = undefined;
     this.rest(marker);
-    marker.model?.removeFromParent();
-    marker.model = undefined;
+    this.takeModel(marker);
     marker.loot = undefined;
     marker.labelOffset = undefined;
     marker.root.visible = false;
@@ -744,7 +830,7 @@ function shearToss(toss: THREE.Object3D, shear: THREE.Matrix4, ease: number): vo
   toss.matrixWorldNeedsUpdate = true;
 }
 
-/** An item's rarity; a trophy is common. */
+/** An item's rarity; a trophy and coins are common. */
 function rarityOf(contents: LootContentsMessage): Rarity {
   return contents.kind === 'item' ? contents.rarity : 'common';
 }
@@ -755,8 +841,13 @@ function raisesBeam(rarity: Rarity): rarity is BeamRarity {
   return rarity === 'rare' || rarity === 'epic';
 }
 
-function modelKey(contents: LootContentsMessage): string {
-  return contents.kind === 'item' ? `item:${contents.baseId}:${contents.tier}:${contents.line ?? ''}` : `trophy:${contents.monsterKind}`;
+function modelKey(contents: SingleContents): string {
+  switch (contents.kind) {
+    case 'item':
+      return `item:${contents.baseId}:${contents.tier}:${contents.line ?? ''}`;
+    case 'trophy':
+      return `trophy:${contents.monsterKind}`;
+  }
 }
 
 /**

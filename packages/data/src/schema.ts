@@ -10,6 +10,8 @@ export interface AccountsTable {
   email: string;
   email_normalized: Generated<string>;
   created_at: Generated<Date>;
+  /** How many shelves the chest of the account's characters has, from 1 to 5. */
+  chest_shelves: Generated<number>;
 }
 
 export interface CharactersTable {
@@ -63,10 +65,15 @@ export interface CharacterLuckTable {
   misses: number;
 }
 
-/** One item a character has: worn in `equipped_slot`, or at `bag_place` in their bag, exactly one of the two set. */
+/**
+ * One item. A character's is worn in `equipped_slot`, or lies at `bag_place` in their bag, exactly one
+ * of the two set. An account's lies at `chest_place` in the chest its characters share, and is no
+ * character's.
+ */
 export interface ItemsTable {
   id: string;
-  character_id: string;
+  character_id: string | null;
+  account_id: string | null;
   base_id: string;
   tier: number;
   rarity: string;
@@ -76,8 +83,14 @@ export interface ItemsTable {
   affixes: ColumnType<unknown, string, string>;
   equipped_slot: string | null;
   bag_place: number | null;
+  /** The place in the chest, counted from 0 through each shelf in turn. */
+  chest_place: number | null;
   /** The level a dreamer must reach to put the item on, from 1 to 30. */
   required_level: number;
+  /** The condition worn off, in percent. */
+  wear: Generated<number>;
+  /** How many the stack holds, 1 for an item that does not stack. */
+  count: Generated<number>;
 }
 
 /** A quest a character holds (`active`) or turned in (`done`), at `place` in the list of its state. */

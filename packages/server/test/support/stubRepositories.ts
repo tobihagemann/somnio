@@ -1,5 +1,5 @@
 import { NO_QUESTS } from '@somnio/core';
-import type { Account, Character, Inventory, People, QuestLog } from '@somnio/core';
+import type { Account, Character, Chest, Inventory, People, QuestLog } from '@somnio/core';
 import type {
   AccountRepository,
   CharacterRepository,
@@ -79,6 +79,10 @@ export class StubCharacterRepository implements CharacterRepository {
 export class StubItemRepository implements ItemRepository {
   load(): Promise<Inventory> {
     return Promise.resolve({ coins: 0, equipped: {}, bag: [] });
+  }
+
+  loadChest(_accountId: string): Promise<Chest> {
+    return Promise.resolve({ shelves: 1, items: [] });
   }
 
   loadWorn(_characterIds: readonly string[]): Promise<Map<string, Inventory['equipped']>> {

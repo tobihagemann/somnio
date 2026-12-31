@@ -111,8 +111,8 @@ export type Avoidance = (typeof AVOIDANCES)[number];
 export const LANDED_KINDS = ['harm', 'heal'] as const;
 export type LandedKind = (typeof LANDED_KINDS)[number];
 
-/** What a trade did, from the dreamer's side. */
-export const TRADE_KINDS = ['bought', 'sold', 'boughtBack'] as const;
+/** What the coins of a trade went for or came from, from the dreamer's side. */
+export const TRADE_KINDS = ['bought', 'sold', 'boughtBack', 'repaired', 'reset', 'shelf'] as const;
 export type TradeKind = (typeof TRADE_KINDS)[number];
 
 /**
@@ -138,8 +138,8 @@ export type BossMoment = (typeof BOSS_MOMENTS)[number];
 export const BUD_OUTCOMES = ['opened', 'burst'] as const;
 export type BudOutcome = (typeof BUD_OUTCOMES)[number];
 
-/** What a drop lying on the ground is: an item, or the trophy a nightmare leaves for a dreamer who collects it. */
-export const LOOT_KINDS = ['item', 'trophy'] as const;
+/** What a drop lying on the ground is: an item, the trophy a nightmare leaves for a dreamer who collects it, or a pile of coins. */
+export const LOOT_KINDS = ['item', 'trophy', 'coins'] as const;
 export type LootKind = (typeof LOOT_KINDS)[number];
 
 /** What a bounty asks: driving off nightmares of its kind in its land, or gathering the trophies they leave. */
@@ -271,9 +271,22 @@ export interface DropItemMessage {
   heading: number;
 }
 
-/** Picks up a drop lying on the ground for the dreamer, into their bag. */
+/** Throws coins from the purse to the ground a short way along `heading`, as one pile anyone in reach may pick up. */
+export interface DropCoinsMessage {
+  /** A whole number of 1 or more. */
+  amount: number;
+  /** Continuous heading in degrees (0 = south, 90 = east), chosen as `DropItemMessage`'s is. */
+  heading: number;
+}
+
+/** Picks up a drop lying on the ground for the dreamer, into their bag, or coins into their purse. */
 export interface PickUpMessage {
   lootId: string;
+}
+
+/** Uses up one of a stack in the bag: lights a firework. */
+export interface UseItemMessage {
+  itemId: string;
 }
 
 /**
@@ -361,10 +374,15 @@ export interface SetBarMessage {
   places: BarPlaceMessage[];
 }
 
-/** Asks the shopkeeper to sell a common one of a ware, into a bag with room. */
+/** Asks the shopkeeper for the goods he shows the dreamer today, answered with `goods`. */
+export interface AskGoodsMessage {
+  carrierId: string;
+}
+
+/** Asks the shopkeeper to sell one of the dreamer's goods of the day, by the id `goods` gave it, into a bag with room. */
 export interface BuyMessage {
   carrierId: string;
-  baseId: string;
+  itemId: string;
 }
 
 /** Asks the shopkeeper to buy an item from the dreamer's bag. */
@@ -377,6 +395,48 @@ export interface SellMessage {
 export interface BuyBackMessage {
   carrierId: string;
   itemId: string;
+}
+
+/** Asks the market keeper to sell `count` of a ware, from 1 to a whole stack, into a bag with room. */
+export interface BuyWareMessage {
+  carrierId: string;
+  baseId: string;
+  count: number;
+}
+
+/** Asks the smith or a shopkeeper to repair the worn item named, or everything worn. */
+export interface RepairMessage {
+  carrierId: string;
+  itemId?: string;
+}
+
+/** Asks for the account's chest, answered with `chest`. */
+export interface OpenChestMessage {
+  carrierId: string;
+}
+
+/**
+ * Puts an item of the bag on a shelf of the chest, at `place` or at a free one, or moves an item
+ * already in the chest there. Shelves and places count from 0.
+ */
+export interface PutInChestMessage {
+  carrierId: string;
+  itemId: string;
+  shelf: number;
+  place?: number;
+}
+
+/** Takes an item out of the chest into the bag, at `place` there or wherever it fits. */
+export interface TakeFromChestMessage {
+  carrierId: string;
+  itemId: string;
+  place?: number;
+}
+
+/** Buys the shelf of the chest named, counted from 0, which must be the first the account does not own. Named, so a second press buys no second shelf. */
+export interface BuyShelfMessage {
+  carrierId: string;
+  shelf: number;
 }
 
 /** The payload of a verb that says everything by its tag. */
@@ -631,13 +691,28 @@ export interface ItemMessage {
   affixes: AffixMessage[];
   /** The level a dreamer must reach to put the item on, from 1 to `LEVEL_CAP`. */
   requiredLevel: number;
+  /** How worn the item is, in percent from 1 to 100. Left out on a whole one. */
+  wear?: number;
+  /** How many the stack holds, from 2 to `maxStack`. Left out for one. */
+  count?: number;
+}
+
+/** What an item is without its stat lines: its base at a tier and a rarity, with its line when it is Epic. */
+export interface ItemDesignMessage {
+  baseId: string;
+  tier: number;
+  rarity: Rarity;
+  /** The role whose set the item belongs to, present exactly when it is Epic. */
+  line?: Role;
 }
 
 /**
- * What a drop is, as its owner sees it before picking it up: an item of a base at a tier and a rarity, with its line when it is Epic,
- * whose stat lines the server keeps until it is picked up, or the trophy of a nightmare kind.
+ * What a drop is, as its owner sees it before picking it up: an item, whose stat lines the server
+ * keeps until it is picked up, with how many its stack holds when more than one, the trophy of a
+ * nightmare kind, or a pile of coins, 1 or more.
  */
-export type LootContentsMessage = { kind: 'item'; baseId: string; tier: number; rarity: Rarity; line?: Role } | { kind: 'trophy'; monsterKind: string };
+export type LootContentsMessage =
+  ({ kind: 'item'; count?: number } & ItemDesignMessage) | { kind: 'trophy'; monsterKind: string } | { kind: 'coins'; amount: number };
 
 export interface EquippedItemMessage {
   slot: EquipSlot;
@@ -650,16 +725,15 @@ export interface BaggedItemMessage {
   item: ItemMessage;
 }
 
-/** A trade that produced the frame carrying it: what changed hands, and the coins paid or received. */
-export interface TradeMessage {
-  kind: TradeKind;
-  baseId: string;
-  tier: number;
-  rarity: Rarity;
-  /** The role whose set the item belongs to, present exactly when it is Epic. */
-  line?: Role;
-  coins: number;
-}
+/**
+ * A trade that produced the frame carrying it, and the coins paid or received: an item that changed
+ * hands, with how many of it when more than one did, a repair, which names the item when it mended
+ * one alone, a reset of talents, or a shelf of the chest.
+ */
+export type TradeMessage =
+  | ({ kind: 'bought' | 'sold' | 'boughtBack'; count?: number; coins: number } & ItemDesignMessage)
+  | { kind: 'repaired'; coins: number; item?: ItemDesignMessage }
+  | { kind: 'reset' | 'shelf'; coins: number };
 
 /** Everything a dreamer carries, whole in every frame: their coins, what they wear, one slot at most once, and their bag, one item to a place. */
 export interface InventoryMessage {
@@ -678,6 +752,32 @@ export interface InventoryMessage {
   buyBack?: ItemMessage[];
 }
 
+/** The goods a shopkeeper shows the dreamer on a UTC day, whole, each under the id a `buy` names it by. */
+export interface GoodsMessage {
+  carrierId: string;
+  /** The day's number, counted as a bounty's is. */
+  day: number;
+  goods: ItemMessage[];
+}
+
+/** An item in the chest, at a place of a shelf, both counted from 0. */
+export interface ChestItemMessage {
+  shelf: number;
+  place: number;
+  item: ItemMessage;
+}
+
+/**
+ * The account's chest, whole in every frame: how many shelves it has and what lies on them.
+ * `unavailable` is set exactly when it could not be read, and the frame then carries no shelf.
+ */
+export interface ChestMessage {
+  carrierId: string;
+  shelves: number;
+  items: ChestItemMessage[];
+  unavailable?: true;
+}
+
 /**
  * Where a drop was thrown from as it fell: by a dreamer, named, or from where a nightmare stood.
  * `hand` names the hand the thrown item left, when a dreamer threw it from one.
@@ -691,7 +791,7 @@ export interface ThrownFromMessage {
 
 /**
  * A drop lying on the ground at a point of the space: for the dreamer it is sent to alone, or, with
- * `shared` set, an item a dreamer dropped, which everyone who sees its sector is sent. `from` is on
+ * `shared` set, an item or coins a dreamer dropped, which everyone who sees its sector is sent. `from` is on
  * the frame of its fall alone, never on one that shows it lying.
  */
 export interface LootMessage {
@@ -1121,6 +1221,13 @@ export interface PoolOfLightMessage {
   seconds: number;
 }
 
+/** A firework lit at a point of the space, sent to everyone who sees its sector as it is lit. Everyone's bursts are drawn from `seed`, a 32-bit signed integer, so all see the same. */
+export interface FireworkMessage {
+  x: number;
+  z: number;
+  seed: number;
+}
+
 /**
  * The tide on the beach a boss of `sector` keeps, laid round the spot at `x`/`z` it rests on: `meters`
  * of sand lie dry as it is sent, and the tide line is on its way to leave `to` of them, at the pace
@@ -1348,9 +1455,17 @@ export function decodeDropItemMessage(container: Record<string, unknown>, path: 
   return { itemId: requireId(container, 'itemId', path), heading: requireFloat(container, 'heading', path) };
 }
 
+export function decodeDropCoinsMessage(container: Record<string, unknown>, path: string): DropCoinsMessage {
+  return { amount: requireCoinAmount(container, path), heading: requireFloat(container, 'heading', path) };
+}
+
 /** Loot ids decode as ids: the server names its drops. */
 export function decodePickUpMessage(container: Record<string, unknown>, path: string): PickUpMessage {
   return { lootId: requireId(container, 'lootId', path) };
+}
+
+export function decodeUseItemMessage(container: Record<string, unknown>, path: string): UseItemMessage {
+  return { itemId: requireId(container, 'itemId', path) };
 }
 
 export function decodeInteractMessage(container: Record<string, unknown>, path: string): InteractMessage {
@@ -1449,10 +1564,14 @@ export function decodeSetBarMessage(container: Record<string, unknown>, path: st
   return { places: requireBar(container, 'places', path) };
 }
 
+export function decodeAskGoodsMessage(container: Record<string, unknown>, path: string): AskGoodsMessage {
+  return { carrierId: requireEntityId(container, 'carrierId', path) };
+}
+
 export function decodeBuyMessage(container: Record<string, unknown>, path: string): BuyMessage {
   return {
     carrierId: requireEntityId(container, 'carrierId', path),
-    baseId: requireId(container, 'baseId', path),
+    itemId: requireId(container, 'itemId', path),
   };
 }
 
@@ -1467,6 +1586,49 @@ export function decodeBuyBackMessage(container: Record<string, unknown>, path: s
   return {
     carrierId: requireEntityId(container, 'carrierId', path),
     itemId: requireId(container, 'itemId', path),
+  };
+}
+
+export function decodeBuyWareMessage(container: Record<string, unknown>, path: string): BuyWareMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    baseId: requireId(container, 'baseId', path),
+    count: requireIntWithin(container, 'count', path, 1, SOMNIO_PROTOCOL_CONSTANTS.maxStack, 'a count'),
+  };
+}
+
+export function decodeRepairMessage(container: Record<string, unknown>, path: string): RepairMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    ...(isAbsent(container, 'itemId') ? {} : { itemId: requireId(container, 'itemId', path) }),
+  };
+}
+
+export function decodeOpenChestMessage(container: Record<string, unknown>, path: string): OpenChestMessage {
+  return { carrierId: requireEntityId(container, 'carrierId', path) };
+}
+
+export function decodePutInChestMessage(container: Record<string, unknown>, path: string): PutInChestMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    itemId: requireId(container, 'itemId', path),
+    shelf: requirePlace(container, 'shelf', path, SOMNIO_PROTOCOL_CONSTANTS.maxChestShelves, 'shelf'),
+    ...(isAbsent(container, 'place') ? {} : { place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.chestShelfPlaces, 'chest place') }),
+  };
+}
+
+export function decodeTakeFromChestMessage(container: Record<string, unknown>, path: string): TakeFromChestMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    itemId: requireId(container, 'itemId', path),
+    ...(isAbsent(container, 'place') ? {} : { place: requirePlace(container, 'place', path, SOMNIO_PROTOCOL_CONSTANTS.maxBagItems, 'bag place') }),
+  };
+}
+
+export function decodeBuyShelfMessage(container: Record<string, unknown>, path: string): BuyShelfMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    shelf: requirePlace(container, 'shelf', path, SOMNIO_PROTOCOL_CONSTANTS.maxChestShelves, 'shelf'),
   };
 }
 
@@ -1756,15 +1918,27 @@ function decodeAffixMessage(container: Record<string, unknown>, path: string): A
 
 /** Item, base, and affix ids decode as ids: the items are core's, so core's reader checks them. */
 function decodeItemMessage(container: Record<string, unknown>, path: string): ItemMessage {
-  const tier = requireTier(container, 'tier', path);
   return {
     id: requireId(container, 'id', path),
-    baseId: requireId(container, 'baseId', path),
-    tier,
-    ...decodeRarityAndLine(container, path),
+    ...decodeItemDesignMessage(container, path),
     affixes: mapArray(container, 'affixes', path, SOMNIO_PROTOCOL_CONSTANTS.maxItemAffixes, decodeAffixMessage),
     requiredLevel: requireLevel(container, 'requiredLevel', path),
+    ...(isAbsent(container, 'wear') ? {} : { wear: requireIntWithin(container, 'wear', path, 1, 100, 'a wear') }),
+    ...decodeStackCount(container, path),
   };
+}
+
+function decodeItemDesignMessage(container: Record<string, unknown>, path: string): ItemDesignMessage {
+  return {
+    baseId: requireId(container, 'baseId', path),
+    tier: requireTier(container, 'tier', path),
+    ...decodeRarityAndLine(container, path),
+  };
+}
+
+/** A stack of one is sent without its count, so a count of 1 is refused. */
+function decodeStackCount(container: Record<string, unknown>, path: string): { count?: number } {
+  return isAbsent(container, 'count') ? {} : { count: requireIntWithin(container, 'count', path, 2, SOMNIO_PROTOCOL_CONSTANTS.maxStack, 'a stack') };
 }
 
 /** An item has a line exactly when it is Epic, so either without the other is refused. */
@@ -1795,21 +1969,31 @@ function decodeBaggedItemMessage(container: Record<string, unknown>, path: strin
 
 /** A whole number from 0 to one less than `count`, which `noun` names in the refusal. */
 function requirePlace(container: Record<string, unknown>, key: string, path: string, count: number, noun: string): number {
-  const place = requireInt32(container, key, path);
-  if (place < 0 || place >= count) {
-    throw new WireDecodingError(`${path}.${key}`, `expected a ${noun} from 0 to ${count - 1}, got ${place}`);
+  return requireIntWithin(container, key, path, 0, count - 1, `a ${noun}`);
+}
+
+function requireIntWithin(container: Record<string, unknown>, key: string, path: string, min: number, max: number, noun: string): number {
+  const value = requireInt32(container, key, path);
+  if (value < min || value > max) {
+    throw new WireDecodingError(`${path}.${key}`, `expected ${noun} from ${min} to ${max}, got ${value}`);
   }
-  return place;
+  return value;
 }
 
 function decodeTradeMessage(container: Record<string, unknown>, path: string): TradeMessage {
-  return {
-    kind: requireStringEnum(container, 'kind', path, TRADE_KINDS),
-    baseId: requireId(container, 'baseId', path),
-    tier: requireTier(container, 'tier', path),
-    ...decodeRarityAndLine(container, path),
-    coins: requireNonNegative(requireInt32(container, 'coins', path), `${path}.coins`),
-  };
+  const kind = requireStringEnum(container, 'kind', path, TRADE_KINDS);
+  const coins = requireNonNegative(requireInt32(container, 'coins', path), `${path}.coins`);
+  switch (kind) {
+    case 'bought':
+    case 'sold':
+    case 'boughtBack':
+      return { kind, ...decodeItemDesignMessage(container, path), ...decodeStackCount(container, path), coins };
+    case 'repaired':
+      return { kind, coins, ...(isAbsent(container, 'item') ? {} : { item: decodeItemDesignMessage(requireNested(container, 'item', path), `${path}.item`) }) };
+    case 'reset':
+    case 'shelf':
+      return { kind, coins };
+  }
 }
 
 /** Refuses the first element whose key an earlier element of `list` already holds. */
@@ -1835,14 +2019,7 @@ export function decodeInventoryMessage(container: Record<string, unknown>, path:
     ({ place }) => place,
     (place, index) => new WireDecodingError(`${path}.bag[${index}].place`, `place ${place} held twice`),
   );
-  const buyBack = isAbsent(container, 'buyBack')
-    ? undefined
-    : mapArray(container, 'buyBack', path, SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems, decodeItemMessage);
-  refuseRepeats(
-    buyBack ?? [],
-    ({ id }) => id,
-    (id, index) => new WireDecodingError(`${path}.buyBack[${index}].id`, `item "${id}" held twice`),
-  );
+  const buyBack = isAbsent(container, 'buyBack') ? undefined : requireDistinctItems(container, 'buyBack', path, SOMNIO_PROTOCOL_CONSTANTS.maxBuyBackItems);
   return {
     coins: requireNonNegative(requireInt32(container, 'coins', path), `${path}.coins`),
     equipped,
@@ -1857,20 +2034,56 @@ export function decodeInventoryMessage(container: Record<string, unknown>, path:
   };
 }
 
+function requireDistinctItems(container: Record<string, unknown>, key: string, path: string, maxCount: number): ItemMessage[] {
+  const items = mapArray(container, key, path, maxCount, decodeItemMessage);
+  refuseRepeats(
+    items,
+    ({ id }) => id,
+    (id, index) => new WireDecodingError(`${path}.${key}[${index}].id`, `item "${id}" held twice`),
+  );
+  return items;
+}
+
+export function decodeGoodsMessage(container: Record<string, unknown>, path: string): GoodsMessage {
+  return {
+    carrierId: requireEntityId(container, 'carrierId', path),
+    day: requireNonNegative(requireInt32(container, 'day', path), `${path}.day`),
+    goods: requireDistinctItems(container, 'goods', path, SOMNIO_PROTOCOL_CONSTANTS.maxDayGoods),
+  };
+}
+
+export function decodeChestMessage(container: Record<string, unknown>, path: string): ChestMessage {
+  const { maxChestShelves, chestShelfPlaces } = SOMNIO_PROTOCOL_CONSTANTS;
+  const unavailable = !isAbsent(container, 'unavailable') && requireBool(container, 'unavailable', path);
+  const shelves = requireIntWithin(container, 'shelves', path, unavailable ? 0 : 1, unavailable ? 0 : maxChestShelves, 'a count of shelves');
+  const items = mapArray(container, 'items', path, shelves * chestShelfPlaces, (element, elementPath): ChestItemMessage => ({
+    shelf: requirePlace(element, 'shelf', elementPath, shelves, 'shelf'),
+    place: requirePlace(element, 'place', elementPath, chestShelfPlaces, 'chest place'),
+    item: decodeItemMessage(requireNested(element, 'item', elementPath), `${elementPath}.item`),
+  }));
+  refuseRepeats(
+    items,
+    ({ shelf, place }) => shelf * chestShelfPlaces + place,
+    (_, index) => new WireDecodingError(`${path}.items[${index}].place`, `place ${items[index]!.place} of shelf ${items[index]!.shelf} held twice`),
+  );
+  return { carrierId: requireEntityId(container, 'carrierId', path), shelves, items, ...(unavailable ? { unavailable: true } : {}) };
+}
+
 /** A tagged union on `kind`, so a kind this build does not know fails on its tag rather than on a field it lacks. */
 function decodeLootContentsMessage(container: Record<string, unknown>, path: string): LootContentsMessage {
   const kind = requireStringEnum(container, 'kind', path, LOOT_KINDS);
   switch (kind) {
     case 'item':
-      return {
-        kind,
-        baseId: requireId(container, 'baseId', path),
-        tier: requireTier(container, 'tier', path),
-        ...decodeRarityAndLine(container, path),
-      };
+      return { kind, ...decodeItemDesignMessage(container, path), ...decodeStackCount(container, path) };
     case 'trophy':
       return { kind, monsterKind: requireId(container, 'monsterKind', path) };
+    case 'coins':
+      return { kind, amount: requireCoinAmount(container, path) };
   }
+}
+
+function requireCoinAmount(container: Record<string, unknown>, path: string): number {
+  return requireAtLeastOne(requireInt32(container, 'amount', path), `${path}.amount`, 'an amount');
 }
 
 export function decodeLootMessage(container: Record<string, unknown>, path: string): LootMessage {
@@ -1933,11 +2146,7 @@ function requireTier(container: Record<string, unknown>, key: string, path: stri
 
 /** A level a dreamer or a nightmare stands at: a whole number from 1 to `LEVEL_CAP`. */
 function requireLevel(container: Record<string, unknown>, key: string, path: string): number {
-  const level = requireInt32(container, key, path);
-  if (level < 1 || level > LEVEL_CAP) {
-    throw new WireDecodingError(`${path}.${key}`, `expected a level from 1 to ${LEVEL_CAP}, got ${level}`);
-  }
-  return level;
+  return requireIntWithin(container, key, path, 1, LEVEL_CAP, 'a level');
 }
 
 function decodeTalentRankMessage(container: Record<string, unknown>, path: string): TalentRankMessage {
@@ -2420,6 +2629,10 @@ export function decodePoolOfLightMessage(container: Record<string, unknown>, pat
     radius: requirePositiveMeters(container, 'radius', path),
     seconds: requireNonNegative(requireFloat(container, 'seconds', path), `${path}.seconds`),
   };
+}
+
+export function decodeFireworkMessage(container: Record<string, unknown>, path: string): FireworkMessage {
+  return { x: requireMeters(container, 'x', path), z: requireMeters(container, 'z', path), seed: requireInt32(container, 'seed', path) };
 }
 
 export function decodeTelegraphMessage(container: Record<string, unknown>, path: string): TelegraphMessage {

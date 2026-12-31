@@ -21,6 +21,9 @@
   --hud-threat-over-plate: #7c3a08;
   --hud-threat-held: #ff5a4c;
   --hud-threat-held-plate: var(--somnio-warning-plate);
+  /* The anvil of gear nearly worn out, and of gear that is. */
+  --hud-wear: #ffb03a;
+  --hud-worn-out: #ff5b47;
   /* What a round badge and an item's place are filled with. */
   --hud-well: var(--somnio-plate-opaque);
   /* A row of the chat, at whatever size its text has. */
@@ -165,6 +168,17 @@
     auto;
   cursor:
     image-set(url('/assets/UI/Cursors/stool.png') 1x, url('/assets/UI/Cursors/stool-2x.png') 2x) 6 8,
+    auto;
+}
+
+.cursor-chest {
+  --cursor: chest;
+
+  cursor:
+    url('/assets/UI/Cursors/chest.png') 12 4,
+    auto;
+  cursor:
+    image-set(url('/assets/UI/Cursors/chest.png') 1x, url('/assets/UI/Cursors/chest-2x.png') 2x) 12 4,
     auto;
 }
 
@@ -1997,6 +2011,15 @@
   max-height: calc(100% - max(var(--hud-panel-top), var(--hud-under-target-top)) - var(--hud-panel-foot));
 }
 
+/* One height for both of a trader's tabs, whatever they hold, so a press on one moves neither the tabs nor the repair at the panel's foot. The day's goods fit over that foot, in German too. A quest's page has no tabs and is as tall as it needs. */
+.hud--fine > .service-panel--shop:has(.hud-tabs) {
+  height: 678px;
+}
+
+.hud--fine > .service-panel--shop:has(.hud-tabs) .service-body {
+  flex-grow: 1;
+}
+
 /* The room the panel's `max-height` leaves it, which `GameHUD` measures. */
 .hud > .hud-panel-room {
   position: absolute;
@@ -2025,7 +2048,7 @@
   text-wrap: balance;
 }
 
-/* Under the banner: an NPC's body in a ring, what they do, and a shop's purse. */
+/* Under the banner: an NPC's body in a ring, what they do, and the purse where they take coins. */
 .service-panel {
   --hud-ring: 78px;
 }
@@ -2099,11 +2122,14 @@
   --service-ring-middle: 50%;
 }
 
+/* As wide as six figures from the first coin on, so what stands beside it never wraps anew as the purse fills. */
 .service-purse {
   display: flex;
   flex: none;
   gap: 6px;
   align-items: center;
+  justify-content: flex-end;
+  min-width: calc(36px + 6.5ch);
   color: var(--somnio-ink-bright);
   font: 600 var(--somnio-text-title) / 1 var(--somnio-title-font);
   font-variant-numeric: var(--somnio-figures);
@@ -2163,13 +2189,47 @@
   margin-top: 0;
 }
 
-/* A row of the shop (`tradeRow`): the item's picture, what it is, its price, and on a finger all it does under them. */
+/* A trader's tabs and the chest's shelves, over what scrolls. */
+.service-tabs {
+  flex: none;
+  margin: 0 0 8px;
+}
+
+/* A chest's five shelves take a second line where the screen is too narrow for one. */
+.service-tabs .hud-tabs {
+  flex-wrap: wrap;
+}
+
+/* Whom a trader's goods are picked for and how long until the next, or whose the chest is and how full its shelf. */
+.goods-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  justify-content: space-between;
+  margin: 0 0 4px;
+  color: var(--somnio-ink-dim);
+  font-variant-numeric: var(--somnio-figures);
+}
+
+.goods-note__next {
+  margin: 0;
+}
+
+.quest-line + .goods-note {
+  margin-top: 10px;
+}
+
+/* A row of a panel that takes coins (`wareRow`): the item's picture, what it is, its price, and on a finger all it does under them. It ends flush with the tabs and the purse. */
 .ware-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0 11px;
   align-items: center;
-  padding: 4px 8px 4px 4px;
+  padding: 5px 0;
+}
+
+/* A rule stands between two rows alone, since the panel's foot brings one of its own. */
+.ware-row:has(+ .ware-row) {
   box-shadow: inset 0 -1px 0 var(--somnio-rule);
 }
 
@@ -2180,6 +2240,15 @@
 .ware-name {
   display: block;
   font: 600 var(--somnio-text-lead) / 1.1 var(--somnio-title-font);
+}
+
+/* A name with a word longer than its column, as some German ones on a finger, breaks in it rather than running under the price. */
+.ware-text {
+  overflow-wrap: break-word;
+}
+
+.ware-name {
+  hyphens: auto;
 }
 
 .ware-text > p,
@@ -2194,18 +2263,112 @@
   line-height: 1.1;
 }
 
+.ware-does--gone {
+  color: var(--somnio-warning);
+}
+
 .ware-details {
   grid-column: 1 / -1;
   padding: 4px 0;
 }
 
+/* Every price of a panel is as wide as the next. */
 .ware-row > .ware-price {
-  min-width: 82px;
+  width: 96px;
+  min-width: 96px;
 }
 
 .ware-price > .hud-picture {
   width: 18px;
   height: 18px;
+}
+
+/* The foot that repairs everything worn. On a mouse its anvil is level with the first line of what it says. */
+.repair-all {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+}
+
+.repair-all > .hud-glyph {
+  width: 26px;
+  height: 26px;
+  color: var(--somnio-accent);
+}
+
+.hud--fine .repair-all > .hud-glyph {
+  align-self: flex-start;
+  margin-top: calc((1lh - 26px) / 2);
+}
+
+.repair-all__text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.15;
+}
+
+.repair-all__text > p {
+  margin: 0;
+}
+
+.repair-all > .ware-price {
+  flex: none;
+  min-width: 96px;
+}
+
+/* On a finger, how full the shelf is and the way to the bag stand side by side over the shelf. */
+.chest-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--somnio-ink-dim);
+  font-variant-numeric: var(--somnio-figures);
+}
+
+.chest-head > .service-actions {
+  margin: 0;
+}
+
+/* The chest's shelf in the middle of its panel, with what the next one costs over the places it would add. */
+.chest-shelf {
+  position: relative;
+}
+
+.chest-shelf > .hud-bag {
+  margin: 4px auto 0;
+}
+
+.chest-shelf > .hud-bag--offered {
+  opacity: 0.28;
+}
+
+.chest-next {
+  opacity: 0.85;
+}
+
+.chest-offer {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  gap: 7px;
+  justify-items: center;
+  box-sizing: border-box;
+  width: min(290px, 100%);
+  padding: 10px 16px;
+  background: var(--somnio-fill-flat);
+  text-align: center;
+  translate: -50% -50%;
+}
+
+.chest-offer > p {
+  margin: 0;
+}
+
+.chest-hint {
+  margin: 8px 0 2px;
+  text-align: center;
 }
 
 /* A quest at the carrier that gives or takes it (`questLine`): a button of its picture, its title over how far it has come, and its mark. */
@@ -3020,6 +3183,24 @@
   gap: 5px;
   align-items: center;
   height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+.hud--coarse .hud-purse {
+  height: 44px;
+  padding: 0 10px;
+}
+
+.hud-purse:focus-visible {
+  outline: 2px solid var(--somnio-accent);
+}
+
+/* The pointer meets the purse, not what it shows, so resting on it shows its tip once. */
+.hud-purse > * {
+  pointer-events: none;
 }
 
 .hud-purse .hud-picture {
@@ -3080,6 +3261,22 @@
   hyphens: auto;
 }
 
+/* A slot a fight or a fall keeps as it is loses its color, as a control that can do nothing now does. Its name fills it, so resting anywhere on it says why. */
+.hud-place--held > .hud-place__name,
+.hud-place--held > .hud-item > * {
+  filter: grayscale(1);
+  opacity: 0.42;
+}
+
+.hud-place--held > .hud-place__name {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  padding: 0 4px;
+}
+
 /* What an item stands in takes the slot's frame in `--hud-item-edge`, its rarity's color unless set. */
 .hud-item,
 .hud-item-slot {
@@ -3118,7 +3315,7 @@
   -webkit-touch-callout: none;
 }
 
-/* A worn item whose level the reader has not reached, which adds nothing yet. */
+/* A worn item that adds nothing, since the reader has not reached its level, and a worn-out one wherever it lies. */
 .hud-item.hud-item--idle {
   --hud-item-edge: var(--somnio-warning);
 }
@@ -3133,6 +3330,48 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+/* A worn-out item loses its color. */
+.hud-item--worn-out > .hud-item-icon {
+  filter: grayscale(0.85) brightness(0.62);
+}
+
+/* The anvil on an item that is nearly worn out, and in red on one that is. */
+.hud-item-wear {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--somnio-plate-opaque);
+  color: var(--hud-wear);
+}
+
+.hud-item-wear > .hud-glyph {
+  width: 13px;
+  height: 13px;
+}
+
+.hud-item-wear--gone {
+  color: var(--hud-worn-out);
+}
+
+/* How many a stack holds, over the corner of its picture. */
+.hud-item-count {
+  position: absolute;
+  right: 4px;
+  bottom: 2px;
+  color: var(--somnio-ink-bright);
+  font: 700 var(--somnio-text-small) / 1 var(--somnio-text-font);
+  font-variant-numeric: var(--somnio-figures);
+  text-shadow:
+    0 0 3px #000,
+    0 1px 2px #000,
+    0 0 2px #000;
 }
 
 /* An item whose card is open, or which the pointer rests on, is lit. */
@@ -3330,7 +3569,54 @@
   gap: 4px;
 }
 
-/* An item's name in its rarity's color: in its tip and card, and in a row of Mercus's panel. */
+/* The card beside the purse that asks how many coins to drop. */
+.hud > .hud-tip.amount-card {
+  width: 292px;
+  max-width: 292px;
+}
+
+.amount-card > .hud-item-card__lines {
+  gap: 9px;
+}
+
+.amount-card__row,
+.amount-card__presets {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.amount-card__presets {
+  gap: 5px;
+}
+
+.amount-card__presets > .fantasy-button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: 2px;
+}
+
+.amount-card__row > .hud-picture {
+  width: 28px;
+  height: 28px;
+}
+
+.amount-card__field {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--somnio-text-heading);
+  font-variant-numeric: var(--somnio-figures);
+  text-align: center;
+}
+
+.amount-card__stays {
+  margin: 0;
+  color: var(--somnio-ink-dim);
+  font-variant-numeric: var(--somnio-figures);
+  text-align: center;
+}
+
+/* An item's name in its rarity's color: in its tip and card, and in a row of a trader's panel. */
 .hud-tip__title[class*='hud-rarity--'],
 .ware-name {
   color: var(--hud-rarity, inherit);
@@ -3343,7 +3629,7 @@
   align-items: center;
 }
 
-/* An item's picture in a slot of its own, `--hud-item-slot-size` wide: in its tip and card, and in a row of Mercus's panel. */
+/* An item's picture in a slot of its own, `--hud-item-slot-size` wide: in its tip and card, and in a row of a trader's panel. */
 .hud-item-slot {
   position: relative;
   flex: none;
@@ -3927,6 +4213,85 @@
 
 .hud-badge--new {
   animation: hud-badge 0.5s ease-out;
+}
+
+/* The anvil on each part that opens the Character window, while something worn is worn out or nearly so. */
+.hud-badge--wear {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--somnio-plate-opaque);
+  box-shadow: 0 0 0 1.5px currentColor;
+  color: var(--hud-wear);
+}
+
+.hud-badge--wear.hud-badge--worn-out {
+  color: var(--hud-worn-out);
+}
+
+.hud-badge--wear > .hud-glyph {
+  width: 13px;
+  height: 13px;
+}
+
+/* In a finger's menu it ends the row. */
+.hud-sheet__item > .hud-badge--wear {
+  position: static;
+  margin-left: auto;
+}
+
+/* On a finger's ≡ it gives way to the points left to spend. */
+.hud-badge:not(.hidden) + .hud-badge--wear {
+  right: auto;
+  left: -5px;
+}
+
+/* ---------- The notice of gear worn out ---------- */
+
+/* Over the belt, and over a mouse's windows, since it stands a few seconds only, or on a finger at the top edge. Its anvil stands level with its first line. */
+.hud > .hud-wear-notice {
+  position: absolute;
+  bottom: calc(150px * var(--hud-scale) + 24px);
+  left: 50%;
+  z-index: 39;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(420px, 100% - 32px);
+  pointer-events: none;
+  translate: -50% 0;
+}
+
+.hud--coarse > .hud-wear-notice {
+  top: 10px;
+  bottom: auto;
+  max-width: 290px;
+}
+
+.hud-wear-notice > .hud-glyph {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-top: calc((1lh - 26px) / 2);
+  color: var(--hud-wear);
+}
+
+.hud-wear-notice--gone > .hud-glyph {
+  color: var(--hud-worn-out);
+}
+
+.hud-wear-notice p {
+  margin: 0;
+}
+
+.hud-wear-notice p + p {
+  margin-top: 6px;
 }
 
 @keyframes hud-badge {
@@ -4629,13 +4994,13 @@
   font-weight: 600;
 }
 
-/* Who alone can wear a set piece, or the level an item requires, for a reader who cannot wear it: in an item's tip, and the level in a row of Mercus's panel. */
+/* Who alone can wear a set piece, or the level an item requires, for a reader who cannot wear it: in an item's tip, and the level in a row of a trader's panel. */
 .hud-tip__fact--refused,
 .service-text--refused {
   color: var(--somnio-chat-red);
 }
 
-/* A stat line's figures line up digit under digit, in a tip, a card, and a row of Mercus's panel, as the Stats tab's do. */
+/* A stat line's figures line up digit under digit, in a tip, a card, and a row of a trader's panel, as the Stats tab's do. */
 .hud-tip__line,
 .ware-row {
   font-variant-numeric: var(--somnio-figures);
@@ -4647,7 +5012,7 @@
   text-wrap: pretty;
 }
 
-/* A step of a set the reader has not reached: in an item's tip and card, and in a row of Mercus's panel. */
+/* A step of a set the reader has not reached: in an item's tip and card, and in a row of a trader's panel. */
 .hud-tip__line--off,
 .service-text--off {
   opacity: 0.5;
@@ -5630,6 +5995,11 @@
   min-height: 38px;
 }
 
+/* Close enough for a chest's four shelves and the one to buy. */
+.hud--coarse .service-tabs .hud-tabs {
+  gap: 8px;
+}
+
 .hud--coarse .hud-list__select {
   min-height: 44px;
 }
@@ -5682,6 +6052,34 @@
 
 .hud--coarse .service-paths {
   grid-template-columns: minmax(0, 1fr);
+}
+
+/* A trader's tabs and foot leave his goods little room on a phone's low screen or in a low panel, so he says nothing of himself there, and the foot only how worn the gear is or what the purse lacks. */
+.hud--coarse .service-panel--shop .service-speaker__text > :not(.service-subtitle),
+:is(.hud--coarse, .hud--panel-low) .repair-all__text > strong {
+  display: none;
+}
+
+/* Where the way to the bag stands beside the purse, what the trader is gives way to it. */
+.service-speaker:has(> .fantasy-button) {
+  justify-content: space-between;
+}
+
+.service-speaker__text:has(+ .fantasy-button) {
+  display: none;
+}
+
+.hud--coarse .service-purse {
+  min-width: 0;
+}
+
+.hud--coarse .service-reset {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.hud--coarse .service-reset > div {
+  flex-basis: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { CreateCharacterMessage } from '@somnio/protocol';
 import { OUTDOOR_SPACE_ID, boardDay, bountyIdOf, commonInstance, headingFromCardinal } from '@somnio/core';
-import type { Bounty, Character, Inventory, People, QuestLog, Sector } from '@somnio/core';
+import type { Bounty, Character, Chest, Inventory, People, QuestLog, Sector } from '@somnio/core';
 import { STARTER_SECTOR, newCharacter } from '@somnio/data';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { ConnectionActor } from '../src/connection/connectionActor.ts';
@@ -233,6 +233,7 @@ describe('resolvedSpawn', () => {
 /** The host clock, which the join reads, stands at `NOW`. */
 describe('a join', () => {
   const NOW = Date.UTC(2026, 10, 11, 12);
+  const CHEST: Chest = { shelves: 2, items: [{ shelf: 1, place: 4, item: MOONSTONE }] };
 
   afterEach(() => vi.useRealTimers());
 
@@ -248,6 +249,20 @@ describe('a join', () => {
 
     expect(await joinCharacter(character, crypto.randomUUID(), new ConnectionActor(dependencies), dependencies)).toBe(true);
     expect(snapshot.mock.calls.map(([written]) => written.lastSeen.getTime())).toEqual([joined]);
+  });
+
+  it.each([
+    ['with the chest its account shares', () => Promise.resolve(CHEST), CHEST],
+    ['without a chest when it cannot be read', () => Promise.reject(new RepositoryFailure()), undefined],
+  ])('brings the character in %s', async (_label, read, chest) => {
+    const items = new StubItemRepository();
+    const loadChest = vi.spyOn(items, 'loadChest').mockImplementation(read);
+    const dependencies = makeStubConnectionDependencies({ items });
+    const character = makeCharacter({ x: 5, z: 5 });
+    const accountId = crypto.randomUUID();
+    expect(await joinCharacter(character, accountId, new ConnectionActor(dependencies), dependencies)).toBe(true);
+    expect(loadChest.mock.calls).toEqual([[accountId]]);
+    expect(dependencies.worldRouter.space(STARTER_SECTOR)!.snapshotForPlayer(character.id)!.inventory.chest).toEqual(chest);
   });
 
   /** A bounty held of today's board in a land the starter-only world has none of, beside a committed quest. */

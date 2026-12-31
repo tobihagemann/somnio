@@ -159,7 +159,7 @@ export function rewardRow(reward: QuestReward | undefined, experience: number, r
   if (said.length === 0) return [];
   const parts: HTMLElement[] = [];
   if (reward?.coins !== undefined) {
-    parts.push(element('span', { className: 'quest-reward__coins', children: [picture('/assets/UI/Kit/coin.png'), figure(String(reward.coins))] }));
+    parts.push(element('span', { className: 'quest-reward__coins', children: [picture('/assets/UI/Kit/coin.png'), figure(wholeNumber(reward.coins))] }));
   }
   if (paysExperience(experience)) {
     const [before = '', after = ''] = t('%@ experience').split('%@');
@@ -264,7 +264,7 @@ export function turnInSaid({ held, experience, coins, items }: QuestTurnedIn): Q
 
 /** Coins and experience paid, a part each, experience only once it rounds to a whole point (`paysExperience`). */
 function paidParts(coins: number | undefined, experience: number): string[] {
-  return [...(coins === undefined ? [] : [t('%@c', String(coins))]), ...(paysExperience(experience) ? [t('%@ experience', wholeNumber(experience))] : [])];
+  return [...(coins === undefined ? [] : [t('%@c', wholeNumber(coins))]), ...(paysExperience(experience) ? [t('%@ experience', wholeNumber(experience))] : [])];
 }
 
 function paysExperience(experience: number): boolean {

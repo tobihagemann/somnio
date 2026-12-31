@@ -285,7 +285,7 @@ describe('a scene its models stream into', () => {
   });
 
   /** A scene in play whose models come, or are given up on, as the test says, each body and prop put in, or box in its place, taking `costs` of the clock. */
-  function streaming(costs = 0, committed: Sector[] = []) {
+  function streaming(costs = 0, committed: Sector[] = [], registry = TEST_REGISTRY) {
     const here = new Set<string>();
     const gone = new Set<string>();
     /** The stems of the models whose files are here, read or not. */
@@ -310,8 +310,8 @@ describe('a scene its models stream into', () => {
       }),
       streaming: true,
     };
-    const scene = new WorldScene(assets, TEST_REGISTRY, 1, false, () => work.ms, { rasterize: () => {} });
-    scene.streamModels(new ModelPlan(() => committed, TEST_REGISTRY));
+    const scene = new WorldScene(assets, registry, 1, false, () => work.ms, { rasterize: () => {} });
+    scene.streamModels(new ModelPlan(() => committed, registry));
     const settle = (stem: string, came: boolean): void => {
       (came ? here : gone).add(stem);
       gone.delete(came ? stem : '');
@@ -358,6 +358,17 @@ describe('a scene its models stream into', () => {
     settle('Box', true);
     scene.tick(0.01);
     expect([drawn('Box'), boxes(), scene._placeholderObjectCount()]).toEqual([1, 0, 0]);
+  });
+
+  it('orders both models of a pile of coins with a pouch, and the coin alone for a smaller one, from where they lie', () => {
+    const { scene, orders } = streaming(0, [], { ...TEST_REGISTRY, coinModels: { coin: 'GroundCoin', pouch: 'GroundCoinPouch' } });
+    scene.addSector(meadow([]));
+    scene.placeEntity(clientEntity());
+    scene.showLoot({ lootId: 'few', x: 13, z: 10, contents: { kind: 'coins', amount: 10 } });
+    scene.showLoot({ lootId: 'many', x: 16, z: 10, contents: { kind: 'coins', amount: 600 } });
+    scene.tick(0.01);
+    expect(orders.at(-1)!.get('GroundCoin')).toBeCloseTo(3, 6);
+    expect(orders.at(-1)!.get('GroundCoinPouch')).toBeCloseTo(6, 6);
   });
 
   it('shows a body still to come as its name alone, a hale nightmare its own too, and puts it in as it comes', () => {

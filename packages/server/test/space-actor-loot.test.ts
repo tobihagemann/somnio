@@ -1,25 +1,31 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  ITEM_DROP_RADIUS,
   MAX_PERSONAL_DROPS,
   MAX_SHARED_DROPS,
   OUTDOOR_SPACE_ID,
   SCATTER_DISTANCE,
   SHARED_LOOT_SECONDS,
   THROW_DISTANCE,
+  coinPileSize,
+  distance,
   monsterKind,
   setPieceItem,
   withinPickupReach,
 } from '@somnio/core';
 import type { Inventory, ItemInstance, Point } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
-import type { SomnioMessage } from '@somnio/protocol';
+import type { LootKind, SomnioMessage } from '@somnio/protocol';
 import { common } from '../../core/test/support/items.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
 import { PersonalDrops } from '../src/world/personalDrops.ts';
+import { seededRandom } from '../src/world/random.ts';
 import type { PlayerCheckpoint, SpaceActor } from '../src/world/spaceActor.ts';
 import {
   BESIDE_GHOST,
+  COINS,
   CUDGEL,
+  FULL_VIGIL,
   GHOST_AT,
   MOONSTONE,
   RESPAWN_MS,
@@ -27,6 +33,7 @@ import {
   arena,
   attackGhost,
   carrying,
+  coinsOf,
   payloads,
   runSwings,
   strike,
@@ -36,7 +43,7 @@ import { recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeClockedSpace, makeMonsterSpawn, makeSector, makeSectorLine, makeWorld } from './support/sectorFactory.ts';
 import type { AttachPlayerOptions } from './support/sectorFactory.ts';
 
-/** What every dreamer sharing the Ghost finds where it was driven off, in an arena with drops, whose rolls of 0 give a rare first. */
+/** The item every dreamer sharing the Ghost finds where it was driven off, in an arena with drops, whose rolls of 0 give a rare first. */
 const DAGGER_DROP = { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'rare' } as const;
 
 /** Caps enough to fill a bag, their ids in the order a dreamer came by them. */
@@ -66,9 +73,17 @@ function driveOff(strikerInventory: Inventory = carrying({ worn: [CUDGEL] })) {
   const striker = { entityId, sent };
   attackGhost(space, entityId);
   runSwings({ space, clock }, 3);
-  const lootOf = (dreamer: { sent: SomnioMessage[] }) => payloads(dreamer.sent, 'loot')[0]!.lootId;
+  const lootOf = (dreamer: { sent: SomnioMessage[] }) => dropsOf(dreamer, 'item')[0]!.lootId;
   return { ...fight, striker, near, far, lootOf };
 }
+
+/** Every drop of the kind the dreamer was shown, in the order it was. */
+const dropsOf = (dreamer: { sent: SomnioMessage[] }, kind: LootKind) => payloads(dreamer.sent, 'loot').filter(({ contents }) => contents.kind === kind);
+/** The ids of the drops of the kind the dreamer was told are gone, in the order they went. */
+const goneOf = (dreamer: { sent: SomnioMessage[] }, kind: LootKind) => {
+  const shown = new Set(dropsOf(dreamer, kind).map(({ lootId }) => lootId));
+  return gone(dreamer).flatMap(({ lootId }) => (shown.has(lootId) ? [lootId] : []));
+};
 
 const gone = (dreamer: { sent: SomnioMessage[] }) => payloads(dreamer.sent, 'lootGone');
 const pickedUp = (dreamer: { sent: SomnioMessage[] }) => payloads(dreamer.sent, 'inventory').flatMap((inventory) => inventory.pickedUp ?? []);
@@ -86,24 +101,27 @@ function walkTo(space: SpaceActor, clock: { ms: number }, entityId: string, toX:
 }
 
 /**
- * Where the drops scatter to from where the Ghost stood, as near as a scatter goes: rolls of 0 fan
- * the two out from south, the first to join's south and the striker's north.
+ * Where a dreamer's drops scatter to from where the Ghost stood, as near as a scatter goes: rolls of
+ * 0 fan the two out from south, the coins first and the dagger north.
  */
 const SCATTERED = {
-  near: { x: GHOST_AT.x, z: GHOST_AT.z + SCATTER_DISTANCE.min },
-  striker: { x: GHOST_AT.x, z: GHOST_AT.z - SCATTER_DISTANCE.min },
+  coins: { x: GHOST_AT.x, z: GHOST_AT.z + SCATTER_DISTANCE.min },
+  dagger: { x: GHOST_AT.x, z: GHOST_AT.z - SCATTER_DISTANCE.min },
 };
-/** North of the Ghost, within reach of the striker's drop. */
-const BY_STRIKERS_DROP = { x: 10, z: 9.4, facing: 180, gait: 'jog', placementRevision: 0 } as const;
+/** In reach of the Ghost and of the dagger, north of the one and south of the other. */
+const NORTH_OF_GHOST: Point = { x: GHOST_AT.x, z: GHOST_AT.z - 0.7 };
+/** North of the Ghost, within reach of the dagger. */
+const BY_THE_DAGGER = { x: 10, z: 9.4, facing: 180, gait: 'jog', placementRevision: 0 } as const;
 
 describe('a drop', () => {
-  it('scatters from where the nightmare was driven off for each dreamer sharing it, fanned out on headings of their own, sent to that dreamer alone', () => {
+  it("scatters from where the nightmare was driven off for each dreamer sharing it, fanned out apart from the others' and the coins first, sent to that dreamer alone", () => {
     const { striker, near, far, lootOf } = driveOff();
-    for (const [dreamer, landing] of [
-      [striker, SCATTERED.striker],
-      [near, SCATTERED.near],
-    ] as const) {
-      expect(payloads(dreamer.sent, 'loot')).toEqual([{ lootId: lootOf(dreamer), ...landing, contents: DAGGER_DROP, from: GHOST_AT }]);
+    const share = { kind: 'coins', amount: monsterKind('ghost').bounty / 2 };
+    for (const dreamer of [striker, near]) {
+      expect(payloads(dreamer.sent, 'loot')).toEqual([
+        { lootId: expect.any(String), ...SCATTERED.coins, contents: share, from: GHOST_AT },
+        { lootId: lootOf(dreamer), ...SCATTERED.dagger, contents: DAGGER_DROP, from: GHOST_AT },
+      ]);
     }
     expect(lootOf(near)).not.toBe(lootOf(striker));
     expect(payloads(far.sent, 'loot')).toEqual([]);
@@ -114,7 +132,7 @@ describe('a drop', () => {
     space.handlePickUp(lootOf(near), striker.entityId);
     expect([gone(striker), gone(near), pickedUp(striker)]).toEqual([[], [], []]);
 
-    space.handleMove(BY_STRIKERS_DROP, striker.entityId);
+    space.handleMove(BY_THE_DAGGER, striker.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);
     expect(gone(striker)).toEqual([{ lootId: lootOf(striker), taken: true }]);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
@@ -127,13 +145,13 @@ describe('a drop', () => {
 
   it('is refused out of reach and into a full bag, and stays where it lies', () => {
     const { space, striker, near, lootOf } = driveOff(carrying({ worn: [CUDGEL], bag: FULL_BAG }));
-    space.handleMove(BY_STRIKERS_DROP, striker.entityId);
+    space.handleMove(BY_THE_DAGGER, striker.entityId);
     space.handlePickUp(lootOf(near), near.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);
     expect([gone(near), pickedUp(near), gone(striker), pickedUp(striker)]).toEqual([[], [], [], []]);
 
     // Within reach, and with a cap worn out of the bag.
-    space.handleMove({ x: 10, z: 10.9, facing: 0, gait: 'jog', placementRevision: 0 }, near.entityId);
+    space.handleMove({ x: 10.8, z: 9, facing: 0, gait: 'jog', placementRevision: 0 }, near.entityId);
     space.handlePickUp(lootOf(near), near.entityId);
     space.handleEquip(FULL_BAG[0]!.id, undefined, striker.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);
@@ -146,17 +164,17 @@ describe('a drop', () => {
     const { clock, space } = makeClockedSpace(world, OUTDOOR_SPACE_ID, { random: hits, lootRandom: hits });
     clock.ms = RESPAWN_MS;
     space.step(0);
-    const striker = join(space, BESIDE_GHOST, 'striker', carrying({ worn: [CUDGEL] }), STRIKER);
+    const striker = join(space, NORTH_OF_GHOST, 'striker', carrying({ worn: [CUDGEL] }), STRIKER);
     const east = join(space, { x: 45, z: 10 }, 'east');
     attackGhost(space, striker.entityId);
     runSwings({ space, clock }, 3);
-    const [drop] = payloads(striker.sent, 'loot');
+    const [drop] = dropsOf(striker, 'item');
     expect(drop?.contents).toEqual(DAGGER_DROP);
 
     walkTo(space, clock, east.entityId, 25);
     walkTo(space, clock, striker.entityId, 45);
     expect([payloads(east.sent, 'loot'), gone(striker)]).toEqual([[], []]);
-    walkTo(space, clock, striker.entityId, BESIDE_GHOST.x);
+    walkTo(space, clock, striker.entityId, NORTH_OF_GHOST.x);
     space.handlePickUp(drop!.lootId, striker.entityId);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
   });
@@ -166,7 +184,7 @@ describe('a drop', () => {
     clock.ms += 24 * 3600 * 1000;
     space.step(0);
     expect(gone(striker)).toEqual([]);
-    space.handleMove(BY_STRIKERS_DROP, striker.entityId);
+    space.handleMove(BY_THE_DAGGER, striker.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
   });
@@ -175,7 +193,7 @@ describe('a drop', () => {
 /**
  * The outdoor arena and the room `Hall`, each with a Ghost at `GHOST_AT`, on one clock and one
  * ledger of drops, as the world's spaces are, and a Fighter beside the outdoor Ghost whose drive-offs
- * each leave them a dagger. `moveTo` hands them over to a space beside its Ghost on the same
+ * each leave them a pile of coins and a dagger. `moveTo` hands them over to a space beside its Ghost on the same
  * outbox, as a door or a wake does.
  */
 function twoArenas() {
@@ -194,7 +212,7 @@ function twoArenas() {
     [hall, 0],
   ]);
   const { outbox, sent } = recordingOutbox();
-  const { entityId } = attachPlayer(outdoors, BESIDE_GHOST, 'striker', { outbox, character: STRIKER, inventory: carrying({ worn: [CUDGEL] }) });
+  const { entityId } = attachPlayer(outdoors, NORTH_OF_GHOST, 'striker', { outbox, character: STRIKER, inventory: carrying({ worn: [CUDGEL] }) });
   const striker = { entityId, sent };
   let current = outdoors;
   /** Waits out the Ghost's respawn, resting, and drives the new one off with three swings. */
@@ -207,7 +225,7 @@ function twoArenas() {
   };
   const moveTo = (space: SpaceActor) => {
     const { checkpoint, transient } = current.handOver(entityId, false)!;
-    space.attach({ ...checkpoint.character, space: spaceIds.get(space)!, position: BESIDE_GHOST }, checkpoint.inventory, outbox, 0, 'en', transient);
+    space.attach({ ...checkpoint.character, space: spaceIds.get(space)!, position: NORTH_OF_GHOST }, checkpoint.inventory, outbox, 0, 'en', transient);
     current = space;
   };
   return { outdoors, hall, personalDrops, striker, driveOffIn, moveTo };
@@ -220,8 +238,8 @@ describe("a drop from a nightmare across the world's spaces", () => {
   it('waits for its owner through a door and a wake, and is sent again without its throw as they come back into its space', () => {
     const { outdoors, hall, striker, driveOffIn, moveTo } = twoArenas();
     driveOffIn(outdoors);
-    const { lootId, x, z, contents } = payloads(striker.sent, 'loot')[0]!;
-    const lying = { lootId, x, z, contents };
+    const lying = payloads(striker.sent, 'loot').map(({ from: _from, ...drop }) => drop);
+    expect(lying.map(({ contents }) => contents.kind)).toEqual(['coins', 'item']);
 
     let mark = striker.sent.length;
     moveTo(hall);
@@ -229,16 +247,16 @@ describe("a drop from a nightmare across the world's spaces", () => {
     mark = striker.sent.length;
     moveTo(outdoors);
     const back = since(striker, mark).sent;
-    expect(payloads(back, 'loot')).toEqual([lying]);
-    expect(back.at(-1)).toEqual({ tag: 'loot', payload: lying });
+    expect(payloads(back, 'loot')).toEqual(lying);
+    expect(back.at(-1)).toEqual({ tag: 'loot', payload: lying.at(-1) });
     mark = striker.sent.length;
     // A wake hands the dreamer over as a door does, here into the space the drop lies in.
     moveTo(outdoors);
-    expect(payloads(since(striker, mark).sent, 'loot')).toEqual([lying]);
+    expect(payloads(since(striker, mark).sent, 'loot')).toEqual(lying);
     expect(gone(striker)).toEqual([]);
 
     mark = striker.sent.length;
-    outdoors.handlePickUp(lootId, striker.entityId);
+    outdoors.handlePickUp(lying.at(-1)!.lootId, striker.entityId);
     expect(pickedUp(since(striker, mark))).toEqual([DAGGER_DROP]);
   });
 
@@ -247,6 +265,7 @@ describe("a drop from a nightmare across the world's spaces", () => {
     driveOffIn(outdoors);
     moveTo(hall);
     driveOffIn(hall);
+    const daggers = dropsOf(striker, 'item').map(({ lootId }) => lootId);
     const left = hall.handOver(striker.entityId, true)!;
     // As the router does once the departing account's checkpoint is written.
     personalDrops.forget(striker.entityId);
@@ -256,42 +275,87 @@ describe("a drop from a nightmare across the world's spaces", () => {
       [hall, 'Hall'],
     ] as const) {
       const login = recordingOutbox();
-      space.attach({ ...left.checkpoint.character, space: spaceId, position: BESIDE_GHOST }, left.checkpoint.inventory, login.outbox, 0, 'en');
-      space.handlePickUp('loot-1', striker.entityId);
+      space.attach({ ...left.checkpoint.character, space: spaceId, position: NORTH_OF_GHOST }, left.checkpoint.inventory, login.outbox, 0, 'en');
+      for (const lootId of daggers) space.handlePickUp(lootId, striker.entityId);
       expect([payloads(login.sent, 'loot'), pickedUp(login)]).toEqual([[], []]);
       space.handOver(striker.entityId, true);
     }
   });
 
-  it("past the cap takes its owner's oldest away wherever it lies, telling them only where they stand", () => {
+  it("past the cap takes its owner's oldest of its sort away wherever it lies, the coins counted apart from the items, telling them only where they stand", () => {
     const { outdoors, hall, striker, driveOffIn, moveTo } = twoArenas();
     driveOffIn(outdoors);
     moveTo(hall);
+    let mark = striker.sent.length;
     for (let count = 1; count < MAX_PERSONAL_DROPS; count += 1) driveOffIn(hall);
+    const laid = payloads(since(striker, mark).sent, 'loot').map(({ lootId }) => lootId);
     expect(gone(striker)).toEqual([]);
 
     moveTo(outdoors);
     driveOffIn(outdoors);
-    expect(gone(striker)).toEqual([{ lootId: 'loot-1' }]);
+    expect(gone(striker)).toEqual([{ lootId: 'loot-1' }, { lootId: 'loot-2' }]);
     driveOffIn(outdoors);
-    expect(gone(striker)).toEqual([{ lootId: 'loot-1' }]);
+    expect(gone(striker)).toHaveLength(2);
 
-    const mark = striker.sent.length;
+    mark = striker.sent.length;
     moveTo(hall);
-    const inHall = payloads(since(striker, mark).sent, 'loot').map(({ lootId }) => lootId);
-    expect(inHall).toEqual(Array.from({ length: MAX_PERSONAL_DROPS - 2 }, (_, index) => `loot-${index + 2}`));
+    expect(payloads(since(striker, mark).sent, 'loot').map(({ lootId }) => lootId)).toEqual(laid.slice(2));
   });
 
   it('frees its place under the cap once its owner picks it up', () => {
     const { outdoors, striker, driveOffIn } = twoArenas();
     for (let count = 0; count < MAX_PERSONAL_DROPS; count += 1) driveOffIn(outdoors);
-    outdoors.handlePickUp('loot-2', striker.entityId);
+    const [first, second] = dropsOf(striker, 'item');
+    const step = ({ x, z }: Point) => outdoors.handleMove({ x, z, facing: 0, gait: 'jog', placementRevision: 0 }, striker.entityId);
+    step(second!);
+    outdoors.handlePickUp(second!.lootId, striker.entityId);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
+    step(NORTH_OF_GHOST);
 
     driveOffIn(outdoors);
-    expect(gone(striker)).toEqual([{ lootId: 'loot-2', taken: true }]);
+    expect(goneOf(striker, 'item')).toEqual([second!.lootId]);
     driveOffIn(outdoors);
-    expect(gone(striker)).toEqual([{ lootId: 'loot-2', taken: true }, { lootId: 'loot-1' }]);
+    expect(goneOf(striker, 'item')).toEqual([second!.lootId, first!.lootId]);
+  });
+});
+
+/** The drops, two by two, that lie closer than the room each keeps round its point. */
+const overlapping = (drops: ReturnType<typeof dropsOf>) => {
+  const radius = ({ contents }: (typeof drops)[number]) => (contents.kind === 'coins' ? coinPileSize(contents.amount).radius : ITEM_DROP_RADIUS);
+  return drops.flatMap((drop, index) =>
+    drops.slice(index + 1).flatMap((other) => (distance(drop, other) < radius(drop) + radius(other) ? [[drop.lootId, other.lootId]] : [])),
+  );
+};
+
+describe('the coins of a nightmare', () => {
+  it('lie for each sharer alone and change no purse until picked up, which adds exactly them to the purse with a full bag', () => {
+    const { space, striker, near } = driveOff(carrying({ coins: COINS, worn: [CUDGEL], bag: FULL_BAG }));
+    const share = { kind: 'coins', amount: monsterKind('ghost').bounty / 2 } as const;
+    const [own, mates] = [striker, near].map((dreamer) => dropsOf(dreamer, 'coins')[0]!);
+    expect([coinsOf(space, striker.entityId), coinsOf(space, near.entityId)]).toEqual([COINS, 0]);
+
+    // Both piles lie where the striker reaches them.
+    space.handlePickUp(mates!.lootId, striker.entityId);
+    expect([gone(near), coinsOf(space, striker.entityId)]).toEqual([[], COINS]);
+    space.handlePickUp(own!.lootId, striker.entityId);
+    expect(space.snapshotForPlayer(striker.entityId)!.inventory).toEqual(carrying({ coins: COINS + share.amount, worn: [CUDGEL], bag: FULL_BAG }));
+    expect([gone(striker), pickedUp(striker)]).toEqual([[{ lootId: own!.lootId, taken: true }], [share]]);
+  });
+
+  it('stay where they lie rather than fill a purse past what its frame carries', () => {
+    const { space, striker } = driveOff(carrying({ coins: 2 ** 31 - 1, worn: [CUDGEL] }));
+    space.handlePickUp(dropsOf(striker, 'coins')[0]!.lootId, striker.entityId);
+    expect([gone(striker), coinsOf(space, striker.entityId)]).toEqual([[], 2 ** 31 - 1]);
+  });
+
+  it("scatter clear of every drop their owner sees there, an earlier nightmare's and one thrown for anyone, and so do the finds beside them", () => {
+    const { outdoors, striker, driveOffIn } = twoArenas();
+    // Where the next nightmare's coins would fall.
+    const thrower = join(outdoors, { x: SCATTERED.coins.x, z: SCATTERED.coins.z + THROW_DISTANCE }, 'thrower', carrying({ bag: [UNCOMMON_CAP] }));
+    outdoors.handleDropItem(UNCOMMON_CAP.id, 180, thrower.entityId);
+    for (let count = 0; count < 3; count += 1) driveOffIn(outdoors);
+    const lying = payloads(striker.sent, 'loot');
+    expect([lying.length, overlapping(lying)]).toEqual([7, []]);
   });
 });
 
@@ -383,7 +447,7 @@ describe('an item dropped to the ground', () => {
     });
     const dropper = join(space, DROPPER_AT, 'dropper', carrying({ worn: [CUDGEL], bag: [UNCOMMON_CAP] }));
     const beside = join(space, { x: 5.8, z: 10 }, 'beside');
-    const before = space.snapshotForCheckpoint().find(({ character }) => character.id === dropper.entityId)!;
+    const before = space.snapshotForPlayer(dropper.entityId)!;
 
     space.handleDropItem(UNCOMMON_CAP.id, 90, dropper.entityId);
     expect(persisted.map(({ character, inventory }) => [character.id, inventory])).toEqual([[dropper.entityId, carrying({ worn: [CUDGEL] })]]);
@@ -406,7 +470,7 @@ describe('an item dropped to the ground', () => {
     const oldest = payloads(striker.sent, 'loot').find(({ shared }) => shared === true)!.lootId;
     throws[MAX_SHARED_DROPS]!();
     for (const dreamer of [striker, near, ...droppers]) expect(gone(dreamer)).toEqual([{ lootId: oldest }]);
-    space.handleMove(BY_STRIKERS_DROP, striker.entityId);
+    space.handleMove(BY_THE_DAGGER, striker.entityId);
     space.handlePickUp(lootOf(striker), striker.entityId);
     expect(pickedUp(striker)).toEqual([DAGGER_DROP]);
   });
@@ -421,7 +485,7 @@ describe('an item dropped to the ground', () => {
     const lying = { x: 10, z: 9.2 };
     const character = { ...checkpoint.character, position: lying, energy: { ...checkpoint.character.energy, healthCurrent: 0 } };
     space.attach(character, checkpoint.inventory, fallen.outbox, 0, 'en');
-    expect([withinPickupReach(lying, SCATTERED.striker), withinPickupReach(lying, shared)]).toEqual([true, true]);
+    expect([withinPickupReach(lying, SCATTERED.dagger), withinPickupReach(lying, shared)]).toEqual([true, true]);
 
     for (const lootId of [lootOf(striker), shared.lootId]) space.handlePickUp(lootId, striker.entityId);
     expect([gone(fallen), pickedUp(fallen)]).toEqual([[], []]);
@@ -511,6 +575,26 @@ describe('an item dropped to the ground', () => {
     expect(gone(east)).toEqual([]);
   });
 
+  it('keeps the wear and the count of what was thrown for whoever picks it up, and shows the count alone', () => {
+    const { space } = makeClockedSpace(makeWorld(makeSectorLine()));
+    const worn: ItemInstance = { ...CUDGEL, wear: 40 };
+    const stack: ItemInstance = { id: '00000000-0000-7000-8000-0000000000f1', ...common('fireworks'), count: 5 };
+    const dropper = join(space, DROPPER_AT, 'dropper', carrying({ worn: [worn], bag: [stack] }));
+    const beside = join(space, { x: 5.8, z: 10 }, 'beside');
+    for (const { id } of [worn, stack]) space.handleDropItem(id, 90, dropper.entityId);
+    const shown = [
+      { kind: 'item', baseId: 'cudgel', tier: 1, rarity: 'common' },
+      { kind: 'item', baseId: 'fireworks', tier: 1, rarity: 'common', count: 5 },
+    ];
+    const lying = payloads(beside.sent, 'loot');
+    expect([dropped(dropper), lying.map(({ contents }) => contents)]).toEqual([shown, shown]);
+    for (const { lootId } of lying) space.handlePickUp(lootId, beside.entityId);
+    expect(pickedUp(beside)).toEqual(shown);
+    expect(space.snapshotForPlayer(beside.entityId)!.inventory.bag.map(({ item }) => item)).toEqual(
+      [worn, stack].map((item) => ({ ...item, id: expect.any(String) })),
+    );
+  });
+
   it("keeps a set piece's line from the hand that threw it to the bag of whoever picks it up", () => {
     const { space } = makeClockedSpace(makeWorld(makeSectorLine()));
     const dropper = join(space, DROPPER_AT, 'dropper', carrying({ worn: [HEALER_GLOVES] }));
@@ -538,12 +622,263 @@ describe('an item dropped to the ground', () => {
   it('is held by one dreamer alone in every checkpoint, and stays on the ground when its dropper leaves', () => {
     const { space, dropper, beside, lootId } = dropInWest();
     const holders = () =>
-      space.snapshotForCheckpoint().filter(({ inventory }) => inventory.bag.some(({ item }) => item.baseId === 'cap' && item.rarity === 'uncommon'));
+      space
+        .playerIds()
+        .map((id) => space.snapshotForPlayer(id)!)
+        .filter(({ inventory }) => inventory.bag.some(({ item }) => item.baseId === 'cap' && item.rarity === 'uncommon'));
     expect(holders()).toEqual([]);
 
     const left = space.handOver(dropper.entityId, true)!;
     expect(left.checkpoint.inventory).toEqual(carrying({ worn: [CUDGEL] }));
     space.handlePickUp(lootId, beside.entityId);
     expect(holders().map(({ character }) => character.id)).toEqual([beside.entityId]);
+  });
+});
+
+/** West, Middle, and East as for the thrown cap, where a dreamer in West holds the coins, on spaces that note each save a throw asks for. */
+function purseInWest(coins: number, bag: readonly ItemInstance[] = []) {
+  const persisted: PlayerCheckpoint[] = [];
+  const { clock, space } = makeClockedSpace(makeWorld(makeSectorLine()), OUTDOOR_SPACE_ID, {
+    requestDropSave: (checkpoint) => {
+      persisted.push(checkpoint);
+    },
+  });
+  const thrower = join(space, DROPPER_AT, 'thrower', carrying({ coins, bag }));
+  return { clock, space, thrower, persisted };
+}
+
+describe('coins thrown to the ground', () => {
+  it('leave the purse at once, down to the last, saved without them, and lie as one pile for everyone who sees the sector, for the first to ask', () => {
+    const { space, thrower, persisted } = purseInWest(COINS);
+    const beside = join(space, { x: 5.8, z: 10 }, 'beside', carrying({ coins: 7, bag: FULL_BAG }));
+    const east = join(space, { x: 45, z: 10 }, 'east');
+    space.handleDropCoins(COINS, 90, thrower.entityId);
+    const pile = { kind: 'coins', amount: COINS } as const;
+    expect([coinsOf(space, thrower.entityId), dropped(thrower)]).toEqual([0, [pile]]);
+    expect(persisted.map(({ character, inventory }) => [character.id, inventory])).toEqual([[thrower.entityId, carrying()]]);
+    const lootId = payloads(thrower.sent, 'loot')[0]!.lootId;
+    for (const dreamer of [thrower, beside]) {
+      expect(payloads(dreamer.sent, 'loot')).toEqual([
+        { lootId, ...LANDED, contents: pile, shared: true, from: { ...DROPPER_AT, entityId: thrower.entityId } },
+      ]);
+    }
+    expect(payloads(east.sent, 'loot')).toEqual([]);
+
+    for (const { entityId } of [beside, thrower]) space.handlePickUp(lootId, entityId);
+    expect([coinsOf(space, beside.entityId), coinsOf(space, thrower.entityId)]).toEqual([7 + COINS, 0]);
+    expect([pickedUp(beside), pickedUp(thrower)]).toEqual([[pile], []]);
+  });
+
+  it('are refused beyond the purse, for none, for less, for a part of one, and from a fallen dreamer', () => {
+    const { space, thrower, persisted } = purseInWest(COINS);
+    const fallen = join(space, { x: 8, z: 10 }, 'fallen', carrying({ coins: COINS }), wounded(0));
+    for (const amount of [COINS + 1, 0, -5, 1.5]) space.handleDropCoins(amount, 90, thrower.entityId);
+    space.handleDropCoins(10, 90, fallen.entityId);
+    for (const dreamer of [thrower, fallen]) {
+      expect([payloads(dreamer.sent, 'loot'), dropped(dreamer), coinsOf(space, dreamer.entityId)]).toEqual([[], [], COINS]);
+    }
+    expect(persisted).toEqual([]);
+  });
+
+  it('land clear of the drops the thrower sees there, though thrown the same way', () => {
+    const { space, thrower } = purseInWest(1000, [UNCOMMON_CAP]);
+    space.handleDropItem(UNCOMMON_CAP.id, 90, thrower.entityId);
+    for (const amount of [1, 40, 120, 600]) space.handleDropCoins(amount, 90, thrower.entityId);
+    const lying = payloads(thrower.sent, 'loot');
+    expect([lying.length, overlapping(lying)]).toEqual([5, []]);
+  });
+
+  it('past the cap of the space take the oldest pile away, and no item', () => {
+    const { space, thrower } = purseInWest(MAX_SHARED_DROPS + 1, FULL_BAG);
+    for (const { id } of FULL_BAG) space.handleDropItem(id, 90, thrower.entityId);
+    for (let count = 0; count < MAX_SHARED_DROPS; count += 1) space.handleDropCoins(1, 90, thrower.entityId);
+    expect(gone(thrower)).toEqual([]);
+    space.handleDropCoins(1, 90, thrower.entityId);
+    expect(gone(thrower)).toEqual([{ lootId: dropsOf(thrower, 'coins')[0]!.lootId }]);
+  });
+});
+
+describe('a pick-up of a stack', () => {
+  it('goes into a full bag where a stack has room for all of it, and stays whole on the ground where none has', () => {
+    const fireworks = (n: number, count: number): ItemInstance => ({ id: `00000000-0000-7000-8000-0000000000f${n}`, ...common('fireworks'), count });
+    const { space } = makeClockedSpace(makeWorld(makeSectorLine()));
+    const dropper = join(space, DROPPER_AT, 'dropper', carrying({ bag: [fireworks(1, 5), fireworks(2, 2)] }));
+    const held = fireworks(3, 18);
+    const beside = join(space, { x: 5.8, z: 10 }, 'beside', carrying({ bag: [held, ...FULL_BAG.slice(1)] }));
+    for (const n of [1, 2]) space.handleDropItem(fireworks(n, 1).id, 90, dropper.entityId);
+    const [five, two] = payloads(beside.sent, 'loot').map(({ lootId }) => lootId);
+    for (const lootId of [five!, two!]) space.handlePickUp(lootId, beside.entityId);
+    expect(gone(beside)).toEqual([{ lootId: two, taken: true }]);
+    expect(space.snapshotForPlayer(beside.entityId)!.inventory.bag[0]!.item).toEqual({ ...held, count: 20 });
+  });
+});
+
+describe('the coins of the world', () => {
+  /** Within the share radius of the Ghost and past its notice, one for each bystander. */
+  const NEAR: readonly Point[] = [
+    { x: 10, z: 15.9 },
+    { x: 4.1, z: 10 },
+    { x: 15.9, z: 10 },
+  ];
+  /** Past the share radius. */
+  const FAR: readonly Point[] = [
+    { x: 2, z: 2 },
+    { x: 18, z: 2 },
+    { x: 2, z: 18 },
+    { x: 18, z: 18 },
+  ];
+
+  interface Pile {
+    lootId: string;
+    at: Point;
+    amount: number;
+    /** The dreamer it lies for alone; none for one thrown. */
+    owner?: number;
+    /** When a thrown one is gone. */
+    endsAt?: number;
+  }
+
+  it('are kept through shares, throws, pick-ups, full bags, expiry, caps, and leaving: every purse and pile holds what the rules leave it', () => {
+    const personalDrops = new PersonalDrops();
+    const { clock, space } = makeClockedSpace(makeWorld([makeSector('TestSector', { monsterSpawns: [makeMonsterSpawn(GHOST_AT)] })]), OUTDOOR_SPACE_ID, {
+      random: { nextUInt32: () => 0 },
+      lootRandom: seededRandom(11),
+      personalDrops,
+    });
+    const rolls = seededRandom(5);
+    const upTo = (most: number): number => rolls.nextUInt32() % most;
+    // The first carries a full bag throughout, and the last never picks up a pile, so theirs run past the cap.
+    const dreamers = FAR.map((at, index) => {
+      const { outbox, sent } = recordingOutbox();
+      const inventory = carrying({ coins: 200, worn: [CUDGEL], bag: index === 0 ? FULL_BAG : [] });
+      return { outbox, sent, id: attachPlayer(space, at, `dreamer-${index}`, { outbox, inventory, character: STRIKER }).entityId, joinedAt: 0 };
+    });
+    /** Hands the dreamer over and back at the point, whole again, as a door back into the space does. */
+    const place = (index: number, position: Point, leaves = false): void => {
+      const dreamer = dreamers[index]!;
+      const { checkpoint, transient } = space.handOver(dreamer.id, leaves)!;
+      if (leaves) personalDrops.forget(dreamer.id);
+      dreamer.joinedAt = dreamer.sent.length;
+      const character = { ...checkpoint.character, position, energy: FULL_VIGIL };
+      space.attach(character, checkpoint.inventory, dreamer.outbox, 0, 'en', leaves ? undefined : transient);
+    };
+    /** The coin piles the dreamer is shown now, by id. */
+    const shown = (index: number): Map<string, { amount: number; at: Point }> => {
+      const sinceJoin = { sent: dreamers[index]!.sent.slice(dreamers[index]!.joinedAt) };
+      const left = new Set(gone(sinceJoin).map(({ lootId }) => lootId));
+      return new Map(
+        payloads(sinceJoin.sent, 'loot').flatMap(({ lootId, x, z, contents }) =>
+          contents.kind === 'coins' && !left.has(lootId) ? [[lootId, { amount: contents.amount, at: { x, z } }] as const] : [],
+        ),
+      );
+    };
+
+    const purses = dreamers.map(() => 200);
+    let piles: Pile[] = [];
+    let paidIn = 200 * dreamers.length;
+    const lost = { expired: 0, pastOwnCap: 0, pastThrownCap: 0, left: 0 };
+    const seen = { intoFullBag: 0, thrown: 0, refused: 0 };
+    const broken: string[] = [];
+    let looked = 0;
+
+    const sum = (amounts: readonly number[]): number => amounts.reduce((total, amount) => total + amount, 0);
+    const lose = (why: keyof typeof lost, gonePiles: readonly Pile[]): void => {
+      lost[why] += sum(gonePiles.map(({ amount }) => amount));
+      piles = piles.filter((pile) => !gonePiles.includes(pile));
+    };
+    /** Holds every purse, and what each dreamer is shown, against the ledger, which knows the rules alone. */
+    const check = (after: string): void => {
+      looked += 1;
+      const held = dreamers.map(({ id }) => coinsOf(space, id));
+      if (held.some((coins, index) => coins !== purses[index])) broken.push(`${after}: purses ${held.join()} for ${purses.join()}`);
+      const lying = dreamers.map((_, index) => shown(index));
+      lying.forEach((own, index) => {
+        const expected = piles.filter(({ owner }) => owner === undefined || owner === index).map(({ lootId, amount }) => `${lootId} ${amount}`);
+        const actual = [...own].map(([lootId, { amount }]) => `${lootId} ${amount}`);
+        if (expected.toSorted().join() !== actual.toSorted().join()) broken.push(`${after}: dreamer ${index} is shown ${actual.join()} for ${expected.join()}`);
+      });
+      const total = sum(held) + sum([...new Map(lying.flatMap((own) => [...own])).values()].map(({ amount }) => amount));
+      if (total !== paidIn - sum(Object.values(lost))) broken.push(`${after}: ${total} coins of ${paidIn} paid in, less ${JSON.stringify(lost)}`);
+    };
+    /** Takes in the pile the last act laid for the dreamer, or for anyone, as one the ledger did not know. */
+    const laid = (index: number, pile: Omit<Pile, 'lootId' | 'at'>): void => {
+      const known = new Set(piles.map(({ lootId }) => lootId));
+      const fresh = [...shown(index)].filter(([lootId]) => !known.has(lootId)).map(([lootId, { at }]) => ({ lootId, at }));
+      if (fresh.length === 1) piles.push({ ...pile, ...fresh[0]! });
+      else broken.push(`${fresh.length} new piles for dreamer ${index}`);
+      const alike = piles.filter(({ owner }) => owner === pile.owner);
+      const cap = pile.owner === undefined ? MAX_SHARED_DROPS : MAX_PERSONAL_DROPS;
+      lose(pile.owner === undefined ? 'pastThrownCap' : 'pastOwnCap', alike.slice(0, Math.max(0, alike.length - cap)));
+    };
+
+    const throwCoins = (index: number, amount: number): void => {
+      space.handleDropCoins(amount, upTo(360), dreamers[index]!.id);
+      if (amount > purses[index]!) return;
+      purses[index]! -= amount;
+      laid(index, { amount, endsAt: clock.ms + SHARED_LOOT_SECONDS * 1000 });
+    };
+    /** Lets time go by with everyone out of the Ghost's notice. */
+    const wait = (ms: number): void => {
+      FAR.forEach((at, index) => place(index, at));
+      clock.ms += ms;
+      space.step(ms / 1000);
+      lose(
+        'expired',
+        piles.filter(({ endsAt }) => endsAt !== undefined && endsAt <= clock.ms),
+      );
+    };
+
+    for (let round = 1; round <= 70; round += 1) {
+      wait(RESPAWN_MS);
+      check(`round ${round}, the wait`);
+
+      const striker = upTo(dreamers.length);
+      const sharers = dreamers.flatMap((_, index) => (index === striker || index === dreamers.length - 1 || upTo(2) === 0 ? [index] : []));
+      const bystanders = sharers.filter((index) => index !== striker);
+      place(striker, BESIDE_GHOST);
+      bystanders.forEach((index, at) => place(index, NEAR[at]!));
+      strike({ space, clock }, `monster:${round}`, 3, dreamers[striker]!.id);
+      const share = Math.floor(monsterKind('ghost').bounty / sharers.length);
+      paidIn += share * sharers.length;
+      for (const index of sharers) laid(index, { amount: share, owner: index });
+      check(`round ${round}, the shares of ${sharers.join()}`);
+
+      // Every tenth round one dreamer throws coin after coin, more than may lie.
+      const [throws, most] = round % 10 === 0 ? [MAX_SHARED_DROPS + 5, 1] : [upTo(4), 60];
+      const spender = purses.indexOf(Math.max(...purses));
+      for (let count = 0; count < throws; count += 1) throwCoins(round % 10 === 0 ? spender : upTo(dreamers.length), 1 + upTo(most));
+      check(`round ${round}, the throws`);
+
+      for (let count = upTo(6); count > 0 && piles.length > 0; count -= 1) {
+        const index = upTo(dreamers.length - 1);
+        const pile = piles[upTo(piles.length)]!;
+        place(index, pile.at);
+        space.handlePickUp(pile.lootId, dreamers[index]!.id);
+        if (pile.owner === undefined || pile.owner === index) {
+          purses[index]! += pile.amount;
+          piles = piles.filter((other) => other !== pile);
+          if (index === 0) seen.intoFullBag += 1;
+          if (pile.owner === undefined) seen.thrown += 1;
+        } else seen.refused += 1;
+        check(`round ${round}, the pick-up of ${pile.lootId} by ${index}`);
+      }
+
+      if (round % 15 === 0) {
+        const index = upTo(dreamers.length - 1);
+        place(index, FAR[index]!, true);
+        lose(
+          'left',
+          piles.filter(({ owner }) => owner === index),
+        );
+        check(`round ${round}, the leaving of ${index}`);
+      }
+      if (round % 12 === 0) {
+        wait(SHARED_LOOT_SECONDS * 1000);
+        check(`round ${round}, the quarter of an hour`);
+      }
+    }
+    expect(broken).toEqual([]);
+    expect(looked).toBeGreaterThan(300);
+    for (const [what, count] of Object.entries({ ...lost, ...seen })) expect(count, what).toBeGreaterThan(0);
   });
 });

@@ -48,6 +48,7 @@ import {
   attackGhost,
   carrying,
   characterOf,
+  coinsLying,
   coinsOf,
   energy,
   energyOf,
@@ -361,7 +362,7 @@ describe('attacking a nightmare', () => {
     expect([after(RESPAWN_MS), after(600_000 - 50), after(600_000)].map((end) => end.next)).toEqual([[], [], next]);
   });
 
-  it('splits the bounty among the standing dreamers within the share radius, and gives each of them the experience in full', () => {
+  it('splits the bounty among the standing dreamers within the share radius, and gives each of them the experience in full', async () => {
     const { clock, space } = arena();
     const striker = attachPlayer(space, BESIDE_GHOST, 'striker', { character: STRIKER, inventory: carrying({ coins: COINS, worn: [CUDGEL] }) });
     const near = attachPlayer(space, { x: 10, z: 15.9 }, 'near', { character: STRIKER, inventory: carrying({ coins: COINS }) });
@@ -373,13 +374,14 @@ describe('attacking a nightmare', () => {
     attackGhost(space, striker.entityId);
     runSwings({ space, clock }, 3);
     const experience = (entityId: string) => characterOf(space, entityId).progression.experience;
-    expect([striker, near, far, fallen].map((player) => coinsOf(space, player.entityId))).toEqual([106, 106, 100, 100]);
+    expect([striker, near, far, fallen].map((player) => coinsOf(space, player.entityId))).toEqual([COINS, COINS, COINS, COINS]);
     const paid = experience(striker.entityId);
     expect(paid).toBeGreaterThan(0);
     expect([striker, near, far, fallen].map((player) => experience(player.entityId))).toEqual([paid, paid, 0, 0]);
+    expect((await Promise.all([striker, near, far, fallen].map((player) => collectMessages(player.outbox)))).map(coinsLying)).toEqual([6, 6, 0, 0]);
   });
 
-  it('splits the bounty only among those still in the space, not one who fought it and left', () => {
+  it('splits the bounty only among those still in the space, not one who fought it and left', async () => {
     const { clock, space } = arena();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { character: STRIKER, inventory: wearing(CUDGEL) });
     const bob = attachPlayer(space, { x: 10, z: 9.3 }, 'bob', { character: STRIKER, inventory: wearing(CUDGEL) });
@@ -389,7 +391,7 @@ describe('attacking a nightmare', () => {
     space.handOver(alice.entityId, false);
     clock.ms += 1000;
     space.step(0);
-    expect(coinsOf(space, bob.entityId)).toBe(monsterKind('ghost').bounty);
+    expect(coinsLying(await collectMessages(bob.outbox))).toBe(monsterKind('ghost').bounty);
   });
 });
 
@@ -793,17 +795,18 @@ describe('threat', () => {
     expect(targetsOf(await collectMessages(nearer.outbox), GHOST)).toEqual([fighter.entityId, nearer.entityId]);
   });
 
-  it('forgets who fought it once it gives up, so one who comes back beyond its notice shares nothing of its next fight', () => {
+  it('forgets who fought it once it gives up, so one who comes back beyond its notice shares nothing of its next fight', async () => {
     const { space, steps } = arena();
     const striker = strikeAndLeave(space, steps);
     // Healed whole and at rest again.
     steps(9 * 20);
     // Back 7 m off, beyond its notice and the share radius.
-    space.attach({ ...striker.character, position: { x: 10, z: 17 } }, striker.inventory, new ConnectionOutbox(4096), 0, 'en');
+    const back = new ConnectionOutbox(4096);
+    space.attach({ ...striker.character, position: { x: 10, z: 17 } }, striker.inventory, back, 0, 'en');
     const bob = attachPlayer(space, BESIDE_GHOST, 'bob', { character: SLAYER, inventory: wearing(CUDGEL) });
     attackGhost(space, bob.entityId);
     steps(1);
-    expect([striker.character.id, bob.entityId].map((entityId) => coinsOf(space, entityId))).toEqual([0, monsterKind('ghost').bounty]);
+    expect([coinsLying(await collectMessages(back)), coinsLying(await collectMessages(bob.outbox))]).toEqual([0, monsterKind('ghost').bounty]);
   });
 });
 
@@ -1171,13 +1174,14 @@ describe('an elite', () => {
     ]);
   });
 
-  it('leaves each dreamer who shares it a drop for each of its two rolls', () => {
+  it('leaves each dreamer who shares it a drop for each of its two rolls, after one pile of coins', () => {
     const { space, steps } = arena({}, { elite: 'stony', drops: true });
     const { outbox, sent } = recordingOutbox();
     const alice = attachPlayer(space, BESIDE_GHOST, 'alice', { outbox, character: STRIKER, inventory: wearing(CUDGEL) });
     attackGhost(space, alice.entityId);
     steps(240);
     expect(payloads(sent, 'loot').map((loot) => loot.contents)).toEqual([
+      { kind: 'coins', amount: 12 },
       { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'common' },
       { kind: 'item', baseId: 'dagger', tier: 1, rarity: 'common' },
     ]);
@@ -1679,11 +1683,11 @@ describe('the Necromancer', () => {
     expect(endsOf(watcher.sent, [BOSS, ...minions])).toEqual([{ fallen: true, left: false, crumbled: false }, ...minions.map(() => CRUMBLED)]);
     steps(20);
     // The bounty split among the strikers, and nothing for a minion.
-    for (const striker of strikers) expect(payloads(striker.sent, 'inventory').at(-1)?.coins).toBe(Math.floor(monsterKind('necromancer').bounty / STRIKERS));
-    expect(payloads(watcher.sent, 'inventory').map((inventory) => inventory.coins)).toEqual([0]);
+    for (const striker of strikers) expect(coinsLying(striker.sent)).toBe(Math.floor(monsterKind('necromancer').bounty / STRIKERS));
+    expect(payloads(watcher.sent, 'loot')).toEqual([]);
   });
 
-  it('shares its fall with a dreamer in its chamber who fought only a minion, past its notice and the share radius', () => {
+  it('shares its fall with a dreamer in its chamber who fought only a minion, past its notice and the share radius', async () => {
     const { space, steps } = lair({ high: 0.75 });
     ringOfStrikers(space);
     const watcher = recordingOutbox();
@@ -1694,12 +1698,12 @@ describe('the Necromancer', () => {
     const alice = attachPlayer(space, { x: LAIR_AT.x - 1.7, z: LAIR_AT.z + 5.9 }, 'alice', {
       character: { progression: progression('mystic', { 'dream-bolt': 1 }) },
       inventory: wearing(WAND),
-    }).entityId;
-    space.handleTarget(minion.id, alice);
-    space.handleUseAbility('dream-bolt', alice);
+    });
+    space.handleTarget(minion.id, alice.entityId);
+    space.handleUseAbility('dream-bolt', alice.entityId);
     for (let step = 0; step < 400 && !endsOf(watcher.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
     expect(endsOf(watcher.sent, [BOSS])[0]!.fallen).toBe(true);
-    expect(coinsOf(space, alice)).toBe(Math.floor(monsterKind('necromancer').bounty / (STRIKERS + 1)));
+    expect(coinsLying(await collectMessages(alice.outbox))).toBe(Math.floor(monsterKind('necromancer').bounty / (STRIKERS + 1)));
   });
 
   it("lies for a boss's lie time once driven off", () => {
@@ -1739,7 +1743,7 @@ describe('the Necromancer', () => {
     const strikers = ringOfStrikers(space);
     for (let step = 0; step < 400 && !endsOf(strikers[0]!.sent, [BOSS])[0]!.fallen; step += 1) steps(1);
     for (const striker of strikers) {
-      const rarities = payloads(striker.sent, 'loot').map(({ contents }) => (contents.kind === 'item' ? contents.rarity : contents.kind));
+      const rarities = payloads(striker.sent, 'loot').flatMap(({ contents }) => (contents.kind === 'item' ? [contents.rarity] : []));
       expect(rarities.filter((rarity) => rarity === 'epic')).toHaveLength(1);
       expect(rarities).toHaveLength(5);
     }
@@ -1782,8 +1786,8 @@ describe('the Necromancer', () => {
     for (let step = 0; step < 400 && !endsOf(watcher.sent, [minion.id])[0]!.fallen; step += 1) steps(1);
     expect(endsOf(watcher.sent, [minion.id])[0]!.fallen).toBe(true);
     // Its bounty of 14 split with Bob, who stands within the share radius.
-    expect(payloads(alice.sent, 'inventory').at(-1)?.coins).toBe(7);
-    const drop = payloads(alice.sent, 'loot')[0]!;
+    expect(coinsLying(alice.sent)).toBe(7);
+    const drop = payloads(alice.sent, 'loot').find(({ contents }) => contents.kind === 'item')!;
     space.handleMove({ x: drop.x, z: drop.z, facing: 0, gait: 'walk', placementRevision: 0 }, aliceId);
     space.handlePickUp(drop.lootId, aliceId);
     expect(

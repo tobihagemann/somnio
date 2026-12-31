@@ -1,4 +1,4 @@
-import type { EliteTraitId, MonsterKindId, QuestId, QuestOrBountyId, TalentId, NamedEliteId } from '@somnio/core';
+import type { EliteTraitId, GearRefusal, MonsterKindId, QuestId, QuestOrBountyId, TalentId, NamedEliteId } from '@somnio/core';
 import type { Emote, ForcedMove, LootContentsMessage, QuestShareOutcome, Role, Spec, SpeechKind } from '@somnio/protocol';
 import type { CompassPoint } from './compass';
 
@@ -43,13 +43,19 @@ export type ChatLine =
   | { kind: 'startupGreeting' }
   | { kind: 'purseBalance'; coins: number }
   | { kind: 'coinsGained'; coins: number }
-  | { kind: 'bought'; baseId: string; tier: number; line?: Role; coins: number }
-  | { kind: 'sold'; baseId: string; tier: number; line?: Role; coins: number }
-  | { kind: 'boughtBack'; baseId: string; tier: number; line?: Role; coins: number }
+  | { kind: 'bought'; baseId: string; tier: number; line?: Role; count?: number; coins: number }
+  | { kind: 'sold'; baseId: string; tier: number; line?: Role; count?: number; coins: number }
+  | { kind: 'boughtBack'; baseId: string; tier: number; line?: Role; count?: number; coins: number }
+  /** `item` names the one piece repaired, and is left out when everything worn was. */
+  | { kind: 'repaired'; item?: { baseId: string; tier: number; line?: Role }; coins: number }
+  | { kind: 'resetPaid'; coins: number }
+  | { kind: 'shelfBought'; coins: number }
   | { kind: 'dropped'; contents: LootContentsMessage }
   | { kind: 'pickedUp'; contents: LootContentsMessage }
   | { kind: 'rewarded'; contents: LootContentsMessage }
   | { kind: 'bagFull' }
+  | { kind: 'gearRefused'; refusal: GearRefusal }
+  | { kind: 'openSkyOnly' }
   | { kind: 'becameRole'; role: Role }
   | { kind: 'becamePath'; spec: Spec }
   | { kind: 'rankGained'; talentId: TalentId; rank: number }
@@ -136,10 +142,15 @@ export function chatLineCategory(line: ChatLine): ChatLineCategory {
     case 'bought':
     case 'sold':
     case 'boughtBack':
+    case 'repaired':
+    case 'resetPaid':
+    case 'shelfBought':
     case 'dropped':
     case 'pickedUp':
     case 'rewarded':
     case 'bagFull':
+    case 'gearRefused':
+    case 'openSkyOnly':
     case 'becameRole':
     case 'becamePath':
     case 'rankGained':

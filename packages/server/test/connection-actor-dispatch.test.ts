@@ -1,14 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { OUTDOOR_SPACE_ID, SPEECH_PACE, SpeechPace, placedSeats } from '@somnio/core';
+import { OUTDOOR_SPACE_ID, SPEECH_PACE, SpeechPace, commonInstance, placedSeats } from '@somnio/core';
 import type { Character, Inventory, ModelRegistry, PlacedSeat, Sector } from '@somnio/core';
-import type { SomnioMessage } from '@somnio/protocol';
+import type { GoodsMessage, SomnioMessage } from '@somnio/protocol';
 import { AttemptLimiter } from '../src/connection/attemptLimiter.ts';
 import { CLOSE_PROTOCOL_ERROR, ConnectionActor } from '../src/connection/connectionActor.ts';
 import type { ConnectionState } from '../src/connection/connectionActor.ts';
 import { FRAME_BUDGETS, FRAME_LIMITS } from '../src/connection/frameLimits.ts';
 import { ConnectionOutbox } from '../src/connection/outbox.ts';
 import { interiorSector } from '../../core/test/support/worldFixture.ts';
-import { common } from '../../core/test/support/items.ts';
 import { COINS, CUDGEL, GHOST, MOONSTONE, RESPAWN_MS, WAND, carrying, energy, progression, payloads, wearing } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { testLogger } from './support/logger.ts';
@@ -60,7 +59,9 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login unequip', message: { tag: 'unequip', payload: { slot: 'mainHand' } }, state: 'awaitingLogin' },
   { label: 'pre-login moveItem', message: { tag: 'moveItem', payload: { itemId: CUDGEL.id, place: 5 } }, state: 'awaitingLogin' },
   { label: 'pre-login dropItem', message: { tag: 'dropItem', payload: { itemId: CUDGEL.id, heading: 90 } }, state: 'awaitingLogin' },
+  { label: 'pre-login dropCoins', message: { tag: 'dropCoins', payload: { amount: 10, heading: 90 } }, state: 'awaitingLogin' },
   { label: 'pre-login pickUp', message: { tag: 'pickUp', payload: { lootId: 'loot-1' } }, state: 'awaitingLogin' },
+  { label: 'pre-login useItem', message: { tag: 'useItem', payload: { itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login interact', message: { tag: 'interact', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
   { label: 'pre-login target', message: { tag: 'target', payload: { targetId: entity.id } }, state: 'awaitingLogin' },
   { label: 'pre-login engage', message: { tag: 'engage', payload: { on: true } }, state: 'awaitingLogin' },
@@ -77,9 +78,16 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
   { label: 'pre-login answerQuestOffer', message: { tag: 'answerQuestOffer', payload: { offerId: 1, take: true } }, state: 'awaitingLogin' },
   { label: 'pre-login spendTalent', message: { tag: 'spendTalent', payload: { talentId: 'strike' } }, state: 'awaitingLogin' },
   { label: 'pre-login resetTalents', message: { tag: 'resetTalents', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
-  { label: 'pre-login buy', message: { tag: 'buy', payload: { carrierId: entity.id, baseId: 'dagger' } }, state: 'awaitingLogin' },
+  { label: 'pre-login buy', message: { tag: 'buy', payload: { carrierId: entity.id, itemId: 'dagger' } }, state: 'awaitingLogin' },
   { label: 'pre-login sell', message: { tag: 'sell', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
   { label: 'pre-login buyBack', message: { tag: 'buyBack', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
+  { label: 'pre-login askGoods', message: { tag: 'askGoods', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
+  { label: 'pre-login buyWare', message: { tag: 'buyWare', payload: { carrierId: entity.id, baseId: 'fireworks', count: 1 } }, state: 'awaitingLogin' },
+  { label: 'pre-login repair', message: { tag: 'repair', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
+  { label: 'pre-login openChest', message: { tag: 'openChest', payload: { carrierId: entity.id } }, state: 'awaitingLogin' },
+  { label: 'pre-login putInChest', message: { tag: 'putInChest', payload: { carrierId: entity.id, itemId: CUDGEL.id, shelf: 0 } }, state: 'awaitingLogin' },
+  { label: 'pre-login takeFromChest', message: { tag: 'takeFromChest', payload: { carrierId: entity.id, itemId: CUDGEL.id } }, state: 'awaitingLogin' },
+  { label: 'pre-login buyShelf', message: { tag: 'buyShelf', payload: { carrierId: entity.id, shelf: 1 } }, state: 'awaitingLogin' },
   { label: 'pre-login wake', message: { tag: 'wake', payload: {} }, state: 'awaitingLogin' },
   { label: 'pre-login leaveGame', message: { tag: 'leaveGame', payload: {} }, state: 'awaitingLogin' },
   {
@@ -111,6 +119,9 @@ const cases: { label: string; message: SomnioMessage; state: ConnectionState['ki
     state: 'attached',
   },
   { label: 'post-attach lootGone', message: { tag: 'lootGone', payload: { lootId: 'loot-1' } }, state: 'attached' },
+  { label: 'post-attach goods', message: { tag: 'goods', payload: { carrierId: entity.id, day: 1, goods: [] } }, state: 'attached' },
+  { label: 'post-attach chest', message: { tag: 'chest', payload: { carrierId: entity.id, shelves: 1, items: [] } }, state: 'attached' },
+  { label: 'post-attach firework', message: { tag: 'firework', payload: { x: 10, z: 12, seed: 1 } }, state: 'attached' },
   { label: 'post-attach vitals', message: { tag: 'vitals', payload: { entityId: 'peer', health: 0.5 } }, state: 'attached' },
   { label: 'post-attach blow', message: { tag: 'blow', payload: { attackerId: 'peer', targetId: 'monster:1', hit: true } }, state: 'attached' },
   { label: 'post-attach effects', message: { tag: 'effects', payload: { entityId: 'peer', effects: [] } }, state: 'attached' },
@@ -262,6 +273,9 @@ describe('an attached connection', () => {
   // Pugnax's committed id, since the trial and the task he gives name him by it.
   const PUGNAX = 'npc:EdariaFighterHall/pugnax';
   const MERCUS = 'npc:EdariaFighterHall/mercus';
+  const MARKET = 'npc:EdariaFighterHall/market';
+  const CHEST = 'fixture:EdariaFighterHall/chest';
+  const FIREWORK = commonInstance('fireworks');
   const HEALER: Partial<Character> = { progression: progression('healer', { touch: 1 }), energy: energy({ healthCurrent: 50 }) };
   const TRIAL_PASSED: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [1] }], done: [], bounties: [] } };
   const TRIAL_HELD: Partial<Character> = { quests: { active: [{ questId: 'fighter-trial', progress: [0] }], done: [], bounties: [] } };
@@ -270,13 +284,20 @@ describe('an attached connection', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  /** A dreamer beside Pugnax and Mercus, with a hurt dreamer holding Libus's errand in a Moonstone's reach. */
+  /** A dreamer beside Pugnax, Mercus, the market keeper, and a chest, with a hurt dreamer holding Libus's errand in a Moonstone's reach. */
   function attached(character: Partial<Character>, inventory: Inventory, overrides: Partial<Sector> = {}) {
-    const npcs = [makeNPC('pugnax', { x: 10, z: 8 }, {}, 'fighterMaster'), makeNPC('mercus', { x: 8.6, z: 9.5 }, {}, 'shopkeeper')];
-    const sectors = [makeSector('EdariaFighterHall', { npcs, ...overrides })];
+    const npcs = [
+      makeNPC('pugnax', { x: 10, z: 8 }, {}, 'fighterMaster'),
+      makeNPC('mercus', { x: 8.6, z: 9.5 }, {}, 'shopkeeper'),
+      makeNPC('market', { x: 9, z: 8.2 }, {}, 'market'),
+    ];
+    const placements = [{ id: 'chest-1', modelId: 'board', x: 11.2, z: 8.6, yaw: 0, elevation: 0 }];
+    const fixtures = [{ id: 'chest', placement: 'chest-1', service: 'chest' as const }];
+    const sectors = [makeSector('EdariaFighterHall', { npcs, placements, fixtures, ...overrides })];
     const dependencies = makeStubConnectionDependencies({ sectors });
     const space = dependencies.worldRouter.space(OUTDOOR_SPACE_ID)!;
     const connection = new ConnectionActor(dependencies);
+    const { sent } = recordingOutbox(connection.outbox);
     const { entityId } = attachPlayer(space, { x: 10, z: 9.5 }, 'dreamer', { outbox: connection.outbox, character, inventory });
     connection.markAttached(entityId, OUTDOOR_SPACE_ID, crypto.randomUUID());
     const hurtOutbox = recordingOutbox();
@@ -288,6 +309,7 @@ describe('an attached connection', () => {
       connection,
       dependencies,
       space,
+      sent,
       own: () => space.snapshotForPlayer(entityId)!,
       hurt: () => space.snapshotForPlayer(hurt.entityId)!.character,
       hurtId: hurt.entityId,
@@ -315,6 +337,14 @@ describe('an attached connection', () => {
       () => ({ tag: 'dropItem', payload: { itemId: CUDGEL.id, heading: 0 } }),
       (a) => a.own().inventory,
       carrying(),
+    ],
+    [
+      'a throw of coins',
+      {},
+      carrying({ coins: COINS }),
+      () => ({ tag: 'dropCoins', payload: { amount: 40, heading: 0 } }),
+      (a) => a.own().inventory,
+      carrying({ coins: 60 }),
     ],
     [
       'a use of an ability',
@@ -382,18 +412,30 @@ describe('an attached connection', () => {
     [
       'the talents reset',
       { progression: progression('fighter', { strike: 1, toughening: 1 }, { level: 2 }) },
-      carrying(),
+      carrying({ coins: COINS }),
       () => ({ tag: 'resetTalents', payload: { carrierId: PUGNAX } }),
       (a) => a.own().character.progression.talents,
       [{ talentId: 'strike', rank: 1 }],
     ],
     [
+      'a request for the goods of the day',
+      {},
+      carrying(),
+      () => ({ tag: 'askGoods', payload: { carrierId: MERCUS } }),
+      (a) => payloads(a.sent, 'goods').map(({ carrierId }) => carrierId),
+      [MERCUS],
+    ],
+    [
       'a purchase',
       {},
-      carrying({ coins: COINS }),
-      () => ({ tag: 'buy', payload: { carrierId: MERCUS, baseId: 'dagger' } }),
-      (a) => a.own().inventory,
-      { coins: 40, equipped: {}, bag: [{ place: 0, item: { id: expect.any(String), ...common('dagger') } }] },
+      carrying({ coins: 1000 }),
+      (a) => {
+        a.space.handleAskGoods(MERCUS, a.own().character.id);
+        const [{ goods }] = payloads(a.sent, 'goods') as [GoodsMessage];
+        return { tag: 'buy', payload: { carrierId: MERCUS, itemId: goods.at(-1)!.id } };
+      },
+      (a) => payloads(a.sent, 'inventory').flatMap(({ trade }) => trade?.kind ?? []),
+      ['bought'],
     ],
     [
       'a sale',
@@ -401,7 +443,7 @@ describe('an attached connection', () => {
       carrying({ coins: COINS, bag: [CUDGEL] }),
       () => ({ tag: 'sell', payload: { carrierId: MERCUS, itemId: CUDGEL.id } }),
       (a) => a.own().inventory,
-      carrying({ coins: 115 }),
+      carrying({ coins: 101 }),
     ],
     [
       'a buy-back',
@@ -414,6 +456,62 @@ describe('an attached connection', () => {
       },
       (a) => a.own().inventory,
       carrying({ coins: COINS + 40, bag: [CUDGEL] }),
+    ],
+    [
+      'a firework lit',
+      {},
+      carrying({ bag: [FIREWORK] }),
+      () => ({ tag: 'useItem', payload: { itemId: FIREWORK.id } }),
+      (a) => payloads(a.hurtSent, 'firework').length,
+      1,
+    ],
+    [
+      'a purchase at the market',
+      {},
+      carrying({ coins: COINS }),
+      () => ({ tag: 'buyWare', payload: { carrierId: MARKET, baseId: 'fireworks', count: 3 } }),
+      (a) => a.own().inventory.bag.map(({ item }) => item.count),
+      [3],
+    ],
+    [
+      'a repair',
+      {},
+      carrying({ coins: COINS, worn: [{ ...CUDGEL, wear: 100 }] }),
+      () => ({ tag: 'repair', payload: { carrierId: MERCUS, itemId: CUDGEL.id } }),
+      (a) => a.own().inventory,
+      carrying({ coins: COINS - 2, worn: [CUDGEL] }),
+    ],
+    [
+      'a chest opened',
+      {},
+      carrying(),
+      () => ({ tag: 'openChest', payload: { carrierId: CHEST } }),
+      (a) => payloads(a.sent, 'chest'),
+      [{ carrierId: CHEST, shelves: 0, items: [], unavailable: true }],
+    ],
+    [
+      'an item put in the chest',
+      {},
+      { ...carrying({ bag: [CUDGEL] }), chest: { shelves: 2, items: [] } },
+      () => ({ tag: 'putInChest', payload: { carrierId: CHEST, itemId: CUDGEL.id, shelf: 1, place: 4 } }),
+      (a) => a.own().inventory,
+      { ...carrying(), chest: { shelves: 2, items: [{ shelf: 1, place: 4, item: CUDGEL }] } },
+    ],
+    [
+      'an item taken from the chest',
+      {},
+      { ...carrying(), chest: { shelves: 1, items: [{ shelf: 0, place: 4, item: CUDGEL }] } },
+      () => ({ tag: 'takeFromChest', payload: { carrierId: CHEST, itemId: CUDGEL.id, place: 7 } }),
+      (a) => a.own().inventory,
+      { ...carrying(), bag: [{ place: 7, item: CUDGEL }], chest: { shelves: 1, items: [] } },
+    ],
+    [
+      'a shelf of the chest bought',
+      {},
+      { ...carrying({ coins: 500 }), chest: { shelves: 1, items: [] } },
+      () => ({ tag: 'buyShelf', payload: { carrierId: CHEST, shelf: 1 } }),
+      (a) => a.own().inventory,
+      { ...carrying(), chest: { shelves: 2, items: [] } },
     ],
     [
       'a swap',
@@ -522,13 +620,14 @@ describe('the frame budgets of an attached account', () => {
   it('delivers a listener at most a burst of lines from a thousand sent at once, and never overflows their outbox', async () => {
     const b = budgeted([makeSector('Field')]);
     const speaker = b.connect({ x: 5, z: 5 });
-    const listenerOutbox = new ConnectionOutbox(b.dependencies.outboxHighWatermark);
+    const overflowed = vi.fn();
+    const listenerOutbox = new ConnectionOutbox(b.dependencies.outboxHighWatermark, overflowed);
     attachPlayer(b.space, { x: 6, z: 5 }, 'listener', { outbox: listenerOutbox });
     await dispatchAll(
       speaker.connection,
       Array.from({ length: 1000 }, (_, line) => say(`line ${line}`)),
     );
-    expect(listenerOutbox.overflowed).toBe(false);
+    expect(overflowed).not.toHaveBeenCalled();
     expect(payloads(await collectMessages(listenerOutbox), 'serverSay')).toHaveLength(FRAME_LIMITS.speech.burst);
   });
 

@@ -204,8 +204,8 @@ export interface SomnioDebugAPI {
   }[];
   /**
    * The drops lying on the ground for the player, as the server last said, each with what it is (an
-   * item's base, tier, rarity, and a set piece's line, or a trophy's kind), whether it is an item a dreamer dropped for anyone
-   * (`shared`), and where on the page its name and its model are drawn, in CSS pixels, so a press
+   * item's base, tier, rarity, a set piece's line, and a stack's count, a trophy's kind, or how many coins), whether a dreamer
+   * dropped it for anyone (`shared`), and where on the page its name and its model are drawn, in CSS pixels, so a press
    * can be aimed at either; `undefined` for one not drawn, and `model` for one drawn without its
    * model.
    */

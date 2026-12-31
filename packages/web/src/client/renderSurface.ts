@@ -8,6 +8,7 @@ import type {
   BudOutcome,
   Condition,
   Emote,
+  FireworkMessage,
   ForcedMove,
   Gait,
   LandedMessage,
@@ -231,10 +232,12 @@ export interface WorldRenderSurface {
   showQuestMarkers(markers: ReadonlyMap<string, QuestMarker>): void;
   /** Where each fallen dreamer in the space lies, for a player who senses the fallen; a new space starts with none. */
   showSensed(bearings: readonly SensedBearingMessage[]): void;
-  /** A drop lying on the ground, the player's own or one for anyone: its model, with its name under it in its rarity's color, until it is removed or a new space begins. */
+  /** A drop lying on the ground, the player's own or one for anyone: its model, with its name under it, or for coins their number, until it is removed or a new space begins. */
   showLoot(loot: LootMessage): void;
   /** Takes a drop away: one picked up (`taken`) goes at once, and any other fades out where it lay unless motion is reduced. */
   removeLoot(lootId: string, taken: boolean): void;
+  /** A firework lit where a dreamer stands: its climb and its bursts over the world, and their sound. */
+  showFirework(firework: FireworkMessage): void;
   /** A plate saying the refusal over its drop or at its doorway's top, held a moment and faded. A newer refusal of its kind moves it, and a new space starts with none. */
   showRefusal(refusal: Refusal): void;
   /** Marks the target as `mark` says; `undefined` marks none. */
@@ -319,6 +322,7 @@ export const noopRenderSurface: WorldRenderSurface = {
   showSensed: () => {},
   showLoot: () => {},
   removeLoot: () => {},
+  showFirework: () => {},
   showRefusal: () => {},
   showSelection: () => {},
   showQueue: () => {},

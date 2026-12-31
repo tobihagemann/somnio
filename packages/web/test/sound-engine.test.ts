@@ -1,10 +1,12 @@
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import type { SoundRegistry } from '@somnio/core';
+import { GameSounds } from '@/audio/gameSounds';
 import { falloff, hearing } from '@/audio/hearing';
 import type { Listener } from '@/audio/hearing';
 import { BUTTON_CUES, SoundEngine } from '@/audio/soundEngine';
 import { DEFAULT_SOUND_SETTINGS, levelGain, readSoundSettings, writeSoundSettings } from '@/audio/soundSettings';
 import type { SoundSettings } from '@/audio/soundSettings';
+import { FIREWORK_BURSTS_AT } from '@/scene/fireworks';
 import { FakeAudioContext, serveAudioPack, only } from './helpers/fakeAudio';
 import type { FakeBufferSource, FakeGainNode, FakeStereoPannerNode } from './helpers/fakeAudio';
 
@@ -343,6 +345,40 @@ describe('SoundEngine hearing', () => {
     expect([gain.gain.value, panner.pan.value]).toEqual([1, 0]);
     engine.silenceSpace();
     expect([voice.status, centered.status]).toEqual(['stopped', 'playing']);
+  });
+
+  it('hears a firework launch and burst from where it stands, fainter farther off and not at all past 20 m', async () => {
+    const registry: SoundRegistry = {
+      ...REGISTRY,
+      cues: {
+        ...REGISTRY.cues,
+        'firework-launch': { clips: ['block-wood-1'], vary: 'level' },
+        'firework-burst': { clips: ['swing-1', 'swing-2'], vary: 'pitch' },
+      },
+    };
+    const { engine, context } = await engineWith({ registry });
+    const sounds = new GameSounds(engine, registry, () => undefined);
+    const heardAt = (x: number): number[] => {
+      engine.update({ position: { x, z: 0 }, right: { x: 1, z: 0 }, self: 'me' }, () => undefined);
+      const before = context.sources.length;
+      sounds.fireworkLit({ x: 0, z: 0 }, FIREWORK_BURSTS_AT);
+      return context.sources.slice(before).map((source) => placingOf(source).gain.gain.value);
+    };
+    const [near, far, beyond] = [heardAt(3), heardAt(12), heardAt(21)];
+    expect(near).toEqual([1, 1, 1, 1]);
+    expect(far.every((gain) => gain > 0 && gain < 1)).toBe(true);
+    expect([far.length, beyond]).toEqual([4, [0, 0, 0, 0]]);
+    expect(
+      engine
+        .debugState()
+        .scheduled.slice(0, 4)
+        .map(({ cueId, landsAt }) => [cueId, landsAt - START]),
+    ).toEqual([
+      ['firework-launch', 0],
+      ['firework-burst', expect.closeTo(0.8, 9)],
+      ['firework-burst', expect.closeTo(1.3, 9)],
+      ['firework-burst', expect.closeTo(1.7, 9)],
+    ]);
   });
 
   it('holds a subject never located silent, before the listener is known too, and lets it be heard once it is located', async () => {

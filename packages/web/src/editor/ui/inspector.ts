@@ -116,6 +116,9 @@ const SERVICE_LABELS: Record<Service, string> = {
   mysticMaster: 'Mystic master',
   shopkeeper: 'Shopkeeper',
   bountyBoard: 'Bounty board',
+  smith: 'Smith',
+  market: 'Market',
+  chest: 'Chest',
 };
 
 const LISTENER_ROLE_LABELS: Record<ListenerRole, string> = {

@@ -2,7 +2,7 @@ import type { TelegraphKind } from '@somnio/protocol';
 import registryJSON from '../data/SoundRegistry.json' with { type: 'json' };
 import { ABILITIES } from './abilities.ts';
 import type { AbilityId } from './abilities.ts';
-import { BASE_ITEMS, isBaseItemId } from './items.ts';
+import { BASE_ITEMS, isBaseItemId, slotsFor } from './items.ts';
 import type { BaseItemId } from './items.ts';
 import { bundledModelRegistry } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
@@ -42,12 +42,18 @@ export const FIXED_CUES = [
   'ability-mend-tick',
   'ability-renewal-tick',
   'action-rope-taut',
+  'firework-launch',
+  'firework-burst',
+  'coin-land',
   'ui-press',
   'ui-release',
   'ui-open',
   'ui-close',
+  'ui-chest-open',
+  'ui-chest-close',
   'ui-error',
   'ui-coin',
+  'ui-repair',
   'ui-pickup',
   'ui-drop',
   'ui-quest-accept',
@@ -380,9 +386,12 @@ export function requiredCueIds(): CueId[] {
   ];
 }
 
+/** The bases worn somewhere, each of which sounds as it is put on. */
+const WORN_BASES = (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => slotsFor(baseId).length > 0);
+
 /**
  * Validates what the JSON shape cannot express. Every cue a binding plays has an entry, each with at least one
- * clip, and no other cue does. Every item has a kind and every nightmare and companion kind a sound, and
+ * clip, and no other cue does. Every item worn has a kind and every nightmare and companion kind a sound, and
  * nothing else does. The blades are known items, none twice. A flight or a fall is only a known nightmare
  * kind's. A fall names bound cues at fractions of its clip, its kind's death cry among them, and every fall
  * cue is named by a fall. A movement is one of the model registry's, its sounds bound cues, and every handling
@@ -402,7 +411,7 @@ export function parseSoundRegistry(raw: unknown, models: ModelRegistry): SoundRe
   if (unheard !== undefined) throw new SoundRegistryError(`registry.movements: no movement plays "${unheard}"`);
   return {
     cues: parseCues(root['cues']),
-    equip: parseTable(root['equip'], 'registry.equip', Object.keys(BASE_ITEMS), isBaseItemId, 'item', (value, path) => requireOneOf(value, EQUIP_KINDS, path)),
+    equip: parseTable(root['equip'], 'registry.equip', WORN_BASES, isBaseItemId, 'item', (value, path) => requireOneOf(value, EQUIP_KINDS, path)),
     blades: parseKnownIds(root['blades'], 'registry.blades', isBaseItemId, 'item'),
     monsters: parseTable(
       root['monsters'],

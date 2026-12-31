@@ -5,6 +5,9 @@ import { GameHUD } from '@/ui/hud';
 import { SHADE_FADE_MS } from '@/ui/unitFrames';
 import { CHAT_IDLE_MS } from '@/ui/chatPane';
 import { REFUSAL_MS, TAB_SPRING_MS } from '@/ui/characterWindow';
+import type { CharacterSituation } from '@/ui/characterWindow';
+import { WEAR_NOTICE_MS } from '@/ui/wearNotice';
+import { ChestShelves } from '@/ui/chestShelves';
 import { EXPERIENCE_GAIN_MS } from '@/ui/belt';
 import { ABILITY_PICTURES, SLOT_ONE_PICTURES } from '@/ui/abilityPictures';
 import { HUD_ICONS } from '@/ui/hudIcons';
@@ -47,9 +50,9 @@ import {
   talent,
   OUTDOOR_SPACE_ID,
 } from '@somnio/core';
-import type { AbilityId, ActiveQuest, ItemInstance, People, QuestLog, SetBonuses, TalentId } from '@somnio/core';
+import type { AbilityId, ActiveQuest, Chest, Inventory, ItemInstance, People, QuestLog, SetBonuses, TalentId } from '@somnio/core';
 import type { HUDCallbacks } from '@/ui/hud';
-import { carrying, item, setOf } from './helpers/inventory';
+import { carrying, chestWith, item, setOf } from './helpers/inventory';
 import { WEB_ROOT } from './helpers/paths';
 import { experienceOf } from './helpers/questPay';
 import { readOut } from './helpers/readOut';
@@ -86,7 +89,11 @@ function recording() {
     onUnequip: record('onUnequip'),
     onMoveItem: record('onMoveItem'),
     onDropItem: record('onDropItem'),
+    onDropCoins: record('onDropCoins'),
+    onUseItem: record('onUseItem'),
     onSell: record('onSell'),
+    onPutInChest: record('onPutInChest'),
+    onTakeFromChest: record('onTakeFromChest'),
     onRefused: record('onRefused'),
     onToggleWalk: record('onToggleWalk'),
     onToggleGazeLock: record('onToggleGazeLock'),
@@ -2807,7 +2814,7 @@ describe('the Character window', () => {
       undefined,
       undefined,
     );
-    expect([$('.hud-purse').textContent, $('.hud-purse').getAttribute('aria-label')]).toEqual(['107', 'Your purse']);
+    expect([$('.hud-purse').textContent, $('.hud-purse').getAttribute('aria-label')]).toEqual(['107', 'Your purse: 107']);
     const grid = (node: HTMLElement): string => `${node.style.gridColumn} ${node.style.gridRow}`;
     const slots = ['head', 'shoulders', 'chest', 'legs', 'feet', 'neck', 'hands', 'bracelet1', 'bracelet2', 'mainHand', 'offHand'];
     expect(slots.map((slot) => grid(slotPlace(hud.root, slot)))).toEqual(['1 1', '1 2', '1 3', '1 4', '1 5', '8 1', '8 2', '8 3', '8 4', '4 5', '5 5']);
@@ -2848,9 +2855,8 @@ describe('the Character window', () => {
     // Rarity colors are the loot markers' on the ground.
     expect(hud.root.style.getPropertyValue('--hud-rarity-uncommon')).toBe('#7aea4b');
 
-    $('.hud-purse').dispatchEvent(new Event('dblclick'));
-    $('.hud-purse').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
-    expect(named('onTellPurse')).toEqual([[], []]);
+    doubleClick($('.hud-purse'));
+    expect([named('onTellPurse'), hud.root.querySelector('.amount-card:not(.hidden)')]).toEqual([[[]], null]);
   });
 
   it("gives a mouse Items and Stats tabs and a finger Gear, Items, and Stats, the finger's doll on a tab of its own", () => {
@@ -3155,7 +3161,7 @@ describe('the Character window', () => {
   it("sells an item from the bag on a mouse's right click or double click at the shop, and wears it elsewhere", () => {
     const { hud, button, named } = makeHUD();
     const bag = carrying({ worn: [item('cudgel')], bag: [item('cap'), item('bracelet')] });
-    hud.renderCharacter(bag, FIGHTER, undefined, false);
+    hud.renderCharacter(bag, FIGHTER, undefined, { carrier: 'shop' });
     button('Character').click();
     hover(itemIn(bagPlace(hud.root, 0)));
     expect(tipSays(hud.root)?.slice(-2)).toEqual(['Sells for 12c', 'Right-click or double-click to sell.']);
@@ -3170,24 +3176,21 @@ describe('the Character window', () => {
     expect([named('onSell'), named('onEquip')]).toEqual([[['cap-1'], ['bracelet-1']], [['cap-1']]]);
   });
 
-  it('sells nothing while a trade holds the lock, and never the Moonstone, which it wears', () => {
+  it('never sells the Moonstone at the shop, which it wears', () => {
     const { hud, named } = makeHUD();
-    hud.renderCharacter(carrying({ bag: [item('cap'), item('moonstone')] }), FIGHTER, undefined, true);
+    hud.renderCharacter(carrying({ bag: [item('moonstone')] }), FIGHTER, undefined, { carrier: 'shop' });
     doubleClick(itemIn(bagPlace(hud.root, 0)));
-    doubleClick(itemIn(bagPlace(hud.root, 1)));
     expect([named('onSell'), named('onEquip')]).toEqual([[], [['moonstone-1']]]);
   });
 
-  it("offers Sell on a finger's card at the shop, named for the item, and grays it out while a trade holds the lock", () => {
+  it("offers Sell on a finger's card at the shop, named for the item", () => {
     const { hud, $, named } = makeHUD(true);
     const uncommon: ItemInstance = { ...item('sword'), rarity: 'uncommon', affixes: [{ affixId: 'damage', value: 2 }] };
-    hud.renderCharacter(carrying({ bag: [uncommon, item('moonstone')] }), FIGHTER, undefined, true);
+    hud.renderCharacter(carrying({ bag: [uncommon, item('moonstone')] }), FIGHTER, undefined, { carrier: 'shop' });
     pointerPress(itemIn(bagPlace(hud.root, 0)), 'touch');
     expect(cardSays(hud.root)?.slice(-3)).toEqual(['Drop', 'Equip', 'Sell for 88c']);
     const sell = (): HTMLButtonElement => $<HTMLButtonElement>('.hud-item-card button:last-child');
-    expect([sell().getAttribute('aria-label'), sell().disabled]).toEqual(['Sell Short Sword of Might for 88c', true]);
-    hud.renderCharacter(carrying({ bag: [uncommon, item('moonstone')] }), FIGHTER, undefined, false);
-    expect(sell().disabled).toBe(false);
+    expect([sell().getAttribute('aria-label'), sell().disabled]).toEqual(['Sell Short Sword of Might for 88c', false]);
     pointerPress(sell(), 'touch');
     expect([named('onSell'), cardSays(hud.root)]).toEqual([[['sword-1']], undefined]);
 
@@ -3243,7 +3246,7 @@ describe('the Character window', () => {
     pointerPress(itemIn(bagPlace(hud.root, 1)), 'touch');
     expect(cardSays(hud.root)?.slice(-3)).toEqual(['In the off hand, it lets a Healer mend and use their abilities.', 'Compare', 'Equip']);
     pointerPress(itemIn(slotPlace(hud.root, 'mainHand')), 'touch');
-    expect(cardSays(hud.root)?.slice(-2)).toEqual(['Sells for 15c', 'Unequip']);
+    expect(cardSays(hud.root)?.slice(-2)).toEqual(['Sells for 1c', 'Unequip']);
     pointerPress($('.hud-item-card button'), 'touch');
     pointerPress(itemIn(bagPlace(hud.root, 2)), 'touch');
     pointerPress(
@@ -3337,7 +3340,7 @@ describe('the Character window', () => {
       'A swing every 1 s',
       '8 damage a swing',
       "Your Balance keeps up, so you don't stumble.",
-      'Sells for 15c',
+      'Sells for 1c',
       'Your bag is full.',
       'Unequip',
     ]);
@@ -3539,6 +3542,7 @@ describe('the Character window', () => {
       const shown = (worn: ItemInstance[]) => {
         hud.renderCharacter(carrying({ worn, bag: [wimple] }), HEALER_READER, undefined, undefined);
         hover(itemIn(bagPlace(hud.root, 0)));
+        hud.tick(clock, NO_CLOCK);
         return setSays(tip(hud.root)).slice(1, 3);
       };
       expect(shown(setOf(3, 'healer').map((piece) => ({ ...piece, requiredLevel: 13 })))).toEqual([
@@ -3602,6 +3606,58 @@ describe('the Character window', () => {
     });
   });
 
+  describe('an item to use up', () => {
+    it('says what it does and names no slot in its tip, lights with a double click and from its card, and is not worn', () => {
+      const { hud, button, named } = makeHUD();
+      hud.renderCharacter(carrying({ worn: [item('sword')], bag: [item('fireworks')] }), FIGHTER, undefined, { underSky: true });
+      button('Character').click();
+      hover(itemIn(bagPlace(hud.root, 0)));
+      expect(tipSays(hud.root)).toEqual([
+        'Fireworks',
+        'To use up',
+        'Goes up where you stand. Everyone near sees and hears it.',
+        'Sells for 12c',
+        'Right-click or double-click to light one.',
+      ]);
+      itemIn(bagPlace(hud.root, 0)).click();
+      expect(cardSays(hud.root)?.slice(-3)).toEqual(['Sells for 12c', 'Drop', 'Light one']);
+      hud.root.querySelector<HTMLButtonElement>('.hud-item-card button:last-child')!.click();
+      doubleClick(itemIn(bagPlace(hud.root, 0)));
+      expect([named('onUseItem'), named('onEquip')]).toEqual([[['fireworks-1'], ['fireworks-1']], []]);
+      carry(itemIn(bagPlace(hud.root, 0)), slotPlace(hud.root, 'mainHand'));
+      expect([named('onEquip'), refusal(hud.root)]).toEqual([[], "You can't wear this."]);
+    });
+  });
+
+  it('lights no firework with a roof over the player, and says so in its tip and beside it', () => {
+    const { hud, button, named } = makeHUD();
+    hud.renderCharacter(carrying({ bag: [item('fireworks')] }), FIGHTER, undefined, { underSky: false });
+    button('Character').click();
+    const firework = itemIn(bagPlace(hud.root, 0));
+    hover(firework);
+    expect(tipSays(hud.root)?.at(-1)).toBe('Only under the open sky.');
+    doubleClick(firework);
+    expect([named('onUseItem'), refusal(hud.root)]).toEqual([[], 'Only under the open sky.']);
+  });
+
+  it.each<[string, CharacterSituation, keyof HUDCallbacks]>([
+    ['sells it at a trader', { carrier: 'shop' }, 'onSell'],
+    ['puts it in at the chest', { carrier: 'chest', chest: { shelves: 1, items: [] } }, 'onPutInChest'],
+    ['lights one with neither', { underSky: true }, 'onUseItem'],
+  ])('does one thing on a double click or a right click on a stack: %s', (_what, situation, callback) => {
+    const { hud, calls } = makeHUD();
+    hud.renderCharacter(carrying({ bag: [{ ...item('fireworks'), count: 5 }] }), FIGHTER, undefined, situation);
+    const stack = itemIn(bagPlace(hud.root, 0));
+    expect([stack.querySelector('.hud-item-count')?.textContent, stack.getAttribute('aria-label')]).toEqual(['5', 'Fireworks ×5']);
+    doubleClick(stack);
+    point(stack, 'pointerdown', { button: 2 });
+    stack.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+    expect(calls).toEqual([
+      [callback, 'fireworks-1'],
+      [callback, 'fireworks-1'],
+    ]);
+  });
+
   describe("an item above the reader's level", () => {
     const helm: ItemInstance = { ...item('cap', 'helm-1'), requiredLevel: 13 };
     const atLevel = (level: number): ProgressionMessage => ({ ...FIGHTER, level });
@@ -3621,7 +3677,7 @@ describe('the Character window', () => {
       expect(tipSays(hud.root)?.slice(0, 4)).toEqual([expect.any(String), 'Common', 'Head', 'Requires level 13']);
       expect(required(tip(hud.root))).toEqual(['Requires level 13', true]);
       hud.renderCharacter(carrying({ bag: [helm, item('boots')] }), atLevel(13), undefined, undefined);
-      hover(itemIn(bagPlace(hud.root, 0)));
+      hud.tick(clock, NO_CLOCK);
       expect(required(tip(hud.root))).toEqual(['Requires level 13', false]);
       hover(itemIn(bagPlace(hud.root, 1)));
       expect(required(tip(hud.root))).toBeUndefined();
@@ -3672,7 +3728,7 @@ describe('the Character window', () => {
       expect(warnings(hud.root)).toEqual(['Adds nothing until you reach level 13.']);
       expect(tipSays(hud.root)?.[4]).toBe('Adds nothing until you reach level 13.');
       hud.renderCharacter(carrying({ worn: [helm] }), atLevel(13), undefined, undefined);
-      hover(itemIn(slotPlace(hud.root, 'head')));
+      hud.tick(clock, NO_CLOCK);
       expect(warnings(hud.root)).toEqual([]);
     });
   });
@@ -3743,7 +3799,7 @@ describe('the Character window', () => {
       expect([comparison(hud.root), besidesSay(hud.root)]).toEqual([['Nothing worn · Bracelet 2', '+1 Damage a second'], []]);
 
       hud.renderCharacter(carrying({ worn: [mighty, item('bracelet', 'worn-2')], bag: [item('bracelet')] }), FIGHTER, undefined, undefined);
-      hover(itemIn(bagPlace(hud.root, 0)));
+      hud.tick(clock, NO_CLOCK);
       expect(comparison(hud.root)).toEqual([
         'Instead of your Dispatch Wristband of Might on Bracelet 1',
         '\u22122 Damage',
@@ -4053,6 +4109,561 @@ describe('the Character window', () => {
       ['cap-1', 4],
       ['cap-1', 3],
     ]);
+  });
+
+  describe('with the chest open', () => {
+    const cap = item('cap');
+    /** A HUD holding the chest's panel, and what shows it and the bag anew. */
+    function atChest(coarse = false) {
+      const made = makeHUD(coarse);
+      const shelves = new ChestShelves({ onBuyShelf: () => undefined, onOpenBag: () => undefined }, coarse, () => undefined);
+      const panel = document.createElement('section');
+      panel.append(shelves.tabs, shelves.root);
+      made.hud.standCarrierPanel(panel);
+      const show = (inventory: Inventory, chest: Chest): void => {
+        const reader = { ...FIGHTER, role: 'fighter' as const, spec: undefined, people: undefined, equipped: inventory.equipped, owned: [] };
+        shelves.render({ chest, inventory, tradeLocked: false, beside: !coarse, reader });
+        made.hud.renderCharacter(inventory, FIGHTER, undefined, { carrier: 'chest', chest });
+      };
+      const place = (number: number) => panel.querySelector<HTMLElement>(`[data-chest="${number}"]`)!;
+      return { ...made, panel, show, place };
+    }
+    const fullBag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('boots', `piece-${index}`));
+
+    it('stands the tip of what is worn beside the tip of an item in the chest', () => {
+      const { hud, show, place } = atChest();
+      show(carrying({ worn: [{ ...item('cap', 'cap-worn'), rarity: 'uncommon', affixes: [{ affixId: 'guard', value: 3 }] }] }), chestWith(1, [0, 2, cap]));
+      hover(itemIn(place(2)));
+      const beside = hud.root.querySelector('.hud-tip--beside:not(.hidden)');
+      expect([...beside!.querySelectorAll('.hud-tip__worn, .hud-tip__title')].map((node) => node.textContent)).toEqual([
+        'Worn · Head',
+        'Courier Straw Hat of the Bulwark',
+      ]);
+    });
+
+    it('says on an item in the chest how to take it out, and with a full bag why it cannot be now', () => {
+      const { hud, show, place } = atChest();
+      const says = (): string => {
+        hover(itemIn(place(2)));
+        hud.tick(1000, NO_CLOCK);
+        return hud.root.querySelector('.hud-tip:not(.hidden, .hud-tip--beside)')!.textContent;
+      };
+      show(carrying(), chestWith(1, [0, 2, cap]));
+      expect(says()).toContain('Right-click or double-click to take it out.');
+      expect(says()).not.toContain('Your bag is full.');
+      show(carrying({ bag: fullBag }), chestWith(1, [0, 2, cap]));
+      expect(says()).toContain('Your bag is full.');
+    });
+
+    it('carries an item between the bag and the chest, and within the chest with a full bag too', () => {
+      const { hud, named, show, place } = atChest();
+      show(carrying({ bag: [item('sword')] }), chestWith(1, [0, 2, cap]));
+      carry(itemIn(bagPlace(hud.root, 0)), place(6));
+      carry(itemIn(place(2)), bagPlace(hud.root, 4));
+      expect([named('onPutInChest'), named('onTakeFromChest')]).toEqual([[['sword-1', { shelf: 0, place: 6 }]], [['cap-1', 4]]]);
+      show(carrying({ bag: fullBag }), chestWith(1, [0, 2, cap], [0, 3, item('amulet')]));
+      carry(itemIn(place(2)), place(3));
+      expect(named('onPutInChest').at(-1)).toEqual(['cap-1', { shelf: 0, place: 3 }]);
+      expect([named('onMoveItem'), named('onEquip')]).toEqual([[], []]);
+    });
+
+    it.each<[string, Inventory, Chest, (root: HTMLElement, place: (number: number) => HTMLElement) => [HTMLElement, HTMLElement], string]>([
+      ['taking into a full bag', carrying({ bag: fullBag }), chestWith(1, [0, 0, cap]), (root, place) => [place(0), bagPlace(root, 2)], 'Your bag is full.'],
+      ['wearing from the chest', carrying(), chestWith(1, [0, 0, cap]), (root, place) => [place(0), slotPlace(root, 'head')], 'Put it in your bag first.'],
+      ['putting in what is worn', carrying({ worn: [cap] }), chestWith(1), (root, place) => [slotPlace(root, 'head'), place(0)], 'Take it off first.'],
+      [
+        'putting in the Moonstone',
+        carrying({ bag: [item('moonstone')] }),
+        chestWith(1),
+        (root, place) => [bagPlace(root, 0), place(0)],
+        'This stays with you.',
+      ],
+      [
+        'putting into a full chest',
+        carrying({ bag: [cap] }),
+        chestWith(1, ...fullBag.map((held, index): [number, number, ItemInstance] => [0, index, held])),
+        (root, place) => [bagPlace(root, 0), place(0)],
+        'Your chest is full.',
+      ],
+    ])('refuses %s, and says why', (_what, inventory, chest, ends, says) => {
+      const { hud, named, show, place } = atChest();
+      show(inventory, chest);
+      const [from, onto] = ends(hud.root, place);
+      carry(itemIn(from), onto);
+      expect([refusal(hud.root), named('onPutInChest'), named('onTakeFromChest'), named('onEquip')]).toEqual([says, [], [], []]);
+    });
+
+    it('takes an item out on a double click, and refuses it where the bag has no room', () => {
+      const { hud, named, show, place } = atChest();
+      show(carrying(), chestWith(1, [0, 0, cap]));
+      doubleClick(itemIn(place(0)));
+      expect(named('onTakeFromChest')).toEqual([['cap-1']]);
+      show(carrying({ bag: fullBag }), chestWith(1, [0, 0, cap]));
+      doubleClick(itemIn(place(0)));
+      expect([named('onTakeFromChest'), refusal(hud.root)]).toEqual([[['cap-1']], 'Your bag is full.']);
+    });
+
+    it("takes an item out from the card a finger's tap opens, grayed with the reason where the bag has no room", () => {
+      const { hud, named, show, place } = atChest(true);
+      const take = () => [...hud.root.querySelectorAll<HTMLButtonElement>('.hud-item-card button')].find((node) => node.textContent === 'Take out')!;
+      show(carrying({ bag: fullBag }), chestWith(1, [0, 0, cap]));
+      pointerPress(itemIn(place(0)), 'touch');
+      expect([take().disabled, cardSays(hud.root)]).toEqual([true, expect.arrayContaining(['Your bag is full.'])]);
+      // The card stays open on its item as the bag makes room.
+      show(carrying(), chestWith(1, [0, 0, cap]));
+      expect(take().disabled).toBe(false);
+      pointerPress(take(), 'touch');
+      expect(named('onTakeFromChest')).toEqual([['cap-1']]);
+    });
+
+    it('puts an item of the bag in on a double click, saying so in its tip, and refuses the Moonstone and a full chest', () => {
+      const { hud, named, show, button } = atChest();
+      button('Character').click();
+      show(carrying({ worn: [item('cudgel')], bag: [cap, item('moonstone')] }), chestWith(1));
+      hover(itemIn(bagPlace(hud.root, 0)));
+      expect(tipSays(hud.root)?.at(-1)).toBe('Right-click or double-click to put it in the chest.');
+      doubleClick(itemIn(bagPlace(hud.root, 0)));
+      doubleClick(itemIn(bagPlace(hud.root, 1)));
+      expect([named('onPutInChest'), refusal(hud.root), named('onEquip')]).toEqual([[['cap-1']], 'This stays with you.', []]);
+      show(carrying({ bag: [cap] }), chestWith(1, ...fullBag.map((held, index): [number, number, ItemInstance] => [0, index, held])));
+      doubleClick(itemIn(bagPlace(hud.root, 0)));
+      expect([named('onPutInChest'), refusal(hud.root)]).toEqual([[['cap-1']], 'Your chest is full.']);
+    });
+
+    it('does nothing on a double click while the chest has not arrived', () => {
+      const { hud, named } = makeHUD();
+      hud.renderCharacter(carrying({ bag: [cap] }), FIGHTER, undefined, { carrier: 'chest' });
+      doubleClick(itemIn(bagPlace(hud.root, 0)));
+      expect([named('onPutInChest'), named('onEquip'), refusal(hud.root)]).toEqual([[], [], undefined]);
+    });
+
+    it("puts an item of the bag in from the card a finger's tap opens, beside what else it can do", () => {
+      const { hud, $, named, show } = atChest(true);
+      const labels = () => [...$('.hud-item-card').querySelectorAll('button')].map((node) => node.textContent);
+      show(carrying({ bag: [{ ...item('fireworks'), count: 4 }, item('moonstone')] }), chestWith(1));
+      pointerPress(itemIn(bagPlace(hud.root, 1)), 'touch');
+      expect(labels()).toEqual(['Compare', 'Equip']);
+      pointerPress(itemIn(bagPlace(hud.root, 0)), 'touch');
+      expect(labels()).toEqual(['Drop', 'Light one', 'Put in chest']);
+      pointerPress($('.hud-item-card button:last-child'), 'touch');
+      expect(named('onPutInChest')).toEqual([['fireworks-1']]);
+    });
+
+    it('brings up a shelf an item is held over, so it can be moved there', () => {
+      vi.useFakeTimers();
+      try {
+        const { panel, named, show, place } = atChest();
+        show(carrying(), chestWith(2, [0, 0, cap]));
+        const tab = panel.querySelectorAll('[role="tab"]')[1]!;
+        lift(itemIn(place(0)), tab);
+        vi.advanceTimersByTime(TAB_SPRING_MS);
+        expect(tab.getAttribute('aria-selected')).toBe('true');
+        vi.spyOn(document, 'elementFromPoint').mockReturnValue(place(24));
+        point(document.body, 'pointerup', { clientX: 60, clientY: 70 });
+        vi.restoreAllMocks();
+        expect(named('onPutInChest')).toEqual([['cap-1', { shelf: 1, place: 0 }]]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('the card that asks how many coins to drop', () => {
+    const press = (node: Element, key: string, init: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      node.dispatchEvent(event);
+      return event;
+    };
+    const shiftClick = (node: Element): void => {
+      point(node, 'pointerdown');
+      point(node, 'pointerup');
+      node.dispatchEvent(new PointerEvent('click', { bubbles: true, cancelable: true, detail: 1, shiftKey: true }));
+    };
+    /** A HUD whose purse holds `coins`, with what its card shows: the amount, what stays, and the amounts offered. */
+    function withPurse(coins: number, coarse = false) {
+      const made = makeHUD(coarse);
+      const hold = (held: number, situation?: CharacterSituation): void => made.hud.renderCharacter(carrying({ coins: held }), FIGHTER, undefined, situation);
+      hold(coins);
+      made.hud.openWindow('character');
+      const { $ } = made;
+      // The card holds its field from the first time it opens.
+      const field = (): HTMLInputElement => $<HTMLInputElement>('.amount-card__field');
+      const card = $('.amount-card');
+      const type = (typed: string): void => {
+        field().value = typed;
+        field().dispatchEvent(new Event('input', { bubbles: true }));
+      };
+      const offered = () => [...card.querySelectorAll('.amount-card__presets button:not(.hidden)')].map((node) => node.textContent);
+      const named = (label: string) => [...card.querySelectorAll('button')].find((node) => node.textContent === label)!;
+      return {
+        ...made,
+        hold,
+        field,
+        card,
+        type,
+        offered,
+        pressed: named,
+        says: () => [field().value, $('.amount-card__stays').textContent],
+        open: () => !card.classList.contains('hidden'),
+      };
+    }
+
+    it('opens on Shift and a click with the number selected, and Enter drops it, the last amount dropped standing there the next time', () => {
+      const p = withPurse(2480);
+      pointerPress(p.$('.hud-purse'));
+      expect(p.open()).toBe(false);
+      shiftClick(p.$('.hud-purse'));
+      expect([p.open(), document.activeElement, p.field().selectionStart, p.field().selectionEnd, p.says(), p.offered()]).toEqual([
+        true,
+        p.field(),
+        0,
+        2,
+        ['50', '2,430 stay in your purse'],
+        ['10', '100', '1,000', 'Half', 'All'],
+      ]);
+      p.type('120');
+      press(p.field(), 'Enter');
+      expect([p.named('onDropCoins'), p.open(), document.activeElement]).toEqual([[[120]], false, document.body]);
+      shiftClick(p.$('.hud-purse'));
+      expect(p.says()[0]).toBe('120');
+    });
+
+    it('opens from the keyboard, takes no answer from the Enter still held down, and hands the keyboard back to the purse', () => {
+      const p = withPurse(80);
+      p.$('.hud-purse').focus();
+      p.$('.hud-purse').click();
+      press(p.field(), 'Enter', { repeat: true });
+      expect([p.open(), document.activeElement, p.named('onDropCoins')]).toEqual([true, p.field(), []]);
+      expect(press(p.field(), 'Escape').defaultPrevented).toBe(true);
+      expect([p.open(), document.activeElement, p.hud.isWindowOpen('character')]).toEqual([false, p.$('.hud-purse'), true]);
+    });
+
+    it('keeps what is typed into it from the world, and Escape for itself alone', () => {
+      const p = withPurse(80);
+      const heard: string[] = [];
+      const listen = (event: KeyboardEvent): void => void heard.push(event.key);
+      window.addEventListener('keydown', listen);
+      shiftClick(p.$('.hud-purse'));
+      for (const key of ['1', 'c', 'Escape']) press(p.field(), key);
+      window.removeEventListener('keydown', listen);
+      expect([heard, p.open()]).toEqual([[], false]);
+    });
+
+    it('steps by 10 with the arrows and its buttons and by 100 with Shift, takes an amount pressed, and stays within the purse', () => {
+      const p = withPurse(260);
+      shiftClick(p.$('.hud-purse'));
+      const after = (act: () => unknown) => {
+        act();
+        return p.says();
+      };
+      expect(after(() => press(p.field(), 'ArrowUp'))).toEqual(['60', '200 stay in your purse']);
+      expect(after(() => press(p.field(), 'ArrowUp', { shiftKey: true }))[0]).toBe('160');
+      expect(after(() => press(p.field(), 'ArrowDown', { shiftKey: true }))[0]).toBe('60');
+      expect(after(() => pointerPress(p.card.querySelector('[aria-label="10 fewer"]')!))[0]).toBe('50');
+      // A press on one leaves the field the keyboard, so Enter still drops the coins.
+      expect(document.activeElement).toBe(p.field());
+      expect(after(() => pointerPress(p.pressed('Half')))[0]).toBe('130');
+      expect(after(() => pointerPress(p.pressed('All')))).toEqual(['260', 'This empties your purse']);
+      expect(after(() => p.type('259'))[1]).toBe('1 stays in your purse');
+      expect(after(() => p.type('9x99'))[0]).toBe('260');
+      expect([after(() => p.type('')), p.pressed('Drop').disabled]).toEqual([['', '260 stay in your purse'], true]);
+      press(p.field(), 'Enter');
+      expect([p.named('onDropCoins'), p.offered()]).toEqual([[], ['10', '100', 'Half', 'All']]);
+    });
+
+    it("opens on a finger's tap without bringing up the keyboard, and closes on a second", () => {
+      const p = withPurse(2480, true);
+      p.hud.showCharacterTab('items');
+      pointerPress(p.$('.hud-purse'), 'touch');
+      expect([p.open(), document.activeElement]).toEqual([true, document.body]);
+      pointerPress(p.pressed('100'), 'touch');
+      expect([p.says()[0], document.activeElement]).toEqual(['100', document.body]);
+      pointerPress(p.$('.hud-purse'), 'touch');
+      expect([p.open(), p.named('onDropCoins')]).toEqual([false, []]);
+    });
+
+    it('keeps the amount within a purse that shrinks under it, and is not open over an empty purse or a fallen player', () => {
+      const p = withPurse(80);
+      shiftClick(p.$('.hud-purse'));
+      p.hold(30);
+      expect([p.says(), p.offered()]).toEqual([
+        ['30', 'This empties your purse'],
+        ['10', 'Half', 'All'],
+      ]);
+      p.hold(0);
+      expect(p.open()).toBe(false);
+      shiftClick(p.$('.hud-purse'));
+      expect(p.open()).toBe(false);
+      p.hold(80, { fallen: true });
+      shiftClick(p.$('.hud-purse'));
+      expect(p.open()).toBe(false);
+    });
+
+    it("says in the purse's tip what it holds, and how to drop some while there is some", () => {
+      const p = withPurse(2480);
+      hover(p.$('.hud-purse'));
+      expect(tipSays(p.hud.root)).toEqual(['Your purse', '2,480 coins', 'Shift-click to drop some.']);
+      p.hold(0);
+      p.hud.tick(clock, NO_CLOCK);
+      expect(tipSays(p.hud.root)).toEqual(['Your purse', '0 coins']);
+    });
+
+    it('closes on Escape before the window while the world has the keyboard, and with the window', () => {
+      const p = withPurse(80, true);
+      p.hud.showCharacterTab('items');
+      pointerPress(p.$('.hud-purse'), 'touch');
+      expect([p.hud.escape(), p.open(), p.hud.isWindowOpen('character')]).toEqual([true, false, true]);
+      pointerPress(p.$('.hud-purse'), 'touch');
+      p.hud.closeWindow('character');
+      expect(p.open()).toBe(false);
+    });
+  });
+
+  describe('gear that wears', () => {
+    const left = (piece: ItemInstance, condition: number): ItemInstance => ({ ...piece, wear: 100 - condition });
+    const mark = (place: HTMLElement) => {
+      const node = itemIn(place);
+      return [node.querySelector('.hud-item-wear') !== null, node.classList.contains('hud-item--worn-out'), node.getAttribute('aria-label')];
+    };
+
+    it('marks a piece from 30 percent down, worn or in the bag, and names one at 0 worn out, in red', () => {
+      const { hud } = makeHUD();
+      hud.renderCharacter(
+        carrying({ worn: [left(item('cap'), 31), left(item('boots'), 30), left(item('sword'), 0)], bag: [left(item('buckler'), 0), left(item('gloves'), 10)] }),
+        FIGHTER,
+        undefined,
+      );
+      const gone = 'Worn out. Adds nothing until it is repaired.';
+      expect(['head', 'feet', 'mainHand'].map((slot) => mark(slotPlace(hud.root, slot)))).toEqual([
+        [false, false, 'Head: Courier Straw Hat'],
+        [true, false, 'Feet: Trail Boots. Nearly worn out: 30% left'],
+        [true, true, `Main hand: Short Sword. ${gone}`],
+      ]);
+      expect([mark(bagPlace(hud.root, 0)), mark(bagPlace(hud.root, 1))]).toEqual([
+        [true, true, `Buckler. ${gone}`],
+        [true, false, 'Dispatch Gloves. Nearly worn out: 10% left'],
+      ]);
+      expect(hud.root.querySelectorAll('.hud-item--idle')).toHaveLength(2);
+    });
+
+    it("says the condition in an item's tip below 100, and at 0 what the repair costs", () => {
+      const { hud, button } = makeHUD();
+      button('Character').click();
+      const tipAt = (condition: number) => {
+        hud.renderCharacter(carrying({ worn: [left(item('sword'), condition)] }), FIGHTER, undefined);
+        hover(itemIn(slotPlace(hud.root, 'mainHand')));
+        hud.tick(clock, NO_CLOCK);
+        const [tip] = hud.root.querySelectorAll('[role="tooltip"]');
+        return [tipSays(hud.root)!.filter((line) => /worn|Worn|Condition|Repair/.test(line!)), tip!.querySelectorAll('.hud-tip__warning').length];
+      };
+      expect([100, 80, 20, 0].map(tipAt)).toEqual([
+        [[], 0],
+        [['Condition: 80%'], 0],
+        [['Nearly worn out: 20% left'], 1],
+        [['Worn out. Adds nothing until it is repaired.', 'Repair it for 150c.'], 1],
+      ]);
+    });
+
+    it("badges the Character button, or a finger's ≡ and its Character entry, while something worn is at 30 or less, and says why", () => {
+      const parts = (coarse: boolean, root: HTMLElement): HTMLElement[] =>
+        coarse
+          ? [
+              root.querySelector<HTMLElement>('.hud-sheet-toggle')!,
+              [...root.querySelectorAll<HTMLElement>('.hud-sheet__item')].find((node) => node.textContent === 'Character')!,
+            ]
+          : [root.querySelector<HTMLElement>('.hud-menu button[aria-label="Character"]')!];
+      for (const coarse of [false, true]) {
+        const { hud } = makeHUD(coarse);
+        const badges = (condition: number) => {
+          // One in the bag badges nothing.
+          hud.renderCharacter(carrying({ worn: [item('cap'), left(item('boots'), condition)], bag: [left(item('gloves'), 0)] }), FIGHTER, undefined);
+          return parts(coarse, hud.root).map((part) => {
+            const badge = part.querySelector('.hud-badge--wear')!;
+            return [!badge.classList.contains('hidden'), badge.classList.contains('hud-badge--worn-out'), part.getAttribute('aria-description')];
+          });
+        };
+        const all = (state: unknown[]) => parts(coarse, hud.root).map(() => state);
+        expect(badges(40)).toEqual(all([false, false, null]));
+        expect(badges(30)).toEqual(all([true, false, 'Some of your gear is nearly worn out']));
+        expect(badges(0)).toEqual(all([true, true, 'Some of your gear is worn out']));
+        expect(badges(100)).toEqual(all([false, false, null]));
+      }
+    });
+
+    /** A HUD wearing a cap at 20 and boots at 0, and what its notice says of worn gear, after a tick `ms` later. */
+    function withNotice(coarse = false) {
+      const made = makeHUD(coarse);
+      const [cap, boots] = [left(item('cap'), 20), left(item('boots'), 0)];
+      const wear = (...worn: ItemInstance[]): void => made.hud.renderCharacter(carrying({ worn }), FIGHTER, undefined);
+      wear(cap, boots);
+      const says = (ms = 0) => {
+        clock += ms;
+        made.hud.tick(clock, NO_CLOCK);
+        const notice = made.$('.hud-wear-notice');
+        return notice.classList.contains('hidden') ? undefined : [...notice.querySelectorAll('p')].map((line) => line.textContent);
+      };
+      return { ...made, cap, boots, wear, says };
+    }
+
+    it('says what a fall wore out and nearly so in one notice, for a while, until a repair or the next fall', () => {
+      const { hud, cap, boots, wear, says } = withNotice();
+      hud.showGearWorn({ gone: [boots], low: [cap] });
+      expect(says()).toEqual([
+        'Your Trail Boots wore out and adds nothing until repaired.',
+        'Your Courier Straw Hat will soon be worn out. Any trader repairs gear.',
+      ]);
+      expect(says(WEAR_NOTICE_MS - 1)).toHaveLength(2);
+      expect(says(1)).toBeUndefined();
+
+      hud.showGearWorn({ gone: [], low: [cap, item('gloves')] });
+      expect(says()).toEqual(['2 pieces of your gear are nearly worn out. Any trader repairs them.']);
+      wear(item('cap'), item('boots'));
+      expect(says()).toBeUndefined();
+      wear(cap, boots);
+      hud.showGearWorn({ gone: [cap, boots], low: [] });
+      expect(says()).toEqual(['2 pieces of your gear are worn out. They add nothing until they are repaired.']);
+      hud.renderFallen(true);
+      expect(says()).toBeUndefined();
+    });
+
+    it("holds the notice back on a finger while a place's name shows where it stands, and on a mouse shows both", () => {
+      for (const coarse of [true, false]) {
+        const { hud, boots, says } = withNotice(coarse);
+        hud.showGearWorn({ gone: [boots], low: [] });
+        hud.showPlace('Inn', () => undefined);
+        expect(says() === undefined).toBe(coarse);
+        expect(says(QUEST_BANNER_MS)).toEqual([expect.any(String)]);
+      }
+    });
+
+    it('holds the notice back on a finger while a window is open, its time standing still', () => {
+      const { hud, boots, says } = withNotice(true);
+      hud.showGearWorn({ gone: [boots], low: [] });
+      expect([says(), says(1000)]).toEqual([expect.any(Array), expect.any(Array)]);
+      hud.openWindow('character');
+      expect(says(WEAR_NOTICE_MS)).toBeUndefined();
+      hud.closeWindow('character');
+      expect([says(), says(WEAR_NOTICE_MS - 1001)]).toEqual([expect.any(Array), expect.any(Array)]);
+      expect(says(1)).toBeUndefined();
+    });
+  });
+
+  describe('an inventory frame that leaves an item where it lies', () => {
+    it('keeps its button, so a double click across the frame still sells it, and the keyboard stays on it', () => {
+      const { hud, named } = makeHUD();
+      const show = (...bag: ItemInstance[]): void => hud.renderCharacter(carrying({ worn: [item('cudgel')], bag }), FIGHTER, undefined, { carrier: 'shop' });
+      show(item('cap'), item('boots'));
+      const cap = itemIn(bagPlace(hud.root, 0));
+      pointerPress(cap);
+      cap.focus();
+      show(item('cap'));
+      expect([itemIn(bagPlace(hud.root, 0)) === cap, document.activeElement === cap]).toEqual([true, true]);
+      pointerPress(cap, 'mouse', 2);
+      cap.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, detail: 2 }));
+      expect(named('onSell')).toEqual([['cap-1']]);
+      // Another item in its place has a button of its own.
+      show(item('gloves'));
+      expect(itemIn(bagPlace(hud.root, 0))).not.toBe(cap);
+    });
+
+    it('has its name, its mark, its count, and its tip follow the newest frame', () => {
+      const { hud, button } = makeHUD();
+      const TWINBLADE: ProgressionMessage = { ...FIGHTER, level: 10, spec: 'fighter-blades' };
+      const full = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 }, (_, index) => item('cap', `cap-${index}`));
+      button('Character').click();
+      hud.renderCharacter(carrying({ worn: [item('cudgel')], bag: [item('sword'), { ...item('fireworks'), count: 3 }] }), TWINBLADE, undefined);
+      const [worn, sword, stack] = [itemIn(slotPlace(hud.root, 'mainHand')), itemIn(bagPlace(hud.root, 0)), itemIn(bagPlace(hud.root, 1))];
+      hover(sword);
+      expect(tipSays(hud.root)).toContain('Nothing worn · Off hand');
+      hud.renderCharacter(
+        carrying({
+          worn: [{ ...item('cudgel'), wear: 100 }, item('dagger')],
+          bag: [item('sword'), { ...item('fireworks'), count: 2 }],
+          spec: 'fighter-blades',
+        }),
+        TWINBLADE,
+        undefined,
+      );
+      hud.tick(clock, NO_CLOCK);
+      expect(tipSays(hud.root)).toContain('Instead of your Dagger in your off hand');
+      expect([itemIn(bagPlace(hud.root, 1)) === stack, stack.querySelector('.hud-item-count')?.textContent, stack.getAttribute('aria-label')]).toEqual([
+        true,
+        '2',
+        'Fireworks ×2',
+      ]);
+      expect([itemIn(slotPlace(hud.root, 'mainHand')) === worn, worn.classList.contains('hud-item--worn-out')]).toEqual([true, true]);
+
+      hover(worn);
+      expect(tipSays(hud.root)).not.toContain('Your bag is full.');
+      hud.renderCharacter(carrying({ worn: [item('cudgel')], bag: [item('sword'), ...full] }), TWINBLADE, undefined);
+      hud.tick(clock, NO_CLOCK);
+      expect(tipSays(hud.root)?.at(-1)).toBe('Your bag is full.');
+    });
+  });
+
+  describe('a slot a fight or a fall keeps as it is', () => {
+    const FIGHT = 'Not while a nightmare fights you.';
+    const FALLEN = 'Not while you lie fallen.';
+    const heldSlots = (root: HTMLElement) => [...root.querySelectorAll<HTMLElement>('.hud-place--held')].map((node) => node.dataset.slot);
+
+    it('is gray with the reason in its tip, all but the hands in a fight and every one while fallen', () => {
+      const { hud, button } = makeHUD();
+      const show = (situation: CharacterSituation) => hud.renderCharacter(carrying({ worn: [item('cap'), item('cudgel')] }), FIGHTER, undefined, situation);
+      button('Character').click();
+      show({ inFight: true });
+      expect([heldSlots(hud.root).length, heldSlots(hud.root).includes('mainHand'), heldSlots(hud.root).includes('offHand')]).toEqual([9, false, false]);
+      hover(itemIn(slotPlace(hud.root, 'head')));
+      expect([tipSays(hud.root)?.at(-1), itemIn(slotPlace(hud.root, 'head')).getAttribute('aria-description')]).toEqual([FIGHT, FIGHT]);
+      hover(slotPlace(hud.root, 'legs').querySelector('.hud-place__name')!);
+      expect(tipSays(hud.root)).toEqual(['Legs', FIGHT]);
+      show({ inFight: true, fallen: true });
+      expect(heldSlots(hud.root)).toHaveLength(11);
+      hover(itemIn(slotPlace(hud.root, 'mainHand')));
+      expect(tipSays(hud.root)?.at(-1)).toBe(FALLEN);
+      show({});
+      expect([heldSlots(hud.root), itemIn(slotPlace(hud.root, 'head')).hasAttribute('aria-description')]).toEqual([[], false]);
+    });
+
+    it('refuses every way to change it, saying why, while the hands and the bag stay free in a fight', () => {
+      const { hud, named } = makeHUD();
+      const asked = () => ['onEquip', 'onUnequip', 'onMoveItem', 'onDropItem'].map((name) => named(name as keyof HUDCallbacks).length);
+      hud.renderCharacter(carrying({ worn: [item('cap'), item('cudgel')], bag: [item('boots'), item('sword')] }), FIGHTER, undefined, { inFight: true });
+      const [head, hand, boots, sword] = [slotPlace(hud.root, 'head'), slotPlace(hud.root, 'mainHand'), bagPlace(hud.root, 0), bagPlace(hud.root, 1)];
+      const world = document.createElement('canvas');
+      const refused = [
+        () => doubleClick(itemIn(head)),
+        () => doubleClick(itemIn(boots)),
+        () => carry(itemIn(head), bagPlace(hud.root, 9)),
+        () => carry(itemIn(head), world),
+        () => carry(itemIn(boots), slotPlace(hud.root, 'feet')),
+      ].map((act) => {
+        act();
+        const said = refusal(hud.root);
+        hud.closeWindow('character');
+        hud.openWindow('character');
+        return said;
+      });
+      expect([refused, asked()]).toEqual([Array(5).fill(FIGHT), [0, 0, 0, 0]]);
+      doubleClick(itemIn(hand));
+      doubleClick(itemIn(sword));
+      carry(itemIn(boots), bagPlace(hud.root, 9));
+      carry(itemIn(hand), world);
+      expect(asked()).toEqual([1, 1, 1, 1]);
+      lift(itemIn(boots), hand);
+      expect(hud.root.querySelectorAll('.hud-place--fits')).toHaveLength(0);
+    });
+
+    it("grays a card's Unequip and Equip with the reason", () => {
+      const { hud, $ } = makeHUD(true);
+      hud.renderCharacter(carrying({ worn: [item('cap')], bag: [item('boots')] }), FIGHTER, undefined, { inFight: true });
+      for (const [place, label] of [
+        [slotPlace(hud.root, 'head'), 'Unequip'],
+        [bagPlace(hud.root, 0), 'Equip'],
+      ] as const) {
+        pointerPress(itemIn(place), 'touch');
+        expect([cardSays(hud.root), $<HTMLButtonElement>('.hud-item-card button:last-child').disabled]).toEqual([expect.arrayContaining([FIGHT, label]), true]);
+      }
+    });
   });
 
   it("stops a refused move's timer once the HUD's lifetime ends", () => {
@@ -4557,7 +5168,7 @@ describe('the Talents window', () => {
       '340.',
       'Needs Balance Recovery.',
     ]);
-    expect(tipOf('momentum')?.slice(-2)).toEqual(['Either this or True Aim.', 'You chose True Aim. Pugnax can reset your talents for free.']);
+    expect(tipOf('momentum')?.slice(-2)).toEqual(['Either this or True Aim.', 'You chose True Aim. Pugnax resets your talents for 600c.']);
     expect(tipOf('follow-through')).toEqual([
       'Follow-Through',
       '0/3',

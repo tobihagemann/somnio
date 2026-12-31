@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ABILITIES, FOLLOW_COOLDOWN_SECONDS, PUSH_COOLDOWN_SECONDS, SOMNIO_CONSTANTS, SWAP_COOLDOWN_SECONDS, placedSeats } from '@somnio/core';
+import { ABILITIES, FOLLOW_COOLDOWN_SECONDS, PUSH_COOLDOWN_SECONDS, SOMNIO_CONSTANTS, SWAP_COOLDOWN_SECONDS, commonInstance, placedSeats } from '@somnio/core';
 import type { Character, Inventory, MoveKind, PlacedSeat, Point, Sector } from '@somnio/core';
 import type { SomnioMessage } from '@somnio/protocol';
 import { outdoorSector } from '../../core/test/support/worldFixture.ts';
@@ -24,11 +24,12 @@ import {
   payloads,
   strike,
   wearing,
+  FALLEN,
 } from './support/combat.ts';
 import { recordingOutbox } from './support/frames.ts';
 import { SEATED_REGISTRY, attachPlayer, makeNPC, makeSector, makeSectorLine } from './support/sectorFactory.ts';
 
-const FALLEN: Partial<Character> = { energy: energy({ healthCurrent: 0 }) };
+const FIREWORK = commonInstance('fireworks');
 const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) };
 const FIGHTER: Partial<Character> = { progression: progression('fighter', { brace: 1 }) };
 const MYSTIC: Partial<Character> = { progression: progression('mystic', { ward: 1, 'sense-the-fallen': 1 }) };
@@ -769,11 +770,27 @@ describe('a drag', () => {
       },
     ],
     [
-      'a trade at a carrier',
+      'a throw of coins',
       {
         alice: { inventory: carrying({ coins: COINS }) },
+        act: (f, alice) => f.space.handleDropCoins(10, 270, alice),
+        taken: (_f, _alice, _will, sent) => payloads(sent, 'loot').length > 0,
+      },
+    ],
+    [
+      'a firework',
+      {
+        alice: { inventory: carrying({ bag: [FIREWORK] }) },
+        act: (f, alice) => f.space.handleUseItem(FIREWORK.id, alice),
+        taken: (_f, _alice, _will, sent) => payloads(sent, 'firework').length > 0,
+      },
+    ],
+    [
+      'a trade at a carrier',
+      {
+        alice: { inventory: carrying({ bag: [CUDGEL] }) },
         sector: { npcs: [makeNPC('mercus', { x: 5, z: 3.8 }, {}, 'shopkeeper')] },
-        act: (f, alice) => f.space.handleBuy('npc:TestSector/mercus', 'dagger', alice),
+        act: (f, alice) => f.space.handleSell('npc:TestSector/mercus', CUDGEL.id, alice),
         taken: (_f, _alice, _will, sent) => payloads(sent, 'inventory').some(({ trade }) => trade !== undefined),
       },
     ],

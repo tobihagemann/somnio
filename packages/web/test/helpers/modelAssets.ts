@@ -23,6 +23,7 @@ export function stubModelAssets(overrides: Partial<ModelAssets> = {}): ModelAsse
     hand: () => undefined,
     ground: () => undefined,
     trophy: () => undefined,
+    coin: () => undefined,
     object: () => undefined,
     carryGaits: () => undefined,
     movement: () => undefined,

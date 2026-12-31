@@ -20,6 +20,13 @@
       }
     }
   ],
+  "fixtures": [
+    {
+      "id": "chest",
+      "placement": "chest-1",
+      "service": "chest"
+    }
+  ],
   "ground": {
     "backgroundMaterialId": "wood-warm"
   },

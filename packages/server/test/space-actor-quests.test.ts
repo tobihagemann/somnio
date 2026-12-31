@@ -47,6 +47,7 @@ import {
   attackGhost,
   carrying,
   characterOf,
+  coinsLying,
   coinsOf,
   energy,
   energyOf,
@@ -464,7 +465,7 @@ describe("a master's task", () => {
     expect(progressOf(world.space, alice.entityId, 'restless-graves')).toEqual([3]);
   });
 
-  it('counts nothing toward a Follow-Through task for a nightmare driven off while the dreamer lies fallen from its fight, which they still share', () => {
+  it('counts nothing toward a Follow-Through task for a nightmare driven off while the dreamer lies fallen from its fight, which they still share', async () => {
     const world = town();
     world.dice.hit = true;
     const character = { progression: progression('fighter', { strike: 5 }), quests: holding('follow-through-task', [0]), energy: energy({ healthCurrent: 9 }) };
@@ -476,8 +477,8 @@ describe("a master's task", () => {
       inventory: wearing(CUDGEL),
     });
     driveOff(world, bob.entityId, GHOST);
-    expect(coinsOf(world.space, alice.entityId)).toBeGreaterThan(0);
     expect(progressOf(world.space, alice.entityId, 'follow-through-task')).toEqual([0]);
+    expect(coinsLying(await collectMessages(alice.outbox))).toBeGreaterThan(0);
   });
 
   it('counts each nightmare driven off, and no further than its goal, and teaches nothing on its turn-in', () => {
@@ -568,14 +569,14 @@ describe('a quest', () => {
     const world = graveyard();
     const alice = attachPlayer(world.space, AT_MERCUS, 'alice', {
       character: { quests: holding('newcomer-errand', [1, 0, 0, 0, 0]) },
-      inventory: carrying({ coins: COINS }),
+      inventory: carrying({ coins: COINS, bag: [CUDGEL] }),
     });
     world.space.handleInteract(BOARD, alice.entityId);
     expect(progressOf(world.space, alice.entityId, 'newcomer-errand')).toEqual([1, 0, 0, 0, 0]);
     walk(world, alice.entityId, AT_BOARD);
-    world.space.handleBuy(BOARD, 'dagger', alice.entityId);
+    world.space.handleSell(BOARD, CUDGEL.id, alice.entityId);
     world.space.handleResetTalents(BOARD, alice.entityId);
-    expect(inventoryOf(world, alice.entityId)).toEqual(carrying({ coins: COINS }));
+    expect(inventoryOf(world, alice.entityId)).toEqual(carrying({ coins: COINS, bag: [CUDGEL] }));
     world.space.handleInteract(BOARD, alice.entityId);
     expect(progressOf(world.space, alice.entityId, 'newcomer-errand')).toEqual([1, 1, 0, 0, 0]);
   });

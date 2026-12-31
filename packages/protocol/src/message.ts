@@ -3,13 +3,17 @@ import type {
   AdminSayMessage,
   AbandonQuestMessage,
   AnswerQuestOfferMessage,
+  AskGoodsMessage,
   BountiesRanOutMessage,
   BlowFlungMessage,
   BlowMessage,
   BuyBackMessage,
   BuyMessage,
+  BuyShelfMessage,
+  BuyWareMessage,
   CharacterResultMessage,
   CharactersMessage,
+  ChestMessage,
   ClientSayMessage,
   CarrierQuestMessage,
   ChooseSpecMessage,
@@ -20,6 +24,7 @@ import type {
   DeleteCharacterMessage,
   DoorRefusedMessage,
   DragMessage,
+  DropCoinsMessage,
   DropItemMessage,
   EffectsMessage,
   EmotedMessage,
@@ -58,9 +63,12 @@ import type {
   MovesMessage,
   NoExperienceMessage,
   FightMessage,
+  FireworkMessage,
+  GoodsMessage,
   HuntersMessage,
   NearbyVitalsMessage,
   NoticeMessage,
+  OpenChestMessage,
   OtherSessionsMessage,
   OtherSessionsRevokedMessage,
   OutfitMessage,
@@ -68,10 +76,12 @@ import type {
   PlacedMessage,
   PostureMessage,
   ProgressionMessage,
+  PutInChestMessage,
   RaisingMessage,
   RedeemSessionMessage,
   RegisterMessage,
   RegisterResultMessage,
+  RepairMessage,
   ResetTalentsMessage,
   RevokeSessionMessage,
   SayMessage,
@@ -87,6 +97,7 @@ import type {
   ShareQuestMessage,
   SpendTalentMessage,
   StandMessage,
+  TakeFromChestMessage,
   TakeSeatMessage,
   TargetMessage,
   TelegraphMessage,
@@ -98,6 +109,7 @@ import type {
   UnequipMessage,
   UseAbilityMessage,
   UseDoorMessage,
+  UseItemMessage,
   VitalsMessage,
 } from './payloads.ts';
 import { isClientOnlyTag } from './tags.ts';
@@ -128,7 +140,9 @@ export type SomnioMessage =
   | { tag: 'unequip'; payload: UnequipMessage }
   | { tag: 'moveItem'; payload: MoveItemMessage }
   | { tag: 'dropItem'; payload: DropItemMessage }
+  | { tag: 'dropCoins'; payload: DropCoinsMessage }
   | { tag: 'pickUp'; payload: PickUpMessage }
+  | { tag: 'useItem'; payload: UseItemMessage }
   | { tag: 'interact'; payload: InteractMessage }
   | { tag: 'handle'; payload: HandleMessage }
   | { tag: 'target'; payload: TargetMessage }
@@ -144,9 +158,16 @@ export type SomnioMessage =
   | { tag: 'resetTalents'; payload: ResetTalentsMessage }
   | { tag: 'chooseSpec'; payload: ChooseSpecMessage }
   | { tag: 'setBar'; payload: SetBarMessage }
+  | { tag: 'askGoods'; payload: AskGoodsMessage }
   | { tag: 'buy'; payload: BuyMessage }
   | { tag: 'sell'; payload: SellMessage }
   | { tag: 'buyBack'; payload: BuyBackMessage }
+  | { tag: 'buyWare'; payload: BuyWareMessage }
+  | { tag: 'repair'; payload: RepairMessage }
+  | { tag: 'openChest'; payload: OpenChestMessage }
+  | { tag: 'putInChest'; payload: PutInChestMessage }
+  | { tag: 'takeFromChest'; payload: TakeFromChestMessage }
+  | { tag: 'buyShelf'; payload: BuyShelfMessage }
   | { tag: 'wake'; payload: EmptyMessage }
   | { tag: 'leaveGame'; payload: EmptyMessage }
   | { tag: 'redeemSession'; payload: RedeemSessionMessage }
@@ -167,6 +188,8 @@ export type SomnioMessage =
   | { tag: 'serverSay'; payload: SayMessage }
   | { tag: 'energy'; payload: Energy }
   | { tag: 'inventory'; payload: InventoryMessage }
+  | { tag: 'goods'; payload: GoodsMessage }
+  | { tag: 'chest'; payload: ChestMessage }
   | { tag: 'loot'; payload: LootMessage }
   | { tag: 'lootGone'; payload: LootGoneMessage }
   | { tag: 'leave'; payload: LeaveMessage }
@@ -202,6 +225,7 @@ export type SomnioMessage =
   | { tag: 'mend'; payload: MendMessage }
   | { tag: 'landed'; payload: LandedMessage }
   | { tag: 'poolOfLight'; payload: PoolOfLightMessage }
+  | { tag: 'firework'; payload: FireworkMessage }
   | { tag: 'sensed'; payload: SensedMessage }
   | { tag: 'tide'; payload: TideMessage }
   | { tag: 'telegraph'; payload: TelegraphMessage }

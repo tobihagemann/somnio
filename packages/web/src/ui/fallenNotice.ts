@@ -34,7 +34,7 @@ export class FallenNotice {
     this.confirmation = element('div', {
       className: 'fallen-notice__confirmation hidden',
       children: [
-        element('p', { className: 'service-text', text: t('You will wake at the inn, weakened.') }),
+        element('p', { className: 'service-text', text: t('You will wake at the inn, weakened, and your gear wears further.') }),
         element('div', {
           className: 'form-actions',
           children: [button(t('Stay'), () => this.confirm(false)), button(t('Wake there'), onWake, { className: 'fantasy-button fantasy-button--danger' })],

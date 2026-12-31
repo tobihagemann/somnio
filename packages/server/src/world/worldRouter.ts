@@ -7,7 +7,7 @@ import type { ConnectionActor } from '../connection/connectionActor.ts';
 import { encodeOrWarn } from '../connection/encodeFrame.ts';
 import type { Logger } from '../logging.ts';
 import type { LoadedWorld } from '../sectors/sectorCache.ts';
-import { DropSaves, persistPlayerCheckpoint } from './checkpointWriter.ts';
+import { CheckpointSaves } from './checkpointWriter.ts';
 import { Departures } from './departures.ts';
 import { PersonalDrops } from './personalDrops.ts';
 import { SpaceActor, offerIds } from './spaceActor.ts';
@@ -36,26 +36,23 @@ export class WorldRouter implements AdminWorldRouter {
   private readonly spaceActors: Map<string, SpaceActor>;
   private readonly loggedIn = new Map<string, LoggedInEntry>();
   private readonly personalDrops: PersonalDrops;
-  private readonly dropSaves: DropSaves;
+  private readonly checkpointSaves: CheckpointSaves;
   private readonly departures: Departures;
-  private readonly characters: CharacterRepository;
   private readonly logger: Logger;
 
   private constructor(
     world: LoadedWorld,
     spaceActors: Map<string, SpaceActor>,
     personalDrops: PersonalDrops,
-    dropSaves: DropSaves,
+    checkpointSaves: CheckpointSaves,
     departures: Departures,
-    characters: CharacterRepository,
     logger: Logger,
   ) {
     this.world = world;
     this.spaceActors = spaceActors;
     this.personalDrops = personalDrops;
-    this.dropSaves = dropSaves;
+    this.checkpointSaves = checkpointSaves;
     this.departures = departures;
-    this.characters = characters;
     this.logger = logger;
   }
 
@@ -78,13 +75,13 @@ export class WorldRouter implements AdminWorldRouter {
   ): WorldRouter {
     const actors = new Map<string, SpaceActor>();
     const personalDrops = new PersonalDrops();
-    const dropSaves = new DropSaves(characters, logger);
+    const checkpointSaves = new CheckpointSaves(characters, logger);
     const newOfferId = offerIds();
     for (const id of world.spaces.keys()) {
-      const requestDropSave = (snapshot: PlayerCheckpoint): void => dropSaves.request(snapshot, id);
+      const requestDropSave = (snapshot: PlayerCheckpoint): void => void checkpointSaves.request(snapshot, { origin: 'drop', space: id });
       actors.set(id, new SpaceActor(world, id, { logger: spaceLogger, personalDrops, requestDropSave, now, wallNow, worldSeconds, newOfferId, ...rolls }));
     }
-    return new WorldRouter(world, actors, personalDrops, dropSaves, new Departures(now), characters, logger);
+    return new WorldRouter(world, actors, personalDrops, checkpointSaves, new Departures(now), logger);
   }
 
   /** Prepares every space's ground for the nightmares' ways (`SpaceActor.prepareWays`). */
@@ -141,9 +138,9 @@ export class WorldRouter implements AdminWorldRouter {
     this.loggedIn.delete(accountId);
   }
 
-  /** Drops the character's pending drop save and resolves once the one in flight has settled. */
-  settleDropSaves(characterId: string): Promise<void> {
-    return this.dropSaves.settle(characterId);
+  /** Drops the character's pending save and resolves once the one in flight has settled, which an account waits for before it leaves the router. */
+  settleCheckpointSaves(characterId: string): Promise<void> {
+    return this.checkpointSaves.settle(characterId);
   }
 
   /** Keeps what the character carried as they left the world, for their return. */
@@ -183,15 +180,20 @@ export class WorldRouter implements AdminWorldRouter {
   }
 
   /**
-   * Every logged-in player's full checkpoint, per space, through the guarded transaction, one at a
-   * time. Each write is bounded by the pool's timeouts, so a stalled database holds a pass up for at
-   * most the players times that bound.
+   * The full checkpoint of every player in the world as the pass begins, through the guarded
+   * transaction, one at a time. Each snapshot is taken as its turn comes, in whichever space the player
+   * stands by then, and a player who has left the world meanwhile is passed over, since their exit
+   * path writes them. A turn waits for at most two writes, one in flight already and its own, whose
+   * statements the pool's timeouts bound.
    */
   async checkpointAll(): Promise<void> {
+    for (const playerId of [...this.spaceActors.values()].flatMap((space) => space.playerIds())) await this.checkpointPlayer(playerId);
+  }
+
+  private async checkpointPlayer(playerId: string): Promise<void> {
     for (const [spaceId, space] of this.spaceActors) {
-      for (const snapshot of space.snapshotForCheckpoint()) {
-        await persistPlayerCheckpoint(snapshot, this.characters, this.logger, { origin: 'periodic', space: spaceId });
-      }
+      const snapshot = space.snapshotForPlayer(playerId);
+      if (snapshot !== undefined) return this.checkpointSaves.request(snapshot, { origin: 'periodic', space: spaceId });
     }
   }
 
@@ -221,10 +223,12 @@ export class WorldRouter implements AdminWorldRouter {
     }
   }
 
-  /** Shutdown drain: every logged-in connection snapshots, broadcasts its leave, and flushes its outbox. */
+  /**
+   * Shutdown drain: every logged-in connection snapshots, broadcasts its leave, and flushes its outbox.
+   * Each unregisters its own account. One the drain stops waiting for keeps its account, since its
+   * last write may still be under way.
+   */
   async drainAll(): Promise<void> {
-    const entries = [...this.loggedIn.values()];
-    await Promise.all(entries.map((entry) => entry.actor.drainForShutdown()));
-    this.loggedIn.clear();
+    await Promise.all([...this.loggedIn.values()].map((entry) => entry.actor.drainForShutdown()));
   }
 }

@@ -335,7 +335,7 @@ describe('the committed world', () => {
           nuntius: 'dreamer-umbrae',
           lapis: 'dreamer-sopors',
           novus: 'dreamer-vigils',
-          nundina: 'dreamer-vigils',
+          nundinus: 'dreamer-vigils',
           fimbria: 'dreamer-umbrae',
           incus: 'dreamer-sopors',
           ampulla: 'dreamer-lumina',
@@ -708,14 +708,21 @@ describe('the committed world', () => {
     });
   });
 
-  it('gives each master and the shopkeeper their service, and the inn a spawn to wake at', () => {
-    const services = sectors.flatMap((sector) => sector.npcs.flatMap((npc) => (npc.service === undefined ? [] : [[`${sector.name}/${npc.id}`, npc.service]])));
+  it('gives everyone and everything that offers a service theirs, and the inn a spawn to wake at', () => {
+    const services = sectors.flatMap((sector) => [
+      ...sector.npcs.flatMap((npc) => (npc.service === undefined ? [] : [[`${sector.name}/${npc.id}`, npc.service]])),
+      ...sector.fixtures.map((fixture) => [`${sector.name}/${fixture.placement}`, fixture.service]),
+    ]);
     expect(Object.fromEntries(services)).toEqual({
       'Caravanserai/viator': 'shopkeeper',
       'EdariaFighterHall/pugnax': 'fighterMaster',
       'EdariaHealerHall/sana': 'healerMaster',
+      'EdariaInn/chest-1': 'chest',
       'EdariaMysticTower/tacita': 'mysticMaster',
       'EdariaShop/mercus': 'shopkeeper',
+      'EdariaSquare/incus': 'smith',
+      'EdariaSquare/notice-board-1': 'bountyBoard',
+      'EdariaSquare/nundinus': 'market',
       'Orchards/sarcina': 'shopkeeper',
     });
     expect(byName.get('EdariaInn')?.spawn).toBeDefined();
@@ -976,6 +983,13 @@ describe('the committed world', () => {
       if (room.spawn !== undefined) expect(reachesKeeper(room.spawn)).toBe(true);
     },
   );
+
+  it('lets a dreamer walk up to the chest at the inn, from its door and from where they wake', () => {
+    const inn = byName.get('EdariaInn')!;
+    const chest = inn.placements.find(({ id }) => id === inn.fixtures[0]!.placement)!;
+    const { arrival } = resolveDoor(inn, inn.doors[0]!, bundledModelRegistry())!;
+    for (const start of [arrival, inn.spawn!]) expect(walksInRoom('EdariaInn', start, (at) => distance(at, chest) <= 1)).toBe(true);
+  });
 
   /** A new dreamer joins at the starter spawn, and whoever stands within speaking distance of it would greet every one as they arrive. */
   it('starts a fresh dreamer beyond the speaking distance of everyone in the Library', () => {

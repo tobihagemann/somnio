@@ -1,7 +1,7 @@
 import { sql } from 'kysely';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { newItemId, commonInstance, setPieceItem } from '@somnio/core';
-import type { Character, Inventory, ItemInstance } from '@somnio/core';
+import type { Character, Chest, Inventory, ItemInstance } from '@somnio/core';
 import { PostgresAccountRepository } from '../../src/repositories/accounts.ts';
 import { PostgresCharacterRepository } from '../../src/repositories/characters.ts';
 import { RepositoryDecodingError } from '../../src/repositories/errors.ts';
@@ -110,6 +110,20 @@ describe('item repository', () => {
     expect(rows).toEqual([{ affixes: [] }]);
   });
 
+  it('saves and reloads the wear of an item worn and one in the bag, and how many a stack holds', async () => {
+    const character = await newCharacter();
+    const inventory: Inventory = {
+      coins: 0,
+      equipped: { mainHand: { ...commonInstance('sword'), wear: 100 } },
+      bag: bagOf([
+        { ...commonInstance('cap'), wear: 35 },
+        { ...commonInstance('fireworks'), count: 20 },
+      ]),
+    };
+    await checkpoint(character, inventory);
+    expect(await items.load(character.id)).toEqual(inventory);
+  });
+
   it('replaces the items with each checkpoint, an empty one included', async () => {
     const character = await newCharacter({ coins: 100, equipped: {}, bag: bagOf([commonInstance('cudgel')]) });
     const moonstone = commonInstance('moonstone');
@@ -155,6 +169,76 @@ describe('item repository', () => {
     );
   });
 
+  describe("the chest of an account's characters", () => {
+    const sword: ItemInstance = { ...commonInstance('sword'), rarity: 'rare', affixes: [{ affixId: 'damage', value: 2 }], wear: 40, requiredLevel: 6 };
+    const fireworks: ItemInstance = { ...commonInstance('fireworks'), count: 7 };
+    const EMPTY: Chest = { shelves: 1, items: [] };
+
+    /** Two characters of one account, the first carrying the sword, whose ids are new to each test. */
+    async function twoOfAnAccount() {
+      const held = { ...sword, id: newItemId() };
+      const stack = { ...fireworks, id: newItemId() };
+      const account = await accounts.create(`chest-owner-${crypto.randomUUID()}@example.com`, 'h');
+      const create = (inventory: Inventory) => characters.create(account.id, `Chest ${crypto.randomUUID().slice(0, 8)}`, 'vigils', inventory);
+      const kit: Inventory = { coins: 0, equipped: { mainHand: held }, bag: bagOf([stack]) };
+      return { accountId: account.id, held, stack, kit, first: await create(kit), second: await create(NOTHING) };
+    }
+
+    it('has one shelf with nothing on it before anyone puts anything in', async () => {
+      expect(await items.loadChest((await twoOfAnAccount()).accountId)).toEqual(EMPTY);
+    });
+
+    it('saves what one character put in out of their bag and hand, under the same ids, and it outlives the character', async () => {
+      const { accountId, held, stack, first, second } = await twoOfAnAccount();
+      const chest: Chest = {
+        shelves: 3,
+        items: [
+          { shelf: 0, place: 23, item: stack },
+          { shelf: 2, place: 0, item: held },
+        ],
+      };
+      await checkpoint(first, { ...NOTHING, chest });
+      expect(await items.load(first.id)).toEqual(NOTHING);
+      expect(await items.loadWorn([first.id, second.id])).toEqual(new Map());
+      expect(await characters.delete(accountId, first.id)).toBe(true);
+      expect(await items.loadChest(accountId)).toEqual(chest);
+
+      const taken: Inventory = { ...NOTHING, equipped: { mainHand: held } };
+      const left: Chest = { shelves: 3, items: [chest.items[0]!] };
+      await checkpoint(second, { ...taken, chest: left });
+      expect(await items.load(second.id)).toEqual(taken);
+      expect(await items.loadChest(accountId)).toEqual(left);
+    });
+
+    it('stays as it was through a save without a chest and one skipped as stale', async () => {
+      const { accountId, held, kit, first, second } = await twoOfAnAccount();
+      const chest: Chest = { shelves: 2, items: [{ shelf: 1, place: 3, item: held }] };
+      await checkpoint(first, { ...NOTHING, chest });
+      await checkpoint(second, { ...NOTHING, coins: 5 });
+      expect(await characters.persistCheckpoint(first, { ...kit, chest: EMPTY })).toBe(false);
+      expect(await items.loadChest(accountId)).toEqual(chest);
+    });
+
+    it('refuses an item in the chest and in a bag at once, with nothing of that save written', async () => {
+      const { accountId, held, kit, first, second } = await twoOfAnAccount();
+      const doubled: Inventory = { ...NOTHING, bag: bagOf([held]), chest: { shelves: 2, items: [{ shelf: 0, place: 0, item: held }] } };
+      for (const character of [first, second]) await expect(characters.persistCheckpoint({ ...character, lastSeen: new Date() }, doubled)).rejects.toThrow();
+      expect(await items.load(first.id)).toEqual(kit);
+      expect(await items.loadChest(accountId)).toEqual(EMPTY);
+    });
+
+    it.each([
+      ['a base it does not know', sql`base_id = 'lantern'`],
+      ['a shelf the chest does not have', sql`chest_place = 24`],
+    ])('cannot be read with %s, and the character still can', async (_label, corrupt) => {
+      const { accountId, held, first } = await twoOfAnAccount();
+      await checkpoint(first, { ...NOTHING, chest: { shelves: 1, items: [{ shelf: 0, place: 0, item: held }] } });
+      await sql`UPDATE items SET ${corrupt} WHERE account_id = ${accountId}`.execute(harness.db);
+      await expect(items.loadChest(accountId)).rejects.toThrow(RepositoryDecodingError);
+      expect(await items.load(first.id)).toEqual(NOTHING);
+    });
+  });
+
   it('loads nothing worn for no characters', async () => {
     expect(await items.loadWorn([])).toEqual(new Map());
   });
@@ -176,6 +260,15 @@ describe('item repository', () => {
       'a required level past the cap',
       sql`UPDATE items SET required_level = 31 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`,
     ],
+    ['more worn off than all', sql`UPDATE items SET wear = 101 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
+    ['a stack of none', sql`UPDATE items SET count = 0 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
+    ['a stack past the most', sql`UPDATE items SET count = 21 FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
+    [
+      'a chest place past the last shelf',
+      sql`INSERT INTO items (id, account_id, base_id, tier, rarity, affixes, required_level, chest_place)
+      SELECT gen_random_uuid(), account_id, 'dagger', 1, 'common', '[]', 1, 120 FROM characters WHERE name = 'Odd'`,
+    ],
+    ['a sixth shelf', sql`UPDATE accounts SET chest_shelves = 6 FROM characters WHERE characters.account_id = accounts.id AND characters.name = 'Odd'`],
     ['an unknown rarity', sql`UPDATE items SET rarity = 'legendary' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
     ['an epic without a line', sql`UPDATE items SET rarity = 'epic' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],
     ['a line on an item not epic', sql`UPDATE items SET line = 'healer' FROM characters WHERE characters.id = items.character_id AND characters.name = 'Odd'`],

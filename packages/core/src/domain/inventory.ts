@@ -1,7 +1,25 @@
 import { EQUIP_SLOTS, SOMNIO_PROTOCOL_CONSTANTS } from '@somnio/protocol';
 import type { InventoryMessage, ItemMessage, Role, Spec } from '@somnio/protocol';
 import { isAffixId } from '../affixes.ts';
-import { designOf, equipSlot, fitsSlot, isBaseItemId, isTier, itemOf, mayKeep, mayWear, slotsFor } from '../items.ts';
+import {
+  baseItem,
+  countOf,
+  designOf,
+  equipSlot,
+  fitsSlot,
+  isBaseItemId,
+  isHand,
+  isTier,
+  itemCondition,
+  itemOf,
+  itemState,
+  mayKeep,
+  mayWear,
+  slotsFor,
+  wearOf,
+  wearsOut,
+} from '../items.ts';
+import type { Chest } from '../chest.ts';
 import type { EquipSlot, Item, ItemInstance } from '../items.ts';
 
 /** An item in the bag, at the place the dreamer keeps it, from 0 to one less than `maxBagItems`. */
@@ -10,11 +28,17 @@ export interface BaggedItem {
   item: ItemInstance;
 }
 
-/** Everything a dreamer carries: their coins, what they wear by slot, and their bag in place order, one item to a place. */
+/**
+ * Everything a dreamer carries: their coins, what they wear by slot, and their bag in place order, one
+ * item to a place. With it goes the chest they share with their account's other dreamers, so that the
+ * two are saved together.
+ */
 export interface Inventory {
   coins: number;
   equipped: Partial<Record<EquipSlot, ItemInstance>>;
   bag: readonly BaggedItem[];
+  /** Absent when it was not read, as on the client or after a read that failed, and then no save touches it. */
+  chest?: Chest;
 }
 
 export function isBagPlace(value: number): boolean {
@@ -72,6 +96,53 @@ export function withItem(inventory: Inventory, item: ItemInstance, place = first
   return { ...inventory, bag: inBagOrder([...inventory.bag, { place, item }]) };
 }
 
+/**
+ * Whether the item goes whole into the dreamer's bag: into a free place, or, one to use up, into the
+ * room the stacks of its base have left (`maxStack`).
+ */
+export function fits(inventory: Inventory, item: Pick<Item, 'baseId' | 'count'>): boolean {
+  if (bagHasRoom(inventory)) return true;
+  if (baseItem(item.baseId).use === undefined) return false;
+  const stacks = inventory.bag.filter((bagged) => bagged.item.baseId === item.baseId);
+  return stacks.reduce((room, stack) => room + stackRoom(stack.item), 0) >= countOf(item);
+}
+
+/** How many more the stack takes before it holds `maxStack`. */
+function stackRoom(stack: ItemInstance): number {
+  return SOMNIO_PROTOCOL_CONSTANTS.maxStack - countOf(stack);
+}
+
+/**
+ * The inventory with an item found or bought put in the bag. One to use up first fills the stacks of
+ * its base, and what is left takes the first free place, as any other item does. `undefined` where it
+ * does not go in whole (`fits`).
+ */
+export function addItem(inventory: Inventory, item: ItemInstance): Inventory | undefined {
+  if (!fits(inventory, item)) return undefined;
+  if (baseItem(item.baseId).use === undefined) return withItem(inventory, item);
+  let left = countOf(item);
+  const bag = inventory.bag.map((bagged) => {
+    const added = bagged.item.baseId === item.baseId ? Math.min(left, stackRoom(bagged.item)) : 0;
+    left -= added;
+    return added === 0 ? bagged : { ...bagged, item: withCount(bagged.item, countOf(bagged.item) + added) };
+  });
+  return left === 0 ? { ...inventory, bag } : withItem({ ...inventory, bag }, withCount(item, left));
+}
+
+/** The stack holding `count`. */
+function withCount({ count: _count, ...item }: ItemInstance, count: number): ItemInstance {
+  return { ...item, ...itemState({ wear: item.wear, count }) };
+}
+
+/** The inventory with one of a stack in the bag used up, the last one taking the stack with it. `undefined` for an item that is not used up, or not in the bag. */
+export function withoutOne(inventory: Inventory, itemId: string): Inventory | undefined {
+  const stack = inventory.bag.find(({ item }) => item.id === itemId)?.item;
+  if (stack === undefined || baseItem(stack.baseId).use === undefined) return undefined;
+  const left = countOf(stack) - 1;
+  if (left === 0) return withoutItem(inventory, itemId);
+  return { ...inventory, bag: inventory.bag.map((bagged) => (bagged.item === stack ? { ...bagged, item: withCount(stack, left) } : bagged)) };
+}
+
 /** The inventory without the item, from the bag or from the slot that wears it. */
 export function withoutItem(inventory: Inventory, itemId: string): Inventory {
   const equipped = Object.fromEntries(Object.entries(inventory.equipped).filter(([, worn]) => worn.id !== itemId));
@@ -116,7 +187,7 @@ export function equipItem(
   const item = bagged?.item ?? (wornIn === undefined ? undefined : inventory.equipped[wornIn]);
   if (item === undefined) return undefined;
   const into = slot ?? equipSlot(inventory.equipped, item.baseId, spec);
-  if (!mayWear(item, into, role, spec, level)) return undefined;
+  if (into === undefined || !mayWear(item, into, role, spec, level)) return undefined;
   if (into === wornIn) return inventory;
   const displaced = inventory.equipped[into];
   const equipped = { ...inventory.equipped, [into]: item };
@@ -181,6 +252,48 @@ export function moveItem(
   return { ...inventory, bag: inBagOrder(bag) };
 }
 
+/** Why a dreamer cannot change what they wear now: `fallen` they lie fallen, `fight` a nightmare fights them, which leaves them only their hands to change. */
+export type GearRefusal = 'fallen' | 'fight';
+
+/** Why a dreamer in a fight or fallen may not change what the slot wears, or `undefined` when they may. */
+export function gearSlotRefusal(slot: EquipSlot, inFight: boolean, fallen: boolean): GearRefusal | undefined {
+  if (fallen) return 'fallen';
+  return inFight && !isHand(slot) ? 'fight' : undefined;
+}
+
+/** Why a dreamer in a fight or fallen may not make the change from `before` to `after`, by the items worn in each slot, or `undefined` when they may. The bag is theirs to sort in both. */
+export function gearRefusal(before: Inventory, after: Inventory, inFight: boolean, fallen: boolean): GearRefusal | undefined {
+  const changed = EQUIP_SLOTS.filter((slot) => before.equipped[slot]?.id !== after.equipped[slot]?.id);
+  return changed.map((slot) => gearSlotRefusal(slot, inFight, fallen)).find((refusal) => refusal !== undefined);
+}
+
+/** The inventory with `points` of condition off each worn item that wears out (`wearsOut`), none below 0, and the same inventory where none changes. */
+export function wornBy(inventory: Inventory, points: number): Inventory {
+  return withWorn(inventory, (item) => (!wearsOut(item.baseId) || itemCondition(item) === 0 ? item : { ...item, wear: Math.min(wearOf(item) + points, 100) }));
+}
+
+function withoutWear({ wear: _wear, ...item }: ItemInstance): ItemInstance {
+  return item;
+}
+
+/** The inventory with the worn item of the id whole again, or everything worn without one, and the same inventory where none changes. */
+export function withRepaired(inventory: Inventory, itemId?: string): Inventory {
+  return withWorn(inventory, (item) => ((itemId !== undefined && item.id !== itemId) || wearOf(item) === 0 ? item : withoutWear(item)));
+}
+
+/** The inventory with each worn item as `change` answers it, and the same inventory where it answers every one as it was. */
+function withWorn(inventory: Inventory, change: (item: ItemInstance) => ItemInstance): Inventory {
+  const equipped = { ...inventory.equipped };
+  let changed = false;
+  for (const slot of EQUIP_SLOTS) {
+    const item = equipped[slot];
+    if (item === undefined) continue;
+    equipped[slot] = change(item);
+    changed ||= equipped[slot] !== item;
+  }
+  return changed ? { ...inventory, equipped } : inventory;
+}
+
 function inBagOrder(bag: BaggedItem[]): BaggedItem[] {
   return bag.sort((a, b) => a.place - b.place);
 }
@@ -224,13 +337,15 @@ export function buyBackOf(message: InventoryMessage): ItemInstance[] {
   return (message.buyBack ?? []).flatMap((item) => knownItem(item) ?? []);
 }
 
-function itemMessage(item: ItemInstance): ItemMessage {
+/** The item as a frame carries it. */
+export function itemMessage(item: ItemInstance): ItemMessage {
   return {
     id: item.id,
     ...designOf(item),
     rarity: item.rarity,
     affixes: item.affixes.map(({ affixId, value }) => ({ affixId, value })),
     requiredLevel: item.requiredLevel,
+    ...itemState(item),
   };
 }
 
@@ -239,10 +354,10 @@ function itemMessage(item: ItemInstance): ItemMessage {
  * so every item past it has a design. An epic's lines are its design's, so the affixes it is sent
  * with are passed over unread.
  */
-function knownItem({ id, baseId, tier, rarity, affixes, line, requiredLevel }: ItemMessage): ItemInstance | undefined {
+export function knownItem({ id, baseId, tier, rarity, affixes, line, requiredLevel, wear, count }: ItemMessage): ItemInstance | undefined {
   const rolled = rarity === 'epic' ? [] : affixes;
   const known = rolled.flatMap(({ affixId, value }) => (isAffixId(affixId) ? [{ affixId, value }] : []));
   if (!isBaseItemId(baseId) || !isTier(tier) || known.length < rolled.length) return undefined;
-  const item = itemOf({ baseId, tier, rarity, affixes: known, line, requiredLevel });
+  const item = itemOf({ baseId, tier, rarity, affixes: known, line, requiredLevel, wear, count });
   return item === undefined ? undefined : { id, ...item };
 }

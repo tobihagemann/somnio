@@ -55,6 +55,9 @@ export function masterRole(service: Service): Role | undefined {
       return 'mystic';
     case 'shopkeeper':
     case 'bountyBoard':
+    case 'smith':
+    case 'market':
+    case 'chest':
       return undefined;
   }
 }

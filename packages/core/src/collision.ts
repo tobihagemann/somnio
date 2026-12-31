@@ -23,7 +23,7 @@ import {
 import type { Face, Outline, Point, Rect, Segment, Shape, Transform } from './geometry.ts';
 import { buildModelGrid, someModelNear } from './modelGrid.ts';
 import type { ModelGrid } from './modelGrid.ts';
-import { isObstacle, moundHeightAt, objectModel, placementColliders, placementElevation } from './modelRegistry.ts';
+import { isObstacle, moundHeightAt, moundHeightUnder, objectModel, placementColliders, placementElevation } from './modelRegistry.ts';
 import type { ModelRegistry, Mound, ObjectModelRule, WalkSurface } from './modelRegistry.ts';
 import { sectorOrigin, sectorPointInSpace, sectorRect } from './sector.ts';
 import type { Sector } from './sector.ts';
@@ -458,13 +458,36 @@ export function isStripClear(collision: SpaceCollision, at: Point, ahead: Point,
  * each other are walked over as one.
  */
 export function groundHeightAt(collision: SpaceCollision, point: Point): number {
+  return highestGround(collision, point, 0, moundHeightAt, (surface, local) => rectContains(surface, local, EDGE_TOLERANCE));
+}
+
+/** The highest ground under a level disc of `radius` about the point: every walk surface it reaches over and every mound under it, else 0. */
+export function groundHeightUnder(collision: SpaceCollision, point: Point, radius: number): number {
+  return highestGround(
+    collision,
+    point,
+    radius,
+    (mound, local) => moundHeightUnder(mound, local, radius),
+    (surface, local) => distanceToRect(local, surface) <= radius + EDGE_TOLERANCE,
+  );
+}
+
+/** The highest of the mounds and walk surfaces within `radius` of the point, else 0: each mound as `moundHeight` reads it, and each surface that `reaches` says counts. */
+function highestGround(
+  collision: SpaceCollision,
+  point: Point,
+  radius: number,
+  moundHeight: (mound: Mound, local: Point) => number,
+  reaches: (surface: WalkSurface, local: Point) => boolean,
+): number {
   let height = 0;
-  someModelNear(collision.modelGrid, pointRect(point), EDGE_TOLERANCE, (model) => {
-    if ((model.walkSurfaces.length === 0 && model.mound === undefined) || distance(point, model.transform) > model.reach + EDGE_TOLERANCE) return false;
+  someModelNear(collision.modelGrid, pointRect(point), radius + EDGE_TOLERANCE, (model) => {
+    if ((model.walkSurfaces.length === 0 && model.mound === undefined) || distance(point, model.transform) > model.reach + radius + EDGE_TOLERANCE)
+      return false;
     const local = worldToModel(model.transform, point);
-    if (model.mound !== undefined) height = Math.max(height, moundHeightAt(model.mound, local));
+    if (model.mound !== undefined) height = Math.max(height, moundHeight(model.mound, local));
     for (const surface of model.walkSurfaces) {
-      if (surface.height > height && rectContains(surface, local, EDGE_TOLERANCE)) height = surface.height;
+      if (surface.height > height && reaches(surface, local)) height = surface.height;
     }
     return false;
   });

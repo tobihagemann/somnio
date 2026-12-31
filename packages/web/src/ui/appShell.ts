@@ -13,9 +13,9 @@ import {
 } from '@somnio/core';
 import type { AbilityId, Point } from '@somnio/core';
 import { ConnectionController, GameplaySession, MAX_TICK_ELAPSED_MS, TAP_SLOP_PX } from '@/client';
-import type { CharacterRequest, OverlayKind } from '@/client';
+import type { CharacterRequest, OverlayKind, ServiceCarrier } from '@/client';
 import { assertNever } from '@somnio/protocol';
-import type { CharacterResult, RegisterResult, SeatRef } from '@somnio/protocol';
+import type { CharacterResult, RegisterResult, SeatRef, Service } from '@somnio/protocol';
 import { GameplayTransport, browserSocketFactory, resolveGameplayURL } from '@/transport';
 import type { GameplaySocketFactory } from '@/transport';
 import type * as THREE from 'three';
@@ -176,6 +176,13 @@ const DREAMER_SAVED_EVERY_MS = 5000;
 /** The presses inside which a browser lets the page start its sound. A touch is activated on its release. */
 const UNLOCKING_EVENTS = ['pointerdown', 'pointerup', 'click', 'keydown'] as const;
 
+/** The services whose panel stands the Character window beside it, or gives way to it: a trader buys from the bag, the chest takes from it, and the smith repairs what is worn. */
+const BAG_SERVICES: ReadonlySet<Service | undefined> = new Set(['shopkeeper', 'smith', 'chest']);
+
+function pairsWithBag(carrier: ServiceCarrier | undefined): boolean {
+  return BAG_SERVICES.has(carrier?.service);
+}
+
 /** The pre-login cards, any of which lets the title play once shown. The game menu and the overlays it opens are left out, since a resume at page load shows them over no card. */
 const TITLE_CARDS: ReadonlySet<OverlayKind['kind']> = new Set(['login', 'registration', 'characters', 'newCharacter', 'deleteCharacter']);
 
@@ -320,8 +327,8 @@ export class AppShell {
   /** Whether a render pass is running, and whether a call during it asked for one more. */
   private rendering = false;
   private renderAgain = false;
-  /** Whether the last render pass found the shopkeeper's panel open, room for the Character window beside a carrier's open panel, and the shop's stepped aside for that window, so the next one sees each change. */
-  private lastShop = false;
+  /** The carrier whose panel the last render pass found open and paired with the bag (`BAG_SERVICES`), and whether it found room for the Character window beside a carrier's open panel, and the panel stepped aside for that window, so the next one sees each change. */
+  private lastPairedId: string | undefined;
   private lastBeside = false;
   private lastSteppedAside = false;
   private lastFrameMs: number | undefined;
@@ -440,7 +447,11 @@ export class AppShell {
         onUnequip: (slot) => this.session.unequip(slot),
         onMoveItem: (itemId, place) => this.session.moveItem(itemId, place),
         onDropItem: (itemId, at) => this.dropItem(itemId, at),
+        onDropCoins: (amount) => this.session.dropCoins(amount, this.cursorFacing),
+        onUseItem: (itemId) => this.session.useItem(itemId),
         onSell: (itemId) => this.session.sell(itemId),
+        onPutInChest: (itemId, at) => this.session.putInChest(itemId, at?.shelf ?? this.servicePanel.chestShelf, at?.place),
+        onTakeFromChest: (itemId, place) => this.session.takeFromChest(itemId, place),
         onRefused: () => this.sound.play('ui-error'),
         onToggleWalk: () => this.session.toggleWalk(),
         onToggleGazeLock: () => this.session.toggleGazeLock(),
@@ -482,7 +493,10 @@ export class AppShell {
         onChooseSpec: (spec) => this.session.chooseSpec(spec),
         onBuy: (itemId) => this.session.buy(itemId),
         onBuyBack: (itemId) => this.session.buyBack(itemId),
-        onSellFromBag: () => this.openBag(true),
+        onBuyWare: (baseId, count) => this.session.buyWare(baseId, count),
+        onRepair: (itemId) => this.session.repair(itemId),
+        onBuyShelf: (shelf) => this.session.buyShelf(shelf),
+        onOpenBag: () => this.openBag(true),
         onClose: () => this.closeCarrierPanel(),
         onSettled: () => this.session.closeServicePanel(),
         carrierName: (carrierId) => this.session.carrierName(carrierId),
@@ -633,6 +647,7 @@ export class AppShell {
     this.session.onExperienceGained = (gathered, rose) => this.hud.showExperience(gathered, rose, this.session.progression.role, this.session.progression.spec);
     this.session.onTalentsReset = (pointsToSpend) => this.hud.showTalentsReset(pointsToSpend);
     this.session.onPathTaken = (taken) => this.hud.showPathTaken(taken);
+    this.session.onGearWorn = (worn) => this.hud.showGearWorn(worn);
     this.controller.onLevelUp = () => this.render();
     // On success the controller has already switched the presented overlay back to login, which
     // `submitRegistration` pre-filled with the credentials just created. The failures leave the
@@ -718,8 +733,8 @@ export class AppShell {
       this.container,
       () => {
         this.handleResize();
-        // Room for the windows beside a carrier's panel decides whether the shop's panel stands aside,
-        // or the Character window opens beside it.
+        // Room for the windows beside a carrier's panel decides whether a panel paired with the bag stands
+        // aside, or the Character window opens beside it.
         this.render();
       },
       signal,
@@ -1103,7 +1118,11 @@ export class AppShell {
     this.scene?.showPointed(entityId);
     if (target?.kind === 'sight' || target?.kind === 'fixture') this.pointedAt = target;
     else this.pointedAt = target?.kind === 'seat' && target.sightId !== undefined ? { kind: 'sight', sightId: target.sightId } : undefined;
-    const cursor = cursorFor(target, entityId === undefined ? undefined : this.controller.entities.get(entityId)?.kind);
+    const cursor = cursorFor(
+      target,
+      entityId === undefined ? undefined : this.controller.entities.get(entityId)?.kind,
+      target?.kind === 'fixture' ? this.fixtureService(target.carrierId) : undefined,
+    );
     this.canvas.classList.replace(`cursor-${this.shownCursor}`, `cursor-${cursor}`);
     this.shownCursor = cursor;
   }
@@ -1124,12 +1143,15 @@ export class AppShell {
     this.hud.showWorldTip(box === undefined ? undefined : this.worldTip(pointed!), box);
   }
 
+  private fixtureService(carrierId: string): Service | undefined {
+    return this.controller.world?.fixtures.find(({ id }) => id === carrierId)?.fixture.service;
+  }
+
   /** What a sight says, and the bounty board. No other fixture says anything. */
   private worldTip(on: SpeakingTarget): Tip | undefined {
     const { world } = this.controller;
     if (on.kind === 'fixture') {
-      const board = world?.fixtures.find(({ id }) => id === on.carrierId)?.fixture.service === 'bountyBoard';
-      return board ? boardTip(this.session.quests, Date.now()) : undefined;
+      return this.fixtureService(on.carrierId) === 'bountyBoard' ? boardTip(this.session.quests, Date.now()) : undefined;
     }
     const placed = world?.sights.find(({ id }) => id === on.sightId);
     const foot = placed === undefined ? undefined : this.pagePointOfGround(placed.position);
@@ -1230,15 +1252,18 @@ export class AppShell {
     return point === undefined ? undefined : this.scene?.cursorFacingAt(point.x, point.y);
   }
 
+  /** What a throw with no drag of its own goes toward: what lies under a fine pointer's last place over the world, and nothing for a finger. */
+  private get cursorFacing(): Point | undefined {
+    return this.coarsePointer || this.cursorPoint === undefined ? undefined : this.facingPointUnder(this.cursorPoint);
+  }
+
   /**
    * Throws an item toward what lies where a drag let it go over the world. From the item card, with
-   * no drag, it throws toward what lies under the cursor's last place over the world on a fine pointer,
-   * and else the way the player faces.
+   * no drag, it throws toward `cursorFacing`, and else the way the player faces.
    */
   private dropItem(itemId: string, at: PagePoint | undefined): void {
     if (at === undefined) {
-      const cursor = this.coarsePointer ? undefined : this.cursorPoint;
-      this.session.dropItem(itemId, cursor === undefined ? undefined : this.facingPointUnder(cursor));
+      this.session.dropItem(itemId, this.cursorFacing);
       return;
     }
     // The cursor now rests there, so the next tick faces a freed player toward it again.
@@ -1860,7 +1885,7 @@ export class AppShell {
       const place = sector === undefined ? undefined : { sector, room: world?.spaceId !== OUTDOOR_SPACE_ID };
       this.placeBand.follow(place, this.hud.isWindowOpen('map'), nowMs);
     }
-    this.hud.tick(nowMs, this.clock(), this.mapState());
+    this.hud.tick(nowMs, this.clock(), this.mapState(), loadingCovered);
   }
 
   /** What the maps show, or `undefined` while the player is placed nowhere, as from a door until their body arrives in the space behind it. */
@@ -2022,20 +2047,20 @@ export class AppShell {
 
   /**
    * A window opening where it does not fit beside a carrier's panel ends that panel, as the two take
-   * turns, but for the Character window at the shopkeeper's, which stands in for his panel while the
-   * shop stays open. The big map and a finger's Talents cover the stick, whose walk ends with a thumb on
+   * turns, but for the Character window where the panel pairs with the bag (`BAG_SERVICES`), which stands in
+   * for the panel while that stays open. The big map and a finger's Talents cover the stick, whose walk ends with a thumb on
    * it or without, since nothing on the screen could stop it then.
    */
   private windowOpened(id: HUDWindowId): void {
     if (id === 'map' || id === 'talents') this.endStick();
     const carrier = this.session.servicePanel;
-    if (carrier !== undefined && !this.hud.fitsBeside(id, carrier) && !(id === 'character' && carrier.service === 'shopkeeper')) {
+    if (carrier !== undefined && !this.hud.fitsBeside(id, carrier) && !(id === 'character' && pairsWithBag(carrier))) {
       this.session.closeServicePanel();
     }
     this.render();
   }
 
-  /** Opens the Character window on its bag, where the shop's sales are made, `byPlayer` when the player asked for it. */
+  /** Opens the Character window on its bag, which a trader buys from and the chest takes from, `byPlayer` when the player asked for it. */
   private openBag(byPlayer = false): void {
     this.hud.openWindow('character', byPlayer);
     this.hud.showCharacterTab('items');
@@ -2137,34 +2162,36 @@ export class AppShell {
     });
     this.hud.renderShade(this.session.shade);
     this.hud.renderLowHealth(this.session.energy.healthMax > 0 ? ownPoolShare : undefined, this.session.fallen);
-    // Once the shop has been open a pass, a Character window open where it cannot stand beside the
+    // Once a panel that pairs with the bag has been open a pass, a Character window open where it cannot stand beside the
     // panel can only have been brought in for it, since the panel showing closes it there.
     const carrier = this.session.servicePanel;
-    const shop = carrier?.service === 'shopkeeper';
+    const pairedId = pairsWithBag(carrier) ? carrier?.id : undefined;
+    const pairedBefore = pairedId !== undefined && pairedId === this.lastPairedId;
     const beside = carrier !== undefined && this.hud.fitsBeside('character', carrier);
-    const steppedAside = shop && this.lastShop && this.hud.isWindowOpen('character') && !beside;
-    this.servicePanel.render(
-      carrier,
-      this.session.progression,
-      this.controller.selfPeople,
-      this.controller.selfDisplayName,
-      this.session.quests,
-      this.session.inventory,
-      this.session.tradeLocked(),
-      this.session.buyBackItems,
+    const steppedAside = pairedBefore && this.hud.isWindowOpen('character') && !beside;
+    this.servicePanel.render(carrier, {
+      progression: this.session.progression,
+      people: this.controller.selfPeople,
+      dreamerName: this.controller.selfDisplayName,
+      quests: this.session.quests,
+      inventory: this.session.inventory,
+      tradeLocked: this.session.tradeLocked(),
+      buyBack: this.session.buyBackItems,
       beside,
       steppedAside,
-      this.session.inFight,
-    );
+      inFight: this.session.inFight,
+      goods: this.session.goods,
+      chest: this.session.chest,
+    });
     this.hud.setCarrierPanelOpen(steppedAside ? undefined : carrier);
-    // With room for both, the shop stands the Character window beside its panel: as it opens, and as
+    // With room for both, such a panel stands the Character window beside it: as it opens, and as
     // the window widens again with it closed.
     const widened = beside && !this.lastBeside && !this.hud.isWindowOpen('character');
-    if (shop && beside && (!this.lastShop || widened)) this.openBag();
-    // The shop closed, by walking off, a door, or another window, while the Character window stood in for it.
-    if (!shop && this.lastSteppedAside && this.hud.isWindowOpen('character')) this.hud.closeWindow('character');
+    if (pairedId !== undefined && beside && (!pairedBefore || widened)) this.openBag();
+    // The panel closed, by walking off, a door, or another window, while the Character window stood in for it.
+    if (pairedId === undefined && this.lastSteppedAside && this.hud.isWindowOpen('character')) this.hud.closeWindow('character');
     this.lastSteppedAside = steppedAside;
-    this.lastShop = shop;
+    this.lastPairedId = pairedId;
     this.lastBeside = beside;
     // The fallen notice takes the target frame's place while the player lies fallen.
     const framing = inWorld && !this.session.fallen;
@@ -2182,7 +2209,13 @@ export class AppShell {
     );
     this.hud.renderChat(this.controller.chatHistory);
     this.hud.renderPlayers(this.controller.players, { own: this.controller.selfDisplayName, target: target?.name });
-    this.hud.renderCharacter(this.session.inventory, this.session.progression, this.controller.selfPeople, shop ? this.session.tradeLocked() : undefined);
+    this.hud.renderCharacter(this.session.inventory, this.session.progression, this.controller.selfPeople, {
+      carrier: carrier?.service === 'shopkeeper' ? 'shop' : carrier?.service === 'chest' ? 'chest' : undefined,
+      chest: carrier?.service === 'chest' && typeof this.session.chest === 'object' ? this.session.chest : undefined,
+      inFight: this.session.inFight,
+      fallen: this.session.fallen,
+      underSky: this.controller.world?.underSky,
+    });
     this.hud.renderTalents({
       progression: this.session.progression,
       bonuses: this.session.setBonuses,

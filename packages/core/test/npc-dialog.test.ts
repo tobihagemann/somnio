@@ -300,7 +300,7 @@ describe("Edaria's townsfolk", () => {
 
   it('greets anyone, and says to anyone who asks every step but those of a quest', () => {
     expect(square.npcs.map((npc) => npc.id)).toEqual([
-      ...['oriens', 'unda', 'nuntius', 'lapis', 'novus', 'nundina', 'fimbria', 'incus', 'ampulla', 'clamor', 'imago', 'radix', 'meridia', 'pertinax'],
+      ...['oriens', 'unda', 'nuntius', 'lapis', 'novus', 'nundinus', 'fimbria', 'incus', 'ampulla', 'clamor', 'imago', 'radix', 'meridia', 'pertinax'],
     ]);
     expect(guests.map((npc) => npc.id)).toEqual(GUESTS);
     for (const npc of [...square.npcs, ...guests]) {

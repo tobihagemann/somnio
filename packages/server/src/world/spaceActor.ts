@@ -18,6 +18,7 @@ import type {
   Hand,
   HandlingState,
   ItemPiece,
+  ItemDesignMessage,
   LandedMessage,
   LeaveMessage,
   Locale,
@@ -38,6 +39,7 @@ import type {
   TelegraphKind,
   ThreatMessage,
   ThrownFromMessage,
+  TradeMessage,
   UseDoorMessage,
 } from '@somnio/protocol';
 import {
@@ -51,6 +53,7 @@ import {
   GLOBAL_COOLDOWN_SECONDS,
   HANDLING,
   HATCHING,
+  ITEM_DROP_RADIUS,
   MAX_SHARED_DROPS,
   MOONSTRIKE_AROUND_METERS,
   MOVE_ALLOWANCE_SECONDS,
@@ -60,10 +63,12 @@ import {
   PUSH_COOLDOWN_SECONDS,
   QUEST_OFFER_SECONDS,
   SHARED_LOOT_SECONDS,
+  SHELF_PRICES,
   SOMNIO_CONSTANTS,
   SWAP_COOLDOWN_SECONDS,
   THROW_DISTANCE,
   SPEECH,
+  WEAR,
   TELEGRAPHS,
   ability,
   abilityAllowed,
@@ -82,6 +87,7 @@ import {
   abilityCooldownSeconds,
   abilityRank,
   activeBuild,
+  addItem,
   barOf,
   chooseSpec,
   areaRecipients,
@@ -102,18 +108,24 @@ import {
   callPoints,
   buyBackable,
   buildSpaceCollision,
-  canBuy,
+  buyable,
   canStand,
+  chestMessage,
+  clearLanding,
+  coinPileSize,
+  coinPiles,
   collectsTrophy,
   companionShare,
   conditionOf,
   crumble,
   darkHarm,
+  dayGoods,
   designOf,
   dialogStepFits,
   distance,
   draggedFacing,
   drivesOff,
+  droppableCoins,
   droppableItem,
   dryLanes,
   effect,
@@ -134,6 +146,8 @@ import {
   gained,
   gaitAllowed,
   gaitMetersPerSecond,
+  gearRefusal,
+  goodPrice,
   grantItem,
   groupDone,
   avoidanceOf,
@@ -161,10 +175,13 @@ import {
   rotationMoves,
   runReaches,
   inventoryMessage,
+  itemMessage,
+  itemState,
   isAbilityId,
   isBountyId,
   isClear,
   isLegalMove,
+  isMarketWare,
   isQuestId,
   isSummonedKindId,
   isTalentId,
@@ -219,14 +236,15 @@ import {
   placedThings,
   placedSeats,
   commonInstance,
+  pointsSpentInBuild,
   poolShare,
   pushLanding,
+  putInChest,
   raiseSecondsFor,
   raiseWorkOver,
   quest,
   questCarriedBy,
   questsMessage,
-  price,
   progressionMessage,
   reachDistance,
   reachedAt,
@@ -237,6 +255,8 @@ import {
   rectCenter,
   rectContains,
   resetBuild,
+  repairAllPrice,
+  resetPrice,
   reveal,
   resolveDoor,
   rollDrops,
@@ -283,6 +303,7 @@ import {
   swingFor,
   swingGivenBack,
   swingMeets,
+  takeFromChest,
   takenRank,
   shoreMeters,
   telegraph,
@@ -297,6 +318,7 @@ import {
   turnInExperience,
   turnInLevel,
   turnedInAt,
+  underSky,
   unequipItem,
   visiting,
   wardShare,
@@ -308,13 +330,17 @@ import {
   withBoardDay,
   withFall,
   withHandled,
+  withRepaired,
+  withShelf,
   withTurnedIn,
   withoutItem,
+  withoutOne,
   withoutQuest,
   throwLanding,
   withinPickupReach,
   withinSpeakingDistance,
   worldSecondsAtWallTime,
+  wornBy,
 } from '@somnio/core';
 import { coreCatalog, lookupIn } from '@somnio/core/catalog';
 import type {
@@ -335,6 +361,7 @@ import type {
   Build,
   Character,
   ChargeRun,
+  Chest,
   DialogStep,
   DueBossMoves,
   EffectId,
@@ -352,6 +379,7 @@ import type {
   InventoryChange,
   Item,
   ItemInstance,
+  LyingDrop,
   MonsterKind,
   MonsterKindId,
   ModelRegistry,
@@ -918,25 +946,27 @@ interface SummonCall {
 }
 
 /**
- * What a drop is: a whole item, of which whoever is shown the drop sees only the base and the rarity
- * until they pick it up, or the trophy of a nightmare kind, which never enters the bag.
+ * What a drop is: a whole item, of which whoever is shown the drop sees only what
+ * `lootContentsMessage` says until they pick it up, the trophy of a nightmare kind, which never enters
+ * the bag, or a pile of coins, which goes into the purse.
  */
-type LootContents = { kind: 'item'; item: Item } | { kind: 'trophy'; monsterKind: MonsterKindId };
+type LootContents = { kind: 'item'; item: Item } | { kind: 'trophy'; monsterKind: MonsterKindId } | { kind: 'coins'; amount: number };
 
 /**
  * A drop lying on the ground until it is picked up: one from a nightmare for one dreamer alone,
- * which lies until they leave the world or it is their oldest past `MAX_PERSONAL_DROPS`, or an item
- * a dreamer dropped, for anyone, which lies until it has lain there too long.
+ * which lies until they leave the world or it is their oldest of its sort past `MAX_PERSONAL_DROPS`,
+ * or an item or coins a dreamer threw, for anyone, which lie until they have lain there too long or
+ * are the space's oldest of their sort past `MAX_SHARED_DROPS`.
  */
 interface Loot {
   lootId: string;
-  /** The dreamer it lies for alone; none for an item a dreamer dropped. */
+  /** The dreamer it lies for alone; none for what a dreamer threw. */
   ownerId: string | undefined;
   position: Point;
-  /** The sector it lies in, by whose interest an item a dreamer dropped is shown. */
+  /** The sector it lies in, by whose interest what a dreamer threw is shown. */
   sector: string;
   contents: LootContents;
-  /** When an item a dreamer dropped is gone; none for a drop from a nightmare. */
+  /** When what a dreamer threw is gone; none for a drop from a nightmare. */
   expiresAt: number | undefined;
 }
 
@@ -1252,8 +1282,9 @@ export interface SpaceActorOptions {
   personalDrops?: PersonalDrops;
   /**
    * Asks for a thrower's checkpoint to be saved outside the space, without the space awaiting it:
-   * an item thrown to the ground cannot wait for the next periodic pass, since another dreamer's
-   * own checkpoint could otherwise save it as theirs while the thrower's rows still hold it.
+   * an item or coins thrown to the ground cannot wait for the next periodic pass, since another
+   * dreamer's own checkpoint could otherwise save them as theirs while the thrower's rows still hold
+   * them.
    */
   requestDropSave: (checkpoint: PlayerCheckpoint) => void;
   /** Monotonic milliseconds, for the movement allowance and the dialog and spawn deadlines. */
@@ -1279,13 +1310,49 @@ function withoutId({ id: _id, ...item }: ItemInstance): Item {
   return item;
 }
 
-/** What a drop's viewers are shown of it: an item's base, tier, rarity, and line, never its stat lines, or a trophy's kind. */
+/** An item as a drop or a trade names it: its base, tier, line, and rarity, and how many its stack holds. */
+function namedItem(item: Item): ItemDesignMessage & { count?: number } {
+  return { ...designOf(item), rarity: item.rarity, ...(item.count === undefined ? {} : { count: item.count }) };
+}
+
+/** What the goods a trader made for a dreamer hang on besides the day: the two of them, and the dreamer's level, role, and path. */
+function goodsKey(carrierId: string, { id, progression: { level, role, spec } }: Character): string {
+  return [id, carrierId, level, role, spec].join(' ');
+}
+
+/** What a drop's viewers are shown of it: an item's base, tier, rarity, line, and count, never its stat lines or its wear, a trophy's kind, or how many coins. */
 function lootContentsMessage(contents: LootContents): LootContentsMessage {
   switch (contents.kind) {
     case 'item':
-      return { kind: 'item', ...designOf(contents.item), rarity: contents.item.rarity };
+      return { kind: 'item', ...namedItem(contents.item) };
     case 'trophy':
+    case 'coins':
       return contents;
+  }
+}
+
+/** How far round its point a drop keeps others off. */
+function lootRadius(contents: LootContents): number {
+  return contents.kind === 'coins' ? coinPileSize(contents.amount).radius : ITEM_DROP_RADIUS;
+}
+
+/** The most coins a purse holds: what the wire and the character's row carry as an integer of 32 bits. */
+const MAX_PURSE = 2_147_483_647;
+
+/**
+ * The inventory once a drop is picked up: an item in the bag under a new id, or coins in the purse,
+ * and as it was for a trophy. `undefined` where the drop does not fit whole.
+ */
+function withFound(inventory: Inventory, contents: LootContents): Inventory | undefined {
+  switch (contents.kind) {
+    case 'item':
+      return addItem(inventory, { id: newItemId(), ...contents.item });
+    case 'trophy':
+      return inventory;
+    case 'coins': {
+      const coins = inventory.coins + contents.amount;
+      return coins > MAX_PURSE ? undefined : { ...inventory, coins };
+    }
   }
 }
 
@@ -1312,6 +1379,11 @@ function withinMaxima(energy: Energy, maxima: Pick<Energy, 'healthMax' | 'balanc
     spiritCurrent: Math.min(energy.spiritCurrent, maxima.spiritMax),
     ...maxima,
   };
+}
+
+/** Each pool's maximum for the dreamer in the worn gear, of which only what counts at their level adds to it. */
+export function maximaOf({ progression, people }: Character, { equipped }: Inventory): Pick<Energy, 'healthMax' | 'balanceMax' | 'spiritMax'> {
+  return maxPools(countingStats(equipped, { ...activeBuild(progression), people }));
 }
 
 /** The wounds held to the health the pools miss, so rest and gear only ever shrink them, and none once nothing is missing. */
@@ -1723,6 +1795,8 @@ export class SpaceActor {
   private pools: PoolOfLight[] = [];
   /** The drops lying on the ground, by id. */
   private readonly loot = new Map<string, Loot>();
+  /** The goods the traders here made for dreamers on the day the space reached, by `goodsKey`. They outlast a dreamer's leaving, and a restart makes them anew. */
+  private readonly goods = new Map<string, ItemInstance[]>();
   private readonly spawnTimers: MonsterSpawnTimer[] = [];
   /** The entities that moved since the last flush, each with the sector it now stands in. */
   private readonly moved = new Map<string, { sector: string; move: EntityMove }>();
@@ -1839,10 +1913,7 @@ export class SpaceActor {
     const sector = sectorAt(this.space, character.position);
     if (sector === undefined) throw new Error(`no sector of ${this.space.id} holds (${character.position.x}, ${character.position.z})`);
     this.reachBoardDay(boardDay(this.wallNow()));
-    const energy = withinMaxima(
-      character.energy,
-      maxPools(countingStats(inventory.equipped, { ...activeBuild(character.progression), people: character.people })),
-    );
+    const energy = withinMaxima(character.energy, maximaOf(character, inventory));
     const { log: quests, ranOut } = this.onBoardDay(character);
     const slot: PlayerSlot = {
       character: { ...character, energy, quests, seen: reveal(character.seen, this.space.sectors, character.position).seen },
@@ -2658,48 +2729,50 @@ export class SpaceActor {
    * Wears an item the dreamer has in a slot they may wear it in (`mayWear`), as `equipItem` chooses
    * it: from the bag, whatever that slot wore takes the item's place there, and a worn bracelet or
    * weapon changes slots with what the other wears. Another role's set piece, a weapon in the off
-   * hand of anyone but a Fighter of two weapons, and an item above the dreamer's level are refused. The inventory goes back to the
-   * player alone; everyone who sees them is shown only the base, tier, and line of what they now wear
-   * and hold.
+   * hand of anyone but a Fighter of two weapons, an item above the dreamer's level, and a change
+   * `gearRefusal` holds back are refused. The inventory goes back to the player alone; everyone who
+   * sees them is shown only the base, tier, and line of what they now wear and hold.
    */
   handleEquip(itemId: string, slot: EquipSlot | undefined, entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined) return;
     const { role, spec, level } = player.character.progression;
-    this.changeInventory(player, equipItem(player.inventory, role, spec, level, itemId, slot));
+    this.changeGear(player, equipItem(player.inventory, role, spec, level, itemId, slot));
   }
 
-  /** Puts what the slot wears into the dreamer's bag, which a full bag refuses. */
+  /** Puts what the slot wears into the dreamer's bag, unless the bag is full or `gearRefusal` holds it back. */
   handleUnequip(slot: EquipSlot, entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined) return;
     const { role, spec, level } = player.character.progression;
-    this.changeInventory(player, unequipItem(player.inventory, role, spec, level, slot));
+    this.changeGear(player, unequipItem(player.inventory, role, spec, level, slot));
   }
 
-  /** Moves an item the dreamer has to a place in their bag, as `moveItem` rules it. */
+  /** Moves an item the dreamer has to a place in their bag, as `moveItem` rules it, unless it changes what they wear and `gearRefusal` holds it back. */
   handleMoveItem(itemId: string, place: number, entityId: string): void {
     const player = this.players.get(entityId);
     if (player === undefined) return;
     const { role, spec, level } = player.character.progression;
-    this.changeInventory(player, moveItem(player.inventory, role, spec, level, itemId, place));
+    this.changeGear(player, moveItem(player.inventory, role, spec, level, itemId, place));
   }
 
   /**
    * Throws an item the dreamer carries or wears to the ground along `heading`, whole, for anyone to
    * pick up, where `throwLanding` lands it. A worn item leaves its slot as it goes, so it needs no
-   * room in the bag. The thrown `loot` goes out before the `outfit` that empties the hand, so viewers
-   * see the item leave the hand as the throw lets go. The checkpoint goes to `requestDropSave` at
-   * once, so the item leaves the thrower's rows ahead of the next periodic pass. A fallen dreamer, and
-   * one dragging a body, throws nothing.
+   * room in the bag, but `gearRefusal` can hold it back. The thrown `loot` goes out before the
+   * `outfit` that empties the hand, so viewers see the item leave the hand as the throw lets go. The
+   * checkpoint goes to `requestDropSave` at once, so the item leaves the thrower's rows ahead of the
+   * next periodic pass. A fallen dreamer, and one dragging a body, throws nothing.
    */
   handleDropItem(itemId: string, heading: number, entityId: string): void {
     const player = this.players.get(entityId);
     const item = player === undefined ? undefined : droppableItem(player.inventory, itemId);
     if (player === undefined || item === undefined || isFallen(player) || this.drags(player)) return;
+    const inventory = withoutItem(player.inventory, item.id);
+    if (this.gearHeld(player, inventory)) return;
     this.endPose(player);
     const hand = HANDS.find((worn) => player.inventory.equipped[worn]?.id === item.id);
-    player.inventory = withoutItem(player.inventory, item.id);
+    player.inventory = inventory;
     const contents: LootContents = { kind: 'item', item: withoutId(item) };
     const from = player.character.position;
     const landing = throwLanding(this.collision, from, heading, THROW_DISTANCE, this.npcsInWalk);
@@ -2709,12 +2782,31 @@ export class SpaceActor {
   }
 
   /**
-   * Picks up a drop, from within pickup reach: one of their own, or an item a dreamer dropped, which
-   * the first to ask takes. A fallen dreamer, or one dragging a body, picks up nothing, and a full
-   * bag leaves an item where it lies. An item comes into the bag under a new id, since a thrown
-   * item's old one may still stand in the thrower's rows until their drop save lands. A trophy never
-   * enters the bag, and counts toward each quest collecting it once the inventory has gone back to
-   * the dreamer saying what was picked up.
+   * Throws `amount` coins from the dreamer's purse to the ground along `heading`, as one pile for
+   * anyone to pick up, clear of the drops they see there (`clearLanding`). The checkpoint goes to
+   * `requestDropSave` at once, as an item's throw asks. A fallen dreamer, and one dragging a body,
+   * throws nothing.
+   */
+  handleDropCoins(amount: number, heading: number, entityId: string): void {
+    const player = this.players.get(entityId);
+    if (player === undefined || !droppableCoins(player.inventory, amount) || isFallen(player) || this.drags(player)) return;
+    this.endPose(player);
+    this.addCoins(player, -amount);
+    const contents: LootContents = { kind: 'coins', amount };
+    const from = player.character.position;
+    const landing = clearLanding(this.collision, from, heading, THROW_DISTANCE, this.npcsInWalk, lootRadius(contents), this.lyingFor(player));
+    this.layLoot(undefined, landing, contents, { x: from.x, z: from.z, entityId });
+    this.sendInventory(player, { dropped: lootContentsMessage(contents) });
+    this.requestDropSave(this.checkpointOf(player, new Date()));
+  }
+
+  /**
+   * Picks up a drop, from within pickup reach: one of their own, or what a dreamer threw, which the
+   * first to ask takes. A fallen dreamer, or one dragging a body, picks up nothing, and what does not
+   * fit (`withFound`) stays where it lies. An item comes under a new id, since a thrown item's old
+   * one may still stand in the thrower's rows until their drop save lands. A trophy counts toward
+   * each quest collecting it once the inventory has gone back to the dreamer saying what was picked
+   * up.
    */
   handlePickUp(lootId: string, entityId: string): void {
     const player = this.players.get(entityId);
@@ -2722,11 +2814,12 @@ export class SpaceActor {
     if (player === undefined || loot === undefined || isFallen(player) || this.drags(player)) return;
     if ((loot.ownerId ?? entityId) !== entityId || !withinPickupReach(player.character.position, loot.position)) return;
     const contents = loot.contents;
-    if (contents.kind === 'item' && !bagHasRoom(player.inventory)) return;
+    const inventory = withFound(player.inventory, contents);
+    if (inventory === undefined) return;
     this.endPose(player);
     this.removeLoot(loot, true);
     if (loot.ownerId !== undefined) this.personalDrops.pickedUp(loot.ownerId, this, lootId);
-    if (contents.kind === 'item') player.inventory = withItem(player.inventory, { id: newItemId(), ...contents.item });
+    player.inventory = inventory;
     this.sendInventory(player, { pickedUp: lootContentsMessage(contents) });
     if (contents.kind === 'trophy') {
       this.advanceQuests(player, (objective, progress) =>
@@ -2736,18 +2829,40 @@ export class SpaceActor {
   }
 
   /**
-   * The drops the dreamers sharing a nightmare find where it was driven off, each sent to its owner
-   * alone, scattered from where it stood and fanned round it, so several drops lie apart (`scatterLandings`).
+   * Uses up one of a stack in the dreamer's bag: lights a firework where they stand, under the open
+   * sky (`underSky`), a fight or not, and shows it to everyone who sees their sector. A fallen
+   * dreamer, and one dragging a body, lights none.
    */
-  private scatter(position: Point, drops: readonly { owner: PlayerSlot; contents: LootContents }[]): void {
-    const landings = scatterLandings(this.collision, position, drops.length, this.npcsInWalk, () => randomUnit(this.lootRandom));
-    drops.forEach(({ owner, contents }, index) => this.layLoot(owner.character.id, landings[index]!, contents, { x: position.x, z: position.z }));
+  handleUseItem(itemId: string, entityId: string): void {
+    const player = this.players.get(entityId);
+    if (player === undefined || isFallen(player) || this.drags(player) || !underSky(this.sectorNamed(player.sector))) return;
+    const inventory = withoutOne(player.inventory, itemId);
+    if (inventory === undefined) return;
+    this.endPose(player);
+    this.changeInventory(player, inventory);
+    const { x, z } = player.character.position;
+    this.broadcast({ tag: 'firework', payload: { x, z, seed: systemRandom.nextUInt32() | 0 } }, player.sector);
+  }
+
+  /**
+   * The drops one dreamer finds where a nightmare they share was driven off, sent to them alone,
+   * scattered from where it stood and fanned round it, clear of each other and of the drops they see
+   * there (`scatterLandings`).
+   */
+  private scatter(position: Point, owner: PlayerSlot, drops: readonly LootContents[]): void {
+    const landings = scatterLandings(this.collision, position, drops.map(lootRadius), this.npcsInWalk, this.lyingFor(owner), () => randomUnit(this.lootRandom));
+    drops.forEach((contents, index) => this.layLoot(owner.character.id, landings[index]!, contents, { x: position.x, z: position.z }));
+  }
+
+  /** The drops lying on the ground that the dreamer is shown, each with how far round it others keep off. */
+  private lyingFor(viewer: PlayerSlot): LyingDrop[] {
+    return [...this.loot.values()].filter((loot) => this.seesLoot(viewer, loot)).map(({ position, contents }) => ({ position, radius: lootRadius(contents) }));
   }
 
   /**
    * Lays a drop on the ground for `ownerId` alone, counted among their drops across the world, or
-   * for anyone without one, for `SHARED_LOOT_SECONDS`, the space's oldest such drop going past
-   * `MAX_SHARED_DROPS`. Shows it to whoever sees it, as thrown from `from`.
+   * for anyone without one, for `SHARED_LOOT_SECONDS`, the space's oldest such drop of its kind going
+   * past `MAX_SHARED_DROPS`. Shows it to whoever sees it, as thrown from `from`.
    */
   private layLoot(ownerId: string | undefined, position: Point, contents: LootContents, from: ThrownFromMessage): void {
     const loot: Loot = {
@@ -2760,17 +2875,20 @@ export class SpaceActor {
     };
     this.loot.set(loot.lootId, loot);
     this.sendToLootViewers(loot, lootMessage(loot, from));
-    if (ownerId !== undefined) this.personalDrops.laid(ownerId, this, loot.lootId);
-    else this.capSharedLoot();
+    if (ownerId !== undefined) this.personalDrops.laid(ownerId, this, loot.lootId, contents.kind === 'coins');
+    else this.capSharedLoot(contents.kind);
   }
 
-  /** Takes the oldest items dreamers dropped away while more than `MAX_SHARED_DROPS` lie in the space; the drops lie in the order they fell. */
-  private capSharedLoot(): void {
-    const shared = [...this.loot.values()].filter((loot) => loot.ownerId === undefined);
+  /**
+   * Takes the oldest drops of the kind that dreamers threw away while more than `MAX_SHARED_DROPS` of
+   * it lie in the space, so no throw of coins takes an item. The drops lie in the order they fell.
+   */
+  private capSharedLoot(kind: LootContents['kind']): void {
+    const shared = [...this.loot.values()].filter((loot) => loot.ownerId === undefined && loot.contents.kind === kind);
     for (const loot of shared.slice(0, Math.max(0, shared.length - MAX_SHARED_DROPS))) this.removeLoot(loot);
   }
 
-  /** Takes the items dreamers dropped that have lain on the ground too long away. */
+  /** Takes what dreamers threw that has lain on the ground too long away. */
   private expireLoot(): void {
     const now = this.now();
     for (const loot of this.loot.values()) {
@@ -6020,7 +6138,8 @@ export class SpaceActor {
    * no blow did, as a boss's move or the share Stand Between takes. The health it took joins their wounds, at the
    * lowest level of the nightmares that took them. Harm that takes the last of their health is the
    * only way a dreamer falls, remembering the level of the nightmare that felled them, and a fall
-   * ends every heal over time they hold. The fall moves them back
+   * ends every heal over time they hold and wears their gear (`WEAR.fall`). Harm to one who already
+   * lies fallen, as the rest of a strike that felled them, is no second fall. The fall moves them back
    * to the middle of where their body lies (`fallenLanding`), off their seat's exit for a seated one.
    */
   private harmDreamer(
@@ -6059,7 +6178,7 @@ export class SpaceActor {
     });
     const quarter = PATHS.lastLight.below * energy.healthMax;
     if (energy.healthCurrent >= quarter && target.character.energy.healthCurrent < quarter) this.lastLight(target);
-    if (!isFallen(target)) return;
+    if (energy.healthCurrent === 0 || !isFallen(target)) return;
     target.felledLevel = source.kind.level;
     this.dismissSummon(target);
     // Off the seat first: a dreamer raised inside the seat's collider could not move.
@@ -6075,6 +6194,7 @@ export class SpaceActor {
     this.breakChannel(target);
     this.breakChannelsOn(target);
     this.endEffects(target, (held) => effect(held.effectId).healthPerSecond !== undefined);
+    this.changeInventory(target, wornBy(target.inventory, WEAR.fall));
     const quests = withFall(target.character.quests);
     if (quests !== target.character.quests) this.updateQuests(target, quests);
     // Their client stops reporting at once and may have predicted a little past the last accepted position, and is told where their body lies.
@@ -6552,13 +6672,14 @@ export class SpaceActor {
    * is broken (`breakSummon`), and one of a boss's buds' `burstKind` may end its boss's `overgrown`.
    * Any other, a Skeleton a boss called up included, is shared by every dreamer in the space who
    * fought it in this fight, standing or fallen, and every standing dreamer within the share radius.
-   * They split its bounty, and each earns its count toward their quests in full, and
-   * the experience its level and rank give theirs, a tenth more for each other sharer up to three, but
-   * a fallen one counts nothing toward a quest held without falling. A sharer it stands too far below
-   * to give any is told so (`noExperience`). Each of them rolls for drops of their own, by the
+   * They split its bounty, each share lying in coin piles its sharer alone sees (`coinPiles`), and
+   * each earns its count toward their quests in full, and the experience its level and rank give
+   * theirs, a tenth more for each other sharer up to three, but a fallen one counts nothing toward a
+   * quest held without falling. A sharer it stands too far below to give any is told so
+   * (`noExperience`). Each of them rolls for drops of their own, by the
    * nightmare's tier and rank, a boss's kind, their luck, which keeps the misses it gives back, and
-   * what they own, and finds its kind's trophy while a quest of theirs collects it. All their drops
-   * scatter fanned round where it stood.
+   * what they own, and finds its kind's trophy while a quest of theirs collects it. Since no one sees
+   * another's, each sharer's drops scatter round where it stood by themselves, the coins first.
    */
   private driveOff(monster: MonsterRuntime, by?: PlayerSlot): void {
     const now = this.now();
@@ -6596,9 +6717,9 @@ export class SpaceActor {
     const share = Math.floor(monster.kind.bounty / sharers.length);
     const rank = nightmareRankOf(monster) ?? 'nightmare';
     const companions = companionShare(sharers.length - 1);
-    const drops: { owner: PlayerSlot; contents: LootContents }[] = [];
+    const drops: { owner: PlayerSlot; contents: LootContents[] }[] = [];
     for (const slot of sharers) {
-      if (share > 0) this.giveCoins(slot, share);
+      const contents: LootContents[] = coinPiles(share, rank, () => randomUnit(this.lootRandom)).map((amount) => ({ kind: 'coins', amount }));
       const { role, spec } = slot.character.progression;
       const { luck } = slot.character;
       const bossKind = isBossKindId(monster.kindId) ? monster.kindId : undefined;
@@ -6608,8 +6729,9 @@ export class SpaceActor {
         () => randomUnit(this.lootRandom),
       );
       slot.character = { ...slot.character, luck: withMisses(luck, rank, bossKind, rolled.misses) };
-      for (const item of rolled.items) drops.push({ owner: slot, contents: { kind: 'item', item } });
-      if (collectsTrophy(slot.character.quests, monster.kindId)) drops.push({ owner: slot, contents: { kind: 'trophy', monsterKind: monster.kindId } });
+      for (const item of rolled.items) contents.push({ kind: 'item', item });
+      if (collectsTrophy(slot.character.quests, monster.kindId)) contents.push({ kind: 'trophy', monsterKind: monster.kindId });
+      drops.push({ owner: slot, contents });
       this.gainMomentum(slot);
       this.giveSpirit(slot, this.setBonusesFor(slot).driveOffSpirit);
       this.holdUnbroken(slot);
@@ -6618,7 +6740,7 @@ export class SpaceActor {
       else slot.outbox.sendEncoded({ tag: 'noExperience', payload: { monsterKind: monster.kindId } }, this.logger);
       counts(slot);
     }
-    this.scatter(monster.position, drops);
+    for (const { owner, contents } of drops) this.scatter(monster.position, owner, contents);
   }
 
   /** Each caster whose Creeping Dark the nightmare driven off holds gets back the Spirit it cost by their set (`darkKillRefund`). */
@@ -7402,12 +7524,13 @@ export class SpaceActor {
   /**
    * On a later board day than the space has reached, that day's bounties are chosen for every
    * dreamer in the space, and each is told theirs. Every bounty of another day goes from their log,
-   * held or turned in, and they are told how many they held ran out. An offer of one ends untaken. A
-   * day already reached changes nothing.
+   * held or turned in, and they are told how many they held ran out. An offer of one ends untaken.
+   * The traders' goods of the day before go. A day already reached changes nothing.
    */
   private reachBoardDay(day: number): void {
     if (this.bountyDay !== undefined && day <= this.bountyDay) return;
     this.bountyDay = day;
+    this.goods.clear();
     for (const slot of this.players.values()) {
       if (slot.questOffer?.shared.definition !== undefined) this.endOffer(slot, 'didNotTake');
       const { log, ranOut } = this.onBoardDay(slot.character);
@@ -7426,20 +7549,35 @@ export class SpaceActor {
     this.advanceQuests(slot, visiting(carrierId));
   }
 
-  private giveCoins(slot: PlayerSlot, coins: number): void {
-    this.addCoins(slot, coins);
-    this.sendInventory(slot);
-  }
-
+  /** Pays the coins into the dreamer's purse, or takes them out of it, up to what a purse holds (`MAX_PURSE`). */
   private addCoins(slot: PlayerSlot, coins: number): void {
-    slot.inventory = { ...slot.inventory, coins: slot.inventory.coins + coins };
+    slot.inventory = { ...slot.inventory, coins: Math.min(slot.inventory.coins + coins, MAX_PURSE) };
   }
 
-  /** Takes on what the dreamer's request made of their inventory and sends it, or drops a request it refused. */
+  /** Takes a purchase's coins and sends the dreamer `bought`, what they carry with it. A purse too short changes nothing and answers `false`. */
+  private pay(slot: PlayerSlot, trade: TradeMessage, bought: Inventory = slot.inventory): boolean {
+    if (slot.inventory.coins < trade.coins) return false;
+    slot.inventory = bought;
+    this.addCoins(slot, -trade.coins);
+    this.sendInventory(slot, { trade });
+    return true;
+  }
+
+  /** Takes on what the dreamer's request or their fall made of their inventory and sends it, or drops a request it refused. */
   private changeInventory(slot: PlayerSlot | undefined, changed: Inventory | undefined): void {
     if (slot === undefined || changed === undefined || changed === slot.inventory) return;
     slot.inventory = changed;
     this.sendInventory(slot);
+  }
+
+  /** Takes on what the dreamer's request made of what they wear or of their bag, as `changeInventory` does, but nothing `gearRefusal` holds back. */
+  private changeGear(slot: PlayerSlot, changed: Inventory | undefined): void {
+    if (changed !== undefined && !this.gearHeld(slot, changed)) this.changeInventory(slot, changed);
+  }
+
+  /** Whether the change to what the dreamer wears must wait, in a fight or fallen (`gearRefusal`). */
+  private gearHeld(slot: PlayerSlot, changed: Inventory): boolean {
+    return gearRefusal(slot.inventory, changed, this.inFight(slot), isFallen(slot)) !== undefined;
   }
 
   /** Every change to what a dreamer carries goes out here. Their pool maxima follow what they wear, and what others see on them follows it too. */
@@ -7761,14 +7899,19 @@ export class SpaceActor {
   /**
    * The master of the dreamer's role takes back every point spent in the role's tree and in the tree
    * of the path in use, keeping the first talent's free rank and another path's talents
-   * (`resetBuild`), outside a fight (`inFight`). Anything else is dropped silently.
+   * (`resetBuild`), for `resetPrice`, outside a fight (`inFight`). With no point spent there or a
+   * purse too short nothing changes. Anything else is dropped silently.
    */
   handleResetTalents(carrierId: string, entityId: string): void {
     const asked = this.serviceFor(carrierId, entityId);
-    const progression = asked?.player.character.progression;
-    if (asked === undefined || progression?.role === undefined || progression.role !== masterRole(asked.service) || this.inFight(asked.player)) return;
-    this.dismissSummon(asked.player);
-    this.updateProgression(asked.player, resetBuild(progression, progression.role));
+    if (asked === undefined || this.inFight(asked.player)) return;
+    const { player, service } = asked;
+    const progression = player.character.progression;
+    const { role, spec, level, talents } = progression;
+    if (role === undefined || role !== masterRole(service) || pointsSpentInBuild(talents, role, spec) === 0) return;
+    if (!this.pay(player, { kind: 'reset', coins: resetPrice(level) })) return;
+    this.dismissSummon(player);
+    this.updateProgression(player, resetBuild(progression, role));
   }
 
   /**
@@ -7803,18 +7946,40 @@ export class SpaceActor {
   }
 
   /**
-   * The shopkeeper sells a dreamer a common one of a ware, for its price, into a bag with room. The
-   * coins and the new item go out together in one `inventory` frame that says what was bought.
-   * Anything else is dropped silently.
+   * The shopkeeper shows a dreamer his goods of the day for them (`dayGoods`). They are made as the
+   * dreamer first asks, from what they wear then, each under an id of its own, and stay the same all
+   * day at that level and on that path. Anything else is dropped silently.
    */
-  handleBuy(carrierId: string, baseId: string, entityId: string): void {
+  handleAskGoods(carrierId: string, entityId: string): void {
     const asked = this.serviceFor(carrierId, entityId);
-    if (asked?.service !== 'shopkeeper' || !canBuy(asked.player.inventory, baseId)) return;
-    const coins = price(baseId);
-    const bought = commonInstance(baseId);
-    this.addCoins(asked.player, -coins);
-    asked.player.inventory = withItem(asked.player.inventory, bought);
-    this.sendInventory(asked.player, { trade: { kind: 'bought', baseId, tier: bought.tier, rarity: bought.rarity, coins } });
+    if (asked?.service !== 'shopkeeper') return;
+    this.reachBoardDay(boardDay(this.wallNow()));
+    const { character, inventory, outbox } = asked.player;
+    const day = this.bountyDay!;
+    const key = goodsKey(carrierId, character);
+    let goods = this.goods.get(key);
+    if (goods === undefined) {
+      goods = dayGoods(day, carrierId, { id: character.id, ...character.progression }, inventory.equipped).map((good) => ({ id: newItemId(), ...good }));
+      this.goods.set(key, goods);
+    }
+    outbox.sendEncoded({ tag: 'goods', payload: { carrierId, day, goods: goods.map(itemMessage) } }, this.logger);
+  }
+
+  /**
+   * The shopkeeper sells a dreamer one of his goods of the day for them, for its price, into a bag
+   * with room. He keeps the good on his shelf, so the item sold is a new one. The coins and the item
+   * go out together in one `inventory` frame that says what was bought. Anything else is dropped
+   * silently.
+   */
+  handleBuy(carrierId: string, itemId: string, entityId: string): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service !== 'shopkeeper') return;
+    this.reachBoardDay(boardDay(this.wallNow()));
+    const { player } = asked;
+    const good = buyable(player.inventory, this.goods.get(goodsKey(carrierId, player.character)) ?? [], itemId);
+    const inventory = good === undefined ? undefined : addItem(player.inventory, { ...good, id: newItemId() });
+    if (good === undefined || inventory === undefined) return;
+    this.pay(player, { kind: 'bought', ...namedItem(good), coins: goodPrice(good) }, inventory);
   }
 
   /**
@@ -7830,7 +7995,7 @@ export class SpaceActor {
     asked.player.soldToShop = soldToShopAfterSale(asked.player.soldToShop, sold);
     this.addCoins(asked.player, coins);
     this.sendInventory(asked.player, {
-      trade: { kind: 'sold', ...designOf(sold), rarity: sold.rarity, coins },
+      trade: { kind: 'sold', ...namedItem(sold), coins },
     });
   }
 
@@ -7841,22 +8006,106 @@ export class SpaceActor {
   handleBuyBack(carrierId: string, itemId: string, entityId: string): void {
     const asked = this.serviceFor(carrierId, entityId);
     const item = asked === undefined ? undefined : buyBackable(asked.player.inventory, asked.player.soldToShop, itemId);
-    if (asked?.service !== 'shopkeeper' || item === undefined) return;
-    const coins = salePrice(item);
+    const inventory = asked === undefined || item === undefined ? undefined : addItem(asked.player.inventory, item);
+    if (asked?.service !== 'shopkeeper' || item === undefined || inventory === undefined) return;
     asked.player.soldToShop = asked.player.soldToShop.filter((sold) => sold !== item);
-    this.addCoins(asked.player, -coins);
-    asked.player.inventory = withItem(asked.player.inventory, item);
-    this.sendInventory(asked.player, {
-      trade: { kind: 'boughtBack', ...designOf(item), rarity: item.rarity, coins },
-    });
+    this.pay(asked.player, { kind: 'boughtBack', ...namedItem(item), coins: salePrice(item) }, inventory);
   }
 
-  /** One snapshot per player, bumping `lastSeen` so the `last_seen` guard can order it against a racing snapshot of theirs. */
-  snapshotForCheckpoint(): PlayerCheckpoint[] {
-    const now = new Date();
-    return [...this.players.values()].map((slot) => this.checkpointOf(slot, now));
+  /**
+   * The market keeper sells a dreamer `count` of one of the market's wares, for its price each, which
+   * go into the bag whole (`addItem`). Anything else is dropped silently.
+   */
+  handleBuyWare(carrierId: string, baseId: string, count: number, entityId: string): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service !== 'market' || !isMarketWare(baseId)) return;
+    const { player } = asked;
+    const ware = { ...commonInstance(baseId), ...itemState({ count }) };
+    const inventory = addItem(player.inventory, ware);
+    if (inventory !== undefined) this.pay(player, { kind: 'bought', ...namedItem(ware), coins: goodPrice(ware) }, inventory);
   }
 
+  /**
+   * A shopkeeper or the smith makes a worn item whole, or everything worn when none is named, for
+   * its price (`repairPrice`). The coins and the condition change together in one `inventory` frame
+   * that says what was paid. An item in the bag, a purse too short, and nothing to repair change
+   * nothing. Anything else is dropped silently.
+   */
+  handleRepair(carrierId: string, itemId: string | undefined, entityId: string): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service !== 'shopkeeper' && asked?.service !== 'smith') return;
+    const { player } = asked;
+    const { inventory } = player;
+    const repaired = withRepaired(inventory, itemId);
+    const coins = repairAllPrice(inventory.equipped) - repairAllPrice(repaired.equipped);
+    if (repaired === inventory) return;
+    const item = itemId === undefined ? undefined : Object.values(inventory.equipped).find((worn) => worn.id === itemId);
+    this.pay(player, { kind: 'repaired', coins, ...(item === undefined ? {} : { item: namedItem(item) }) }, repaired);
+  }
+
+  /** Shows a dreamer at a chest what their account keeps there, or that it could not be read. Anything else is dropped silently. */
+  handleOpenChest(carrierId: string, entityId: string): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service === 'chest') this.sendChest(carrierId, asked.player);
+  }
+
+  /** Puts an item of the dreamer's bag on a shelf of the chest, or moves one within it (`putInChest`). Anything else is dropped silently. */
+  handlePutInChest(carrierId: string, itemId: string, shelf: number, place: number | undefined, entityId: string): void {
+    this.changeChest(carrierId, entityId, (inventory, chest) => putInChest(inventory, chest, itemId, shelf, place));
+  }
+
+  /** Takes an item out of the chest into the dreamer's bag (`takeFromChest`). Anything else is dropped silently. */
+  handleTakeFromChest(carrierId: string, itemId: string, place: number | undefined, entityId: string): void {
+    this.changeChest(carrierId, entityId, (inventory, chest) => takeFromChest(inventory, chest, itemId, place));
+  }
+
+  /**
+   * Sells a dreamer the next shelf of their account's chest (`withShelf`), for its price. The coins
+   * and the shelf change together, and the `chest` frame follows the `inventory` that says what was
+   * paid. Anything else is dropped silently.
+   */
+  handleBuyShelf(carrierId: string, shelf: number, entityId: string): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service !== 'chest' || asked.player.inventory.chest === undefined) return;
+    const { player } = asked;
+    const chest = withShelf(asked.player.inventory.chest, shelf);
+    const coins = SHELF_PRICES[shelf];
+    if (chest === undefined || coins === undefined) return;
+    if (this.pay(player, { kind: 'shelf', coins }, { ...player.inventory, chest })) this.sendChest(carrierId, player);
+  }
+
+  /**
+   * Takes on what `move` makes of the dreamer's bag and the chest they stand at, and sends the
+   * `inventory` where the bag changed, then the `chest`. Both wait for the next checkpoint, which
+   * saves them together, so a crash undoes the whole move. One `move` refuses, or at a chest that
+   * could not be read, changes nothing.
+   */
+  private changeChest(
+    carrierId: string,
+    entityId: string,
+    move: (inventory: Inventory, chest: Chest) => { inventory: Inventory; chest: Chest } | undefined,
+  ): void {
+    const asked = this.serviceFor(carrierId, entityId);
+    if (asked?.service !== 'chest' || asked.player.inventory.chest === undefined) return;
+    const { player } = asked;
+    const { inventory } = player;
+    const moved = move(inventory, asked.player.inventory.chest);
+    if (moved === undefined) return;
+    player.inventory = { ...moved.inventory, chest: moved.chest };
+    if (moved.inventory !== inventory) this.sendInventory(player);
+    this.sendChest(carrierId, player);
+  }
+
+  private sendChest(carrierId: string, slot: PlayerSlot): void {
+    slot.outbox.sendEncoded({ tag: 'chest', payload: chestMessage(carrierId, slot.inventory.chest) }, this.logger);
+  }
+
+  /** The players in the space, by character id. */
+  playerIds(): string[] {
+    return [...this.players.keys()];
+  }
+
+  /** The player's snapshot, bumping `lastSeen` so the `last_seen` guard can order it against a racing snapshot of theirs. */
   snapshotForPlayer(entityId: string): PlayerCheckpoint | undefined {
     const slot = this.players.get(entityId);
     return slot === undefined ? undefined : this.checkpointOf(slot, new Date());

@@ -140,6 +140,7 @@ describe('login handler over Postgres', () => {
     const { email, id } = await dressedHealer();
     const items: ItemRepository = {
       load: (characterId) => dependencies.items.load(characterId),
+      loadChest: (accountId) => dependencies.items.loadChest(accountId),
       loadWorn: () => Promise.reject(new RepositoryFailure()),
     };
     const { connection, messages } = await login(email, TEST_PASSWORD, { ...dependencies, items });

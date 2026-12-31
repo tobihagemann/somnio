@@ -22,7 +22,7 @@ interface TipFact {
   refused?: true;
 }
 
-/** A line of a set piece's set, in its tip and in a row of Mercus's panel: the set's title or one of its steps, dimmed while it is not in effect. */
+/** A line of a set piece's set, in its tip and in a row of a trader's panel: the set's title or one of its steps, dimmed while it is not in effect. */
 export interface TipSetLine {
   text: string;
   on: boolean;
@@ -91,7 +91,7 @@ export interface Tip {
   /** An item's rarity, whose color the title takes. */
   rarity?: Rarity;
   /** The item whose icon leads the tip, in a slot framed in its rarity's color. */
-  icon?: ItemDesign & { rarity: Rarity };
+  icon?: ItemDesign & { rarity: Rarity; count?: number };
   /** Beside the title: the key that works the part, or the seconds an effect has left. */
   aside?: string;
   facts?: readonly TipFact[];

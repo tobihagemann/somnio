@@ -7,7 +7,7 @@ import { hashString, seededSequence } from '../src/hash.ts';
 import { BASE_ITEMS, NEUTRAL_RARITIES, SET_TIERS, baseItem, isWardrobeBase, setPieceItem } from '../src/items.ts';
 import type { BaseItemId, Item, Tier } from '../src/items.ts';
 
-const ROLLED_BASES = (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => baseItem(baseId).trialOnly !== true);
+const ROLLED_BASES = (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => baseItem(baseId).trialOnly !== true && baseItem(baseId).slot !== undefined);
 const AFFIX_IDS = Object.keys(AFFIXES) as AffixId[];
 const SAMPLES_PER_BASE = 200;
 
@@ -41,7 +41,7 @@ describe.each(DROPPED_TIERS)('rollItem at tier %i', (tier) => {
 
   it('offers every kind of slot at least the four affixes a rare rolls', () => {
     for (const baseId of ROLLED_BASES) {
-      const offered = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot) && affix(affixId).tiers[tier] !== undefined);
+      const offered = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot!) && affix(affixId).tiers[tier] !== undefined);
       expect(offered.length, baseId).toBeGreaterThanOrEqual(4);
     }
   });
@@ -108,7 +108,7 @@ describe('itemAffixes', () => {
 
   it('gives every set piece each line a rare of its slot rolls that its role uses, so it outdoes the best such rare', () => {
     for (const { baseId, role } of designs) {
-      const rolledThere = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot) && ROLE_LINES[role].includes(affixId));
+      const rolledThere = AFFIX_IDS.filter((affixId) => affix(affixId).slots.includes(baseItem(baseId).slot!) && ROLE_LINES[role].includes(affixId));
       const carried = itemAffixes(setPieceItem(baseId, 3, role, 1)).map((line) => line.affixId);
       expect(carried, `${role} ${baseId}`).toEqual(expect.arrayContaining(rolledThere));
     }

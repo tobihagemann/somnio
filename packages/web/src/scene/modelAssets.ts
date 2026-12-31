@@ -9,7 +9,7 @@ import { joinParts } from './movements';
 import { SharedImages } from './sharedImages';
 import { yieldsBy } from './yielding';
 import { allModelEntries, handModelStem, lyingStem, missingClips, modelForCharacter, modelForObjectId, trophyModelStem } from '@somnio/core';
-import type { ModelEntry, ModelRegistry } from '@somnio/core';
+import type { CoinModels, ModelEntry, ModelRegistry } from '@somnio/core';
 import type { Role } from '@somnio/protocol';
 
 /**
@@ -58,6 +58,8 @@ export interface ModelAssets {
   ground(baseId: string, tier: number, line?: Role): THREE.Object3D | undefined;
   /** What the trophy of `monsterKind` draws, lying on the ground as a drop of an item does. */
   trophy(monsterKind: string): THREE.Object3D | undefined;
+  /** What a pile of coins is drawn from: one coin, or the pouch beside a great many. */
+  coin(piece: keyof CoinModels): THREE.Object3D | undefined;
   object(id: string): THREE.Object3D | undefined;
   /** How a dreamer's body goes with what the hands hold (`ModelRegistry.carryGaits`), or `undefined` until it is here. */
   carryGaits(): CarryGaits | undefined;
@@ -272,6 +274,11 @@ export class HttpModelAssets implements ModelAssets {
 
   trophy(monsterKind: string): THREE.Object3D | undefined {
     const stem = trophyModelStem(this.registry, monsterKind);
+    return stem === undefined ? undefined : this.instantiate(stem);
+  }
+
+  coin(piece: keyof CoinModels): THREE.Object3D | undefined {
+    const stem = this.registry.coinModels?.[piece];
     return stem === undefined ? undefined : this.instantiate(stem);
   }
 

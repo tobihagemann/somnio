@@ -864,7 +864,7 @@ describe('upgrading a database from before items required a level', () => {
       (${ids[7]}, ${characterId}, 'bracelet', 5, 'common', NULL, '[]', NULL, 6)
     `.execute(harness.db);
     before = await rows();
-    await migrateToLatest(harness.db);
+    await migrateThrough(harness.db, '0015_required_level');
   });
 
   afterAll(async () => {
@@ -989,5 +989,78 @@ describe('upgrading a database from before explored ground', () => {
       progression: { level: 8, experience: 20, role: 'mystic' },
       seen: new Map(),
     });
+  });
+});
+
+describe('upgrading a database from before items wore out, stacked, or lay in a chest', () => {
+  let harness: DatabaseHarness;
+  const accountId = crypto.randomUUID();
+  const characterId = crypto.randomUUID();
+  const ids = Array.from({ length: 3 }, () => newItemId());
+  let before: { items: unknown; shape: unknown };
+  const itemRows = async () => (await sql<Record<string, unknown>>`SELECT * FROM items ORDER BY id`.execute(harness.db)).rows;
+  /** Every column of the two tables the migration changes, and every constraint on them. */
+  const shape = async () => [
+    (
+      await sql`SELECT table_name, column_name, data_type, is_nullable, column_default FROM information_schema.columns
+        WHERE table_name IN ('accounts', 'items') ORDER BY table_name, column_name`.execute(harness.db)
+    ).rows,
+    (
+      await sql`SELECT conname, pg_get_constraintdef(oid) AS definition FROM pg_constraint
+        WHERE conrelid IN ('accounts'::regclass, 'items'::regclass) ORDER BY conname`.execute(harness.db)
+    ).rows,
+  ];
+  /** A plain item with an owner and a place written out, each as SQL. */
+  const insertItem = (baseId: string, characterOwner: string | null, accountOwner: string | null, bagPlace: number | null, chestPlace: number | null) =>
+    sql`INSERT INTO items (id, character_id, account_id, base_id, tier, rarity, affixes, required_level, bag_place, chest_place)
+      VALUES (${newItemId()}, ${characterOwner}, ${accountOwner}, ${baseId}, 1, 'common', '[]', 1, ${bagPlace}, ${chestPlace})`.execute(harness.db);
+
+  beforeAll(async () => {
+    harness = await startDatabase({ migrate: false });
+    await migrateThrough(harness.db, '0020_seen_ground');
+    await sql`INSERT INTO accounts (id, password_hash, email) VALUES (${accountId}, 'h', 'chest@example.com')`.execute(harness.db);
+    await sql`INSERT INTO characters (
+      id, account_id, name, people, space, position_x, position_z, facing,
+      health_current, health_max, balance_current, balance_max, spirit_current, spirit_max, last_seen, name_skeleton, role, coins, level, experience
+    ) VALUES (
+      ${characterId}, ${accountId}, 'Hoarder', 'vigils', 'outdoors', 5, 6, 180, 90, 110, 100, 100, 100, 100, NOW(), 'hoarder', 'fighter', 75, 8, 20
+    )`.execute(harness.db);
+    await sql`INSERT INTO items (id, character_id, base_id, tier, rarity, line, affixes, required_level, equipped_slot, bag_place) VALUES
+      (${ids[0]}, ${characterId}, 'sword', 2, 'rare', NULL, '[{"affixId": "damage", "value": 3}, {"affixId": "steadiness", "value": 9}]', 8, 'mainHand', NULL),
+      (${ids[1]}, ${characterId}, 'cap', 1, 'epic', 'fighter', '[]', 4, 'head', NULL),
+      (${ids[2]}, ${characterId}, 'boots', 1, 'common', NULL, '[]', 1, NULL, 5)
+    `.execute(harness.db);
+    before = { items: await itemRows(), shape: await shape() };
+    await migrateThrough(harness.db, '0021_wear_stacks_chest');
+  });
+
+  afterAll(async () => {
+    await harness.stop();
+  });
+
+  it('leaves every item its owner and place, whole and one of its kind, and gives the account one shelf', async () => {
+    const added = { wear: 0, count: 1, account_id: null, chest_place: null };
+    expect(await itemRows()).toEqual((before.items as object[]).map((row) => ({ ...row, ...added })));
+    expect((await sql`SELECT chest_shelves FROM accounts`.execute(harness.db)).rows).toEqual([{ chest_shelves: 1 }]);
+  });
+
+  it('refuses an item of nobody, one of a character and an account at once, and two at one place of a chest', async () => {
+    await expect(insertItem('dagger', null, null, 1, null)).rejects.toThrow(/items_owner_place_check/);
+    await expect(insertItem('dagger', null, null, null, 1)).rejects.toThrow(/items_owner_place_check/);
+    await expect(insertItem('dagger', characterId, accountId, 1, null)).rejects.toThrow(/items_owner_place_check/);
+    await expect(insertItem('dagger', characterId, accountId, null, 1)).rejects.toThrow(/items_owner_place_check/);
+    await insertItem('dagger', null, accountId, null, 7);
+    await expect(insertItem('dagger', null, accountId, null, 7)).rejects.toThrow(/items_account_id_chest_place_key/);
+  });
+
+  it('goes back to the shape before it without the chest and the fireworks, and the character still loads', async () => {
+    await insertItem('fireworks', characterId, null, 6, null);
+    await insertItem('fireworks', null, accountId, null, 8);
+    await migrateThrough(harness.db, '0020_seen_ground');
+    expect({ items: await itemRows(), shape: await shape() }).toEqual(before);
+
+    await migrateToLatest(harness.db);
+    const { equipped, bag } = await new PostgresItemRepository(harness.db).load(characterId);
+    expect([equipped.mainHand?.id, equipped.head?.id, ...bag.map(({ item }) => item.id)]).toEqual(ids);
   });
 });

@@ -18,7 +18,7 @@ import {
   attackGhost,
   carrying,
   characterOf,
-  coinsOf,
+  coinsLying,
   energy,
   energyOf,
   engage,
@@ -26,6 +26,7 @@ import {
   payloads,
   runSwings,
   wearing,
+  FALLEN,
 } from './support/combat.ts';
 import { collectMessages, recordingOutbox } from './support/frames.ts';
 import { attachPlayer, makeCharacter, makeMonsterSpawn, makeSectorLine } from './support/sectorFactory.ts';
@@ -34,7 +35,6 @@ const HEALER_AT: Point = { x: 5, z: 5 };
 /** Within a Moonstone's touch of `HEALER_AT`. */
 const TARGET_AT: Point = { x: 5, z: 5.7 };
 const HEALER: Partial<Character> = { progression: progression('healer', { touch: 2, 'drawing-back': 1 }) };
-const FALLEN: Partial<Character> = { energy: energy({ healthCurrent: 0 }) };
 
 type Arena = ReturnType<typeof arena>;
 
@@ -517,7 +517,7 @@ describe('raising', () => {
     expect(spiritCharged(await collectMessages(other.outbox))).toBe(charged);
   });
 
-  it('counts a Healer who takes hold among those who fought each nightmare the fallen dreamer fought, so they share it from beyond the share radius', () => {
+  it('counts a Healer who takes hold among those who fought each nightmare the fallen dreamer fought, so they share it from beyond the share radius', async () => {
     const { clock, space, steps } = arena();
     const dreamer = attachPlayer(space, BESIDE_GHOST, 'dreamer');
     // The Ghost notices the dreamer beside it, and counts them among those who fight it.
@@ -532,7 +532,7 @@ describe('raising', () => {
     engage(space, dreamer.entityId, healer.entityId);
     runSwings({ space, clock }, 2);
     // Split among the striker, the fallen dreamer, and the Healer.
-    expect(coinsOf(space, healer.entityId)).toBe(Math.floor(monsterKind('ghost').bounty / 3));
+    expect(coinsLying(await collectMessages(healer.outbox))).toBe(Math.floor(monsterKind('ghost').bounty / 3));
   });
 
   it('lets go of a Healer who leaves, though they are back under the same id before the next step', async () => {

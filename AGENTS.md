@@ -12,7 +12,7 @@ A browser-based mini-MMORPG with a 3D world. A TypeScript gameplay server, an ad
 packages/protocol   # message catalog, the sector view, `{tag, payload}` codec — imports nothing
 packages/core       # game models (sector, character, inventory, world clock), the world of
                     # spaces and doors, geometry, collision and ground height, the rules of
-                    # combat, levels and talents, speech, emotes and seats, gear, drops, the shop,
+                    # combat, levels and talents, speech, emotes and seats, gear, drops, the shop, the chest,
                     # quests, and bounties, the .somnio-sector codec, the model registry,
                     # the core catalog — depends on protocol
 packages/data       # Postgres schema + its migrations, repositories, Argon2id hashing,
@@ -56,7 +56,7 @@ The server: `SOMNIO_DEV_DEFAULTS=1 node packages/server/src/main.ts` (env in `Do
 This file holds what every package shares. The rest lives beside the code it describes, and Claude Code loads each file when it first reads a file under that directory. **Read the file for a subject before working on it from anywhere else**: a change under `packages/server` to a gameplay rule needs `packages/core/AGENTS.md`, and one to login or joining needs `packages/protocol/AGENTS.md`. The core and web `AGENTS.md` files are indexes: each names the file every subject of its package lives in, and a file under `docs/` loads only when it is read.
 
 - `packages/protocol/AGENTS.md`: the wire protocol. Framing and frame sizes, characters, joining, interest, and what breaks the wire (`helloVersion`), with the limits on logins, sockets, and frames, what others see of a dreamer, and the vocabularies and ids in `packages/protocol/docs/`.
-- `packages/core/AGENTS.md`: the index of the gameplay rules and their frames (movement, doors, explored ground, acting, abilities and effects, threat, elites, bosses, gear, trading, drops, speech, posture (emotes and seats), moving another dreamer (swap, push, drag), pools and condition, falling and raising, fixtures and services, levels, talents, paths, peoples, roles and masters, quests, handling things, the bounty board), the sector format, the model registry, and the sound registry, which live in `packages/core/docs/`.
+- `packages/core/AGENTS.md`: the index of the gameplay rules and their frames (movement, doors, explored ground, acting, abilities and effects, threat, elites, bosses, gear, trading, wear and repairs, fireworks, the chest, drops, speech, posture (emotes and seats), moving another dreamer (swap, push, drag), pools and condition, falling and raising, fixtures and services, levels, talents, paths, peoples, roles and masters, quests, handling things, the bounty board), the sector format, the model registry, and the sound registry, which live in `packages/core/docs/`.
 - `packages/data/AGENTS.md`: the database's bounded waits (every query's timeouts), the schema, and the migrations (registered, not discovered, and how to write one).
 - `packages/web/AGENTS.md`: the browser client's golden frames and wire conformance, `window.somnio`, and the index of the rest (the HUD, the maps, input, the scene, loading the models, the splash reel, sound, the web map editor, the web asset pack, the frame budget, and hosting), which lives in `packages/web/docs/` and in the `AGENTS.md` of `packages/web/src/audio/`, `packages/web/src/editor/`, and `packages/web/src/splash/`.
 

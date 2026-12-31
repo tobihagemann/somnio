@@ -12,7 +12,18 @@ import { EDGE_TOLERANCE, distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
 import { pointAhead } from './heading.ts';
 import type { Heading } from './heading.ts';
-import { BASE_ITEMS, NEUTRAL_RARITIES, baseItem, isSetTier, isWardrobeBase, commonItem, offHandTakesWeapons, setPieceItem, slotsFor } from './items.ts';
+import {
+  BASE_ITEMS,
+  NEUTRAL_RARITIES,
+  baseItem,
+  isSetTier,
+  isWardrobeBase,
+  commonItem,
+  offHandTakesWeapons,
+  setPieceItem,
+  slotsFor,
+  staysWithDreamer,
+} from './items.ts';
 import type { BaseItemId, EquipSlot, Item, ItemInstance, NeutralRarity, SetTier, Tier, WardrobeBaseId } from './items.ts';
 import { TRIAL_REWARDS } from './progression.ts';
 import { monsterKind } from './monsterKinds.ts';
@@ -28,17 +39,18 @@ import type { QuestId, QuestReward } from './quests.ts';
 export const PICKUP_REACH = 1;
 
 /**
- * How many drops from nightmares lie for one dreamer at most, across every space. Each lies until
- * its owner leaves the world, and a new one past this takes the oldest away.
+ * How many drops from nightmares lie for one dreamer at most, across every space, and as many piles
+ * of coins, counted apart. Each lies until its owner leaves the world, and a new one past this takes
+ * the oldest of its sort away.
  */
 export const MAX_PERSONAL_DROPS = 50;
 
-/** How long an item a dreamer dropped lies on the ground for anyone before it is gone: long enough to call a friend over. */
+/** How long an item or coins a dreamer dropped lie on the ground for anyone before they are gone: long enough to call a friend over. */
 export const SHARED_LOOT_SECONDS = 900;
 
 /**
- * How many items dreamers dropped lie in one space at most. A new one past this takes the oldest
- * away, so a pile can never flood the frames a join sends.
+ * How many items dreamers dropped lie in one space at most, and as many piles of coins. A new one past
+ * this takes the oldest of its kind away, so nobody can flood the frames a join sends.
  */
 export const MAX_SHARED_DROPS = 100;
 
@@ -81,22 +93,86 @@ export function throwLanding(collision: SpaceCollision, from: Point, heading: He
   return landing;
 }
 
+/** How far round its point an item or a trophy on the ground keeps other drops off. */
+export const ITEM_DROP_RADIUS = 0.35;
+
+/** The sizes a coin pile lies in, by how many coins it holds at least, and how far round its point each keeps other drops off: the farthest rim of its coins. */
+const COIN_PILE_SIZES = [
+  { id: 'few', from: 1, radius: 0.2 },
+  { id: 'handful', from: 16, radius: 0.33 },
+  { id: 'heap', from: 61, radius: 0.43 },
+  { id: 'pouch', from: 251, radius: 0.66 },
+] as const;
+export type CoinPileSize = (typeof COIN_PILE_SIZES)[number];
+
+/** The size a pile of `amount` coins lies in, from 1. */
+export function coinPileSize(amount: number): CoinPileSize {
+  return COIN_PILE_SIZES.findLast((size) => amount >= size.from)!;
+}
+
+/** A drop on the ground that another is laid clear of, and how far round its point it keeps others off. */
+export interface LyingDrop {
+  position: Point;
+  radius: number;
+}
+
+/** How far out a throw looks for a clear spot, ring by ring, and how many degrees apart the spots of a ring lie. */
+const CLEAR_SPOTS = { rings: [THROW_DISTANCE, 1.25, 1.5, 1.75, 2], degrees: 10 } as const;
+
 /**
- * Where `count` drops a nightmare leaves land, scattered from where it stood at `from`: fanned evenly
- * round it from a rolled heading, each nudged on by up to half its share of the turn, so no two lie
- * in one heap, and each `SCATTER_DISTANCE` out as `throwLanding` throws it, short of whatever stops
- * it. One driven off where no dreamer comes, as a swimmer in deep water, leaves them round the
- * nearest point a dreamer stands at (`nearestShore`). `random` gives rolls in `[0, 1)`.
+ * Where a drop of `radius` thrown from `from` lands clear of the drops `lying` there, at least both
+ * radii from each: where `throwLanding` lands it, or, where that is not clear, the clear spot of
+ * `CLEAR_SPOTS` nearest to it that a throw reaches in full. With none clear, it lands where
+ * `throwLanding` lands it, over what lies there.
  */
-export function scatterLandings(collision: SpaceCollision, from: Point, count: number, npcs: readonly Body[], random: () => number): Point[] {
+export function clearLanding(
+  collision: SpaceCollision,
+  from: Point,
+  heading: Heading,
+  meters: number,
+  npcs: readonly Body[],
+  radius: number,
+  lying: readonly LyingDrop[],
+): Point {
+  const landing = throwLanding(collision, from, heading, meters, npcs);
+  const clear = (point: Point): boolean => lying.every((drop) => distance(drop.position, point) >= drop.radius + radius);
+  if (clear(landing)) return landing;
+  const spots = CLEAR_SPOTS.rings.flatMap((ring) =>
+    Array.from({ length: 360 / CLEAR_SPOTS.degrees }, (_, index) => {
+      const toward = heading + index * CLEAR_SPOTS.degrees;
+      return { toward, meters: ring, point: pointAhead(from, toward, ring) };
+    }),
+  );
+  const nearestFirst = spots.filter((spot) => clear(spot.point)).sort((a, b) => distance(a.point, landing) - distance(b.point, landing));
+  const reached = nearestFirst.find((spot) => distance(throwLanding(collision, from, spot.toward, spot.meters, npcs), spot.point) < EDGE_TOLERANCE);
+  return reached?.point ?? landing;
+}
+
+/**
+ * Where the drops a nightmare leaves land, one for each of `radii`, scattered from where it stood at
+ * `from`: fanned evenly round it from a rolled heading, each nudged on by up to half its share of the
+ * turn, and each thrown `SCATTER_DISTANCE` out, clear of the drops `lying` there and of those before
+ * it (`clearLanding`). One driven off where no dreamer comes, as a swimmer in deep water, leaves them
+ * round the nearest point a dreamer stands at (`nearestShore`). `random` gives rolls in `[0, 1)`.
+ */
+export function scatterLandings(
+  collision: SpaceCollision,
+  from: Point,
+  radii: readonly number[],
+  npcs: readonly Body[],
+  lying: readonly LyingDrop[],
+  random: () => number,
+): Point[] {
   const shore = isClear(collision, from, DROP_RADIUS) ? from : nearestShore(collision, from, npcs);
   const start = random() * 360;
-  const spacing = 360 / count;
-  return Array.from({ length: count }, (_, index) => {
+  const spacing = 360 / radii.length;
+  const landed: LyingDrop[] = [];
+  for (const [index, radius] of radii.entries()) {
     const heading = start + (index + random() / 2) * spacing;
     const meters = SCATTER_DISTANCE.min + random() * (SCATTER_DISTANCE.max - SCATTER_DISTANCE.min);
-    return throwLanding(collision, shore, heading, meters, npcs);
-  });
+    landed.push({ position: clearLanding(collision, shore, heading, meters, npcs, radius, [...lying, ...landed]), radius });
+  }
+  return landed.map((drop) => drop.position);
 }
 
 /** How far from a point in deep water a shore is looked for, how far apart the rings of points tried lie, and how many each holds. */
@@ -139,13 +215,37 @@ export const DROP_ODDS = {
 } as const satisfies Record<'nightmare' | NightmareRank, DropOdds>;
 export type DropRank = keyof typeof DROP_ODDS;
 
+/** The piles a boss's coins lie in, and the fewest coins that lie so. */
+const BOSS_COIN_PILES = { count: 5, from: 10 } as const;
+
+/**
+ * The piles a dreamer's share of a foe's bounty lies in, by their coins, which add up to it: one, or
+ * from a boss `BOSS_COIN_PILES`, half the share in the first and the rest split unevenly. A share
+ * of none gives no pile. `random` gives rolls in `[0, 1)`.
+ */
+export function coinPiles(coins: number, rank: DropRank, random: () => number): number[] {
+  if (coins < 1) return [];
+  if (rank !== 'boss' || coins < BOSS_COIN_PILES.from) return [coins];
+  const piles = [Math.round(coins / 2)];
+  let left = coins - piles[0]!;
+  for (let after = BOSS_COIN_PILES.count - 2; after > 0; after -= 1) {
+    const pile = Math.round((left / (after + 1)) * (0.6 + 0.8 * random()));
+    piles.push(pile);
+    left -= pile;
+  }
+  return [...piles, left];
+}
+
 /**
  * The bases a drop of the tier may be: every base of that tier or a lower one but the Moonstone,
- * which only the Healer's trial gives. Lower tiers count, so a higher tier still drops the armor
- * and jewelry it has no bases of its own for.
+ * which only the Healer's trial gives, and an item to use up, which is only bought. Lower tiers
+ * count, so a higher tier still drops the armor and jewelry it has no bases of its own for.
  */
 export function droppableBases(tier: Tier): BaseItemId[] {
-  return (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => baseItem(baseId).tier <= tier && baseItem(baseId).trialOnly !== true);
+  return (Object.keys(BASE_ITEMS) as BaseItemId[]).filter((baseId) => {
+    const base = baseItem(baseId);
+    return base.tier <= tier && base.trialOnly !== true && base.use === undefined;
+  });
 }
 
 /** The kits that hold the off hand, by what they need there. */
@@ -404,7 +504,12 @@ export function setQuests(tier: SetTier): QuestId[] {
 /** The item a dreamer can drop to the ground, by its id: anything they carry or wear but the Moonstone. */
 export function droppableItem(inventory: Inventory, itemId: string): ItemInstance | undefined {
   const item = inventory.bag.find((bagged) => bagged.item.id === itemId)?.item ?? Object.values(inventory.equipped).find((worn) => worn.id === itemId);
-  return item === undefined || baseItem(item.baseId).trialOnly === true ? undefined : item;
+  return item === undefined || staysWithDreamer(item.baseId) ? undefined : item;
+}
+
+/** Whether a dreamer can throw `amount` of their coins to the ground: a whole number, from 1 to all in their purse. */
+export function droppableCoins(inventory: Inventory, amount: number): boolean {
+  return Number.isInteger(amount) && amount >= 1 && amount <= inventory.coins;
 }
 
 /** The rarity a roll in `[0, 1)` lands on, each taking its weight's share of the range in `NEUTRAL_RARITIES` order. */

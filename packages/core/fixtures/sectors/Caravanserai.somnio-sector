@@ -34,10 +34,16 @@
           }
         },
         {
-          "text": "I carry what Mercus carries. He has a roof and a town. I have a camel. I had a camel."
+          "text": "Mercus has a roof and a town. I have a camel. I had a camel."
+        },
+        {
+          "text": "I picked these for you, $name. New ones tomorrow. Nobody asks if I sleep."
         },
         {
           "text": "The road goes no farther, so neither do I. I buy, too. Don't look so pleased."
+        },
+        {
+          "text": "I repair gear, too. Put it down. I'll sigh, but the sigh is free."
         },
         {
           "text": "Our people give their light away, $name. Very noble. Somebody has to sell the lamp oil.",

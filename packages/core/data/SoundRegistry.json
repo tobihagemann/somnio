@@ -400,6 +400,10 @@
       "clips": ["boss-ver-spent"],
       "vary": "level"
     },
+    "coin-land": {
+      "clips": ["coin-land-1", "coin-land-2", "coin-land-3", "coin-land-4"],
+      "vary": "pitch"
+    },
     "creature-aestas-aggro": {
       "clips": ["creature-aestas-aggro"],
       "vary": "level"
@@ -1392,6 +1396,14 @@
       "clips": ["drop-thorn-spear"],
       "vary": "level"
     },
+    "firework-burst": {
+      "clips": ["firework-burst-1", "firework-burst-2", "firework-burst-3"],
+      "vary": "pitch"
+    },
+    "firework-launch": {
+      "clips": ["firework-launch"],
+      "vary": "level"
+    },
     "footstep-grass": {
       "clips": ["footstep-grass-1", "footstep-grass-2", "footstep-grass-3", "footstep-grass-4", "footstep-grass-5"],
       "vary": "pitch"
@@ -1676,12 +1688,24 @@
       "clips": ["swing-1", "swing-2", "swing-3", "swing-4"],
       "vary": "pitch"
     },
+    "ui-chest-close": {
+      "clips": ["ui-chest-close"],
+      "vary": "none"
+    },
+    "ui-chest-open": {
+      "clips": ["ui-chest-open"],
+      "vary": "none"
+    },
     "ui-close": {
       "clips": ["ui-close"],
       "vary": "none"
     },
     "ui-coin": {
       "clips": ["ui-coin"],
+      "vary": "none"
+    },
+    "ui-repair": {
+      "clips": ["ui-repair"],
       "vary": "none"
     },
     "ui-drop": {

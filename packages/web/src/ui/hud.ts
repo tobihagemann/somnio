@@ -6,17 +6,19 @@ import {
   clamp,
   heldQuest,
   hourOfDay,
+  itemCondition,
   barOf,
   levelStats,
   pointsLeft,
   roleTreePoints,
   specTreePoints,
   sunIsUp,
+  isNearlyWornOut,
 } from '@somnio/core';
-import type { AbilityId, AttackRefusal, Bar, EngageAction, Inventory, People, QuestLog, QuestOrBountyId, TalentId } from '@somnio/core';
+import type { AbilityId, AttackRefusal, Bar, EngageAction, Inventory, People, QuestLog, QuestOrBountyId, TalentId, ChestPlace } from '@somnio/core';
 import { CONDITIONS, RARITIES } from '@somnio/protocol';
 import type { Energy, EquipSlot, ProgressionMessage, Role, Service, Spec } from '@somnio/protocol';
-import type { AbilitySlotState, ChatLine, PathTaken, QuestNews, ServiceCarrier, ShadeState } from '@/client';
+import type { AbilitySlotState, ChatLine, GearWorn, PathTaken, QuestNews, ServiceCarrier, ShadeState } from '@/client';
 import { abilityName, t } from '@/i18n';
 import type { CatalogLocale, CatalogTables } from '@/i18n';
 import { DREAM_COLOR, MOONLIGHT, RAISE_COLOR, TELEGRAPH_COLOR } from '@/scene/combatEffects';
@@ -41,7 +43,7 @@ import { HUDTooltip, actsOnLift, setTip } from './hudTooltip';
 import type { Tip } from './hudTooltip';
 import type { KeyboardInset } from './keyboardInset';
 import { CharacterWindow } from './characterWindow';
-import type { CharacterTab } from './characterWindow';
+import type { CharacterSituation, CharacterTab } from './characterWindow';
 import { MapPainter } from './mapPainter';
 import type { MapState, PaintedMap } from './mapPainter';
 import { MapWindow } from './mapWindow';
@@ -63,6 +65,7 @@ import type { TalentWindowState } from './talentWindow';
 import type { TrackedQuest } from './questTracker';
 import { CastBar, OwnFrame, ShadeFrame, TargetFrame, channelTiming } from './unitFrames';
 import type { FramedEntity, OwnFrameState } from './unitFrames';
+import { WearNotice } from './wearNotice';
 
 /**
  * The in-game HUD, DOM over the WebGL canvas so `agent-browser snapshot` and assistive technology
@@ -92,7 +95,11 @@ export interface HUDCallbacks {
   onUnequip: (slot: EquipSlot) => void;
   onMoveItem: (itemId: string, place: number) => void;
   onDropItem: (itemId: string, at?: { clientX: number; clientY: number }) => void;
+  onDropCoins: (amount: number) => void;
+  onUseItem: (itemId: string) => void;
   onSell: (itemId: string) => void;
+  onPutInChest: (itemId: string, at?: ChestPlace) => void;
+  onTakeFromChest: (itemId: string, place?: number) => void;
   /** An item in the Character window, or an ability on the bar, refused where the player put it. */
   onRefused: () => void;
   onToggleWalk: () => void;
@@ -209,8 +216,8 @@ const OVER_MENU = { fixed: 30, scaled: 184 } as const;
  * gap on each side, unscaled, plus the scaled width of the belt with its lanterns, which is wider than
  * the top row's two own frames round a target frame squeezed to its portrait and a short name. Down:
  * the top edge, 30 px round the menu, and a 160 px panel, unscaled, plus the scaled band above the
- * panels (96 px) and the belt with the menu above it (184 px). A shop's banner
- * and purse take more than half of such a panel, which leaves a row of its wares in view.
+ * panels (96 px) and the belt with the menu above it (184 px). A trader's banner, purse, tabs, and
+ * repair take nearly all of such a panel, and his wares scroll in the strip left.
  */
 const FIT = {
   across: { fixed: 2 * (PANELS.edge + 8), scaled: 784 },
@@ -221,7 +228,16 @@ const FIT = {
 const WINDOW_WIDTHS: Readonly<Record<HUDWindowId, number>> = { players: 300, character: 456, talents: 676, quests: 452, map: 1040, emotes: 300 };
 
 /** How wide a carrier's panel stands on a mouse, in px, by the carrier's service. */
-const PANEL_WIDTHS: Readonly<Record<Service, number>> = { fighterMaster: 560, healerMaster: 560, mysticMaster: 560, shopkeeper: 416, bountyBoard: 462 };
+const PANEL_WIDTHS: Readonly<Record<Service, number>> = {
+  fighterMaster: 560,
+  healerMaster: 560,
+  mysticMaster: 560,
+  shopkeeper: 416,
+  bountyBoard: 462,
+  smith: 416,
+  market: 416,
+  chest: 456,
+};
 
 /** Under this much room, in px, a mouse's carrier's panel leaves out their portrait and takes a finger's closer rows (`hud--panel-low`), so a quest's story still shows over what it asks. */
 const LOW_PANEL_ROOM = 440;
@@ -455,6 +471,11 @@ export class GameHUD {
   /** The points left to spend, gold on each part that opens Talents: its menu button, and a finger's ≡ and its Talents entry. */
   private readonly talentBadges: HTMLElement[] = [];
   private shownTalentPoints = 0;
+  /** The anvil on each part that opens the Character window while a worn piece is worn out or nearly so: its menu button, and a finger's ≡ and its Character entry. */
+  private readonly wearBadges: HTMLElement[] = [];
+  /** What is left of the most worn piece worn, in percent. */
+  private leastCondition = 100;
+  private readonly wearNotice = new WearNotice();
   private readonly reducedMotion = prefersReducedMotion();
   private readonly quests: QuestLogList;
   /** What a press on Give up in the Quest log asks, over the windows. */
@@ -521,7 +542,10 @@ export class GameHUD {
       callbacks,
       this.coarse,
       () => this.closeWindow('character', true),
-      () => this.forgetHover(this.character.card.root),
+      () => {
+        this.forgetHover(this.character.card.root);
+        this.forgetHover(this.character.amountCard.root);
+      },
       () => this.tooltip.hide(),
       now,
       options.signal,
@@ -639,11 +663,11 @@ export class GameHUD {
       this.globes = undefined;
       this.walk = undefined;
       this.stick = new ThumbStick(callbacks.stick);
-      const sheetButton = (label: string, art: HUDGlyph, onPress: () => void, badge = false): HTMLButtonElement => {
+      const sheetButton = (label: string, art: HUDGlyph, onPress: () => void, badge?: HTMLElement): HTMLButtonElement => {
         const node = element('button', {
           className: 'fantasy-button hud-sheet__item',
           attributes: { type: 'button' },
-          children: [glyph(art), element('span', { text: label }), ...(badge ? [this.talentBadge()] : [])],
+          children: [glyph(art), element('span', { text: label }), ...(badge === undefined ? [] : [badge])],
         });
         node.addEventListener('click', onPress);
         return node;
@@ -653,8 +677,8 @@ export class GameHUD {
         attributes: { 'aria-label': t('Menu') },
         children: [
           sheetButton(t('Players'), HUD_ICONS.players, () => this.openWindow('players', true)),
-          sheetButton(t('Character'), HUD_ICONS.character, () => this.openWindow('character', true)),
-          sheetButton(t('Talents'), HUD_ICONS.talents, () => this.openWindow('talents', true), true),
+          sheetButton(t('Character'), HUD_ICONS.character, () => this.openWindow('character', true), this.wearBadge()),
+          sheetButton(t('Talents'), HUD_ICONS.talents, () => this.openWindow('talents', true), this.talentBadge()),
           sheetButton(t('Quest log'), HUD_ICONS.quests, () => this.openWindow('quests', true)),
           sheetButton(t('Emotes'), HUD_ICONS.emotes, () => this.openWindow('emotes', true)),
           sheetButton(t('Map'), HUD_ICONS.map, () => this.openWindow('map', true)),
@@ -668,7 +692,7 @@ export class GameHUD {
         }),
       );
       this.sheetToggle.setAttribute('aria-expanded', 'false');
-      this.sheetToggle.append(this.talentBadge());
+      this.sheetToggle.append(this.talentBadge(), this.wearBadge());
       const nextTarget = nextTargetButton(() => callbacks.onNextTarget());
       const pickup = pickupButton(() => callbacks.onPickUp());
       const strip = element('div', {
@@ -741,10 +765,11 @@ export class GameHUD {
         const key = WINDOW_KEYS[id][0].toUpperCase();
         const node = setTip(
           iconButton(label, glyph(art), () => this.toggleWindow(id), { className: 'hud-menu__item' }),
-          () => ({ title: label, aside: key, ...(id === 'talents' && this.shownTalentPoints > 0 ? { lines: [this.talentPointsLine()] } : {}) }),
+          () => ({ title: label, aside: key, lines: this.badgeLines(id) }),
         );
         node.append(element('span', { className: 'hud-menu__key', text: key, attributes: { 'aria-hidden': 'true' } }));
         if (id === 'talents') node.append(this.talentBadge());
+        if (id === 'character') node.append(this.wearBadge());
         node.setAttribute('aria-pressed', 'false');
         this.windowToggles.set(id, node);
         return node;
@@ -800,6 +825,7 @@ export class GameHUD {
       this.windows.map.root,
       this.windows.emotes.root,
       this.character.card.root,
+      this.character.amountCard.root,
       this.talents.card.root,
       this.giveUpCard.root,
       this.shadeFrame.root,
@@ -822,7 +848,9 @@ export class GameHUD {
         this.windows.quests.root,
         this.windows.map.root,
         this.windows.emotes.root,
+        this.wearNotice.root,
         this.character.card.root,
+        this.character.amountCard.root,
         this.talents.card.root,
         this.giveUpCard.root,
         this.character.notice,
@@ -887,7 +915,9 @@ export class GameHUD {
       this.windows.quests.root,
       this.windows.map.root,
       this.windows.emotes.root,
+      this.wearNotice.root,
       this.character.card.root,
+      this.character.amountCard.root,
       this.talents.card.root,
       this.giveUpCard.root,
       this.shadeFrame.root,
@@ -910,13 +940,18 @@ export class GameHUD {
     this.prompt = prompt;
   }
 
+  /** Whether nothing is said over the world now: while the fallen notice stands, and on a finger while the menu, a window, a carrier's panel, or a shared quest's prompt is open. */
+  private get saysNothing(): boolean {
+    const shows = (part: HTMLElement | undefined): boolean => part !== undefined && !isHidden(part);
+    return shows(this.fallenNotice) || (this.coarse && (this.covered || shows(this.sheet) || shows(this.prompt)));
+  }
+
   /**
    * How tall what is said under the target frame may stand now, in px before the HUD's scale. A prompt
    * counts at its whole height, since something said below it while the column is short squeezes it.
    */
   private get roomToSay(): number {
-    const shows = (part: HTMLElement | undefined): boolean => part !== undefined && !isHidden(part);
-    if (shows(this.fallenNotice) || (this.coarse && (this.covered || shows(this.sheet) || shows(this.prompt)))) return 0;
+    if (this.saysNothing) return 0;
     if (this.prompt === undefined || isHidden(this.prompt)) return Infinity;
     const asks = this.prompt.querySelector('.fantasy-scroll');
     const cut = asks === null ? 0 : asks.scrollHeight - asks.clientHeight;
@@ -932,12 +967,14 @@ export class GameHUD {
   /**
    * Stands a carrier's panel among the HUD's parts, in the place and stacking `hud.css` gives it, so the prompt,
    * the line, and the banner under the target frame stand over it. A press on its buttons hands the
-   * keyboard back to the world, as on every HUD part.
+   * keyboard back to the world, as on every HUD part, and one on an item of the chest is the Character
+   * window's.
    */
   standCarrierPanel(panel: HTMLElement): void {
     this.root.append(panel);
     this.underWindows.push(panel);
     this.carrierPanel = panel;
+    this.character.takePresses(panel);
     this.heightWatch.observe(panel);
   }
 
@@ -1188,6 +1225,7 @@ export class GameHUD {
     if (!shown) {
       this.tooltip.hide();
       this.questFeedback.clear();
+      this.wearNotice.hide();
       for (const id of [...this.openWindows]) this.closeWindow(id);
       this.placer.cancelCarry();
       this.letGoOfStick();
@@ -1302,12 +1340,30 @@ export class GameHUD {
         badge.classList.add('hud-badge--new');
       }
     }
-    const said = points === 0 ? undefined : this.talentPointsLine();
-    for (const badge of this.talentBadges) {
-      const part = badge.parentElement;
-      if (said === undefined) part?.removeAttribute('aria-description');
-      else part?.setAttribute('aria-description', said);
+    this.describeBadges();
+  }
+
+  /** Says on each part with a badge what the badges on it stand for, which are pictures alone. */
+  private describeBadges(): void {
+    const [talents, wear] = [this.badgeLines('talents'), this.badgeLines('character')];
+    const said = new Map<HTMLElement, string[]>();
+    for (const [badges, lines] of [
+      [this.talentBadges, talents],
+      [this.wearBadges, wear],
+    ] as const) {
+      for (const { parentElement: part } of badges) if (part !== null) said.set(part, [...(said.get(part) ?? []), ...lines]);
     }
+    for (const [part, lines] of said) {
+      if (lines.length === 0) part.removeAttribute('aria-description');
+      else part.setAttribute('aria-description', lines.join('. '));
+    }
+  }
+
+  /** What the badge on the parts that open the window stands for, while it shows. */
+  private badgeLines(id: HUDWindowId): string[] {
+    if (id === 'talents' && this.shownTalentPoints > 0) return [this.talentPointsLine()];
+    if (id !== 'character' || !isNearlyWornOut(this.leastCondition)) return [];
+    return [this.leastCondition === 0 ? t('Some of your gear is worn out') : t('Some of your gear is nearly worn out')];
   }
 
   /**
@@ -1350,15 +1406,25 @@ export class GameHUD {
     return badge;
   }
 
+  /** An anvil in a dark disc, hidden while nothing worn is worn out or nearly so. */
+  private wearBadge(): HTMLElement {
+    const badge = element('span', { className: 'hud-badge hud-badge--wear hidden', attributes: { 'aria-hidden': 'true' }, children: [glyph(HUD_ICONS.anvil)] });
+    this.wearBadges.push(badge);
+    return badge;
+  }
+
   renderSelf(state: OwnFrameState): void {
     this.character.window.showHeading(state.name);
     this.ownFrame.render(state, this.now());
     this.ownCast.render(state.channel === undefined ? undefined : channelTiming(state.channel), this.now());
   }
 
-  /** Closes the give-up card as the player falls, or its Give up would stand beside the fallen notice's own, which gives up something else. */
+  /** Closes the give-up card as the player falls, or its Give up would stand beside the fallen notice's own, which gives up something else. The wear notice of the fall before goes too. */
   renderFallen(fallen: boolean): void {
-    if (fallen && !this.fallen) this.giveUpCard.close();
+    if (fallen && !this.fallen) {
+      this.giveUpCard.close();
+      this.wearNotice.hide();
+    }
     this.fallen = fallen;
   }
 
@@ -1428,9 +1494,28 @@ export class GameHUD {
     this.players.render(players, selection);
   }
 
-  /** `people` is the player's, `undefined` for one this build does not know, and `shopLocked` whether the shop's trades are locked while the shop is open, `undefined` with no shop open. */
-  renderCharacter(inventory: Inventory, progression: ProgressionMessage, people: People | undefined, shopLocked: boolean | undefined): void {
-    this.character.render(inventory, progression, people, shopLocked);
+  /** `people` is the player's, `undefined` for one this build does not know, and `situation` what a press on an item reads besides. */
+  renderCharacter(inventory: Inventory, progression: ProgressionMessage, people: People | undefined, situation?: CharacterSituation): void {
+    this.character.render(inventory, progression, people, situation);
+    this.renderWear(Math.min(100, ...Object.values(inventory.equipped).map(itemCondition)));
+  }
+
+  /** Shows the anvil on each part that opens the Character window by the most worn piece worn, and takes the wear notice away once no piece is nearly worn out. */
+  private renderWear(leastCondition: number): void {
+    if (leastCondition === this.leastCondition) return;
+    this.leastCondition = leastCondition;
+    const marked = isNearlyWornOut(leastCondition);
+    for (const badge of this.wearBadges) {
+      setHidden(badge, !marked);
+      badge.classList.toggle('hud-badge--worn-out', leastCondition === 0);
+    }
+    if (!marked) this.wearNotice.hide();
+    this.describeBadges();
+  }
+
+  /** Says once what a fall wore out or nearly so, from the next tick with room for it: not where `saysNothing`, nor on a finger over a banner. */
+  showGearWorn(worn: GearWorn): void {
+    this.wearNotice.show(worn, this.now());
   }
 
   /** Shows a tab of the Character window. */
@@ -1563,14 +1648,16 @@ export class GameHUD {
    * bounty held has left. The maps follow the player and what they mark (`map`, `undefined` while the player is
    * placed nowhere). The tip shown also follows its part. The line and the banner wait while the
    * fallen notice stands in their place, while a quest shared with the player leaves them no room, and on
-   * a finger while that, the menu, a window, or a carrier's panel is open (`roomToSay`).
+   * a finger while that, the menu, a window, or a carrier's panel is open (`roomToSay`). The wear
+   * notice waits, its time standing still, while the loading cover stands (`covered`).
    */
-  tick(nowMs: number, clock: HUDClock, map?: MapState): void {
+  tick(nowMs: number, clock: HUDClock, map?: MapState, covered = false): void {
     const wallMs = this.wallNow();
     this.tracker.tick(wallMs);
     this.quests.tick(wallMs);
     this.chat.tick(nowMs);
     this.questFeedback.tick(nowMs, this.roomToSay);
+    this.wearNotice.tick(nowMs, covered || this.saysNothing || (this.coarse && this.questFeedback.showsBanner));
     this.levelBar.tick(nowMs);
     for (const slot of this.abilitySlots) slot?.tick(nowMs);
     this.shadeFrame.tick(nowMs);
@@ -1583,7 +1670,9 @@ export class GameHUD {
       this.smallMap.tick(nowMs, map);
       this.map.tick(nowMs, map);
     }
-    this.tooltip.refresh(nowMs);
+    // The card says what the purse's tip would, and the tip would cover it.
+    if (this.character.amountCard.key === undefined) this.tooltip.refresh(nowMs);
+    else this.tooltip.hide();
     const shown = JSON.stringify([clock.worldSeconds === undefined ? null : Math.floor(clock.worldSeconds / 60), clock.place ?? null]);
     if (shown === this.shownClock) return;
     this.shownClock = shown;
@@ -1622,7 +1711,7 @@ export class GameHUD {
 
   /**
    * Escape closes what the HUD has open, one thing at a time: the question before a quest is given up, the
-   * menu sheet, an item carried, an item's card, then the newest window. Reports whether it closed anything. The chat is the shell's to close.
+   * menu sheet, an item carried, an item's card or the one that asks how many coins to drop, then the newest window. Reports whether it closed anything. The chat is the shell's to close.
    */
   escape(): boolean {
     if (this.giveUpCard.isOpen) {
@@ -1634,7 +1723,7 @@ export class GameHUD {
       return true;
     }
     if (this.character.cancelCarry()) return true;
-    for (const card of [this.character.card, this.talents.card]) {
+    for (const card of [this.character.card, this.character.amountCard, this.talents.card]) {
       if (card.key === undefined) continue;
       card.close();
       return true;

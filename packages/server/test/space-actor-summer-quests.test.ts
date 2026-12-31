@@ -15,6 +15,7 @@ import type { Character, ItemInstance, MonsterSpawn, Point, QuestId, QuestLog, S
 import type { SomnioMessage, Thing } from '@somnio/protocol';
 import {
   BESIDE_GHOST,
+  COINS,
   CUDGEL,
   GHOST,
   GHOST_AT,
@@ -199,7 +200,7 @@ describe('handling a thing', () => {
       const { entityId: id } = attachPlayer(world.space, at, 'digger', {
         character,
         outbox,
-        inventory: carrying({ worn: [hand], bag: [spare, dropped] }),
+        inventory: carrying({ coins: COINS, worn: [hand], bag: [spare, dropped] }),
       });
       const hurt = attachPlayer(world.space, { x: 5.8, z: 5.9 }, 'hurt', { character: wounded(50) }).entityId;
       const fallen = attachPlayer(world.space, { x: 5, z: 6.6 }, 'fallen', { character: wounded(0) }).entityId;
@@ -265,6 +266,7 @@ describe('handling a thing', () => {
       ],
       ['pushing', ({ space, id, hurt }) => space.handlePush(hurt, id)],
       ['dropping an item', ({ space, id, spare }) => space.handleDropItem(spare.id, 0, id)],
+      ['throwing coins', ({ space, id }) => space.handleDropCoins(10, 0, id)],
       ['picking up a drop', ({ space, id, sent }) => space.handlePickUp(payloads(sent, 'loot')[0]!.lootId, id)],
       ['speaking to a carrier', ({ space, id }) => space.handleInteract(FAENIA, id)],
       ['switching slot 1 on', ({ space, id }) => space.handleEngage(true, id)],

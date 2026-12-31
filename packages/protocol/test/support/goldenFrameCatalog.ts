@@ -20,10 +20,14 @@ const NPC_ID = 'npc:EdariaLibrary/libus';
 const MASTER_ID = 'npc:EdariaFighterHall/pugnax';
 const SHOPKEEPER_ID = 'npc:EdariaShop/mercus';
 const BOARD_ID = 'fixture:EdariaSquare/fixture-1';
+const SMITH_ID = 'npc:EdariaSquare/incus';
+const MARKET_KEEPER_ID = 'npc:EdariaSquare/nundinus';
+const CHEST_ID = 'fixture:EdariaInn/chest';
 const SWORD_ID = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';
 const MOONSTONE_ID = '0190a1b2-c3d5-7a1b-9c2d-3e4f5a6b7c8d';
 const CAP_ID = '0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e';
 const BRACELET_ID = '0190a1b2-c3d7-7c3d-8e4f-5a6b7c8d9eaf';
+const FIREWORKS_ID = '0190a1b2-c3d8-7d4e-8f5a-6b7c8d9eafb0';
 const LOOT_ID = 'loot-12';
 const BENCH_SEAT = { sector: 'EdariaFighterHall', placementId: 'bench-1', place: 1 } as const;
 const BOUNTY_ID = 'bounty:168000:Graveyard:skeleton-warrior:collect';
@@ -50,6 +54,18 @@ const SET_PIECE: ItemMessage = {
     { affixId: 'steadiness', value: 20 },
   ],
   requiredLevel: 18,
+};
+
+const FIREWORKS: ItemMessage = { id: FIREWORKS_ID, baseId: 'fireworks', tier: 1, rarity: 'common', affixes: [], requiredLevel: 1, count: 5 };
+
+const WORN_SWORD: ItemMessage = {
+  id: SWORD_ID,
+  baseId: 'sword',
+  tier: 1,
+  rarity: 'rare',
+  affixes: [{ affixId: 'damage', value: 2 }],
+  requiredLevel: 4,
+  wear: 70,
 };
 
 /** Every record array populated at once, both ground mark shapes, and a placement that carries a non-zero `yaw` and `elevation`. */
@@ -184,7 +200,9 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'unequip', message: { tag: 'unequip', payload: { slot: 'offHand' } } },
   { name: 'moveItem', message: { tag: 'moveItem', payload: { itemId: CAP_ID, place: 7 } } },
   { name: 'dropItem', message: { tag: 'dropItem', payload: { itemId: CAP_ID, heading: 247.5 } } },
+  { name: 'dropCoins', message: { tag: 'dropCoins', payload: { amount: 120, heading: 247.5 } } },
   { name: 'pickUp', message: { tag: 'pickUp', payload: { lootId: LOOT_ID } } },
+  { name: 'useItem', message: { tag: 'useItem', payload: { itemId: FIREWORKS_ID } } },
   { name: 'interact', message: { tag: 'interact', payload: { carrierId: NPC_ID } } },
   { name: 'interact-fixture', message: { tag: 'interact', payload: { carrierId: BOARD_ID } } },
   { name: 'handle', message: { tag: 'handle', payload: { thingId: 'thing:EarlySummer/smudge-pot-1' } } },
@@ -206,9 +224,19 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'resetTalents', message: { tag: 'resetTalents', payload: { carrierId: MASTER_ID } } },
   { name: 'chooseSpec', message: { tag: 'chooseSpec', payload: { carrierId: MASTER_ID, spec: 'fighter-tank' } } },
   { name: 'setBar', message: { tag: 'setBar', payload: { places: [{}, { abilityId: 'lunge' }, {}, { abilityId: 'cleave' }, {}] } } },
-  { name: 'buy', message: { tag: 'buy', payload: { carrierId: SHOPKEEPER_ID, baseId: 'dagger' } } },
+  { name: 'askGoods', message: { tag: 'askGoods', payload: { carrierId: SHOPKEEPER_ID } } },
+  { name: 'buy', message: { tag: 'buy', payload: { carrierId: SHOPKEEPER_ID, itemId: SWORD_ID } } },
   { name: 'sell', message: { tag: 'sell', payload: { carrierId: SHOPKEEPER_ID, itemId: CAP_ID } } },
   { name: 'buyBack', message: { tag: 'buyBack', payload: { carrierId: SHOPKEEPER_ID, itemId: CAP_ID } } },
+  { name: 'buyWare', message: { tag: 'buyWare', payload: { carrierId: MARKET_KEEPER_ID, baseId: 'fireworks', count: 5 } } },
+  { name: 'repair', message: { tag: 'repair', payload: { carrierId: SMITH_ID, itemId: SWORD_ID } } },
+  { name: 'repair-everything', message: { tag: 'repair', payload: { carrierId: SMITH_ID } } },
+  { name: 'openChest', message: { tag: 'openChest', payload: { carrierId: CHEST_ID } } },
+  { name: 'putInChest', message: { tag: 'putInChest', payload: { carrierId: CHEST_ID, itemId: CAP_ID, shelf: 1 } } },
+  { name: 'putInChest-at-place', message: { tag: 'putInChest', payload: { carrierId: CHEST_ID, itemId: CAP_ID, shelf: 0, place: 23 } } },
+  { name: 'takeFromChest', message: { tag: 'takeFromChest', payload: { carrierId: CHEST_ID, itemId: CAP_ID } } },
+  { name: 'takeFromChest-to-place', message: { tag: 'takeFromChest', payload: { carrierId: CHEST_ID, itemId: CAP_ID, place: 7 } } },
+  { name: 'buyShelf', message: { tag: 'buyShelf', payload: { carrierId: CHEST_ID, shelf: 1 } } },
   { name: 'wake', message: { tag: 'wake', payload: {} } },
   { name: 'leaveGame', message: { tag: 'leaveGame', payload: {} } },
   { name: 'redeemSession', message: { tag: 'redeemSession', payload: { token: 'tok-abc' } } },
@@ -595,6 +623,36 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     },
   },
   {
+    name: 'inventory-worn-and-stacked',
+    message: { tag: 'inventory', payload: { coins: 100, equipped: [{ slot: 'mainHand', item: WORN_SWORD }], bag: [{ place: 0, item: FIREWORKS }] } },
+  },
+  {
+    name: 'inventory-after-purchase-of-several',
+    message: {
+      tag: 'inventory',
+      payload: { coins: 5, equipped: [], bag: [], trade: { kind: 'bought', baseId: 'fireworks', tier: 1, rarity: 'common', count: 5, coins: 125 } },
+    },
+  },
+  {
+    name: 'inventory-after-repair',
+    message: {
+      tag: 'inventory',
+      payload: { coins: 58, equipped: [], bag: [], trade: { kind: 'repaired', coins: 42, item: { baseId: 'cap', tier: 3, rarity: 'epic', line: 'healer' } } },
+    },
+  },
+  {
+    name: 'inventory-after-repair-of-everything',
+    message: { tag: 'inventory', payload: { coins: 10, equipped: [], bag: [], trade: { kind: 'repaired', coins: 90 } } },
+  },
+  {
+    name: 'inventory-after-reset',
+    message: { tag: 'inventory', payload: { coins: 100, equipped: [], bag: [], trade: { kind: 'reset', coins: 600 } } },
+  },
+  {
+    name: 'inventory-after-shelf',
+    message: { tag: 'inventory', payload: { coins: 100, equipped: [], bag: [], trade: { kind: 'shelf', coins: 500 } } },
+  },
+  {
     name: 'inventory-after-drop',
     message: {
       tag: 'inventory',
@@ -630,6 +688,32 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     message: { tag: 'inventory', payload: { coins: 100, equipped: [], bag: [], pickedUp: { kind: 'trophy', monsterKind: 'skeleton-warrior' } } },
   },
   {
+    name: 'inventory-after-coins',
+    message: { tag: 'inventory', payload: { coins: 140, equipped: [], bag: [], pickedUp: { kind: 'coins', amount: 40 } } },
+  },
+  {
+    name: 'goods',
+    message: {
+      tag: 'goods',
+      payload: { carrierId: SHOPKEEPER_ID, day: 20817, goods: [{ id: SWORD_ID, baseId: 'sword', tier: 1, rarity: 'common', affixes: [], requiredLevel: 1 }] },
+    },
+  },
+  {
+    name: 'chest',
+    message: {
+      tag: 'chest',
+      payload: {
+        carrierId: CHEST_ID,
+        shelves: 2,
+        items: [
+          { shelf: 0, place: 3, item: WORN_SWORD },
+          { shelf: 1, place: 23, item: FIREWORKS },
+        ],
+      },
+    },
+  },
+  { name: 'chest-unavailable', message: { tag: 'chest', payload: { carrierId: CHEST_ID, shelves: 0, items: [], unavailable: true } } },
+  {
     name: 'loot',
     message: { tag: 'loot', payload: { lootId: LOOT_ID, x: 31.5, z: -12.25, contents: { kind: 'item', baseId: 'cap', tier: 2, rarity: 'uncommon' } } },
   },
@@ -645,6 +729,17 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
     message: {
       tag: 'loot',
       payload: { lootId: LOOT_ID, x: 31.5, z: -12.25, contents: { kind: 'trophy', monsterKind: 'skeleton-warrior' }, from: { x: 31, z: -12 } },
+    },
+  },
+  {
+    name: 'loot-coins',
+    message: { tag: 'loot', payload: { lootId: LOOT_ID, x: 31.5, z: -12.25, contents: { kind: 'coins', amount: 120 }, from: { x: 31, z: -12 } } },
+  },
+  {
+    name: 'loot-stack',
+    message: {
+      tag: 'loot',
+      payload: { lootId: LOOT_ID, x: 31.5, z: -12.25, contents: { kind: 'item', baseId: 'fireworks', tier: 1, rarity: 'common', count: 5 }, shared: true },
     },
   },
   {
@@ -988,6 +1083,7 @@ export const GOLDEN_FRAME_ENTRIES: readonly GoldenFrameEntry[] = [
   { name: 'landed-heal', message: { tag: 'landed', payload: { targetId: PLAYER_ID, kind: 'heal', amount: 3, overheal: 1 } } },
   { name: 'poolOfLight', message: { tag: 'poolOfLight', payload: { id: 'pool-2', x: 9, z: 4.5, radius: 2, seconds: 3.25 } } },
   { name: 'poolOfLight-ended', message: { tag: 'poolOfLight', payload: { id: 'pool-2', x: 9, z: 4.5, radius: 2, seconds: 0 } } },
+  { name: 'firework', message: { tag: 'firework', payload: { x: 9, z: 4.5, seed: -1640531527 } } },
   {
     name: 'sensed',
     message: {

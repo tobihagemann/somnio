@@ -8,6 +8,7 @@ import {
   QUEST_GEAR_RARITIES,
   QUEST_IDS,
   SEASON_LEVELS,
+  WEAR,
   WORLD_TIME_RATE,
   advancedQuests,
   bountyLands,
@@ -43,6 +44,7 @@ import {
   questComplete,
   rareChance,
   rectCenter,
+  repairAllPrice,
   resolveDoor,
   rollDrops,
   setChance,
@@ -60,12 +62,14 @@ import {
   withAccepted,
   withAcceptedBounty,
   withTurnedIn,
+  wornBy,
 } from '@somnio/core';
 import type {
   BossKindId,
   ActiveQuest,
   Bounty,
   DropRank,
+  Inventory,
   Land,
   LevelProgress,
   MonsterKindId,
@@ -210,10 +214,14 @@ export function fightMeasure(
 /** The measure against a nightmare of a kind and rank, with the build a dreamer brings to its land, an elite's over every trait. */
 export type FightLookup = (kindId: MonsterKindId, rank: DropRank) => FightMeasure | undefined;
 
+/** What a dreamer carries in their fights against a nightmare of a kind, whatever its rank. */
+export type KitLookup = (kindId: MonsterKindId) => Inventory;
+
 export interface PlayTimeInput {
   sectors: ReadonlyMap<string, Sector>;
   role: Role;
   fights: FightLookup;
+  kits: KitLookup;
 }
 
 /** Real seconds from the start of a run until the world's clock next reads `hour` after `after`, the run starting at `startHour`. */
@@ -424,7 +432,7 @@ function stretch(sector: string, from: Point, to: Point): Stretch {
   return { sector, seconds: distance(from, to) / RUN_METERS_PER_SECOND };
 }
 
-function secondsOf(stretches: readonly Stretch[]): number {
+function secondsOf(stretches: readonly Pick<Stretch, 'seconds'>[]): number {
   return stretches.reduce((sum, { seconds }) => sum + seconds, 0);
 }
 
@@ -933,6 +941,38 @@ function payOf(events: readonly RouteEvent[], role: Role): Pay {
   return pay;
 }
 
+/** What a run through a stretch of a season earns, and what its falls cost, on average. */
+export interface CoinStretch {
+  hours: number;
+  /** From nightmares, quests, and bounties. */
+  coinsPerHour: number;
+  /** What selling everything nightmares drop brings beside them. */
+  salesPerHour: number;
+  falls: number;
+  /** What repairing after every fall costs. */
+  repairs: number;
+}
+
+/** What `runs` runs earn and what their falls cost, on average, from the events of them all. A lone dreamer has nobody to raise them, so each fall is given up and costs both wears. */
+export function coinStretch(events: readonly RouteEvent[], runs: number, { role, kits }: Pick<PlayTimeInput, 'role' | 'kits'>): CoinStretch {
+  const { coins } = payOf(events, role);
+  const hours = secondsOf(events) / 3600;
+  // An egg fells nobody, and no fight against one is measured, so it has no kit.
+  const fallen = events.filter((event) => event.kind === 'fight').filter(({ losses }) => losses > 0);
+  return {
+    hours: hours / runs,
+    coinsPerHour: (coins.nightmares + coins.quests + coins.bounties) / hours,
+    salesPerHour: coins.sales / hours,
+    falls: fallen.reduce((sum, { losses }) => sum + losses, 0) / runs,
+    repairs: fallen.reduce((sum, { losses, monsterKind: kindId }) => sum + losses * fallPrice(kits(kindId)), 0) / runs,
+  };
+}
+
+/** What repairing everything worn costs after a fall given up. */
+function fallPrice(kit: Inventory): number {
+  return repairAllPrice(wornBy(wornBy(kit, WEAR.fall), WEAR.giveUp).equipped);
+}
+
 /** Where experience comes from. A fight's includes what mending in it gives. */
 export const EXPERIENCE_SOURCES = ['nightmares', 'quests', 'bounties'] as const;
 export type ExperienceSource = (typeof EXPERIENCE_SOURCES)[number];
@@ -1019,6 +1059,8 @@ export interface SpringTime {
   hoursPerRare: number;
   hoursPerSetPiece: number;
   coinsPerHour: Readonly<Record<CoinSource, number>>;
+  /** The coins of the whole route. */
+  purse: CoinStretch;
   /** The level at the end, a fraction for the way to the next, and the hours each level took on average. */
   level: number;
   hoursPerLevel: number;
@@ -1135,6 +1177,8 @@ export interface SeasonTime {
   /** How often they fall over the whole of it. */
   falls: number;
   atTheHeart: Gathered;
+  /** The coins of the way there. */
+  purse: CoinStretch;
 }
 
 /** How long summer takes a lone dreamer who comes to it at its first level. */
@@ -1153,6 +1197,7 @@ export function summerTime(input: PlayTimeInput): SeasonTime {
       rares: runs.perRun(rares),
       setPieces: runs.perRun(setPieces),
     },
+    purse: coinStretch(runs.toTheHeart, runs.growths.length, input),
   };
 }
 
@@ -1174,6 +1219,7 @@ export function playTime(input: PlayTimeInput): PlayTime {
           hoursPerRare: hours / perRun(pay.rares),
           hoursPerSetPiece: hours / perRun(pay.setPieces),
           coinsPerHour: Object.fromEntries(COIN_SOURCES.map((source) => [source, perRun(pay.coins[source]) / hours])) as Record<CoinSource, number>,
+          purse: coinStretch(events, runs.growths.length, input),
           level,
           hoursPerLevel: hours / (level - 1),
           experiencePerHour: Object.fromEntries(

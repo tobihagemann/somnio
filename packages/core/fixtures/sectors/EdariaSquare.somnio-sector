@@ -2068,16 +2068,16 @@
           "text": "I've priced the jug four times. Each time I like it more."
         },
         {
-          "text": "What would I do with coins? Buy the jug?"
+          "text": "Fireworks only go off under the open sky. Good. The jug sleeps indoors."
         },
         {
           "text": "Two more stalls are coming. I told them the best spot was taken. By the jug."
         }
       ],
       "facing": 35,
-      "greeting": "You can look, $name. But don't fall in love with the jug. I was first.",
-      "id": "nundina",
-      "name": "Nundina",
+      "greeting": "Look all you like, $name. The fireworks are for sale. The jug isn't.",
+      "id": "nundinus",
+      "name": "Nundinus",
       "outfit": [
         {
           "baseId": "cap",
@@ -2086,7 +2086,7 @@
         },
         {
           "slot": "shoulders",
-          "wearId": "nundina-apron"
+          "wearId": "nundinus-apron"
         },
         {
           "baseId": "tunic",
@@ -2104,6 +2104,7 @@
           "tier": 4
         }
       ],
+      "service": "market",
       "x": 17.6,
       "z": 17.2
     },
@@ -2160,14 +2161,14 @@
           "text": "...The anvil came first, with four carriers. I carried it in. They carried the bill."
         },
         {
-          "text": "...Bring me what's broken once the roof is on. Not before. I'd only lose it."
+          "text": "...The roof is on. So bring me what's worn. I don't lose things anymore. Hardly ever."
         },
         {
-          "text": "...Pugnax asks every morning if I'm open. I point up. He looks. There's still sky."
+          "text": "...Pugnax was here first, with everything he wears. He said he never fell. I hadn't asked."
         }
       ],
-      "facing": 20,
-      "greeting": "...Careful, $name. That's hot. Well. It will be.",
+      "facing": 110,
+      "greeting": "...Careful, $name. That's hot. This time it is.",
       "id": "incus",
       "name": "Incus",
       "outfit": [
@@ -2195,8 +2196,9 @@
           "tier": 3
         }
       ],
-      "x": 29.6,
-      "z": 31.6
+      "service": "smith",
+      "x": 28.44,
+      "z": 30.69
     },
     {
       "characterModelId": "dreamer-lumina",
@@ -3691,9 +3693,9 @@
     },
     {
       "id": "town-smithy-1",
-      "line": "The chimney is finished. It has nothing to smoke about yet.",
+      "line": "The horseshoe on the anvil still glows. Nobody in Edaria has a horse.",
       "placement": "town-smithy-1",
-      "title": "The smithy, half built"
+      "title": "The smithy"
     },
     {
       "id": "town-tailor-1",
@@ -3709,7 +3711,7 @@
     },
     {
       "id": "market-stall-c-1",
-      "line": "All it lacks is someone willing to part with something.",
+      "line": "What stands on the counter is not for sale. What lies under it is.",
       "placement": "market-stall-c-1",
       "title": "A market stall, half built"
     },

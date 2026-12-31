@@ -108,6 +108,12 @@
     },
     "tag": "answerQuestOffer"
   },
+  "askGoods": {
+    "payload": {
+      "carrierId": "npc:EdariaShop/mercus"
+    },
+    "tag": "askGoods"
+  },
   "blow": {
     "payload": {
       "attackerId": "0b9f6c1e-5d4a-4e7b-9a6c-1d2e3f4a5b6c",
@@ -202,8 +208,8 @@
   },
   "buy": {
     "payload": {
-      "baseId": "dagger",
-      "carrierId": "npc:EdariaShop/mercus"
+      "carrierId": "npc:EdariaShop/mercus",
+      "itemId": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b"
     },
     "tag": "buy"
   },
@@ -213,6 +219,21 @@
       "itemId": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e"
     },
     "tag": "buyBack"
+  },
+  "buyShelf": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "shelf": 1
+    },
+    "tag": "buyShelf"
+  },
+  "buyWare": {
+    "payload": {
+      "baseId": "fireworks",
+      "carrierId": "npc:EdariaSquare/nundinus",
+      "count": 5
+    },
+    "tag": "buyWare"
   },
   "characterResult": {
     "payload": {
@@ -263,6 +284,55 @@
       ]
     },
     "tag": "characters"
+  },
+  "chest": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "items": [
+        {
+          "item": {
+            "affixes": [
+              {
+                "affixId": "damage",
+                "value": 2
+              }
+            ],
+            "baseId": "sword",
+            "id": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
+            "rarity": "rare",
+            "requiredLevel": 4,
+            "tier": 1,
+            "wear": 70
+          },
+          "place": 3,
+          "shelf": 0
+        },
+        {
+          "item": {
+            "affixes": [],
+            "baseId": "fireworks",
+            "count": 5,
+            "id": "0190a1b2-c3d8-7d4e-8f5a-6b7c8d9eafb0",
+            "rarity": "common",
+            "requiredLevel": 1,
+            "tier": 1
+          },
+          "place": 23,
+          "shelf": 1
+        }
+      ],
+      "shelves": 2
+    },
+    "tag": "chest"
+  },
+  "chest-unavailable": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "items": [],
+      "shelves": 0,
+      "unavailable": true
+    },
+    "tag": "chest"
   },
   "chooseSpec": {
     "payload": {
@@ -381,6 +451,13 @@
       "on": false
     },
     "tag": "drag"
+  },
+  "dropCoins": {
+    "payload": {
+      "amount": 120,
+      "heading": 247.5
+    },
+    "tag": "dropCoins"
   },
   "dropItem": {
     "payload": {
@@ -802,6 +879,14 @@
     },
     "tag": "fight"
   },
+  "firework": {
+    "payload": {
+      "seed": -1640531527,
+      "x": 9,
+      "z": 4.5
+    },
+    "tag": "firework"
+  },
   "follow": {
     "payload": {
       "leaderId": "7c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
@@ -828,6 +913,23 @@
       "on": false
     },
     "tag": "followed"
+  },
+  "goods": {
+    "payload": {
+      "carrierId": "npc:EdariaShop/mercus",
+      "day": 20817,
+      "goods": [
+        {
+          "affixes": [],
+          "baseId": "sword",
+          "id": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
+          "rarity": "common",
+          "requiredLevel": 1,
+          "tier": 1
+        }
+      ]
+    },
+    "tag": "goods"
   },
   "handle": {
     "payload": {
@@ -867,7 +969,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 47
+      "protocolVersion": 48
     },
     "tag": "hello"
   },
@@ -991,6 +1093,18 @@
     },
     "tag": "inventory"
   },
+  "inventory-after-coins": {
+    "payload": {
+      "bag": [],
+      "coins": 140,
+      "equipped": [],
+      "pickedUp": {
+        "amount": 40,
+        "kind": "coins"
+      }
+    },
+    "tag": "inventory"
+  },
   "inventory-after-drop": {
     "payload": {
       "bag": [],
@@ -1032,6 +1146,76 @@
         "kind": "item",
         "rarity": "uncommon",
         "tier": 1
+      }
+    },
+    "tag": "inventory"
+  },
+  "inventory-after-purchase-of-several": {
+    "payload": {
+      "bag": [],
+      "coins": 5,
+      "equipped": [],
+      "trade": {
+        "baseId": "fireworks",
+        "coins": 125,
+        "count": 5,
+        "kind": "bought",
+        "rarity": "common",
+        "tier": 1
+      }
+    },
+    "tag": "inventory"
+  },
+  "inventory-after-repair": {
+    "payload": {
+      "bag": [],
+      "coins": 58,
+      "equipped": [],
+      "trade": {
+        "coins": 42,
+        "item": {
+          "baseId": "cap",
+          "line": "healer",
+          "rarity": "epic",
+          "tier": 3
+        },
+        "kind": "repaired"
+      }
+    },
+    "tag": "inventory"
+  },
+  "inventory-after-repair-of-everything": {
+    "payload": {
+      "bag": [],
+      "coins": 10,
+      "equipped": [],
+      "trade": {
+        "coins": 90,
+        "kind": "repaired"
+      }
+    },
+    "tag": "inventory"
+  },
+  "inventory-after-reset": {
+    "payload": {
+      "bag": [],
+      "coins": 100,
+      "equipped": [],
+      "trade": {
+        "coins": 600,
+        "kind": "reset"
+      }
+    },
+    "tag": "inventory"
+  },
+  "inventory-after-shelf": {
+    "payload": {
+      "bag": [],
+      "coins": 100,
+      "equipped": [],
+      "trade": {
+        "coins": 500,
+        "kind": "shelf"
       }
     },
     "tag": "inventory"
@@ -1193,6 +1377,45 @@
     },
     "tag": "inventory"
   },
+  "inventory-worn-and-stacked": {
+    "payload": {
+      "bag": [
+        {
+          "item": {
+            "affixes": [],
+            "baseId": "fireworks",
+            "count": 5,
+            "id": "0190a1b2-c3d8-7d4e-8f5a-6b7c8d9eafb0",
+            "rarity": "common",
+            "requiredLevel": 1,
+            "tier": 1
+          },
+          "place": 0
+        }
+      ],
+      "coins": 100,
+      "equipped": [
+        {
+          "item": {
+            "affixes": [
+              {
+                "affixId": "damage",
+                "value": 2
+              }
+            ],
+            "baseId": "sword",
+            "id": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b",
+            "rarity": "rare",
+            "requiredLevel": 4,
+            "tier": 1,
+            "wear": 70
+          },
+          "slot": "mainHand"
+        }
+      ]
+    },
+    "tag": "inventory"
+  },
   "landed-harm": {
     "payload": {
       "absorbed": 3,
@@ -1308,6 +1531,22 @@
     },
     "tag": "loot"
   },
+  "loot-coins": {
+    "payload": {
+      "contents": {
+        "amount": 120,
+        "kind": "coins"
+      },
+      "from": {
+        "x": 31,
+        "z": -12
+      },
+      "lootId": "loot-12",
+      "x": 31.5,
+      "z": -12.25
+    },
+    "tag": "loot"
+  },
   "loot-scattered": {
     "payload": {
       "contents": {
@@ -1348,6 +1587,22 @@
         "kind": "item",
         "rarity": "uncommon",
         "tier": 2
+      },
+      "lootId": "loot-12",
+      "shared": true,
+      "x": 31.5,
+      "z": -12.25
+    },
+    "tag": "loot"
+  },
+  "loot-stack": {
+    "payload": {
+      "contents": {
+        "baseId": "fireworks",
+        "count": 5,
+        "kind": "item",
+        "rarity": "common",
+        "tier": 1
       },
       "lootId": "loot-12",
       "shared": true,
@@ -1539,6 +1794,12 @@
       "monsterId": "monster:3"
     },
     "tag": "notice"
+  },
+  "openChest": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest"
+    },
+    "tag": "openChest"
   },
   "otherSessions": {
     "payload": {
@@ -1834,6 +2095,23 @@
     },
     "tag": "push"
   },
+  "putInChest": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "itemId": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
+      "shelf": 1
+    },
+    "tag": "putInChest"
+  },
+  "putInChest-at-place": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "itemId": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
+      "place": 23,
+      "shelf": 0
+    },
+    "tag": "putInChest"
+  },
   "questOffer": {
     "payload": {
       "fromName": "Ida",
@@ -2066,6 +2344,19 @@
       "result": "emailExists"
     },
     "tag": "registerResult"
+  },
+  "repair": {
+    "payload": {
+      "carrierId": "npc:EdariaSquare/incus",
+      "itemId": "0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b"
+    },
+    "tag": "repair"
+  },
+  "repair-everything": {
+    "payload": {
+      "carrierId": "npc:EdariaSquare/incus"
+    },
+    "tag": "repair"
   },
   "resetTalents": {
     "payload": {
@@ -2513,6 +2804,21 @@
     },
     "tag": "swap"
   },
+  "takeFromChest": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "itemId": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e"
+    },
+    "tag": "takeFromChest"
+  },
+  "takeFromChest-to-place": {
+    "payload": {
+      "carrierId": "fixture:EdariaInn/chest",
+      "itemId": "0190a1b2-c3d6-7b2c-8d3e-4f5a6b7c8d9e",
+      "place": 7
+    },
+    "tag": "takeFromChest"
+  },
   "takeSeat": {
     "payload": {
       "seat": {
@@ -2638,6 +2944,12 @@
       "sector": "EdariaSquare"
     },
     "tag": "useDoor"
+  },
+  "useItem": {
+    "payload": {
+      "itemId": "0190a1b2-c3d8-7d4e-8f5a-6b7c8d9eafb0"
+    },
+    "tag": "useItem"
   },
   "vitals": {
     "payload": {

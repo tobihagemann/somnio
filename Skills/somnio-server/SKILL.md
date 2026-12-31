@@ -53,7 +53,7 @@ curl -fsS --max-time 2 http://127.0.0.1:17662/health
 
 Launch as its own tracked background process. It runs inside the command sandbox, which allows binding the listen port and the localhost Postgres connection. A sandbox that denies either fails boot with one line on stderr (the background task's output) naming `listen EPERM` or `connect EPERM`; relaunch that with the sandbox disabled. `connect ECONNREFUSED` on 17663 is the stopped container (Step 1), not the sandbox.
 
-Launch from the **main session, never from inside a subagent**: a background process started by a subagent is terminated the moment that subagent completes, so a verification subagent that restarts the server hands back a dead server. A subagent that finds the server down should report it for the main session to restart, not restart it itself.
+Launch from the **main session, never from inside a subagent**: a background process started by a subagent is terminated the moment that subagent completes, so a verification subagent that restarts the server hands back a dead server. A subagent that finds the server down should report it for the main session to restart, not restart it itself. A tester in a split live test is the exception: it runs a server of its own, which nobody needs once it is done.
 
 ```bash
 SOMNIO_DEV_DEFAULTS=1 \

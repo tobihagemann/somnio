@@ -25,6 +25,6 @@ export function carrying({
   bag = [],
   spec,
 }: { coins?: number; worn?: readonly ItemInstance[]; bag?: readonly ItemInstance[]; spec?: Spec } = {}): Inventory {
-  const equipped = worn.reduce<Inventory['equipped']>((sofar, item) => ({ ...sofar, [equipSlot(sofar, item.baseId, spec)]: item }), {});
+  const equipped = worn.reduce<Inventory['equipped']>((sofar, item) => ({ ...sofar, [equipSlot(sofar, item.baseId, spec)!]: item }), {});
   return { coins, equipped, bag: bagOf(bag) };
 }

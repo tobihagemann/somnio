@@ -410,6 +410,7 @@ const CORE_KEYS = [
   "Find the bear's legs in the Smoke Kitchen.",
   'Find the hidden places Tacita speaks of.',
   'Finishing Blows',
+  'Fireworks',
   'Flurry',
   'Flurry is ready 6 s sooner.',
   'Flurry lasts 2 s longer.',

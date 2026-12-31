@@ -33,10 +33,10 @@ describe('the posture budget', () => {
 });
 
 describe('the items budget', () => {
-  it('lets twenty talents spent, resets, paths taken, and items worn through between them, then one each 200 ms', () => {
+  it('lets twenty talents spent, resets, paths taken, items worn, coins dropped, repairs, and fireworks through between them, then one each 200 ms', () => {
     const clock = { ms: 0 };
     const limiter = new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: FRAME_BUDGETS, now: () => clock.ms });
-    const tags = ['spendTalent', 'resetTalents', 'chooseSpec', 'equip'] as const;
+    const tags = ['spendTalent', 'resetTalents', 'chooseSpec', 'equip', 'dropCoins', 'repair', 'useItem'] as const;
     const admit = (frame: number): boolean => limiter.admit(FRAME_KINDS[tags[frame % tags.length]!]!, 'alice');
     expect(Array.from({ length: 21 }, (_, frame) => admit(frame))).toEqual([...Array<boolean>(20).fill(true), false]);
     clock.ms = 200;
@@ -72,5 +72,17 @@ describe('the speech budget', () => {
     expect(refusedWhenHeldUntil(0)).toBe(0);
     expect(refusedWhenHeldUntil(8000)).toBe(0);
     expect(refusedWhenHeldUntil(12_000)).toBe(4);
+  });
+});
+
+describe('the chest budget', () => {
+  it('lets a full bag put in and as many more requests of the chest through at once, then ten a second', () => {
+    const clock = { ms: 0 };
+    const limiter = new AttemptLimiter({ enabled: true, logger: testLogger(), budgets: FRAME_BUDGETS, now: () => clock.ms });
+    const tags = ['openChest', 'putInChest', 'takeFromChest', 'buyShelf'] as const;
+    const admit = (frame: number): boolean => limiter.admit(FRAME_KINDS[tags[frame % tags.length]!]!, 'alice');
+    expect(Array.from({ length: 41 }, (_, frame) => admit(frame))).toEqual([...Array<boolean>(40).fill(true), false]);
+    clock.ms = 100;
+    expect([admit(0), admit(1)]).toEqual([true, false]);
   });
 });

@@ -5,24 +5,28 @@ import type { SpaceActor } from './spaceActor.ts';
 interface LaidDrop {
   space: SpaceActor;
   lootId: string;
+  /** Whether it is a pile of coins, which counts apart from the items and trophies. */
+  coins: boolean;
 }
 
 /**
  * The drops from nightmares lying for each dreamer across every space of the world, oldest first.
  * One ledger serves every space, since a dreamer's drops wait in each space they left: past
- * `MAX_PERSONAL_DROPS` a new drop takes the oldest away wherever it lies, and a dreamer leaving the
- * world takes every one of theirs with them.
+ * `MAX_PERSONAL_DROPS` a new drop takes the oldest away wherever it lies, coin piles counted apart
+ * from items and trophies, and a dreamer leaving the world takes every one of theirs with them.
  */
 export class PersonalDrops {
   private readonly byOwner = new Map<string, LaidDrop[]>();
 
-  /** Counts a drop just laid for the owner in the space, and takes their oldest away past the cap. */
-  laid(ownerId: string, space: SpaceActor, lootId: string): void {
+  /** Counts a drop just laid for the owner in the space, and takes their oldest of its sort away past the cap. */
+  laid(ownerId: string, space: SpaceActor, lootId: string, coins: boolean): void {
     const drops = this.byOwner.get(ownerId) ?? [];
-    drops.push({ space, lootId });
+    drops.push({ space, lootId, coins });
     this.byOwner.set(ownerId, drops);
-    while (drops.length > MAX_PERSONAL_DROPS) {
-      const oldest = drops.shift()!;
+    const alike = drops.filter((drop) => drop.coins === coins);
+    if (alike.length > MAX_PERSONAL_DROPS) {
+      const oldest = alike[0]!;
+      drops.splice(drops.indexOf(oldest), 1);
       oldest.space.letGoDrop(oldest.lootId);
     }
   }

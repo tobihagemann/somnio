@@ -159,6 +159,11 @@ export class QuestFeedback {
     if (this.shown?.placeName !== undefined) this.end();
   }
 
+  /** Whether a banner shows, a place's name included. */
+  get showsBanner(): boolean {
+    return this.shown?.place === this.banner;
+  }
+
   /** Ends what has had its time, takes back what is taller than `room` now, and says what waits next and fits. `room` is in px, and nothing fits in 0. */
   tick(nowMs: number, room: number): void {
     this.room = room;
@@ -171,7 +176,7 @@ export class QuestFeedback {
 
   /** Says the banner that has waited longest, or else the place's name or then the count that waits, where it fits. Only a banner showing holds any of them back. */
   private sayNext(nowMs: number): void {
-    if (this.shown?.place === this.banner) return;
+    if (this.showsBanner) return;
     const placeName = this.waitingBanners.length === 0 ? this.waitingPlaceName : undefined;
     const banner = placeName?.said ?? this.waitingBanners[0];
     if (banner !== undefined && this.fits(this.banner, banner)) {

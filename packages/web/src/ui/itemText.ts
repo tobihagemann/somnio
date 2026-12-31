@@ -13,6 +13,7 @@ import {
   fitsSlot,
   heldSetSlots,
   isBraceletSlot,
+  itemCondition,
   itemNameKeys,
   itemStats,
   maxPools,
@@ -21,6 +22,7 @@ import {
   offHandTakesWeapons,
   quest,
   reachesLevel,
+  repairPrice,
   salePrice,
   sellable,
   setBosses,
@@ -32,11 +34,27 @@ import {
   swingFor,
   swingsBeforeStumbling,
   wholeAmount,
+  isNearlyWornOut,
+  ownedItems,
 } from '@somnio/core';
-import type { Equipment, EquipSlot, HeldTalent, Item, People, Rarity, SetStep, SetTier, SlotKind, StatId, StumbleReading, Swing } from '@somnio/core';
+import type {
+  Equipment,
+  EquipSlot,
+  HeldTalent,
+  Item,
+  People,
+  Rarity,
+  SetStep,
+  SetTier,
+  SlotKind,
+  StatId,
+  StumbleReading,
+  Swing,
+  Inventory,
+} from '@somnio/core';
 import { EQUIP_SLOTS } from '@somnio/protocol';
-import type { Role, Spec } from '@somnio/protocol';
-import { currentLocale, decimal, formatNameList, t } from '@/i18n';
+import type { ProgressionMessage, Role, Spec } from '@somnio/protocol';
+import { currentLocale, decimal, formatNameList, t, wholeNumber, stackName } from '@/i18n';
 import type { Tip, TipLine, TipSetLine } from './hudTooltip';
 
 /** Thunks rather than constants so `t` runs after the locale resolves, each key in a literal `t('...')` the catalog test can find. */
@@ -115,8 +133,13 @@ export function toTenth(value: number): string {
   return decimal(Math.round(value * 10) / 10);
 }
 
+/** What an item to use up does. */
+const USE_LINES: Record<'firework', () => string> = {
+  firework: () => t('Goes up where you stand. Everyone near sees and hears it.'),
+};
+
 /**
- * What an item does, a line each. A weapon says its swing by its own lines, in the hand it is worn
+ * What an item does, a line each. One to use up says what using it does (`USE_LINES`). A weapon says its swing by its own lines, in the hand it is worn
  * in or else the main hand (`swingIn`): its damage a second, its speed, and its damage a swing. Then
  * it says how many swings the reader makes in a row with it before they stumble (`stumbleLine`),
  * where they wear it or would wear it (`equipSlot`), beside the rest of what they wear as it counts
@@ -129,9 +152,11 @@ export function itemLines(item: Item, reader: ItemReader): string[] {
   const counted = countingEquipment(reader.equipped, reader.level);
   const swing = swingIn(wornIn ?? 'mainHand', item, counted);
   const stats = (Object.keys(NO_STATS) as StatId[]).filter((stat) => totals[stat] !== 0 && !(swing !== undefined && stat === 'damage'));
-  const stumbling =
-    swing === undefined ? undefined : stumbleReading({ ...counted, [wornIn ?? equipSlot(reader.equipped, item.baseId, reader.spec)]: item }, reader);
+  const held = wornIn ?? equipSlot(reader.equipped, item.baseId, reader.spec);
+  const stumbling = swing === undefined || held === undefined ? undefined : stumbleReading({ ...counted, [held]: item }, reader);
+  const { use } = baseItem(item.baseId);
   return [
+    ...(use === undefined ? [] : [USE_LINES[use]()]),
     ...(swing === undefined
       ? []
       : [
@@ -151,11 +176,12 @@ function wornSlot(item: Item, equipped: Equipment): EquipSlot | undefined {
   return EQUIP_SLOTS.find((slot) => equipped[slot] === item);
 }
 
-/** An item's name: its base's, with the suffix of its strongest roll for an uncommon or a rare one. */
+/** An item's name: its base's, with the suffix of its strongest roll for an uncommon or a rare one, and how many its stack holds. */
 export function itemTitle(item: Item): string {
   const { labelKey, suffixKey } = itemNameKeys(item);
   const base = t(labelKey);
-  return suffixKey === undefined ? base : t(suffixKey, base);
+  const name = suffixKey === undefined ? base : t(suffixKey, base);
+  return stackName(name, item.count, t);
 }
 
 /**
@@ -172,6 +198,15 @@ export interface ItemReader {
   people: People | undefined;
   equipped: Equipment;
   owned: readonly Item[];
+}
+
+/** The dreamer as an item's lines and its tip read them. */
+export function readerOf(
+  { role, spec, level, talents }: Pick<ProgressionMessage, 'role' | 'spec' | 'level' | 'talents'>,
+  people: People | undefined,
+  inventory: Inventory,
+): ItemReader {
+  return { role, spec, level, talents, people, equipped: inventory.equipped, owned: ownedItems(inventory) };
 }
 
 /**
@@ -202,8 +237,22 @@ export function requiredLevelText(item: Item): string | undefined {
   return item.requiredLevel > 1 ? t('Requires level %@', String(item.requiredLevel)) : undefined;
 }
 
-/** That an item worn by a dreamer at `level` adds nothing yet; `undefined` once they have reached its level. */
+/** What an item's mark says of its wear: that it is worn out, or how little is left from `WEAR.warnAt` down; `undefined` above. */
+export function wearText(item: Item): string | undefined {
+  const condition = itemCondition(item);
+  if (condition === 0) return t('Worn out. Adds nothing until it is repaired.');
+  return isNearlyWornOut(condition) ? t('Nearly worn out: %@%% left', String(condition)) : undefined;
+}
+
+/** How much of an item's condition is left, in its mark's words where it has a mark (`wearText`); `undefined` for a whole one. */
+export function conditionText(item: Item): string | undefined {
+  const condition = itemCondition(item);
+  return condition === 100 ? undefined : (wearText(item) ?? t('Condition: %@%%', String(condition)));
+}
+
+/** That an item worn by a dreamer at `level` adds nothing: it is worn out, or they have not reached its level; `undefined` for one that counts. */
 export function idleText(item: Item, level: number): string | undefined {
+  if (itemCondition(item) === 0) return wearText(item);
   return reachesLevel(item, level) ? undefined : t('Adds nothing until you reach level %@.', String(item.requiredLevel));
 }
 
@@ -275,9 +324,9 @@ function setSourceLines(line: Role, tier: SetTier, reader: ItemReader): TipLine[
   ];
 }
 
-/** Whether the reader may compare the item with what they wear: a piece their role can wear. */
+/** Whether the reader may compare the item with what they wear: a piece worn somewhere that their role can wear. */
 export function comparable(item: Item, reader: ItemReader): boolean {
-  return item.line === undefined || item.line === reader.role;
+  return slotsFor(item.baseId).length > 0 && (item.line === undefined || item.line === reader.role);
 }
 
 /** The slots the item fits for the reader (`fitsSlot`): both bracelets for a bracelet, and both hands for a Twinblade's weapon. */
@@ -288,14 +337,16 @@ function slotsFitting(item: Item, reader: ItemReader): EquipSlot[] {
 /**
  * The slots the item compares with: both it fits for the reader while each holds a piece of its own
  * kind, as two bracelets or a Twinblade's two weapons, else the one a double click wears it in (`equipSlot`).
+ * An item worn nowhere compares with none.
  */
-export function compareSlots(item: Item, reader: ItemReader): EquipSlot[] {
+function compareSlots(item: Item, reader: ItemReader): EquipSlot[] {
   const kind = baseItem(item.baseId).slot;
   const pair = slotsFitting(item, reader).filter((slot) => {
     const worn = reader.equipped[slot];
     return worn !== undefined && baseItem(worn.baseId).slot === kind;
   });
-  return pair.length > 1 ? pair : [equipSlot(reader.equipped, item.baseId, reader.spec)];
+  const into = equipSlot(reader.equipped, item.baseId, reader.spec);
+  return pair.length > 1 || into === undefined ? pair : [into];
 }
 
 /**
@@ -401,28 +452,46 @@ function comparisonLines(item: Item, reader: ItemReader): TipLine[] {
   });
 }
 
+/** What a tip says of an item's condition, nothing for a whole one: how much is left, in red from `WEAR.warnAt` down, or for a worn-out one, which the tip's first line says, only what its repair costs. */
+function conditionLines(item: Item): TipLine[] {
+  const text = conditionText(item);
+  if (text === undefined) return [];
+  if (itemCondition(item) === 0) return [{ text: t('Repair it for %@c.', wholeNumber(repairPrice(item))), note: true }];
+  return [wearText(item) === undefined ? text : { text, warning: true }];
+}
+
 /**
  * What an item's tip says. Its title is its name in its rarity's color, beside its icon. Its facts
- * are its rarity, the slot it is worn in or else its kind of slot, who alone can wear a set piece,
- * and the level an item above the first requires, the last two in red for a reader they rule out.
- * An item worn below its level first says, in red, that it adds nothing until they reach it. Then
- * come what it does, what wearing it would change where `more` asks (`comparisonLines`), a set
- * piece's set (`itemSetLines`) and who drops its pieces where `more` asks (`setSourceLines`), what
- * the shopkeeper pays for it if he buys it, and anything after that. Last, where `more` asks for it
- * in place of the sources, a set piece's small line says Shift shows who drops it.
+ * are its rarity, the slot it is worn in or else its kind of slot if it has one, who alone can wear a set piece,
+ * and the level an item above the first requires, the last two in red for a reader they rule out. An
+ * item to use up says so in place of its rarity. An item that is worn out, or worn below its level,
+ * first says, in red, that it adds nothing until it is repaired or they reach it. Then come what it
+ * does, what wearing it would change where `more` asks (`comparisonLines`), a set piece's set
+ * (`itemSetLines`) and who drops its pieces where `more` asks (`setSourceLines`), what the shopkeeper
+ * pays for it if he buys it, its condition (`conditionLines`), and anything after that. Last, where
+ * `more` asks for it in place of the sources, a set piece's small line says Shift shows who drops it.
+ * The tips of what is worn in the slots it compares with stand beside it, which a finger's card has no
+ * room for.
  */
 export function itemTip(item: Item, after: { lines?: readonly string[]; warning?: string }, reader: ItemReader, more: ItemTipMore = {}): Tip {
   const line = item.line;
   const required = requiredLevelText(item);
   const reached = reachesLevel(item, reader.level);
-  const idle = wornSlot(item, reader.equipped) === undefined ? undefined : idleText(item, reader.level);
+  const wornIn = wornSlot(item, reader.equipped);
+  const idle = wornIn === undefined && itemCondition(item) > 0 ? undefined : idleText(item, reader.level);
+  const { slot: kind, use } = baseItem(item.baseId);
+  const slot = wornIn ?? kind;
+  const beside = (more.compare === true ? compareSlots(item, reader) : []).flatMap((slot) => {
+    const there = reader.equipped[slot];
+    return there === undefined ? [] : [{ caption: t('Worn · %@', slotName(slot)), tip: itemTip(there, {}, reader) }];
+  });
   return {
     title: itemTitle(item),
     rarity: item.rarity,
     icon: item,
     facts: [
-      { text: rarityName(item.rarity) },
-      { text: slotName(wornSlot(item, reader.equipped) ?? baseItem(item.baseId).slot) },
+      { text: use === undefined ? rarityName(item.rarity) : t('To use up') },
+      ...(slot === undefined ? [] : [{ text: slotName(slot) }]),
       ...(line === undefined ? [] : [{ text: lineRefusal(line).caption, ...(reader.role === line ? {} : { refused: true as const }) }]),
       ...(required === undefined ? [] : [{ text: required, ...(reached ? {} : { refused: true as const }) }]),
     ],
@@ -432,12 +501,14 @@ export function itemTip(item: Item, after: { lines?: readonly string[]; warning?
       ...(more.compare === true ? comparisonLines(item, reader) : []),
       ...itemSetLines(item, reader),
       ...(line !== undefined && more.sources === true ? setSourceLines(line, item.tier, reader) : []),
-      ...(sellable(item) ? [t('Sells for %@c', String(salePrice(item)))] : []),
+      ...(sellable(item) ? [t('Sells for %@c', wholeNumber(salePrice(item)))] : []),
+      ...conditionLines(item),
       ...(after.lines ?? []),
       ...(line !== undefined && more.sources !== true && more.shiftHint === true
         ? [{ text: t('Hold Shift to see who drops the set.'), note: true as const }]
         : []),
     ],
     ...(after.warning === undefined ? {} : { warning: after.warning }),
+    ...(beside.length === 0 ? {} : { beside }),
   };
 }

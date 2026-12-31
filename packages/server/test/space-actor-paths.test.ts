@@ -17,6 +17,7 @@ import {
   attackGhost,
   carrying,
   characterOf,
+  coinsLying,
   coinsOf,
   energy,
   energyOf,
@@ -1145,7 +1146,7 @@ describe('the Shadecaller', () => {
     world.space.handOver(watcher.entityId, false);
   });
 
-  it('shares no nightmare it helps drive off: its owner is paid as one who fought alone', () => {
+  it('shares no nightmare it helps drive off: its owner is paid as one who fought alone', async () => {
     const world = arena();
     const owner = attachPlayer(world.space, { x: 10, z: 16 }, 'owner', {
       character: onPath('mystic', 'mystic-summoner', { 'dream-bolt': 1 }, ['dream-bolt'], 1),
@@ -1155,7 +1156,6 @@ describe('the Shadecaller', () => {
     world.clock.ms += 1000;
     world.space.handleTarget(GHOST, owner.entityId);
     const before = characterOf(world.space, owner.entityId);
-    const coins = coinsOf(world.space, owner.entityId);
     const recorded = recordingOutbox();
     const watcher = attachPlayer(world.space, { x: 1, z: 1 }, 'watcher', { outbox: recorded.outbox });
     const lying = (): boolean => payloads(recorded.sent, 'condition').some(({ entityId, condition }) => entityId === GHOST && condition === 'fallen');
@@ -1166,7 +1166,7 @@ describe('the Shadecaller', () => {
     const experience = nightmareExperience(monsterKind('ghost').level, 'nightmare', 1) * companionShare(0);
     expect(experience).toBeGreaterThan(0);
     expect(after.progression.experience - before.progression.experience).toBe(experience);
-    expect(coinsOf(world.space, owner.entityId) - coins).toBe(monsterKind('ghost').bounty);
+    expect(coinsLying(await collectMessages(owner.outbox))).toBe(monsterKind('ghost').bounty);
     world.space.handOver(watcher.entityId, false);
   });
 
@@ -1411,7 +1411,11 @@ describe('the Shadecaller', () => {
     ] as const) {
       const { space, clock } = arena({ npcs: [makeNPC('tacita', { x: 4, z: 4 }, {}, 'mysticMaster')] }, { ghost: false });
       const recorded = recordingOutbox();
-      const owner = attachPlayer(space, { x: 4, z: 5 }, 'owner', { ...shadecaller(), outbox: recorded.outbox });
+      const owner = attachPlayer(space, { x: 4, z: 5 }, 'owner', {
+        ...shadecaller(),
+        inventory: carrying({ coins: 500, worn: [WAND] }),
+        outbox: recorded.outbox,
+      });
       space.handleUseAbility('call-shade', owner.entityId);
       change(space, owner.entityId);
       expect(
@@ -1425,6 +1429,21 @@ describe('the Shadecaller', () => {
         label,
       ).toHaveLength(2);
     }
+  });
+
+  it('stays as its owner with no point spent asks for a reset, who pays nothing', () => {
+    const { space } = arena({ npcs: [makeNPC('tacita', { x: 4, z: 4 }, {}, 'mysticMaster')] }, { ghost: false });
+    const recorded = recordingOutbox();
+    const owner = attachPlayer(space, { x: 4, z: 5 }, 'owner', {
+      character: onPath('mystic', 'mystic-summoner', { ward: 1 }),
+      inventory: carrying({ coins: 500, worn: [WAND] }),
+      outbox: recorded.outbox,
+    });
+    space.handleUseAbility('call-shade', owner.entityId);
+    space.handleResetTalents('npc:TestSector/tacita', owner.entityId);
+    expect(payloads(recorded.sent, 'entity').filter(({ kind }) => kind === 'summon')).toHaveLength(1);
+    expect(payloads(recorded.sent, 'leave')).toEqual([]);
+    expect(coinsOf(space, owner.entityId)).toBe(500);
   });
 });
 

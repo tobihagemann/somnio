@@ -33,6 +33,7 @@ import {
   bountyIdOf,
   bundledModelRegistry,
   bundledSoundRegistry,
+  chestMessage,
   distance,
   doorContains,
   entryNearest,
@@ -40,6 +41,7 @@ import {
   gaitMetersPerSecond,
   headingFromVector,
   inReach,
+  itemMessage,
   metersFrom,
   pointAhead,
   quest,
@@ -49,9 +51,9 @@ import {
   seatOf,
   turnInExperience,
 } from '@somnio/core';
-import type { AbilityId, CueId, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
+import type { AbilityId, CueId, ItemInstance, ModelRegistry, PlacedSeat, Point, QuestMarker, Sector } from '@somnio/core';
 import { SOMNIO_PROTOCOL_CONSTANTS, bountyId, encodeBase64 } from '@somnio/protocol';
-import type { Blocker, BountyMessage, Posture, RaisingState, SomnioMessage, Spec } from '@somnio/protocol';
+import type { Blocker, BountyMessage, LootContentsMessage, Posture, RaisingState, Service, SomnioMessage, Spec, TradeMessage } from '@somnio/protocol';
 import type * as Lands from '../../core/src/lands.ts';
 
 /** A land of the year that Memor keeps, which the committed land table does not hold yet. */
@@ -168,6 +170,7 @@ function makeRig({
       showFight: (...fight) => shown.push(['showFight', ...fight]),
       showBudOutcome: (...outcome) => shown.push(['showBudOutcome', ...outcome]),
       showBossMoment: (...moment) => shown.push(['showBossMoment', ...moment]),
+      showFirework: (...firework) => shown.push(['showFirework', ...firework]),
       showSensed: (...sensed) => shown.push(['showSensed', ...sensed]),
       showQuestMarkers: (markers) => questMarkers.push(markers),
       showThings: (things, live = false) => {
@@ -1573,6 +1576,91 @@ describe('the Bag', () => {
     ]);
   });
 
+  it('changes only what the hands hold while a nightmare fights the player, and nothing worn while they lie fallen, saying why', () => {
+    const SWORD = item('sword');
+    const [CAP, BOOTS] = [item('cap'), item('boots')];
+    const changes: [string, (session: GameplaySession) => void][] = [
+      ['equips boots', (session) => session.equip(BOOTS.id)],
+      ['unequips the cap', (session) => session.unequip('head')],
+      ['moves the cap to the bag', (session) => session.moveItem(CAP.id, 5)],
+      ['throws the cap', (session) => session.dropItem(CAP.id)],
+      ['equips the sword', (session) => session.equip(SWORD.id)],
+      ['throws the cudgel', (session) => session.dropItem('cudgel-1')],
+      ['sorts the bag', (session) => session.moveItem(BOOTS.id, 9)],
+    ];
+    const outcome = (...before: SomnioMessage[]) =>
+      changes.map(([label, change]) => {
+        const rig = makeRig();
+        const cues: CueId[] = [];
+        rig.session.onInterfaceSound = (cue) => cues.push(cue);
+        rig.controller.dispatch(enterSpaceFrame());
+        rig.controller.dispatch(entityFrame());
+        rig.controller.connectionState = 'attached';
+        rig.controller.dispatch(inventoryFrame(carrying({ worn: [item('cudgel'), CAP], bag: [BOOTS, SWORD] })));
+        for (const message of before) rig.controller.dispatch(message);
+        rig.sent.length = 0;
+        cues.length = 0;
+        const said = rig.controller.chatHistory.length;
+        change(rig.session);
+        const sent = rig.sent.some(({ tag }) => ['equip', 'unequip', 'moveItem', 'dropItem'].includes(tag));
+        return [label, sent ? 'sent' : rig.controller.chatHistory.slice(said), cues];
+      });
+    const refused = (refusal: string) => [[{ kind: 'gearRefused', refusal }], ['ui-error']];
+
+    expect(outcome({ tag: 'fight', payload: { on: true } })).toEqual([
+      ['equips boots', ...refused('fight')],
+      ['unequips the cap', ...refused('fight')],
+      ['moves the cap to the bag', ...refused('fight')],
+      ['throws the cap', ...refused('fight')],
+      ['equips the sword', 'sent', []],
+      ['throws the cudgel', 'sent', []],
+      ['sorts the bag', 'sent', []],
+    ]);
+    expect(outcome({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } })).toEqual([
+      ['equips boots', ...refused('fallen')],
+      ['unequips the cap', ...refused('fallen')],
+      ['moves the cap to the bag', ...refused('fallen')],
+      ['throws the cap', ...refused('fallen')],
+      ['equips the sword', ...refused('fallen')],
+      ['throws the cudgel', ...refused('fallen')],
+      ['sorts the bag', 'sent', []],
+    ]);
+  });
+
+  it('throws coins the purse holds toward the point named, and none it lacks or while the player lies fallen', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame());
+    rig.controller.dispatch(inventoryFrame(carrying({ coins: 40 })));
+
+    rig.session.dropCoins(40, { x: 12, z: 10 });
+    for (const amount of [41, 0, 1.5]) rig.session.dropCoins(amount);
+    rig.controller.dispatch({ tag: 'condition', payload: { entityId: 'self', condition: 'fallen' } });
+    rig.session.dropCoins(10);
+
+    expect(rig.sent.filter((message) => message.tag === 'move' || message.tag === 'dropCoins')).toEqual([
+      { tag: 'move', payload: { x: 10, z: 10, facing: 90, gait: 'jog', placementRevision: 0 } },
+      { tag: 'dropCoins', payload: { amount: 40, heading: 90 } },
+    ]);
+  });
+
+  it('lights a firework under the open sky, and indoors says that it needs one', () => {
+    const lit = (sector: Sector): [SomnioMessage[], unknown[], CueId[]] => {
+      const rig = makeRig();
+      const cues: CueId[] = [];
+      rig.session.onInterfaceSound = (cue) => cues.push(cue);
+      rig.controller.dispatch(enterSpaceFrame(sector.name));
+      rig.controller.dispatch(sectorFrame(sector));
+      rig.controller.dispatch(entityFrame({ x: 5, z: 5 }));
+      rig.controller.dispatch(inventoryFrame(carrying({ bag: [{ ...item('fireworks'), count: 5 }, item('cap')] })));
+      rig.session.useItem('cap-1');
+      rig.session.useItem('fireworks-1');
+      return [rig.sent.filter(({ tag }) => tag === 'useItem'), [...rig.controller.chatHistory], cues];
+    };
+    expect(lit(outdoorSector('Meadow', { x: 0, z: 0 }))).toEqual([[{ tag: 'useItem', payload: { itemId: 'fireworks-1' } }], [], []]);
+    expect(lit(interiorSector('Hall'))).toEqual([[], [{ kind: 'openSkyOnly' }], ['ui-error']]);
+  });
+
   it('announces what was dropped', () => {
     const rig = makeRig();
     rig.controller.dispatch(inventoryFrame(carrying({ bag: [item('cap')] })));
@@ -1692,11 +1780,15 @@ describe('a drop', () => {
     expect(cues).toEqual(['ui-error']);
   });
 
-  it('asks for a trophy whatever the bag holds, since it never enters the bag', () => {
+  it.each<[string, LootContentsMessage]>([
+    ['a trophy, which never enters it', { kind: 'trophy', monsterKind: 'ghost' }],
+    ['coins, which go into the purse', { kind: 'coins', amount: 40 }],
+    ['fireworks a stack has room for', { kind: 'item', baseId: 'fireworks', tier: 1, rarity: 'common', count: 2 }],
+  ])('asks for %s with a full bag', (_label, contents) => {
     const rig = nearLoot();
-    const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-    rig.controller.dispatch(inventoryFrame(carrying({ bag })));
-    rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'loot-2', x: 12, z: 10, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
+    const caps = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 }, (_, index) => item('cap', `cap-${index}`));
+    rig.controller.dispatch(inventoryFrame(carrying({ bag: [{ ...item('fireworks'), count: 18 }, ...caps] })));
+    rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'loot-2', x: 12, z: 10, contents } });
     rig.session.pressLoot('loot-2');
     tickUntil(rig, 0, 3000, () => pickUps(rig).length > 0);
     expect(pickUps(rig)).toEqual([{ tag: 'pickUp', payload: { lootId: 'loot-2' } }]);
@@ -1923,6 +2015,86 @@ describe('fallen', () => {
     // An ordinary door afterwards is no waking.
     rig.controller.dispatch(enterSpaceFrame('outdoors'));
     expect(rig.controller.chatHistory.filter((line) => line.kind === 'wokeWeakened')).toHaveLength(1);
+  });
+
+  describe('gear a fall wears', () => {
+    const left = (baseId: 'sword' | 'cap' | 'boots', condition: number): ItemInstance => ({ ...item(baseId), wear: 100 - condition });
+    const wearing = (sword: number, cap: number, boots: number): SomnioMessage =>
+      inventoryFrame(carrying({ worn: [left('sword', sword), left('cap', cap), left('boots', boots)] }));
+    const own = (condition: 'hale' | 'fallen' | 'hurt'): SomnioMessage => ({ tag: 'condition', payload: { entityId: 'self', condition } });
+    /** A player who stands in a space with the frames taken in, and what the session has told of worn gear: the pieces gone, then those low. */
+    function standing(...frames: SomnioMessage[]) {
+      const rig = makeRig();
+      const told: [string[], string[]][] = [];
+      rig.session.onGearWorn = ({ gone, low }) => told.push([gone.map(({ baseId }) => baseId), low.map(({ baseId }) => baseId)]);
+      const enter = (...more: SomnioMessage[]): void => [enterSpaceFrame(), entityFrame(), ...more].forEach((frame) => rig.controller.dispatch(frame));
+      enter(...frames);
+      return { rig, told, enter, take: (...more: SomnioMessage[]) => more.forEach((frame) => rig.controller.dispatch(frame)) };
+    }
+
+    it.each([
+      ['before', [wearing(0, 30, 90), own('fallen')]],
+      ['after', [own('fallen'), wearing(0, 30, 90)]],
+    ])('tells once as the player is raised what crossed 30 and 0, where the frame of the wear comes %s the fall', (_when, fall) => {
+      const { told, take } = standing(wearing(10, 40, 100));
+      take(...fall);
+      expect(told).toEqual([]);
+      take(own('hurt'));
+      take(own('hale'), wearing(0, 30, 90));
+      expect(told).toEqual([[['sword'], ['cap']]]);
+      // The next fall crosses nothing for them again.
+      take(own('fallen'), wearing(0, 20, 80), own('hurt'));
+      expect(told).toHaveLength(1);
+    });
+
+    it('tells a fall and giving up after it as one, by the first inventory after the wake', () => {
+      const { rig, told, enter, take } = standing(wearing(20, 40, 50));
+      take(own('fallen'), wearing(10, 30, 40));
+      rig.session.wake();
+      enter();
+      expect(told).toEqual([]);
+      take(wearing(0, 20, 30));
+      expect(told).toEqual([[['sword'], ['cap', 'boots']]]);
+      take(wearing(0, 20, 30));
+      enter(wearing(0, 20, 30));
+      expect(told).toHaveLength(1);
+    });
+
+    it('keeps what a fall wore for later as the player is dragged through a door', () => {
+      const { told, enter, take } = standing(wearing(100, 40, 100));
+      take(own('fallen'), wearing(90, 30, 90));
+      enter(own('fallen'), wearing(90, 30, 90));
+      expect(told).toEqual([]);
+      take(own('hurt'));
+      expect(told).toEqual([[[], ['cap']]]);
+    });
+
+    it('tells nothing of a worn piece put on, nor to a dreamer who joins anew, and again once a piece repaired wears down', () => {
+      const { rig, told, enter, take } = standing(inventoryFrame(carrying({ worn: [left('sword', 90)], bag: [left('cap', 20)] })));
+      take(inventoryFrame(carrying({ worn: [left('sword', 90), left('cap', 20)] })), own('fallen'), own('hurt'));
+      rig.controller.leaveGame();
+      // The world is let in again once the server has answered with the account's dreamers.
+      rig.controller.dispatch({ tag: 'characters', payload: { characters: [] } });
+      enter(wearing(0, 20, 30));
+      expect(Object.keys(rig.session.inventory.equipped)).toHaveLength(3);
+      take(own('hurt'));
+      expect(told).toEqual([]);
+
+      take(wearing(100, 100, 100), own('fallen'), wearing(90, 30, 90), own('hurt'));
+      expect(told).toEqual([[[], ['cap']]]);
+    });
+
+    it('tells a dreamer who joins fallen, once raised or awake, what that fall and giving up wore', () => {
+      const raised = standing(entityFrame({ condition: 'fallen' }), wearing(0, 30, 20));
+      expect(raised.told).toEqual([]);
+      raised.take(own('hurt'));
+      expect(raised.told).toEqual([[['sword'], ['cap']]]);
+
+      const woke = standing(entityFrame({ condition: 'fallen' }), wearing(50, 40, 20));
+      woke.rig.session.wake();
+      woke.enter(wearing(40, 30, 10));
+      expect(woke.told).toEqual([[[], ['cap']]]);
+    });
   });
 
   it('keeps the raise given to the player, and reports it breaking and being drawn back', () => {
@@ -2511,6 +2683,14 @@ describe('interface sounds', () => {
       inventoryFrame(carrying({ coins: 100 }), { dropped: { kind: 'item', baseId: 'sword', tier: 1, rarity: 'common' } }),
       'ui-drop',
     ],
+    [
+      'an `inventory` frame picking coins up',
+      [],
+      inventoryFrame(carrying({ coins: 140, bag: [SWORD] }), { pickedUp: { kind: 'coins', amount: 40 } }),
+      'ui-coin',
+    ],
+    ['an `inventory` frame throwing coins', [], inventoryFrame(carrying({ coins: 60, bag: [SWORD] }), { dropped: { kind: 'coins', amount: 40 } }), 'ui-coin'],
+    ['a repair', [], inventoryFrame(carrying({ coins: 90, bag: [SWORD] }), { trade: { kind: 'repaired', coins: 10 } }), 'ui-repair'],
     ['a sale', [], inventoryFrame(carrying({ coins: 130 }), { trade: { kind: 'sold', baseId: 'sword', tier: 1, rarity: 'common', coins: 30 } }), 'ui-coin'],
     [
       'a `quests` frame adding a quest',
@@ -3137,8 +3317,8 @@ describe('the bounty board', () => {
   const at = (rig: Rig) => rig.controller.entities.get('self')!.position;
   const away = (rig: Rig) => Math.hypot(at(rig).x - BOARD_AT.x, at(rig).z - BOARD_AT.z);
 
-  /** Joins a meadow standing at (10, 10), with the board on a placement at (16, 10) that blocks the ground round its center. */
-  function nearBoard(): Rig {
+  /** Joins a meadow standing at (10, 10), with the board, or a fixture of another service, on a placement at (16, 10) that blocks the ground round its center. */
+  function nearBoard(service: Service = 'bountyBoard'): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(
@@ -3148,7 +3328,7 @@ describe('the bounty board', () => {
           { x: 0, z: 0 },
           {
             placements: [{ id: 'notice-board-1', modelId: 'box', ...BOARD_AT, yaw: 0, elevation: 0 }],
-            fixtures: [{ id: 'fixture-1', placement: 'notice-board-1', service: 'bountyBoard' }],
+            fixtures: [{ id: 'fixture-1', placement: 'notice-board-1', service }],
           },
         ),
       ),
@@ -3177,6 +3357,19 @@ describe('the bounty board', () => {
     expect(rig.session.target).toBeUndefined();
     tickUntil(rig, 4000, 5000, () => false);
     expect(interacts(rig)).toHaveLength(1);
+  });
+
+  it.each<[Service, CueId[]]>([
+    ['bountyBoard', ['ui-open', 'ui-close']],
+    ['chest', ['ui-chest-open', 'ui-chest-close']],
+  ])('sounds as what it is as the player opens and closes it: %s', (service, sounds) => {
+    const rig = nearBoard(service);
+    const cues: CueId[] = [];
+    rig.session.onInterfaceSound = (cue) => cues.push(cue);
+    rig.session.pressFixture(BOARD);
+    tickUntil(rig, 0, 4000, () => interacts(rig).length > 0);
+    rig.session.closeServicePanel(true);
+    expect(cues).toEqual(sounds);
   });
 
   it('is used at once on a press from within speaking distance, and closes once the player walks away', () => {
@@ -3262,6 +3455,18 @@ describe('the shop', () => {
   const CUDGEL = item('cudgel');
   const DAGGER = item('dagger');
 
+  /** A meadow with a carrier of each service named a step south of the player. */
+  function among(...services: Service[]): Rig {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 })));
+    rig.controller.dispatch(entityFrame({ facing: 30 }));
+    for (const service of services)
+      rig.controller.dispatch(entityFrame({ id: `npc:Meadow/${service}`, kind: 'npc', name: service, x: 10.3, z: 10.6, service }));
+    return rig;
+  }
+
+  const sentAs = (rig: Rig, ...tags: SomnioMessage['tag'][]): SomnioMessage[] => rig.sent.filter(({ tag }) => tags.includes(tag));
   const trades = (rig: Rig) => rig.sent.filter((message) => message.tag === 'buy' || message.tag === 'sell' || message.tag === 'buyBack');
 
   /** Joins a meadow holding a cudgel, with Mercus a step south, and clicks him. */
@@ -3289,7 +3494,7 @@ describe('the shop', () => {
     rig.now = 10_000;
     rig.session.buyBack(CUDGEL.id);
     expect(trades(rig)).toEqual([
-      { tag: 'buy', payload: { carrierId: MERCUS, baseId: 'dagger' } },
+      { tag: 'buy', payload: { carrierId: MERCUS, itemId: 'dagger' } },
       { tag: 'sell', payload: { carrierId: MERCUS, itemId: CUDGEL.id } },
       { tag: 'buyBack', payload: { carrierId: MERCUS, itemId: CUDGEL.id } },
     ]);
@@ -3343,9 +3548,8 @@ describe('the shop', () => {
     expect(repaints()).toBe(1);
     expect(rig.session.tradeLocked()).toBe(true);
     rig.session.buy('sword');
-    rig.session.sell(CUDGEL.id);
-    rig.session.buyBack(CUDGEL.id);
-    expect(trades(rig)).toHaveLength(1);
+    rig.session.repair();
+    expect(sentAs(rig, 'buy', 'repair')).toHaveLength(1);
 
     rig.now = 300;
     rig.controller.dispatch(
@@ -3360,8 +3564,199 @@ describe('the shop', () => {
     rig.session.runTick(900);
     expect(rig.session.tradeLocked()).toBe(false);
     expect(repaints() - answered).toBe(1);
+    rig.session.buy('sword');
+    expect(trades(rig)).toHaveLength(2);
+  });
+
+  it('sells each item at its own press and buys back at each, whatever is on its way, and settles no purchase by either', () => {
+    const { rig } = atMercus();
+    rig.controller.dispatch(inventoryFrame(carrying({ coins: 100, bag: [CUDGEL, DAGGER] }), {}, [item('cap')]));
+    rig.session.buy('sword');
+    rig.session.sell(CUDGEL.id);
+    rig.session.sell(CUDGEL.id);
+    rig.session.sell(DAGGER.id);
+    rig.session.buyBack('cap-1');
+    expect(trades(rig).map((message) => [message.tag, message.payload.itemId])).toEqual([
+      ['buy', 'sword'],
+      ['sell', CUDGEL.id],
+      ['sell', DAGGER.id],
+      ['buyBack', 'cap-1'],
+    ]);
+
+    rig.now = 200;
+    for (const kind of ['sold', 'boughtBack'] as const)
+      rig.controller.dispatch(
+        inventoryFrame(carrying({ coins: 101, bag: [DAGGER] }), { trade: { kind, baseId: 'cudgel', tier: 1, rarity: 'common', coins: 1 } }),
+      );
+    rig.now = 1499;
+    expect(rig.session.tradeLocked()).toBe(true);
+    rig.now = 1500;
+    expect(rig.session.tradeLocked()).toBe(false);
+  });
+
+  it('sells an item again once its answer is overdue, or once it was sold and bought back', () => {
+    const { rig } = atMercus();
+    rig.session.sell(CUDGEL.id);
+    rig.now = 1499;
+    rig.session.sell(CUDGEL.id);
+    expect(trades(rig)).toHaveLength(1);
+    rig.now = 1500;
     rig.session.sell(CUDGEL.id);
     expect(trades(rig)).toHaveLength(2);
+    rig.controller.dispatch(inventoryFrame(carrying(), { trade: { kind: 'sold', baseId: 'cudgel', tier: 1, rarity: 'common', coins: 1 } }, [CUDGEL]));
+    rig.controller.dispatch(
+      inventoryFrame(carrying({ bag: [CUDGEL] }), { trade: { kind: 'boughtBack', baseId: 'cudgel', tier: 1, rarity: 'common', coins: 1 } }),
+    );
+    rig.session.sell(CUDGEL.id);
+    expect(trades(rig)).toHaveLength(3);
+  });
+
+  it.each<[Service, (session: GameplaySession) => void, SomnioMessage, TradeMessage]>([
+    [
+      'market',
+      (session) => session.buyWare('fireworks', 5),
+      { tag: 'buyWare', payload: { carrierId: 'npc:Meadow/market', baseId: 'fireworks', count: 5 } },
+      { kind: 'bought', baseId: 'fireworks', tier: 1, rarity: 'common', count: 5, coins: 125 },
+    ],
+    [
+      'smith',
+      (session) => session.repair('cap-1'),
+      { tag: 'repair', payload: { carrierId: 'npc:Meadow/smith', itemId: 'cap-1' } },
+      { kind: 'repaired', item: { baseId: 'cap', tier: 1, rarity: 'common' }, coins: 4 },
+    ],
+    ['shopkeeper', (session) => session.repair(), { tag: 'repair', payload: { carrierId: 'npc:Meadow/shopkeeper' } }, { kind: 'repaired', coins: 9 }],
+    ['chest', (session) => session.buyShelf(1), { tag: 'buyShelf', payload: { carrierId: 'npc:Meadow/chest', shelf: 1 } }, { kind: 'shelf', coins: 500 }],
+    [
+      'fighterMaster',
+      (session) => session.resetTalents(),
+      { tag: 'resetTalents', payload: { carrierId: 'npc:Meadow/fighterMaster' } },
+      { kind: 'reset', coins: 600 },
+    ],
+  ])('sends a purchase from the %s once, however often it is pressed, until a moment after its answer', (service, buy, request, trade) => {
+    const rig = among(service);
+    rig.session.pressEntity(`npc:Meadow/${service}`);
+    rig.sent.length = 0;
+    buy(rig.session);
+    buy(rig.session);
+    expect(rig.sent).toEqual([request]);
+    rig.now = 200;
+    rig.controller.dispatch(inventoryFrame(carrying(), { trade }));
+    rig.now = 699;
+    buy(rig.session);
+    expect(rig.sent).toHaveLength(1);
+    rig.now = 700;
+    buy(rig.session);
+    expect(rig.sent).toEqual([request, request]);
+  });
+
+  it('asks for the goods as the panel opens, as the quests come, and at a new level, role, or path, and keeps them until the space is left', () => {
+    const rig = among('shopkeeper');
+    const carrierId = 'npc:Meadow/shopkeeper';
+    const asked = () => sentAs(rig, 'askGoods').length;
+    const progression = (level: number, role?: 'fighter', spec?: Spec, experience = 0): SomnioMessage => ({
+      tag: 'progression',
+      payload: {
+        level,
+        experience,
+        talents: [],
+        bar: barMessage([undefined, undefined, undefined, undefined, undefined]),
+        ...(role && { role }),
+        ...(spec && { spec }),
+      },
+    });
+    const quests: SomnioMessage = { tag: 'quests', payload: { active: [], done: [], bounties: [] } };
+    rig.controller.dispatch(progression(9));
+    rig.controller.dispatch(quests);
+    expect(asked()).toBe(0);
+    rig.session.pressEntity(carrierId);
+    expect(sentAs(rig, 'askGoods')).toEqual([{ tag: 'askGoods', payload: { carrierId } }]);
+    expect(rig.session.goods).toBeUndefined();
+
+    rig.controller.dispatch({ tag: 'goods', payload: { carrierId, day: 7, goods: [itemMessage(CUDGEL), { ...itemMessage(DAGGER), baseId: 'lantern' }] } });
+    expect(rig.session.goods).toMatchObject({ day: 7, items: [CUDGEL] });
+    rig.controller.dispatch({ tag: 'goods', payload: { carrierId: 'npc:Meadow/other', day: 7, goods: [] } });
+    expect(rig.session.goods).toBeUndefined();
+    const counts = [
+      quests,
+      progression(9, undefined, undefined, 50),
+      progression(10),
+      progression(10, 'fighter'),
+      progression(10, 'fighter', 'fighter-blades'),
+    ].map((frame) => {
+      rig.controller.dispatch(frame);
+      return asked();
+    });
+    expect(counts).toEqual([2, 2, 3, 4, 5]);
+
+    rig.controller.dispatch({ tag: 'goods', payload: { carrierId, day: 7, goods: [itemMessage(CUDGEL)] } });
+    rig.controller.dispatch(enterSpaceFrame('Hall'));
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch(entityFrame({ facing: 30 }));
+    rig.controller.dispatch(entityFrame({ id: carrierId, kind: 'npc', name: 'Mercus', x: 10.3, z: 10.6, service: 'shopkeeper' }));
+    rig.session.pressEntity(carrierId);
+    expect([rig.session.servicePanel?.id, rig.session.goods]).toEqual([carrierId, undefined]);
+  });
+
+  describe('the chest', () => {
+    const CHEST = 'npc:Meadow/chest';
+    const CAP = item('cap');
+    const chestFrame = (...items: { shelf: number; place: number; item: ItemInstance }[]): SomnioMessage => ({
+      tag: 'chest',
+      payload: chestMessage(CHEST, { shelves: 2, items }),
+    });
+    const moves = (rig: Rig) => sentAs(rig, 'putInChest', 'takeFromChest').map(({ tag, payload }) => ({ tag, payload }));
+
+    /** At an open chest of two shelves with a cap on the first, a cudgel and a dagger in the bag. */
+    function atChest(): Rig {
+      const rig = among('chest');
+      rig.controller.dispatch(inventoryFrame(carrying({ bag: [CUDGEL, DAGGER] })));
+      rig.session.pressEntity(CHEST);
+      rig.controller.dispatch(chestFrame({ shelf: 0, place: 3, item: CAP }));
+      return rig;
+    }
+
+    it('is asked for as its panel opens, and kept until the space is left, unavailable where the server could not read it', () => {
+      const rig = atChest();
+      expect(sentAs(rig, 'openChest')).toEqual([{ tag: 'openChest', payload: { carrierId: CHEST } }]);
+      expect(rig.session.chest).toEqual({ shelves: 2, items: [{ shelf: 0, place: 3, item: CAP }] });
+      rig.controller.dispatch({ tag: 'chest', payload: chestMessage(CHEST, undefined) });
+      expect(rig.session.chest).toBe('unavailable');
+      rig.session.putInChest(CUDGEL.id, 0);
+      expect(moves(rig)).toEqual([]);
+      rig.controller.dispatch(enterSpaceFrame('Hall'));
+      expect(rig.session.chest).toBeUndefined();
+    });
+
+    it('takes a put, a take, and a move within it once each until an answer moved the item, and nothing its rule refuses or that would stay', () => {
+      const rig = atChest();
+      rig.session.putInChest(CUDGEL.id, 1);
+      rig.session.putInChest(CUDGEL.id, 1);
+      rig.session.putInChest(DAGGER.id, 0, 5);
+      rig.session.putInChest(CAP.id, 1);
+      rig.session.putInChest(CAP.id, 0, 3);
+      rig.session.putInChest(CAP.id, 2, 0);
+      rig.session.takeFromChest('nothing');
+      rig.session.takeFromChest(CAP.id, 9);
+      rig.session.takeFromChest(CAP.id);
+      expect(moves(rig)).toEqual([
+        { tag: 'putInChest', payload: { carrierId: CHEST, itemId: CUDGEL.id, shelf: 1 } },
+        { tag: 'putInChest', payload: { carrierId: CHEST, itemId: DAGGER.id, shelf: 0, place: 5 } },
+        { tag: 'takeFromChest', payload: { carrierId: CHEST, itemId: CAP.id, place: 9 } },
+      ]);
+
+      // The put is answered by both frames, and the cudgel may then move on. The take is not yet.
+      rig.controller.dispatch(inventoryFrame(carrying({ bag: [DAGGER] })));
+      rig.controller.dispatch(chestFrame({ shelf: 0, place: 3, item: CAP }, { shelf: 1, place: 0, item: CUDGEL }));
+      expect([CUDGEL, DAGGER, CAP].map(({ id }) => rig.session.itemAsked(id))).toEqual([false, true, true]);
+      rig.session.putInChest(CUDGEL.id, 0, 3);
+      expect(moves(rig).at(-1)).toEqual({ tag: 'putInChest', payload: { carrierId: CHEST, itemId: CUDGEL.id, shelf: 0, place: 3 } });
+      expect(rig.session.itemAsked(CUDGEL.id)).toBe(true);
+      rig.controller.dispatch(chestFrame({ shelf: 0, place: 3, item: CUDGEL }, { shelf: 1, place: 0, item: CAP }));
+      expect(rig.session.itemAsked(CUDGEL.id)).toBe(false);
+
+      rig.now = 1500;
+      expect(rig.session.itemAsked(DAGGER.id)).toBe(false);
+    });
   });
 
   it('lets a trade the server refused go after a while', () => {
@@ -5988,6 +6383,15 @@ describe("a boss fight's moments", () => {
   });
 });
 
+describe('a firework lit in view', () => {
+  it('is shown where it was lit', () => {
+    const rig = makeRig();
+    rig.controller.dispatch(enterSpaceFrame());
+    rig.controller.dispatch({ tag: 'firework', payload: { x: 12, z: 9, seed: -7 } });
+    expect(rig.shown).toEqual([['showFirework', { x: 12, z: 9, seed: -7 }]]);
+  });
+});
+
 describe("what the HUD reads of a fight: Health Low, threat, and a boss's cast", () => {
   it('says Health Low once as the Health falls through a fifth, again only after it rose past it, and never on a join or a fall', () => {
     const rig = makeRig();
@@ -7728,15 +8132,15 @@ describe('moving another dreamer', () => {
   describe('dragging', () => {
     /**
      * Besides Mira, who lies fallen a step west, a Fighter in a meadow with a chair at (12, 10),
-     * Mercus the shopkeeper a step south-east, a nightmare 3 m north, a cap in the bag, and a trophy
-     * at their feet, dragging Mira unless said.
+     * Mercus the shopkeeper a step south-east, a nightmare 3 m north, a cap and a firework in the bag,
+     * and a trophy at their feet, dragging Mira unless said.
      */
     function dragging(holding = true): { rig: Rig; chair: PlacedSeat } {
       const chair = { id: 'chair-1', modelId: 'chair', x: 12, z: 10, yaw: 0, elevation: 0 };
       const rig = besideMira({ x: 9.4, z: 10 }, { placements: [chair] }, bundledModelRegistry());
       fell(rig);
       rig.controller.dispatch(FIGHTER_KIT);
-      rig.controller.dispatch(inventoryFrame(carrying({ bag: [item('cap', 'cap-1')] })));
+      rig.controller.dispatch(inventoryFrame(carrying({ bag: [item('cap', 'cap-1'), item('fireworks')] })));
       rig.controller.dispatch(entityFrame({ id: MERCUS, kind: 'npc', name: 'Mercus', x: 10.6, z: 10.6, service: 'shopkeeper' }));
       rig.controller.dispatch(entityFrame({ id: 'monster:1', kind: 'monster', name: 'Ghost', x: 10, z: 7 }));
       rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'loot-1', x: 10.1, z: 10.1, contents: { kind: 'trophy', monsterKind: 'ghost' } } });
@@ -7787,6 +8191,7 @@ describe('moving another dreamer', () => {
         (rig) => rig.sent.some(({ tag }) => tag === 'pickUp'),
       ],
       ['a drop', (rig) => rig.session.dropItem('cap-1'), (rig) => rig.sent.some(({ tag }) => tag === 'dropItem')],
+      ['a firework', (rig) => rig.session.useItem('fireworks-1'), (rig) => rig.sent.some(({ tag }) => tag === 'useItem')],
     ])('does nothing for %s while the player drags a body, and its usual without the hold', (_, act, did) => {
       for (const holding of [true, false]) {
         const { rig, chair } = dragging(holding);
@@ -7975,7 +8380,7 @@ describe('the pickup key', () => {
   };
 
   /** A player at (10, 10) with full pools in a meadow, with a drop of their own, a dagger unless said, at each x along z = 10. */
-  function amongDrops(drops: Record<string, number>, contents: Record<string, typeof ITEM | typeof TROPHY> = {}, sector: Partial<Sector> = {}): Rig {
+  function amongDrops(drops: Record<string, number>, contents: Record<string, LootContentsMessage> = {}, sector: Partial<Sector> = {}): Rig {
     const rig = makeRig();
     rig.controller.dispatch(enterSpaceFrame());
     rig.controller.dispatch(sectorFrame(outdoorSector('Meadow', { x: 0, z: 0 }, sector)));
@@ -8084,30 +8489,39 @@ describe('the pickup key', () => {
     expect([pickUps(rig), rig.session.predictor.walk, at(rig)]).toEqual([[], undefined, { x: 10, z: 10 }]);
   });
 
-  it('passes items over once the bag has no room past those asked for, saying so once over the nearest, and still takes a trophy', () => {
-    const rig = amongDrops({ near: 10.5, next: 11, trophy: 12 }, { trophy: TROPHY });
+  it('passes items over once the bag has no room past those asked for, and says so over the nearest only with nothing else to take', () => {
+    const rig = amongDrops({ near: 10.5, next: 11, trophy: 12, last: 14 }, { trophy: TROPHY });
     const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 }, (_, index) => item('cap', `cap-${index}`));
     rig.controller.dispatch(inventoryFrame(carrying({ bag })));
     pressG(rig);
     const time = tickUntil(rig, 0, 2000, () => pickUps(rig).length === 1);
     pressG(rig);
     tickUntil(rig, time, time + 3000, () => false);
+    expect([pickUps(rig), rig.controller.chatHistory]).toEqual([['near', 'trophy'], []]);
 
-    expect(pickUps(rig)).toEqual(['near', 'trophy']);
+    pressG(rig);
     expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([['showRefusal', { kind: 'bagFull', lootId: 'next' }]]);
     expect(rig.controller.chatHistory).toEqual([{ kind: 'bagFull' }]);
   });
 
-  it('says the nearest item is refused with the bag full, though a trophy lies nearer, and takes the trophy', () => {
-    const rig = amongDrops({ trophy: 10.5, near: 11 }, { trophy: TROPHY });
-    const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
-    rig.controller.dispatch(inventoryFrame(carrying({ bag })));
+  it('counts the room its queued stacks will take', () => {
+    const fireworks = (count: number): LootContentsMessage => ({ kind: 'item', baseId: 'fireworks', tier: 1, rarity: 'common', count });
+    const rig = amongDrops({ two: 13, three: 14, coins: 15 }, { two: fireworks(2), three: fireworks(3), coins: { kind: 'coins', amount: 40 } });
+    const caps = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems - 1 }, (_, index) => item('cap', `cap-${index}`));
+    rig.controller.dispatch(inventoryFrame(carrying({ bag: [{ ...item('fireworks'), count: 16 }, ...caps] })));
     pressG(rig);
-    tickUntil(rig, 0, 2000, () => false);
+    pressG(rig);
+    tickUntil(rig, 0, 6000, () => false);
+    expect(pickUps(rig)).toEqual(['two', 'coins']);
+  });
 
-    expect(pickUps(rig)).toEqual(['trophy']);
-    expect(rig.shown.filter(([name]) => name === 'showRefusal')).toEqual([['showRefusal', { kind: 'bagFull', lootId: 'near' }]]);
-    expect(rig.controller.chatHistory).toEqual([{ kind: 'bagFull' }]);
+  it('never takes coins lying for anyone, though they lie nearest', () => {
+    const rig = amongDrops({ own: 13 }, { own: { kind: 'coins', amount: 5 } });
+    rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'thrown', x: 10.5, z: 10, contents: { kind: 'coins', amount: 40 }, shared: true } });
+    pressG(rig);
+    pressG(rig);
+    tickUntil(rig, 0, 4000, () => false);
+    expect(pickUps(rig)).toEqual(['own']);
   });
 
   it('lets a leap under way run on, and walks on to the drop after it', () => {
@@ -9063,6 +9477,20 @@ describe('the stick', () => {
       expect(pickUps(rig)).toEqual(['beside', 'behind']);
       walksOn({ rig, time });
       expect(rig.pickupQueues.flat()).toEqual([]);
+    });
+
+    it('takes coins from behind an item a full bag has no room for, and then says the bag is full', () => {
+      const { rig } = pushedEast('held');
+      const { x } = at(rig);
+      const bag = Array.from({ length: SOMNIO_PROTOCOL_CONSTANTS.maxBagItems }, (_, index) => item('cap', `cap-${index}`));
+      rig.controller.dispatch(inventoryFrame(carrying({ bag })));
+      const contents = { cap: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'common' }, coins: { kind: 'coins', amount: 40 } } as const;
+      rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'cap', x, z: 10.2, contents: contents.cap } });
+      rig.controller.dispatch({ tag: 'loot', payload: { lootId: 'coins', x, z: 10.6, contents: contents.coins } });
+      pickUp(rig);
+      expect([pickUps(rig), rig.controller.chatHistory]).toEqual([['coins'], []]);
+      pickUp(rig);
+      expect([pickUps(rig), rig.controller.chatHistory]).toEqual([['coins'], [{ kind: 'bagFull' }]]);
     });
 
     it('leaves a drop out of reach while it is held, queuing nothing for after it lifts', () => {

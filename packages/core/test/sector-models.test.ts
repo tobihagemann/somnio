@@ -115,7 +115,7 @@ describe('the models a sector shows', () => {
 });
 
 describe('the models the drops of a sector lie as', () => {
-  it('hold the trophy of every kind that spawns there, each base it can drop at its tier, and a set piece only of a boss', () => {
+  it('hold the trophy of every kind that spawns there, each base it can drop at its tier, the coins of one that pays any, and a set piece only of a boss', () => {
     for (const sector of sectors) {
       const lying = new Set(sectorDropModels(sector, registry).map(({ stem }) => stem));
       for (const { kind } of sector.monsterSpawns) {
@@ -126,6 +126,8 @@ describe('the models the drops of a sector lie as', () => {
         const rows = registry.wardrobe.filter((row) => bases.has(row.base) && row.tier === tier && row.line === undefined);
         expect(rows.map(({ ground }) => ground).filter((stem) => !lying.has(stem))).toEqual([]);
       }
+      const paid = sector.monsterSpawns.some(({ kind }) => monsterKind(kind).bounty > 0);
+      expect([sector.name, lying.has(registry.coinModels!.coin), lying.has(registry.coinModels!.pouch)]).toEqual([sector.name, paid, paid]);
       const pieces = registry.wardrobe.filter(({ line }) => line !== undefined).some(({ ground }) => lying.has(ground));
       expect([sector.name, pieces]).toEqual([sector.name, sector.monsterSpawns.some(({ kind }) => isBossKindId(kind))]);
     }

@@ -536,6 +536,9 @@ describe("an NPC's service", () => {
       'Mystic master',
       'Shopkeeper',
       'Bounty board',
+      'Smith',
+      'Market',
+      'Chest',
     ]);
 
     choose(h.picker('Service'), 'healerMaster');

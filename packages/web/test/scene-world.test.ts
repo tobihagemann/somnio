@@ -36,6 +36,7 @@ import {
 } from '@/scene/lootMarkers';
 import { REFUSAL_PLATE, REFUSAL_PLATE_NAMES } from '@/scene/refusalPlates';
 import { CHARACTER_SCALE, PLACEHOLDER_HEIGHT } from '@/scene/placement';
+import { FIREWORK_BURSTS_AT, FIREWORKS_NAME } from '@/scene/fireworks';
 import { GrassSpring } from '@/scene/grassSpring';
 import { rasterizeGround } from '@/scene/groundField';
 import type { GroundFieldInputs } from '@/scene/groundField';
@@ -493,6 +494,25 @@ describe('sectors', () => {
     scene.showThings(new Map([[id, 'done']]));
     scene.addSector(sector({ placements: [placement('pot', 'box')], things: [pot] }));
     expect(glints(), 'sent again, as at a crossing').toBe(0);
+  });
+
+  it('sounds a firework where it is lit, bursting as it is drawn to, under reduced motion too, and lights none in a stalled tab', () => {
+    for (const reducedMotion of [false, true]) {
+      let now = 0;
+      const scene = new WorldScene(stubModelAssets(), TEST_REGISTRY, 16 / 9, reducedMotion, () => now);
+      const lit: unknown[][] = [];
+      scene.setSoundSink(silentSink({ fireworkLit: (...firework) => lit.push(firework) }));
+      const fireworks = scene.scene.getObjectByName(FIREWORKS_NAME)!;
+      scene.tick(0.01);
+      scene.showFirework({ x: 6, z: 7, seed: 3 });
+      expect(lit).toEqual([[{ x: 6, z: 7 }, FIREWORK_BURSTS_AT]]);
+      expect(fireworks.children).toHaveLength(1);
+      scene.enterSpace(world());
+      expect(fireworks.children).toEqual([]);
+      now += 2000;
+      scene.showFirework({ x: 6, z: 7, seed: 3 });
+      expect([lit.length, fireworks.children.length]).toEqual([1, 0]);
+    }
   });
 
   it('shows any placement a fight changes at once where no movement leads from one to the other', () => {
@@ -4002,6 +4022,18 @@ describe('what a pointer is over, and the target', () => {
       expect(names.slice(0, RARITIES.length)).toEqual(RARITIES.map((rarity) => `#${RARITY_COLORS[rarity].toString(16)}`));
     });
 
+    it('names a stack with how many it holds, and one alone by its name', () => {
+      const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger });
+      scene.enterSpace(world());
+      scene.placeEntity(player());
+      const paintedOn = recordCanvases();
+      onTestFinished(() => void vi.restoreAllMocks());
+      const fireworks = { kind: 'item', baseId: 'fireworks', tier: 1, rarity: 'common' } as const;
+      scene.showLoot({ lootId: 'one', x: 6, z: 10, contents: fireworks });
+      scene.showLoot({ lootId: 'five', x: 14, z: 10, contents: { ...fireworks, count: 5 } });
+      expect(nameArt(scene).map((art) => paintedOn(art).texts[0]!.text)).toEqual(['Fireworks', 'Fireworks ×5']);
+    });
+
     it("names a trophy on a leather tag with a skull, in no rarity's color, and a drop that takes its marker on a plate again", () => {
       const scene = makeScene({ ...stubModelAssets(), ground: lyingDagger, trophy: lyingDagger });
       scene.enterSpace(world());
@@ -4020,6 +4052,169 @@ describe('what a pointer is over, and the target', () => {
       scene.removeLoot('dagger', true);
       showTrophy();
       expect(named()).toEqual([trophy]);
+    });
+
+    describe('of coins', () => {
+      const coins = (lootId: string, amount: number, x: number, z: number): LootMessage => ({ lootId, x, z, contents: { kind: 'coins', amount } });
+      const coinModel = (): THREE.Object3D => new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.024, 16), new THREE.MeshStandardMaterial());
+      const pouchModel = (): THREE.Object3D => new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4).translate(0, 0.2, 0));
+      const coinAssets = { ...stubModelAssets(), coin: (piece: 'coin' | 'pouch') => (piece === 'coin' ? coinModel() : pouchModel()) };
+
+      function coinScene(options: { reducedMotion?: boolean; assets?: ModelAssets; now?: () => number } = {}): WorldScene {
+        const scene = new WorldScene(options.assets ?? coinAssets, TEST_REGISTRY, 1, options.reducedMotion ?? false, options.now);
+        scene.enterSpace(world());
+        scene.placeEntity(player());
+        return scene;
+      }
+
+      /** The coins of every pile drawn, a mesh each. */
+      function piles(scene: WorldScene): THREE.InstancedMesh[] {
+        const drawnPiles: THREE.InstancedMesh[] = [];
+        scene.scene.getObjectByName(LOOT_MARKERS_NAME)!.traverseVisible((object) => {
+          if ((object as THREE.InstancedMesh).isInstancedMesh) drawnPiles.push(object as THREE.InstancedMesh);
+        });
+        return drawnPiles;
+      }
+
+      it('lie in a pile of as many as fit their number, which a plate under it says in the color of no rarity', () => {
+        const paintedOn = recordCanvases();
+        onTestFinished(() => void vi.restoreAllMocks());
+        const scene = coinScene();
+        scene.showLoot(coins('few', 10, 6, 10));
+        scene.showLoot(coins('pouch', 1200, 14, 10));
+        const [few, pouch] = piles(scene).map(({ count }) => count) as [number, number];
+        expect(few).toBeLessThan(pouch);
+        expect(nameArt(scene).map((art) => paintedOn(art).texts)).toEqual([[{ text: '10', color: '#f7f0dc' }], [{ text: '1,200', color: '#f7f0dc' }]]);
+        const at = scene._viewportPointOfLoot('few', 'model')!;
+        expect(scene.pressTargetAt(at.x, at.y)).toEqual({ kind: 'loot', lootId: 'few' });
+      });
+
+      it('are thrown one by one, and say their number once the last lies still', () => {
+        const scene = coinScene();
+        scene.showLoot({ ...coins('thrown', 120, 12, 10), from: { x: 10, z: 10 } });
+        const inAir = (mesh: THREE.InstancedMesh): boolean => !mesh.frustumCulled;
+        const seen: { flies: boolean; named: boolean }[] = [];
+        let versionAtRest: number | undefined;
+        for (let frame = 0; frame < 180; frame += 1) {
+          scene.tick(1 / 60);
+          const [pile] = piles(scene);
+          const named = nameArt(scene).length === 1;
+          seen.push({ flies: inAir(pile!), named });
+          if (named) versionAtRest ??= pile!.instanceMatrix.version;
+        }
+        expect(seen[0]).toEqual({ flies: true, named: false });
+        expect(seen.at(-1)).toEqual({ flies: false, named: true });
+        expect(seen.filter(({ flies, named }) => flies === named)).toEqual([]);
+        expect(piles(scene)[0]!.instanceMatrix.version, 'no coin moves once the pile lies').toBe(versionAtRest);
+      });
+
+      it.each<[string, { reducedMotion?: boolean }, (hide: () => void, show: () => void) => void]>([
+        ['under reduced motion', { reducedMotion: true }, (_hide, show) => show()],
+        [
+          'thrown while the tab stalls',
+          {},
+          (hide, show) => {
+            hide();
+            show();
+          },
+        ],
+        [
+          'in the air as the tab stalls',
+          {},
+          (hide, show) => {
+            show();
+            hide();
+          },
+        ],
+      ])('lie at once %s', (_label, options, order) => {
+        let now = 0;
+        const scene = coinScene({ ...options, now: () => now });
+        scene.tick(0.01);
+        order(
+          () => (now += 2000),
+          () => scene.showLoot({ ...coins('thrown', 44, 12, 10), from: { x: 10, z: 10 } }),
+        );
+        scene.tick(0.01);
+        expect([piles(scene)[0]!.frustumCulled, nameArt(scene).length]).toEqual([true, 1]);
+      });
+
+      it('go at once as a dreamer picks them up in the air', () => {
+        const scene = coinScene();
+        scene.showLoot({ ...coins('thrown', 44, 12, 10), from: { x: 10, z: 10 } });
+        for (let frame = 0; frame < 20; frame += 1) scene.tick(1 / 60);
+        scene.removeLoot('thrown', true);
+        expect(piles(scene)).toEqual([]);
+      });
+
+      it.each([true, false])('free their instances as they go, taken up %s, and nothing they share', (taken) => {
+        const [model, clone] = [coinModel() as THREE.Mesh<THREE.BufferGeometry, THREE.Material>, vi.spyOn(THREE.Material.prototype, 'dispose')];
+        onTestFinished(() => clone.mockRestore());
+        const shared = vi.spyOn(model.geometry, 'dispose');
+        const scene = coinScene({ assets: { ...coinAssets, coin: () => model } });
+        let freed = 0;
+        for (let round = 0; round < 20; round += 1) {
+          scene.showLoot(coins(`pile-${round}`, 44, 12, 10));
+          piles(scene)[0]!.addEventListener('dispose', () => (freed += 1));
+          scene.removeLoot(`pile-${round}`, taken);
+          for (let frame = 0; frame < 40; frame += 1) scene.tick(1 / 60);
+          expect(piles(scene)).toEqual([]);
+        }
+        expect(freed).toBe(20);
+        expect(shared).not.toHaveBeenCalled();
+        expect(clone.mock.contexts).not.toContain(model.material);
+      });
+
+      it('say their number alone until every model they are drawn from is here, a great many waiting for the pouch too', async () => {
+        const here = new Set<string>();
+        const scene = coinScene({ assets: { ...coinAssets, coin: (piece) => (here.has(piece) ? coinAssets.coin(piece) : undefined) } });
+        scene.showLoot(coins('few', 10, 6, 10));
+        scene.showLoot(coins('pouch', 600, 14, 10));
+        expect([piles(scene).length, nameArt(scene).length]).toEqual([0, 2]);
+        here.add('coin');
+        await scene.prewarm();
+        expect(piles(scene)).toHaveLength(1);
+        here.add('pouch');
+        await scene.prewarm();
+        expect(piles(scene)).toHaveLength(2);
+      });
+
+      it('show the picture of a coin on the plates already up as it comes in, and stay without one that fails', async () => {
+        for (const fails of [false, true]) {
+          let arrive!: () => void;
+          vi.spyOn(THREE.ImageLoader.prototype, 'loadAsync').mockImplementation(
+            (url) =>
+              new Promise((resolve, reject) => {
+                if (url.endsWith('/coin.png')) arrive = () => (fails ? reject(new Error('404')) : resolve({ width: 32, height: 32 } as HTMLImageElement));
+              }),
+          );
+          const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+          onTestFinished(() => void vi.restoreAllMocks());
+          const scene = coinScene();
+          await scene.prewarm(recordingCompiler().renderer);
+          scene.showLoot(coins('few', 10, 6, 10));
+          const bare = nameArt(scene)[0]!;
+          arrive();
+          await vi.waitFor(() => expect(fails ? logged.mock.calls.length > 0 : nameArt(scene)[0] !== bare).toBe(true));
+          expect(nameArt(scene)[0] === bare).toBe(fails);
+        }
+      });
+
+      it('lie at rest under their number where their model comes once that stands', async () => {
+        let here = false;
+        const scene = coinScene({ assets: { ...coinAssets, coin: (piece) => (here ? coinAssets.coin(piece) : undefined) } });
+        scene.showLoot({ ...coins('thrown', 44, 12, 10), from: { x: 10, z: 10 } });
+        for (let frame = 0; frame < 120 && nameArt(scene).length === 0; frame += 1) scene.tick(1 / 60);
+        expect(nameArt(scene)).toHaveLength(1);
+        here = true;
+        await scene.prewarm();
+        scene.tick(1 / 60);
+        const drawn = (): number[] => [...piles(scene)[0]!.instanceMatrix.array];
+        const first = drawn();
+        for (let frame = 0; frame < 30; frame += 1) {
+          scene.tick(1 / 60);
+          expect(drawn()).toEqual(first);
+        }
+      });
     });
 
     it('brightens and dims a rare and an epic beam together, and holds them steady under reduced motion', () => {
@@ -6616,17 +6811,19 @@ describe('scatter', () => {
   });
 
   /** A program compiled on its first draw stalls the frame it draws in. */
-  it("compiles the programs what grows on the ground, a prop, a drop and a trophy lying on it, and a tap's ring draw in the prewarm, a ground's as its sector arrives, and keeps them past a door", async () => {
+  it("compiles the programs what grows on the ground, a prop, a drop, a trophy, and a pile of coins lying on it, a firework, and a tap's ring draw in the prewarm, a ground's as its sector arrives, and keeps them past a door", async () => {
     // Each kind drawn with a material of its own type, so each is a program of its own.
     const model = (material: THREE.Material): THREE.Object3D => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.6, 0.2), material));
     const box = model(new THREE.MeshStandardMaterial());
     const pebble = model(new THREE.MeshPhongMaterial());
     const lying = model(new THREE.MeshToonMaterial());
     const trophy = model(new THREE.MeshMatcapMaterial());
+    const coin = model(new THREE.MeshLambertMaterial());
     const assets = {
       ...scatterAssets(),
       ground: () => lying.clone(),
       trophy: () => trophy.clone(),
+      coin: () => coin.clone(),
       prototypeMeshes: (id: string) => prototypeMeshesOf(id === PEBBLE_MODEL_ID ? pebble : box),
     };
     const scene = new WorldScene(
@@ -6643,6 +6840,10 @@ describe('scatter', () => {
     scene.addSector(outdoorSector('Wood', { x: 20, z: 0 }, { ground: { backgroundMaterialId: 'forest-floor', marks: [] } }));
     scene.showLoot({ lootId: 'cap', x: 12, z: 12, contents: { kind: 'item', baseId: 'cap', tier: 1, rarity: 'common' } });
     scene.showLoot({ lootId: 'wisp', x: 14, z: 12, contents: { kind: 'trophy', monsterKind: 'ghost' } });
+    scene.showLoot({ lootId: 'coins', x: 16, z: 12, contents: { kind: 'coins', amount: 600 } });
+    scene.showLoot({ lootId: 'coins-gone', x: 16, z: 14, contents: { kind: 'coins', amount: 600 } });
+    scene.removeLoot('coins-gone', false);
+    scene.showFirework({ x: 5, z: 5, seed: 0 });
     scene.showPressMarker({ x: 5, z: 5 });
     // Each ground's program compiles as its sector arrives, and its field draws once that is done.
     await Promise.resolve();
@@ -7091,6 +7292,33 @@ describe('scatter', () => {
     x: at.x,
     z: at.z,
     contents: { kind: 'trophy', monsterKind: 'ghost' },
+  });
+
+  it('presses the grass flat under all a pile of coins covers, from the first coin down on', () => {
+    const { scene } = grown({ coin: () => new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.024)) });
+    const step = vi.spyOn(GrassSpring.prototype, 'step');
+    const pressed = () => step.mock.calls.at(-1)![0].map(({ x, z, radius }) => ({ x, z, radius }));
+    scene.showLoot({ lootId: 'pile', x: 5, z: 4, contents: { kind: 'coins', amount: 120 }, from: { x: 6, z: 4 } });
+    for (let frame = 0; frame < 20; frame += 1) scene.tick(1 / 60);
+    expect(pressed()).toEqual([]);
+    for (let frame = 0; frame < 60; frame += 1) scene.tick(1 / 60);
+    expect(pressed()).toEqual([{ x: 5, z: 4, radius: 0.43 }]);
+    step.mockRestore();
+  });
+
+  it('tells as a pile of coins is let go when each coin lands, and nothing of one that lies there already', () => {
+    const { scene } = grown({ coin: () => new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.024)) });
+    const thrown: [Point, readonly number[]][] = [];
+    scene.setSoundSink(silentSink({ coinsThrown: (...pile) => thrown.push(pile) }));
+    const contents = { kind: 'coins', amount: 10 } as const;
+    scene.showLoot({ lootId: 'lying', x: 5, z: 6, contents });
+    scene.showLoot({ lootId: 'pile', x: 5, z: 4, contents, from: { x: 6, z: 4 } });
+    for (let frame = 0; frame < 90; frame += 1) scene.tick(1 / 60);
+    const [[at, landsIn] = [undefined, []]] = thrown;
+    expect([thrown.length, at]).toEqual([1, expect.objectContaining({ x: 5, z: 4 })]);
+    const drawn = scene.scene.getObjectsByProperty('isInstancedMesh', true).find((mesh) => (mesh as THREE.InstancedMesh).count === landsIn.length);
+    expect(drawn).toBeDefined();
+    expect(landsIn.every((seconds) => seconds >= 0.6 && seconds < 1)).toBe(true);
   });
 
   it("presses the grass under a trophy lying as its kind's model flat", () => {

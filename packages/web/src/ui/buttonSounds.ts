@@ -2,9 +2,10 @@ import type { BUTTON_CUES } from '@/audio/soundEngine';
 
 /**
  * An item in the Character window is picked up rather than pushed, and has sounds of its own. An ability
- * not learned yet keeps its row in the book for its tip alone, and a press on it does nothing.
+ * not learned yet keeps its row in the book for its tip alone, and a press on it does nothing. Nor does
+ * a mouse's plain press on the purse.
  */
-const BUTTON = 'button:not(:disabled, [data-item], .tw__row--off)';
+const BUTTON = 'button:not(:disabled, [data-item], .tw__row--off, .hud--fine .hud-purse)';
 
 /** The keys that push a focused button. */
 const PUSHES = ['Enter', ' '];

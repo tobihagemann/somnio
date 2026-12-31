@@ -14,6 +14,7 @@ import {
   deepenedTalent,
   pointsSpent,
   progressionOf,
+  resetPrice,
   specsOf,
   specTreePoints,
   treePoints,
@@ -24,7 +25,7 @@ import {
 } from '@somnio/core';
 import type { AbilityId, Build, SetBonuses, TalentId, TalentTree } from '@somnio/core';
 import type { ProgressionMessage, Role, Spec } from '@somnio/protocol';
-import { abilityName, decimal, t } from '@/i18n';
+import { abilityName, decimal, t, wholeNumber } from '@/i18n';
 import { ABILITY_PICTURES } from './abilityPictures';
 import { element, isHidden, picture, prefersReducedMotion, setHidden } from './dom';
 import { PASSIVE_GLYPHS, TALENT_GLYPHS, glyph } from './hudIcons';
@@ -250,7 +251,12 @@ function refusalLine(reader: Build & { role: Role }, talentId: TalentId, inFight
       return needs.rank === 1 ? t('Needs %@.', name) : t('Needs %1$@ at rank %2$@.', name, String(needs.rank));
     }
     case 'choice':
-      return t('You chose %1$@. %2$@ can reset your talents for free.', talentName(choicePartner(talentId)!), MASTER_NAMES[role]);
+      return t(
+        'You chose %1$@. %2$@ resets your talents for %3$@c.',
+        talentName(choicePartner(talentId)!),
+        MASTER_NAMES[role],
+        wholeNumber(resetPrice(reader.level)),
+      );
     case 'points':
       return t('No point left for %@ talents.', treeName(tree, role));
     case 'tree':

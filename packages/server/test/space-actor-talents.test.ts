@@ -10,7 +10,9 @@ import {
   MOONSTONE,
   WAND,
   arena,
+  carrying,
   characterOf,
+  coinsOf,
   energy,
   energyOf,
   engage,
@@ -80,7 +82,7 @@ describe('spending a point', () => {
     const world = arena({ npcs: [makeNPC('pugnax', { x: 10, z: 12 }, {}, 'fighterMaster')] });
     const alice = attachPlayer(world.space, BESIDE_GHOST, 'alice', {
       character: { progression: progression('fighter', { strike: 3 }, { level: 3 }) },
-      inventory: wearing(CUDGEL),
+      inventory: carrying({ coins: 150, worn: [CUDGEL] }),
     });
     world.steps(1);
     world.space.handleResetTalents('npc:TestSector/pugnax', alice.entityId);
@@ -118,6 +120,37 @@ describe('spending a point', () => {
     const after = { healthCurrent: before.healthCurrent, healthMax: before.healthMax + COMBAT.healthPerTougheningRank };
     expect(energyOf(world.space, alice.entityId)).toMatchObject(after);
     expect(payloads(recorded.sent, 'energy')).toMatchObject([after]);
+  });
+});
+
+describe('taking the points back at the master', () => {
+  /** A level-3 Fighter with the coins and the talents at Pugnax, who asks him for a reset `times` over; answers what they hold then, and what they were told. */
+  const reset = (coins: number, held: Partial<Record<TalentId, number>>, times = 1) => {
+    const recorded = recordingOutbox();
+    const { space } = arena({ npcs: [makeNPC('pugnax', { x: 5, z: 4 }, {}, 'fighterMaster')] }, { ghost: false });
+    const alice = attachPlayer(space, { x: 5, z: 5 }, 'alice', {
+      outbox: recorded.outbox,
+      character: { progression: progression('fighter', held, { level: 3 }) },
+      inventory: carrying({ coins }),
+    });
+    recorded.sent.splice(0);
+    for (let asked = 0; asked < times; asked += 1) space.handleResetTalents('npc:TestSector/pugnax', alice.entityId);
+    return { coins: coinsOf(space, alice.entityId), talents: characterOf(space, alice.entityId).progression.talents, sent: recorded.sent };
+  };
+
+  it('takes 50 coins for each level, once for two presses at once, and says so before the talents', () => {
+    const { coins, talents, sent } = reset(400, { strike: 2, guard: 1 }, 2);
+    expect({ coins, talents }).toEqual({ coins: 250, talents: [{ talentId: 'strike', rank: 1 }] });
+    expect(sent.map(({ tag }) => tag)).toEqual(['inventory', 'progression']);
+    expect(payloads(sent, 'inventory')).toEqual([{ coins: 250, equipped: [], bag: [], trade: { kind: 'reset', coins: 150 } }]);
+  });
+
+  it.each<[string, number, Partial<Record<TalentId, number>>]>([
+    ['one coin short', 149, { strike: 2 }],
+    ['with no point spent', 400, { strike: 1 }],
+  ])('changes nothing and sends nothing %s', (_label, purse, held) => {
+    const { coins, talents, sent } = reset(purse, held);
+    expect({ coins, talents, sent }).toEqual({ coins: purse, talents: [{ talentId: 'strike', rank: held.strike }], sent: [] });
   });
 });
 
