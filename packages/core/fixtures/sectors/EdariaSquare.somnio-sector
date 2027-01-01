@@ -2495,37 +2495,40 @@
     {
       "id": "town-wall-corner-1",
       "modelId": "town-wall-corner",
-      "x": 1.052,
-      "z": 1
+      "x": 0.473,
+      "yaw": 180,
+      "z": 0.525
     },
     {
       "id": "town-wall-corner-2",
       "modelId": "town-wall-corner",
-      "x": 40.012,
-      "z": 1
+      "x": 40.435,
+      "yaw": 90,
+      "z": 0.473
     },
     {
       "id": "town-wall-corner-3",
       "modelId": "town-wall-corner",
-      "x": 1.052,
-      "z": 39.96
+      "x": 0.525,
+      "yaw": 270,
+      "z": 40.487
     },
     {
       "id": "town-wall-corner-4",
       "modelId": "town-wall-corner",
-      "x": 40.012,
-      "z": 39.96
+      "x": 40.487,
+      "z": 40.435
     },
     {
       "id": "town-gate-north-1",
       "modelId": "town-gate-north",
-      "x": 20.566,
+      "x": 20.563,
       "z": 0.7
     },
     {
       "id": "town-gate-south-1",
       "modelId": "town-gate-south",
-      "x": 20.503,
+      "x": 20.5,
       "z": 40.34
     },
     {
@@ -2533,12 +2536,12 @@
       "modelId": "town-gate-east",
       "x": 40.34,
       "yaw": 90,
-      "z": 20.479
+      "z": 20.471
     },
     {
       "id": "town-gate-west-1",
       "modelId": "town-gate-west",
-      "x": 0.624,
+      "x": 0.616,
       "yaw": 90,
       "z": 20.48
     },

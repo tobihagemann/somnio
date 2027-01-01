@@ -25,6 +25,7 @@ Do not rely on renders alone. Check, from the sector file and the registry:
 - floor pieces overlapping
 - what each raised piece stands on, with top heights measured by `glb_surface_report.py` in the asset repo
 - wall-hung pieces over a window, over each other, or behind something tall
+- pieces that run into each other, or into what the room's own model carries, such as shelves and hanging ornaments. No placement shows those, so run `SOMNIO_REPO=<this checkout> python3 Pipeline/world_joints_check.py <Sector>` in the asset repo, which reads the models themselves. It must find nothing
 - tall pieces in front of a window
 - the keeper's reach: a flood fill with `canStand` and `isLegalMove` from the door's arrival point and from the spawn to within speaking distance
 
@@ -38,6 +39,8 @@ Every prop with a front needs a rotation one sentence can justify. Name first wh
 
 ## Join town walls
 
-- `town-wall-a`, `town-wall-b`, and `town-wall-ivy` are 5.12 m long and 1.8 m tall and block 0.6 m of depth. `town-wall-corner` is a tower 2.2 × 2.1 m and 2.5 m tall that takes a wall on any side, so it stands at yaw 0 at every corner.
+- `town-wall-a`, `town-wall-b`, and `town-wall-ivy` are 5.12 m long and 1.8 m tall and block 0.6 m of depth.
+- `town-wall-corner` is a tower 2.5 m tall with the first 1.24 m of both walls that meet in it. Its middle stands where the lines of the two walls cross. At yaw 0 its walls run north and west, which fits the south-east corner. The north-east corner takes yaw 90, the north-west 180, and the south-west 270.
+- A placement's `x` and `z` are the middle of a model's outline, not of its wall. `built` in the asset repo's `Pipeline/town_registry.json` gives how far east and south of them the middle of the wall or the tower lies at yaw 0, and that turns with the yaw.
 - Let a wall meet another only in a corner piece or a flush butt. Plan each run so that the span between joints is a multiple of the straight's length. Two straights overlapped in mid-run, or a run through a wall across it, read as broken masonry.
 - A gate is a piece of its own, one for each side of the town (`town-gate-north`, `town-gate-south`, `town-gate-east`, `town-gate-west`), and a straight meets it on either side.

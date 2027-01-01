@@ -969,7 +969,7 @@
   },
   "hello": {
     "payload": {
-      "protocolVersion": 48
+      "protocolVersion": 50
     },
     "tag": "hello"
   },

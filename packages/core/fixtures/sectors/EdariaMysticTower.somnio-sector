@@ -457,9 +457,9 @@
       "elevation": 1.45,
       "id": "wall-torch-1",
       "modelId": "wall-torch",
-      "x": 0.715,
-      "yaw": 58,
-      "z": 1.647
+      "x": 0.531,
+      "yaw": 67,
+      "z": 2.067
     }
   ],
   "size": {

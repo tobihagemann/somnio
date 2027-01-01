@@ -309,12 +309,12 @@
       "id": "sheaf-mow-1",
       "modelId": "sheaf-mow",
       "x": 1.45,
-      "z": 0.72
+      "z": 0.745
     },
     {
       "id": "sheaf-mow-2",
       "modelId": "sheaf-mow",
-      "x": 0.72,
+      "x": 0.745,
       "yaw": 90,
       "z": 3.4
     },
