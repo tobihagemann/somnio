@@ -5,6 +5,7 @@ import { bountiesOfferedAt, bountyDay, bountyIdOf, bountyOf, bountyQuest, bounty
 import type { Bounty, BountyId, BountyLand } from './bounties.ts';
 import { distance } from './geometry.ts';
 import type { Point } from './geometry.ts';
+import type { Heading } from './heading.ts';
 import type { BaseItemId, NeutralRarity, Tier } from './items.ts';
 import { TRIAL_QUESTS, TRIAL_REWARDS } from './progression.ts';
 import { isBroodKindId, isMonsterKindId } from './monsterKinds.ts';
@@ -51,10 +52,11 @@ export type QuestObjective = { labelKey: string } &
      */
     | { kind: 'stay'; sector: string; place: Place; seconds: number; hours?: { from: number; to: number } }
     /**
-     * Bringing a nightmare of the kind, in its chase, into `place` and being well out of it oneself. The
+     * Bringing a nightmare of the kind, in its chase, into `place` and being clear of it oneself (`ledTo`). The
      * sector's things of the group `things`, if it names one, show the objective met, as a gate falls shut.
+     * With a `bed` it lies down to sleep there, its head toward `facing`.
      */
-    | { kind: 'lead'; monsterKind: MonsterKindId; sector: string; place: Place; things?: string }
+    | { kind: 'lead'; monsterKind: MonsterKindId; sector: string; place: Place; things?: string; bed?: Point & { facing: Heading } }
   );
 
 /** What a turn-in pays besides what a trial grants and the experience it gives (`turnInExperience`): coins and an item rolled at a tier. */
@@ -557,8 +559,8 @@ export function staysAt(objective: QuestObjective, sector: SectorView, point: Po
   return (hours === undefined || (hour >= hours.from && hour < hours.to)) && withinPlace(objective.place, sector, point);
 }
 
-/** How far past the place a dreamer who led a nightmare there has to be: beyond the gate that falls shut behind them. */
-const LEAD_CLEAR_METERS = 0.9;
+/** How far past the place a dreamer who led a nightmare there has to be. A nightmare follows one who backs away at a good meter, so this leaves room for both to be where they have to. */
+const LEAD_CLEAR_METERS = 0.4;
 
 /** Whether a dreamer standing at `point` has led a nightmare of the kind, standing at `led`, where the objective asks. */
 export function ledTo(objective: QuestObjective, monsterKind: MonsterKindId, sector: SectorView, led: Point, point: Point): boolean {

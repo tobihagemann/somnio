@@ -1,6 +1,7 @@
 import { ROLES } from '@somnio/protocol';
 import { describe, expect, it } from 'vitest';
 import {
+  COVER_CLIPS,
   BODY_REGIONS,
   CARRIES,
   LIGHT_KINDS,
@@ -11,6 +12,7 @@ import {
   allModelEntries,
   bodyPeople,
   bundledModelRegistry,
+  curtainMovement,
   groundModelStem,
   handModelStem,
   hangsOnHand,
@@ -384,6 +386,7 @@ describe('the committed registry parses', () => {
       ]),
     ];
     expect(allModelEntries(registry).filter(({ expectedClips }) => expectedClips.includes('Move'))).toHaveLength(registry.movements.length);
+    expect(allModelEntries(registry)).toContainEqual({ stem: 'MoveTurfQuilt', expectedClips: [...COVER_CLIPS] });
     expect(allModelEntries(registry).slice(-staticStems.length)).toEqual(staticStems.map((stem) => ({ stem, expectedClips: [] })));
     expect(stems).toContain('GroundTunicT5');
     expect(stems).toContain('GroundTunicHealerT3');
@@ -1051,6 +1054,32 @@ describe('structural invariants the JSON shape cannot express', () => {
       (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { byDay: true }),
       /objectModels\[0\]\.byDay: the model carries no daylight to go by/,
     ],
+    [
+      'a blanket whose sleeper it lacks',
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { cover: { sleeper: 'nobody', stem: 'MoveBlanket' } }),
+      /objectModels\[0\]\.cover\.sleeper: unknown character model "nobody"/,
+    ],
+    [
+      'a blanket whose sleeper cannot lie down',
+      (registry: typeof valid) => Object.assign(registry.objectModels[0]!, { cover: { sleeper: registry.characterModels[0]!.id, stem: 'MoveBlanket' } }),
+      /objectModels\[0\]\.cover\.sleeper: expected ".+" to carry Lie_Down, Lie_Idle, Lie_StandUp/,
+    ],
+    [
+      'a curtain drawn to a model it lacks',
+      (registry: typeof valid) => {
+        registry.characterModels[0]!.model.expectedClips.push('Lie_Down', 'Lie_Idle', 'Lie_StandUp');
+        Object.assign(registry.objectModels[0]!, { drawn: { sleeper: registry.characterModels[0]!.id, as: 'shut' } });
+      },
+      /objectModels\[0\]\.drawn\.as: no object model "shut"/,
+    ],
+    [
+      'a curtain drawn to itself',
+      (registry: typeof valid) => {
+        registry.characterModels[0]!.model.expectedClips.push('Lie_Down', 'Lie_Idle', 'Lie_StandUp');
+        Object.assign(registry.objectModels[0]!, { drawn: { sleeper: registry.characterModels[0]!.id, as: registry.objectModels[0]!.id } });
+      },
+      /objectModels\[0\]\.drawn\.as: ".+" is a curtain to be drawn itself/,
+    ],
     ['a light below the ground', (registry: typeof valid) => (registry.objectModels[0]!.light.y = -0.1), /light\.y: expected a number not below the ground/],
   ])('rejects %s', (_name, mutate, message) => {
     expect(() => parseModelRegistry(broken(mutate))).toThrow(message);
@@ -1218,6 +1247,18 @@ describe('structural invariants the JSON shape cannot express', () => {
     expect(() => parseModelRegistry([])).toThrow(ModelRegistryError);
     expect(() => parseModelRegistry(null)).toThrow(ModelRegistryError);
   });
+});
+
+it('has the curtain of a bed block alike open and drawn, and a movement between the two that leads back too', () => {
+  const registry = bundledModelRegistry();
+  const curtains = registry.objectModels.flatMap(({ id, colliders, drawn }) => (drawn === undefined ? [] : [{ id, colliders, as: drawn.as }]));
+  expect(curtains.map(({ id }) => id)).toEqual(['bed-curtain-open']);
+  for (const { id, colliders, as } of curtains) {
+    expect(objectModel(registry, as)!.colliders).toEqual(colliders);
+    const { movement } = movementBetween(registry, id, as)!;
+    expect(curtainMovement(registry, id, as)).toEqual({ movement, lent: false });
+    expect(curtainMovement(registry, as, id)).toEqual({ movement: { ...movement, start: 0, contacts: [movement.seconds] }, lent: false, backward: true });
+  }
 });
 
 describe('missingClips', () => {

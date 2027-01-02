@@ -23,7 +23,7 @@ const MOVE_SHADE_SECONDS = 0.05;
 export const CHANGE_AT_ONCE: ModelMovement = { stem: '', from: '', to: '', start: 0, seconds: 0, contacts: [0] };
 
 /** A drawn sector, as far as what moves in it goes by it. */
-interface MovingSector {
+export interface MovingSector {
   readonly view: SectorView;
   /** Holds what is drawn of its placements. */
   readonly group: THREE.Object3D;
@@ -52,6 +52,8 @@ export interface PlacementMove {
   readonly rule: ModelMovement;
   /** The object model it leads to. */
   readonly to: string;
+  /** Whether the movement leads the other way and is played back. */
+  readonly backward: boolean;
   /** What it is drawn as; `undefined` where nothing moves: two models alike but for their flame, or a further change of a thing with no movement here (`CHANGE_AT_ONCE`). */
   readonly movement: Movement | undefined;
   /** The node that stood there as it began, kept until it ends: a see-through spot goes by what it covered. */
@@ -66,7 +68,7 @@ export interface PlacementMove {
   landed: boolean;
 }
 
-/** The last pose of a movement just over, casting its shadow alone until the sun has captured the model that took its place. */
+/** The last pose of a movement just over, or of a model that stood in (`standIn`), casting its shadow alone until the sun has captured what took its place. */
 interface LingeringShadow {
   drawn: MovingSector;
   node: THREE.Object3D;
@@ -135,7 +137,7 @@ export class PlacementMoves {
   prepare(
     drawn: MovingSector,
     index: number,
-    { movement: rule, lent }: { movement: ModelMovement; lent: boolean },
+    { movement: rule, lent, backward = false }: { movement: ModelMovement; lent: boolean; backward?: boolean },
     to: string,
     stands: Placement,
     aim: MovementAim,
@@ -154,7 +156,7 @@ export class PlacementMoves {
       movement.node.visible = false;
       drawn.group.add(movement.node);
     }
-    const move: PlacementMove = { drawn, index, rule, to, movement, stood: was.node, startsAt, at: undefined, back: undefined, landed: false };
+    const move: PlacementMove = { drawn, index, rule, to, backward, movement, stood: was.node, startsAt, at: undefined, back: undefined, landed: false };
     this.moves.set(moveKey(drawn, index), move);
     return move;
   }
@@ -260,8 +262,13 @@ export class PlacementMoves {
     this.release(move);
     body!.visible = true;
     if ((!landed && placement.modelId === to) || drawn.view.kind === 'interior') this.host.markContactsDue(drawn.view.name);
-    movement.node.traverse((object) => object.layers.set(MOVING_SHADOW_LAYER));
-    this.lingering.push({ drawn, node: movement.node, change: this.sun.markDirty() });
+    this.linger(drawn, movement.node);
+  }
+
+  /** Leaves of `node` its shadow alone, until the sun has captured what stands in its place. */
+  private linger(drawn: MovingSector, node: THREE.Object3D): void {
+    node.traverse((object) => object.layers.set(MOVING_SHADOW_LAYER));
+    this.lingering.push({ drawn, node, change: this.sun.markDirty() });
   }
 
   private drop(move: PlacementMove): void {
@@ -283,6 +290,26 @@ export class PlacementMoves {
     return isFlame(objectModel(this.registry, modelId)?.light);
   }
 
+  /** Draws `model` in the stead of the placement at `index`, until `standAgain`. */
+  standIn(drawn: MovingSector, index: number, model: THREE.Object3D): void {
+    const { node, placement, body } = drawn.placements[index]!;
+    model.position.set(placement.x, placementElevation(placement, objectModel(this.registry, placement.modelId)), placement.z);
+    model.rotation.y = THREE.MathUtils.degToRad(placement.yaw);
+    enableShadows(model, MOVING_SHADOW_LAYER);
+    drawn.group.add(model);
+    body!.visible = false;
+    this.occluders.carry(node, model);
+    this.sun.markDirty();
+  }
+
+  /** Shows the placement at `index` again in place of `model`, whose last shadow stays until the sun has captured the placement's own. */
+  standAgain(drawn: MovingSector, index: number, model: THREE.Object3D): void {
+    const { node, body } = drawn.placements[index]!;
+    this.occluders.forget(node);
+    body!.visible = true;
+    this.linger(drawn, model);
+  }
+
   /** Lets go of all that moves in a sector no longer drawn. */
   forget(drawn: MovingSector): void {
     for (const move of this.underWay()) if (move.drawn === drawn) this.drop(move);
@@ -297,9 +324,9 @@ export class PlacementMoves {
 }
 
 function pose(move: PlacementMove, at: number): void {
-  const { drawn, index, rule, movement } = move;
+  const { drawn, index, rule, backward, movement } = move;
   move.at = at;
-  movement?.pose(at);
+  movement?.pose(backward ? rule.seconds - at : at);
   const { emitter } = drawn.placements[index]!;
   if (emitter !== undefined) emitter.burns = flameLevel(rule, at);
 }

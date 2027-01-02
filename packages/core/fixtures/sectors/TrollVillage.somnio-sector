@@ -3249,8 +3249,14 @@
     {
       "id": "turf-bed-1",
       "modelId": "turf-bed",
-      "x": 37.272,
+      "x": 37.202,
       "z": 37.728
+    },
+    {
+      "id": "turf-quilt-1",
+      "modelId": "turf-quilt",
+      "x": 38.159,
+      "z": 37.13
     },
     {
       "id": "troll-bed",
@@ -3560,12 +3566,6 @@
       "id": "village-kettle-3",
       "placement": "village-kettle-3",
       "verb": "douse"
-    },
-    {
-      "doneModelId": "bed-curtain",
-      "group": "troll-bed",
-      "id": "troll-bed",
-      "placement": "troll-bed"
     },
     {
       "doneModelId": "rush-bundle-laid",

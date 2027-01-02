@@ -517,6 +517,10 @@ describe('loadWorld', () => {
     expect(ruleSectorIssues(sectorsOf(...shipped.values(), { ...wood, size: { width: 35, depth: 40.96 } }))).toEqual([
       'the mystic-trial quest names a place at (35.5, 18) outside sector BlossomWood',
     ]);
+    const village = shipped.get('TrollVillage')!;
+    expect(ruleSectorIssues(sectorsOf(...shipped.values(), { ...village, size: { width: 40.96, depth: 37 } }))).toEqual([
+      'the bring-him-to-bed quest names a bed at (37.16, 37.38) outside sector TrollVillage',
+    ]);
   });
 
   it('names a quest that a quest needs, alone or among several, and that does not exist', async () => {

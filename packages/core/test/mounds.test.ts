@@ -166,7 +166,7 @@ describe('the dunes', () => {
 const SOFT_AND_STILL = `
   blown-ribbon-a blown-ribbon-a-taken blown-ribbon-b blown-ribbon-b-taken blown-ribbon-c blown-ribbon-c-taken
   frozen-shirt-a frozen-shirt-a-taken frozen-shirt-b frozen-shirt-b-taken garden-cushions hay-swath petal-heap petal-heap-scattered
-  ruin-ivy-a ruin-ivy-b ruin-ivy-c rush-bundle rush-bundle-laid snowdrops-a snowdrops-b tall-poppy-cut torn-sail
+  ruin-ivy-a ruin-ivy-b ruin-ivy-c rush-bundle rush-bundle-laid snowdrops-a snowdrops-b tall-poppy-cut torn-sail turf-quilt
 `
   .trim()
   .split(/\s+/);

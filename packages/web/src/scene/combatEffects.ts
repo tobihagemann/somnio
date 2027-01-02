@@ -263,6 +263,8 @@ export interface CombatEffectsHost {
   oneShotSeconds?(entityId: string, oneShot: OneShot): number | undefined;
   /** The one-shot the body plays, or `undefined` while it plays its looping pose. */
   oneShotOf?(entityId: string): OneShot | undefined;
+  /** Whether the body is in a bed made for it. Its blanket goes by its clips alone, so nothing knocks it there, and `playOneShot` plays no flinch on it. */
+  liesInBed?(entityId: string): boolean;
   /** A new model of a bud, scaled as a body is, or `undefined` while it is not loaded. */
   budModel?(): BudModel | undefined;
   /** What a line of the floating combat text says, in the player's language. */
@@ -4562,9 +4564,9 @@ export class CombatEffects {
     }
   }
 
-  /** The body is knocked a little the way the blow travels and tips with it. Not under reduced motion. */
+  /** The body is knocked a little the way the blow travels and tips with it. Not one in its bed, nor under reduced motion. */
   private knock(entityId: string, heading: Heading, meters: number): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.host.liesInBed?.(entityId) === true) return;
     this.jolt(entityId).knock = { elapsed: 0, heading, meters };
   }
 

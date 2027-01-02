@@ -621,7 +621,7 @@ describe('the committed world', () => {
         size: { width: 40.96, depth: 40.96 },
         origin: { x: 163.84, z: -40.96 },
         backgroundMaterialId: 'troll-moss',
-        counts: { placements: 61, blockers: 87, doors: 7, npcs: 1, monsterSpawns: 8, marks: 24 },
+        counts: { placements: 62, blockers: 87, doors: 7, npcs: 1, monsterSpawns: 8, marks: 24 },
         doors: {
           'to-twobridges': 'TwoBridges/exit',
           'to-hornwatch': 'HornWatch/exit',
@@ -810,8 +810,10 @@ describe('the committed world', () => {
         return [...(charge === undefined ? [] : [charge.rocks.cracked, charge.rocks.down]), ...(buds === undefined ? [] : [BUD_MODEL_ID])];
       }),
     );
-    const used = new Set<string>([...placed, ...done, ...fought]);
-    expect(bundledModelRegistry().objectModels.flatMap(({ id }) => (used.has(id) ? [] : [id]))).toEqual([]);
+    const { objectModels } = bundledModelRegistry();
+    const slept = objectModels.flatMap(({ id, drawn }) => (drawn !== undefined && placed.includes(id) ? [drawn.as] : []));
+    const used = new Set<string>([...placed, ...done, ...fought, ...slept]);
+    expect(objectModels.flatMap(({ id }) => (used.has(id) ? [] : [id]))).toEqual([]);
   });
 
   /** The camera looks in over the low front walls, and the door is a threshold of the room's wall set in a gap in them. */

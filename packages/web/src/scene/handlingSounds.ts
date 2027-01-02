@@ -20,7 +20,7 @@ export interface HandlingSoundSink {
   audible(): boolean;
 }
 
-/** Who handles what: the dreamer, the thing, and where it stands in the space. */
+/** Who changes what: the dreamer handling it or the sleeper a curtain is drawn for, the thing or that curtain's placement, and where it stands in the space. */
 interface Handling {
   entityId: string;
   thingId: string;
@@ -58,11 +58,15 @@ export class HandlingSounds {
   /**
    * Has a change sound from here on: all of it to the `own` dreamer whose thing changes, and to anyone else
    * what is not marked `own`. Its times count from now where it `runs`. Otherwise it waits, and its movement
-   * sets out as the dreamer is done (`finish`).
+   * sets out as the dreamer is done (`finish`). Played `backward`, it has its sounds at their times for that.
    */
-  hear(handling: Handling, { stem, start, seconds }: ModelMovement, { own, runs, done = false }: { own: boolean; runs: boolean; done?: boolean }): void {
+  hear(
+    handling: Handling,
+    { stem, start, seconds }: ModelMovement,
+    { own, runs, done = false, backward = false }: { own: boolean; runs: boolean; done?: boolean; backward?: boolean },
+  ): void {
     const sink = this.sink();
-    const sounds = (sink?.movements[stem] ?? []).filter((sound) => own || !sound.own);
+    const sounds = (sink?.movements[stem] ?? []).filter((sound) => own || !sound.own).map((sound) => (backward ? { ...sound, at: sound.back! } : sound));
     sink?.prewarm(sounds.map(({ cue }) => cue));
     this.heard.push({
       ...handling,

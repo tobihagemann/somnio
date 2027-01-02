@@ -24,11 +24,13 @@ import {
   MONSTER_KIND_IDS,
   angularDistance,
   bossSummons,
+  centeredRect,
   clamp,
   closestOnRect,
   closestOnSegment,
   conditionMidpoint,
   conditionOf,
+  curtainMovement,
   distance,
   distanceToRect,
   facingToward,
@@ -48,6 +50,7 @@ import {
   headingRadians,
   pointAhead,
   hourOfDay,
+  COVER_CLIPS,
   isBossKindId,
   isEggKindId,
   isSummonedKindId,
@@ -112,6 +115,7 @@ import type {
   GroundSurface,
   HeavySteps,
   Heading,
+  ModelDrawn,
   ModelMovement,
   ModelRegistry,
   MonsterKindId,
@@ -261,6 +265,8 @@ import { RestoredContext } from './restoredContext';
 import { FirstDraws } from './firstDraws';
 import { compileFadeOut, fadeOut } from './fadeOut';
 import { QuestMarkers } from './questMarkers';
+import { BedCovers } from './bedCovers';
+import type { Sleeper } from './bedCovers';
 import { CHANGE_AT_ONCE, PlacementMoves } from './placementMoves';
 import type { PlacementMove } from './placementMoves';
 import { Smoke } from './smoke';
@@ -732,6 +738,19 @@ interface OutdoorFlame extends Flame {
 interface SharedLight {
   emitters: Emitter[];
   flames: Flame[];
+}
+
+/** How far into lying down somebody still draws the curtain. For one further in, as in a land built anew round them, it hangs drawn at once. */
+const CURTAIN_BEGINS_SECONDS = 0.5;
+/** How far before a bed its curtain hangs at most. */
+const CURTAIN_REACH_METERS = 2.5;
+
+/** What a body in its bed is about in each phase of its pose. */
+const BED_PHASES: Record<Posing['phase'], Sleeper['phase']> = { down: 'down', idle: 'asleep', shuffle: 'asleep', standUp: 'rising', release: 'rising' };
+
+/** A curtain by its sector and its own id. */
+function curtainKey({ view }: Pick<DrawnSector, 'view'>, { id }: Placement): string {
+  return `${view.name}/${id}`;
 }
 
 interface DrawnSector {
@@ -1270,6 +1289,10 @@ export class WorldScene implements WorldRenderSurface {
   /** The stems of the models that fade out as they leave, the nightmares' and the drops', and of those a see-through spot can open, every placement's. */
   private readonly fadingStems: ReadonlySet<string>;
   private readonly standingStems: ReadonlySet<string>;
+  /** What each curtain of a bed is drawn as, by its object model. */
+  private readonly curtains: ReadonlyMap<string, ModelDrawn>;
+  /** The character models a bed is made for. */
+  private readonly bedded: ReadonlySet<string>;
   /**
    * A restored context has lost every contact map and every program compiled so far. In play the programs
    * compile again here, except those of what is drawn from a pool, such as the combat effects. Compiling one
@@ -1515,6 +1538,11 @@ export class WorldScene implements WorldRenderSurface {
   });
   /** The placements on their way to another model. */
   private readonly moves: PlacementMoves;
+  private readonly covers: BedCovers;
+  /** The curtains drawn before a sleeper, by `curtainKey`. */
+  private readonly drawnCurtains = new Set<string>();
+  /** The gates still to fall shut for the player, by their thing's id, which wait until nobody stands in their way (`standsOn`). */
+  private readonly heldOpen = new Map<string, { drawn: DrawnSector; thing: Thing }>();
   /** How each thing stands for the player, by its id, as the session last said. */
   private thingStandings: ReadonlyMap<string, ThingStanding> = new Map();
   /** The plates that say a refusal where the player looks (`RefusalPlates`). They hang on the scene and go with each new space. */
@@ -1552,7 +1580,12 @@ export class WorldScene implements WorldRenderSurface {
       ...registry.wardrobe.map(({ ground }) => ground),
       ...(registry.coinModels === undefined ? [] : [registry.coinModels.coin, registry.coinModels.pouch]),
     ]);
-    this.standingStems = new Set([...registry.objectModels.map(({ model }) => model.stem), ...registry.movements.map(({ stem }) => stem)]);
+    this.standingStems = new Set([
+      ...registry.objectModels.flatMap(({ model, cover }) => [model.stem, ...(cover === undefined ? [] : [cover.stem])]),
+      ...registry.movements.map(({ stem }) => stem),
+    ]);
+    this.curtains = new Map(registry.objectModels.flatMap(({ id, drawn }) => (drawn === undefined ? [] : [[id, drawn]])));
+    this.bedded = new Set(registry.objectModels.flatMap(({ cover, drawn }) => [cover, drawn].flatMap((thing) => thing?.sleeper ?? [])));
     this.reducedMotion = reducedMotion;
     this.look = new LookClock(reducedMotion);
     this.now = now;
@@ -1601,6 +1634,7 @@ export class WorldScene implements WorldRenderSurface {
       },
       over: (sector, index) => this.takeUp(this.sectors.get(sector)!, index),
     });
+    this.covers = new BedCovers(assets, registry, this.moves);
     this.refusals = new RefusalPlates(OVERLAY_ORIENTATION, reducedMotion);
     this.effects = new CombatEffects(
       {
@@ -1609,7 +1643,7 @@ export class WorldScene implements WorldRenderSurface {
         playerId: () => this.cameraFollowId,
         playOneShot: (entityId, oneShot, landsIn) => {
           const state = this.entityStates.get(entityId);
-          if (state === undefined || (oneShot === 'flinch' && this.comesOut(state))) return undefined;
+          if (state === undefined || (oneShot === 'flinch' && (this.comesOut(state) || this.liesInBed(state)))) return undefined;
           return this.playOneShot(state, oneShot, landsIn);
         },
         lungeStrikeIn: (entityId) => {
@@ -1634,6 +1668,10 @@ export class WorldScene implements WorldRenderSurface {
           return state === undefined ? undefined : this.bodyClip(state, (names) => resolveOneShotClipName(oneShot, names))?.duration;
         },
         oneShotOf: (entityId) => this.entityStates.get(entityId)?.oneShot?.kind,
+        liesInBed: (entityId) => {
+          const state = this.entityStates.get(entityId);
+          return state !== undefined && this.liesInBed(state);
+        },
         budModel: () => this.budModel(),
         sayCombatText,
         nameReach: (entityId) => this.nameReach(entityId),
@@ -1834,6 +1872,7 @@ export class WorldScene implements WorldRenderSurface {
       ...this.coinPieces(),
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
       ...this.registry.movements.map((rule) => this.assets.movement(rule.stem)),
+      ...this.registry.objectModels.map(({ cover }) => cover && this.assets.movement(cover.stem)),
     ].filter((model) => model !== undefined);
     models.add(this.dressedBody(bakeOutfit([]), new THREE.Skeleton([new THREE.Bone()]), new THREE.Matrix4()), ...loaded);
     enableShadows(models, MOVING_SHADOW_LAYER);
@@ -1861,6 +1900,7 @@ export class WorldScene implements WorldRenderSurface {
     const objects = [
       ...this.registry.objectModels.map((rule) => this.assets.object(rule.id)),
       ...this.registry.movements.map((rule) => this.assets.movement(rule.stem)),
+      ...this.registry.objectModels.map(({ cover }) => cover && this.assets.movement(cover.stem)),
     ].filter((model) => model !== undefined);
     const placed = [...objects, placementPlaceholder({ width: 1, depth: 1 })];
     await Promise.all([compileFadeOut(renderer, leaving, this.camera, this.scene), this.occluders.compile(renderer, placed, this.camera, this.scene)]);
@@ -2038,6 +2078,9 @@ export class WorldScene implements WorldRenderSurface {
     this.clockHands.clear();
     this.roosts.clear();
     this.moves.clear();
+    this.covers.clear();
+    this.drawnCurtains.clear();
+    this.heldOpen.clear();
     this.handlingSounds.clear();
     this.refusals.clear();
     this.selection = undefined;
@@ -2185,6 +2228,14 @@ export class WorldScene implements WorldRenderSurface {
     if (falling.length > 0 && !this.effects.stalled(this.now())) this.soundSink?.chamberChanged('sunmane', 'rockfall', centroid(falling));
   }
 
+  /** Stands the placement drawn at `index` as `placement`: by `move`, which sets out now, or at once without one. */
+  private changeTo(drawn: DrawnSector, index: number, placement: Placement, move: PlacementMove | undefined): void {
+    const stood = drawn.placements[index]!.node;
+    this.replacePlacement(drawn, index, placement, move);
+    if (move === undefined) this.letStoodGo(drawn, stood);
+    else this.moves.setOut(move);
+  }
+
   /**
    * Has a rock become `placement`: cracked the way the boss ran into it, fallen the way its shaft will lie, or
    * stood up again. One still coming down comes down first, and goes on from there (`takeUp`), while one
@@ -2201,9 +2252,7 @@ export class WorldScene implements WorldRenderSurface {
     const run = [...this.entityStates.values()].find((state) => MONSTER_KIND_BY_MODEL.get(state.characterModelId) === 'sunmane')?.facing;
     const aim = { stands: standing.yaw, ...(run === undefined ? {} : { run }) };
     const move = found === undefined ? undefined : this.moves.prepare(drawn, index, found, placement.modelId, lying, aim, this.sceneClock);
-    this.replacePlacement(drawn, index, placement, move);
-    if (move === undefined) this.letStoodGo(drawn, was.node);
-    else this.moves.setOut(move);
+    this.changeTo(drawn, index, placement, move);
   }
 
   /** Lets go of what stood where a placement changed at once: the sun and the ground's shade take the new one from here. */
@@ -2241,13 +2290,15 @@ export class WorldScene implements WorldRenderSurface {
   /**
    * Draws a thing of a drawn sector as it stands for the player: as its done model once done, and with
    * a glint while a quest asks for it, and what else changes with it. One the player is just done with goes
-   * on in its movement. One whose placement is not built yet is drawn right as it is built (`buildStep`).
+   * on in its movement, a gate only once nobody stands in its way. One whose placement is not built yet is
+   * drawn right as it is built (`buildStep`).
    */
   private showThing(drawn: DrawnSector, thing: Thing, live = false): void {
-    for (const change of thingChanges(thing)) this.showChange(drawn, thing, change, live);
+    const id = thingId(drawn.view.name, thing.id);
+    const changes = this.heldOpen.delete(id) || live;
+    for (const change of thingChanges(thing)) this.showChange(drawn, thing, change, changes);
     const index = drawn.view.placements.findIndex(({ id }) => id === thing.placement);
     if (drawn.placements[index] === undefined) return;
-    const id = thingId(drawn.view.name, thing.id);
     const { placement } = drawn.placements[index];
     if (this.thingStandings.get(id) !== 'open' || this.moves.of(drawn, index)?.at !== undefined) this.glints.forget(id);
     else if (!this.glints.has(id)) {
@@ -2257,13 +2308,30 @@ export class WorldScene implements WorldRenderSurface {
     }
   }
 
-  /** Stands a placement the thing changes as it stands for the player. A further one whose moment has not come yet stands as before until then (`PlacementMoves.setOut`). */
+  /** Whether a body touches the placement's footprint, which for an open gate holds all the ground its leaf swings over. */
+  private standsOn(drawn: DrawnSector, placement: Placement): boolean {
+    const footprint = this.objectRules.get(placement.modelId)?.footprint;
+    if (footprint === undefined) return false;
+    const ground = centeredRect(footprint);
+    const at = { ...sectorPointInSpace(drawn.view, placement), yaw: placement.yaw };
+    return [...this.entityStates.values()].some(({ position, radius }) => distanceToRect(worldToModel(at, position), ground) < radius);
+  }
+
+  /**
+   * Stands a placement the thing changes as it stands for the player. A further one whose moment has not come yet
+   * stands as before until then (`PlacementMoves.setOut`). A gate somebody stands in the way of stays open until
+   * they are out of it (`heldOpen`).
+   */
   private showChange(drawn: DrawnSector, thing: Thing, { placement: placementId }: ThingAlso, live: boolean): void {
     const index = drawn.view.placements.findIndex(({ id }) => id === placementId);
     const was = drawn.placements[index];
     if (was === undefined) return;
     const placement = this.asShown(drawn, drawn.view.placements[index]!);
     if (placement.modelId === was.placement.modelId) return;
+    if (live && thing.verb === undefined && placement.modelId === thing.doneModelId && this.standsOn(drawn, was.placement)) {
+      this.heldOpen.set(thingId(drawn.view.name, thing.id), { drawn, thing });
+      return;
+    }
     if (placementId === thing.placement) this.glints.forget(thingId(drawn.view.name, thing.id));
     const move = this.moveTo(drawn, index, thing, placement, live);
     const placed = this.replacePlacement(drawn, index, placement, move);
@@ -2295,8 +2363,13 @@ export class WorldScene implements WorldRenderSurface {
     return this.moves.prepare(drawn, index, found, placement.modelId, was, {}, this.sceneClock);
   }
 
-  /** The placement as the player is shown it: a thing done for them as its done model, and so what else it changed. What it blocks stays the same for everyone. */
-  private asShown({ view }: DrawnSector, placement: Placement): Placement {
+  /**
+   * The placement as the player is shown it: a thing done for them as its done model, and so what else it changed,
+   * and a bed's curtain drawn while somebody sleeps behind it. What it blocks stays the same for everyone.
+   */
+  private asShown(drawn: DrawnSector, placement: Placement): Placement {
+    const { view } = drawn;
+    if (this.drawnCurtains.has(curtainKey(drawn, placement))) return { ...placement, modelId: this.curtains.get(placement.modelId)!.as };
     for (const thing of view.things) {
       const change = thingChanges(thing).find((each) => each.placement === placement.id);
       if (change !== undefined && this.thingStandings.get(thingId(view.name, thing.id)) === 'done') return { ...placement, modelId: change.doneModelId };
@@ -4738,6 +4811,11 @@ export class WorldScene implements WorldRenderSurface {
         this.playOneShot(state, 'fallen');
       }
       const move = this.stepMove(state, since, stalled);
+      if (isMoving && state.posing?.phase === 'standUp' && this.liesInBed(state)) {
+        // At once, or the body would slide out of its bed to where it walks.
+        this.setPosing(state, undefined, 0, WHOLE_CLIP);
+        this.layStance(state);
+      }
       const posed = this.stepPosing(state);
       // After stepPosing, whose phase picks the way the body faces, and before placeNode, which sets a posed body off its hips along it.
       const targetYaw = headingRadians(this.drawnFacing(state));
@@ -4810,6 +4888,10 @@ export class WorldScene implements WorldRenderSurface {
     this.loadingMs = this.now() - started;
     // After the focus has moved and placements are built, so a flame is lit in the frame that first draws it.
     this.moves.tick(dt, stalled);
+    for (const { drawn, thing } of [...this.heldOpen.values()]) this.showThing(drawn, thing);
+    const sleepers = this.sleepers();
+    this.covers.step(sleepers, this.sectors);
+    this.stepCurtains(sleepers);
     this.updatePropLights();
     this.openSpots(dt);
     // After the clips move on, so a drop leaving a hand leaves it where this frame draws the hand.
@@ -5324,8 +5406,9 @@ export class WorldScene implements WorldRenderSurface {
 
   /**
    * Starts an action from its beginning, whole, in place of every clip of the body's own layer, with
-   * no fade. Only for a pose never seen (`layFallen`, `layPosed`, `layStance`), so nothing drawn jumps, and for
-   * a shell that bursts (`hatchEntity`). `pose` names the movement pose `next` plays, as `fadeTo`'s does.
+   * no fade. Only for a pose never seen (`layFallen`, `layPosed`, `layStance`), so nothing drawn jumps, for
+   * a shell that bursts (`hatchEntity`), and for a sleeper found walking, who would slide out of its bed in a
+   * fade (`tick`). `pose` names the movement pose `next` plays, as `fadeTo`'s does.
    */
   private cutTo(state: EntityRenderState, next: THREE.AnimationAction, pose?: AnimationPose): void {
     const layer = state.clips.body;
@@ -5507,14 +5590,14 @@ export class WorldScene implements WorldRenderSurface {
    * came to stand, and lets that stand pass where the gesture is not due, another in view just showed theirs,
    * or it stands out of view. How long one came upon standing has stood, or one that fought, is not known, so it
    * waits as long as a stroller stands at most, and from then on begins at any time: only a confined one stands
-   * that long. Lying hidden or stirred it shows none. Whatever disturbs it, a stroll, a chase, a blow, any
+   * that long. Lying hidden, asleep, or stirred it shows none. Whatever disturbs it, a stroll, a chase, a blow, any
    * one-shot or effect, cuts the gesture wherever it is, over the usual crossfade.
    */
   private stepRestGesture(id: string, state: EntityRenderState, isMoving: boolean): void {
     const rest = state.restGesture;
     if (rest === undefined) return;
     const showing = state.oneShot?.kind === 'restGesture';
-    if ((state.oneShot !== undefined && !showing) || this.effects.busyWith(id) || (isMoving && state.gait !== 'walk')) {
+    if ((state.oneShot !== undefined && !showing) || state.posing !== undefined || this.effects.busyWith(id) || (isMoving && state.gait !== 'walk')) {
       this.disturbRest(state);
       return;
     }
@@ -5575,7 +5658,10 @@ export class WorldScene implements WorldRenderSurface {
     return liesHidden(state) ? 'hidden' : 'idle';
   }
 
-  /** Puts a body placed in a stance, squared up for a fight or hidden, straight into it, cut from the idle pose it was measured in, which was never seen. */
+  /**
+   * Puts a body straight into its stance: one just placed, squared up for a fight or hidden, cut from the idle
+   * pose it was measured in, which was never seen, and one found walking before it was up from its bed.
+   */
   private layStance(state: EntityRenderState): void {
     const pose = this.standingPose(state);
     const stance = this.movementAction(state, pose);
@@ -5588,6 +5674,11 @@ export class WorldScene implements WorldRenderSurface {
   /** Whether the body lies hidden or still plays its way out of hiding, when a flinch would have it above the ground too soon. */
   private comesOut(state: EntityRenderState): boolean {
     return state.pose === 'hidden' || (state.poseLead !== undefined && COMING_OUT_CLIPS.includes(state.poseLead.getClip().name));
+  }
+
+  /** Whether the body lies down, sleeps, or stands up by the clips of a character model that a bed is made for. */
+  private liesInBed({ characterModelId, posing }: EntityRenderState): boolean {
+    return posing?.pose === 'lying' && this.bedded.has(characterModelId);
   }
 
   /**
@@ -6795,17 +6886,75 @@ export class WorldScene implements WorldRenderSurface {
     this.sun.markDirty();
   }
 
-  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, glints, flames, smoke, clock hands, spots, and movements. */
+  /** Draws the curtain of a bed as somebody lies down behind it, and back as they stand up again. One come upon asleep lies behind it drawn. */
+  private stepCurtains(sleepers: readonly Sleeper[]): void {
+    if (sleepers.length === 0 && this.drawnCurtains.size === 0) return;
+    for (const drawn of this.sectors.values()) {
+      for (const [index, placement] of drawn.view.placements.entries()) {
+        const curtain = this.curtains.get(placement.modelId);
+        if (curtain === undefined) continue;
+        const key = curtainKey(drawn, placement);
+        const at = sectorPointInSpace(drawn.view, placement);
+        const beside = sleepers.filter((each) => each.characterModelId === curtain.sleeper && distance(each.at, at) <= CURTAIN_REACH_METERS);
+        const shut = beside.some(({ phase }) => phase !== 'rising');
+        if (shut === this.drawnCurtains.has(key)) continue;
+        if (shut) this.drawnCurtains.add(key);
+        else this.drawnCurtains.delete(key);
+        const goesToBed = ({ clips }: Sleeper): boolean => clips.some(({ name, time }) => name === COVER_CLIPS[0] && time <= CURTAIN_BEGINS_SECONDS);
+        this.moveCurtain(drawn, index, beside.find(shut ? goesToBed : ({ phase }) => phase === 'rising'));
+      }
+    }
+  }
+
+  /**
+   * Stands the curtain as it is to hang now. With a `mover`, who goes to bed or gets up behind it, it gets there
+   * by its movement, played on or back. Without one it hangs so at once.
+   */
+  private moveCurtain(drawn: DrawnSector, index: number, mover: Sleeper | undefined): void {
+    const was = drawn.placements[index];
+    if (was === undefined) return;
+    const placement = this.asShown(drawn, drawn.view.placements[index]!);
+    if (placement.modelId === was.placement.modelId) return;
+    const going = this.moves.of(drawn, index);
+    if (going !== undefined) this.moves.end(going);
+    const found = mover && curtainMovement(this.registry, was.placement.modelId, placement.modelId);
+    const move = found && this.moves.prepare(drawn, index, found, placement.modelId, was.placement, {}, this.sceneClock);
+    if (found !== undefined) {
+      const handling = { entityId: mover!.id, thingId: placement.id, at: sectorPointInSpace(drawn.view, placement) };
+      this.handlingSounds.hear(handling, found.movement, { own: false, runs: true, done: true, backward: move?.backward === true });
+    }
+    this.changeTo(drawn, index, placement, move);
+  }
+
+  /** Every body in a bed made for it (`liesInBed`), as this frame draws it. */
+  private sleepers(): Sleeper[] {
+    const sleepers: Sleeper[] = [];
+    for (const [id, state] of this.entityStates) {
+      if (!this.liesInBed(state)) continue;
+      const weights = state.mixer === undefined ? [] : [...layerWeights(state.clips.body, state.mixer.time)];
+      const clips = weights.map(([action, weight]) => ({ name: action.getClip().name, time: action.time, weight }));
+      sleepers.push({ id, characterModelId: state.characterModelId, at: state.position, phase: BED_PHASES[state.posing!.phase], clips });
+    }
+    return sleepers;
+  }
+
+  /** Lets go of all the scene keeps of a drawn sector's placements outside its group: their quest marks, glints, flames, smoke, clock hands, spots, movements, drawn curtains, and gates held open. */
   private forgetDrawn(drawn: DrawnSector | undefined): void {
     this.forgetMarks(drawn);
-    for (const thing of drawn?.view.things ?? []) this.glints.forget(thingId(drawn!.view.name, thing.id));
+    for (const thing of drawn?.view.things ?? []) {
+      const id = thingId(drawn!.view.name, thing.id);
+      this.glints.forget(id);
+      this.heldOpen.delete(id);
+    }
     this.forgetFlames(drawn);
     for (const { node } of drawn?.placements ?? []) {
       this.smoke.forget(node);
       this.clockHands.forget(node);
     }
     this.forgetOccluders(drawn);
-    if (drawn !== undefined) this.moves.forget(drawn);
+    if (drawn === undefined) return;
+    this.moves.forget(drawn);
+    for (const placement of drawn.view.placements) this.drawnCurtains.delete(curtainKey(drawn, placement));
   }
 
   /** Gives back the quest marks over a drawn sector's fixtures, which belong to the pool rather than to the sector. */

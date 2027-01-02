@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  COMBAT,
+  buildSpaceCollision,
+  distance,
   drivesOff,
+  facingToward,
+  findPath,
   HANDLING,
   HATCHING,
   NO_QUESTS,
@@ -10,9 +15,14 @@ import {
   namedElite,
   nightmareHealth,
   bundledModelRegistry,
+  rasterizeWalkable,
+  sectorPointInSpace,
+  walkRasterInputs,
 } from '@somnio/core';
 import type { Character, ItemInstance, MonsterSpawn, Point, QuestId, QuestLog, Sector } from '@somnio/core';
-import type { SomnioMessage, Thing } from '@somnio/protocol';
+import type { Posture, SomnioMessage, Thing } from '@somnio/protocol';
+import { DEV_SECTORS_DIRECTORY } from '../src/config.ts';
+import { loadSectorCache } from '../src/sectors/sectorCache.ts';
 import {
   BESIDE_GHOST,
   COINS,
@@ -55,6 +65,26 @@ const pots = (overrides: Partial<Sector> = {}): Partial<Sector> => ({
   ...overrides,
 });
 const steps = (seconds: number): number => Math.ceil(seconds / 0.05) + 1;
+
+/** Walks a dreamer of the world to a point of the land's space by the way a tap finds, `stride` meters a step, and calls `each` after every step. They face `watched`, or south. */
+function walker(world: ReturnType<typeof arena>, land: Sector) {
+  const collision = buildSpaceCollision({ id: OUTDOOR_SPACE_ID, sectors: [land] }, registry);
+  const grid = { collision, rasters: [rasterizeWalkable(walkRasterInputs(collision, land))] };
+  return (entityId: string, to: Point, stride: number, each: () => void = () => {}, watched?: () => Point): void => {
+    for (const waypoint of findPath(grid, world.space.positionOf(entityId)!, to, [], new Set()).waypoints) {
+      for (let left = Math.ceil(distance(world.space.positionOf(entityId)!, waypoint) / stride); left > 0; left -= 1) {
+        const from = world.space.positionOf(entityId)!;
+        const share = Math.min(1, stride / distance(from, waypoint));
+        const next = { x: from.x + (waypoint.x - from.x) * share, z: from.z + (waypoint.z - from.z) * share };
+        const facing = watched === undefined ? 0 : facingToward(next, watched(), 0);
+        world.space.handleMove({ ...next, facing, gait: 'run', placementRevision: 0 }, entityId);
+        world.steps(1);
+        each();
+      }
+      expect(distance(world.space.positionOf(entityId)!, waypoint), `the way to (${waypoint.x}, ${waypoint.z})`).toBeLessThan(1e-9);
+    }
+  };
+}
 
 describe('handling a thing', () => {
   it('is done after its time, counted and named in the quest of whoever did it, and shown to everyone who sees them', () => {
@@ -512,6 +542,232 @@ describe('leading a nightmare', () => {
     expect(blows()[1]).toMatchObject({ hit: true });
     expect(blows()[1]!.evaded).toBeUndefined();
     expect(payloads(sent, 'fight').at(-1)).toEqual({ on: true });
+  });
+
+  it('heals it where it is penned, as if it had given up', () => {
+    const at = { x: place!.x, z: place!.z };
+    const world = arena(
+      { name: 'Savanna', size: { width: 40, depth: 40 }, monsterSpawns: [{ ...makeMonsterSpawn(at), kind: 'dust-rhino' }] },
+      { ghost: false },
+    );
+    world.clock.ms = 60_000;
+    world.space.step(0);
+    const { outbox, sent } = recordingOutbox();
+    const { entityId } = attachPlayer(world.space, { x: at.x, z: at.z + 1 }, 'tester', {
+      character: { ...STRIKER, ...holding('show-it-your-back') },
+      inventory: wearing(CUDGEL),
+      outbox,
+    });
+    face(world.space, entityId, at);
+    engage(world.space, GHOST, entityId);
+    world.steps(steps(3));
+    world.space.handleEngage(false, entityId);
+    const condition = () => payloads(sent, 'condition').findLast((told) => told.entityId === GHOST)?.condition;
+    expect(condition()).toBe('grazed');
+    walkTo(world, entityId, { x: at.x, z: at.z + place!.radius + 1 });
+    world.steps(1);
+    expect(logOf(world.space, entityId).active[0]!.progress).toEqual([1]);
+    world.steps(steps(COMBAT.giveUpHealSeconds));
+    expect(condition()).toBe('hale');
+    world.space.flushMoves();
+    expect(entityMoves(sent).findLast(({ id }) => id === GHOST)).toMatchObject(at);
+  });
+
+  it('counts for a dreamer who backs out of the pen round its corner at 1.5 m a second, facing it close before them', () => {
+    const land = loadSectorCache(DEV_SECTORS_DIRECTORY).get('Savanna')!;
+    const at = (x: number, z: number): Point => sectorPointInSpace(land, { x, z });
+    const world = arena({ ...land, monsterSpawns: [{ ...makeMonsterSpawn({ x: 29.6, z: 34 }), kind: 'dust-rhino' }] }, { ghost: false, registry });
+    world.clock.ms = 120_000;
+    world.space.step(0);
+    world.dice.hit = false;
+    const { outbox, sent } = recordingOutbox();
+    const { entityId } = attachPlayer(world.space, at(29.6, 32), 'tester', { character: holding('show-it-your-back'), outbox });
+    const rhino = (): Point => {
+      world.space.flushMoves();
+      return entityMoves(sent).findLast(({ id }) => id === GHOST)!;
+    };
+    const walk = walker(world, land);
+    walk(entityId, at(29.4, 26.4), 0.16);
+    world.steps(steps(1));
+    const progress = () => logOf(world.space, entityId).active[0]!.progress[0];
+    expect(progress()).toBe(0);
+    let apart: number | undefined;
+    const look = (): void => {
+      if (progress() === 1) apart ??= distance(rhino(), world.space.positionOf(entityId)!);
+    };
+    walk(entityId, at(31.5, 31.5), 0.075, look, rhino);
+    expect(apart).toBeLessThan(1.5);
+  });
+
+  it('counts a second one led there too, which keeps out of the first and walks home at once', () => {
+    const at = { x: place!.x, z: place!.z };
+    const rhino = (id: string, home: Point): MonsterSpawn => ({ ...makeMonsterSpawn(home), id, kind: 'dust-rhino' });
+    const far = { x: at.x, z: at.z - 9 };
+    const world = arena({ name: 'Savanna', size: { width: 40, depth: 40 }, monsterSpawns: [rhino('first', at), rhino('second', far)] }, { ghost: false });
+    world.clock.ms = 60_000;
+    world.space.step(0);
+    world.dice.hit = false;
+    const { outbox, sent } = recordingOutbox();
+    const stands = (id: string): Point => {
+      world.space.flushMoves();
+      return entityMoves(sent).findLast((move) => move.id === id) ?? { [GHOST]: at, 'monster:2': far }[id]!;
+    };
+    let nearest = Infinity;
+    const wait = (seconds: number, until: () => boolean = () => false): void => {
+      for (let waited = 0; waited < steps(seconds) && !until(); waited += 1) {
+        world.steps(1);
+        nearest = Math.min(nearest, distance(stands(GHOST), stands('monster:2')));
+      }
+    };
+    const lead = (name: string, from: Point): void => {
+      const { entityId } = attachPlayer(world.space, from, name, { character: holding('show-it-your-back'), outbox });
+      world.steps(4);
+      walkTo(world, entityId, { x: at.x, z: at.z + place!.radius + 1 });
+      wait(15, () => logOf(world.space, entityId).active[0]!.progress[0] === 1);
+      expect(logOf(world.space, entityId).active[0]!.progress, name).toEqual([1]);
+      walkTo(world, entityId, { x: at.x + 9, z: at.z + 8 });
+    };
+    lead('one', { x: at.x, z: at.z + 1 });
+    lead('two', { x: far.x, z: far.z + 1 });
+    wait(20, () => distance(stands('monster:2'), far) < 0.01);
+    expect(stands('monster:2')).toMatchObject(far);
+    expect(stands(GHOST)).toMatchObject(at);
+    expect(nearest).toBeGreaterThanOrEqual(2 * monsterKind('dust-rhino').radius - 1e-6);
+  });
+
+  it('pens a nightmare led to one place while another is penned at another', () => {
+    const at = { x: place!.x, z: place!.z };
+    const objective = QUESTS['bring-him-to-bed'].objectives[0]!;
+    const moss = (objective.kind === 'lead' ? objective.place : undefined)!;
+    const size = { width: 40, depth: 40 };
+    const village = makeSector('TrollVillage', {
+      size,
+      origin: { x: 40, z: 0 },
+      monsterSpawns: [{ ...makeMonsterSpawn({ x: moss.x, z: moss.z }), kind: 'moss-troll' }],
+    });
+    const savanna = { name: 'Savanna', size, monsterSpawns: [{ ...makeMonsterSpawn(at), kind: 'dust-rhino' as const }] };
+    const world = arena(savanna, { ghost: false, sectors: [village] });
+    world.clock.ms = 60_000;
+    world.space.step(0);
+    world.dice.hit = false;
+    const lead = (quest: QuestId, from: Point): SomnioMessage[] => {
+      const { outbox, sent } = recordingOutbox();
+      const { entityId } = attachPlayer(world.space, { x: from.x, z: from.z - 1 }, quest, { character: holding(quest), outbox });
+      world.steps(4);
+      walkTo(world, entityId, { x: from.x, z: from.z - 4 });
+      world.steps(steps(6));
+      expect(logOf(world.space, entityId).active[0]!.progress, quest).toEqual([1]);
+      return sent;
+    };
+    lead('show-it-your-back', at);
+    const told = lead('bring-him-to-bed', sectorPointInSpace(village, moss));
+    expect(payloads(told, 'posture').map(({ posture }) => posture)).toEqual([{ pose: 'lying' }]);
+  });
+
+  /**
+   * Troll Village with a Moss Troll and the `followers` besides, and a dreamer who has had the troll follow them into
+   * the turf bed from `behind` meters off and stopped just past its pillow. With `taken`, somebody stands in the bed.
+   */
+  function ledToBed(followers: MonsterSpawn[] = [], { taken = false, behind = 2.2, stride = 0.1 } = {}) {
+    const land = loadSectorCache(DEV_SECTORS_DIRECTORY).get('TrollVillage')!;
+    const at = (x: number, z: number): Point => sectorPointInSpace(land, { x, z });
+    const troll: MonsterSpawn = { ...makeMonsterSpawn({ x: 37.4, z: 34.2 - behind }), kind: 'moss-troll' };
+    const world = arena({ ...land, monsterSpawns: [troll, ...followers] }, { ghost: false, registry });
+    world.clock.ms = 120_000;
+    world.space.step(0);
+    const { outbox, sent } = recordingOutbox();
+    const { entityId } = attachPlayer(world.space, at(37.4, 34.2), 'tester', { character: holding('bring-him-to-bed'), outbox });
+    world.dice.hit = false;
+    const objective = QUESTS['bring-him-to-bed'].objectives[0]!;
+    const lies = (objective.kind === 'lead' ? objective.bed : undefined)!;
+    const bed = { ...at(lies.x, lies.z), facing: lies.facing };
+    if (taken) attachPlayer(world.space, bed, 'in-bed');
+    const walk = walker(world, land);
+    const runThrough = (runner: string, each?: () => void): void => {
+      for (const tapped of [at(37.1, 37.7), at(37.9, 39.5)]) walk(runner, tapped, stride, each);
+    };
+    runThrough(entityId);
+    for (let waited = 0; logOf(world.space, entityId).active[0]!.progress[0] === 0 && waited < steps(4); waited += 1) world.steps(1);
+    expect(logOf(world.space, entityId).active[0]!.progress).toEqual([1]);
+    const stands = (id: string): Point | undefined => {
+      world.space.flushMoves();
+      return entityMoves(sent).findLast((move) => move.id === id);
+    };
+    return { world, entityId, at, bed, stands, told: sent, runThrough };
+  }
+
+  it('counts for a dreamer who has a Moss Troll follow them into the turf bed and stops just past its pillow, and has him sleep there, stand up, and only then walk home', async () => {
+    const { world, at, bed, stands, told } = ledToBed();
+    const poses = (): Posture[] => payloads(told, 'posture').flatMap(({ entityId, posture }) => (entityId === GHOST ? [posture] : []));
+    const inBed = { x: expect.closeTo(bed.x, 9), z: expect.closeTo(bed.z, 9), facing: bed.facing };
+    const until = (happens: () => boolean): void => {
+      for (let waited = 0; !happens() && waited < steps(70); waited += 1) world.steps(1);
+    };
+    until(() => poses().length === 1);
+    const lay = world.clock.ms;
+    world.steps(steps(1));
+    expect(stands(GHOST)).toMatchObject(inBed);
+    expect(poses()).toEqual([{ pose: 'lying' }]);
+    const late = attachPlayer(world.space, at(37.9, 39.9), 'late');
+    expect(entities(await collectMessages(late.outbox)).find(({ id }) => id === GHOST)).toMatchObject({ ...inBed, posture: { pose: 'lying' } });
+    until(() => poses().length === 2);
+    const rose = world.clock.ms;
+    expect(poses()).toEqual([{ pose: 'lying' }, {}]);
+    expect((rose - lay) / 1000).toBeCloseTo(55, 0);
+    until(() => distance(stands(GHOST)!, bed) > 0.01);
+    expect((world.clock.ms - rose) / 1000).toBeCloseTo(4.5, 0);
+  });
+
+  it.each([1.2, 3, 4])('counts for a dreamer who runs through with him %s m behind, and has him sleep there', (behind) => {
+    const { world, told } = ledToBed([], { behind, stride: 0.16 });
+    world.steps(steps(8));
+    expect(payloads(told, 'posture').map(({ entityId, posture }) => [entityId, posture])).toEqual([[GHOST, { pose: 'lying' }]]);
+  });
+
+  it('sends him home without a sleep where somebody stands in the bed', () => {
+    const { world, bed, stands, told } = ledToBed([], { taken: true });
+    const poses = (): number => payloads(told, 'posture').filter(({ entityId }) => entityId === GHOST).length;
+    world.steps(steps(50));
+    expect(distance(stands(GHOST)!, bed), 'waiting beside it').toBeLessThan(3);
+    world.steps(steps(25));
+    expect(distance(stands(GHOST)!, bed)).toBeGreaterThan(3);
+    expect(poses()).toBe(0);
+  });
+
+  it.each([
+    ['led to the bed', true],
+    ['only after somebody', false],
+  ])('keeps a second troll %s out of the first, who sleeps on alone', (_, asked) => {
+    const { world, at, bed, stands, told, runThrough } = ledToBed([{ ...makeMonsterSpawn({ x: 36.6, z: 24 }), id: 'second', kind: 'moss-troll' }]);
+    world.steps(steps(6));
+    const { entityId: late } = attachPlayer(world.space, at(37.2, 26), 'late', asked ? { character: holding('bring-him-to-bed') } : {});
+    world.steps(steps(0.5));
+    let nearest = Infinity;
+    const look = (): void => void (nearest = Math.min(nearest, distance(stands(GHOST)!, stands('monster:2')!)));
+    runThrough(late, look);
+    for (let waited = 0; waited < steps(12); waited += 1) {
+      world.steps(1);
+      look();
+    }
+    expect(logOf(world.space, late).active.map(({ progress }) => progress)).toEqual(asked ? [[1]] : []);
+    expect(nearest).toBeGreaterThanOrEqual(2 * monsterKind('moss-troll').radius - 1e-6);
+    if (asked) expect(distance(stands('monster:2')!, bed), 'on his way home').toBeGreaterThan(3);
+    expect(payloads(told, 'posture').map(({ entityId }) => entityId)).toEqual([GHOST]);
+  });
+
+  it('leaves the way past it open to every other nightmare, though it lies in the only one', () => {
+    const raider = (id: string, home: Point): MonsterSpawn => ({ ...makeMonsterSpawn(home), id, kind: 'troll-raider' });
+    const { world, at, stands, runThrough } = ledToBed([raider('raider-1', { x: 35.4, z: 24 }), raider('raider-2', { x: 36.6, z: 24 })]);
+    world.steps(steps(6));
+    const { entityId: late } = attachPlayer(world.space, at(37.2, 26.5), 'late');
+    world.steps(steps(0.5));
+    runThrough(late);
+    const nearest = [Infinity, Infinity];
+    for (let waited = 0; waited < steps(6); waited += 1) {
+      world.steps(1);
+      ['monster:2', 'monster:3'].forEach((id, index) => (nearest[index] = Math.min(nearest[index]!, distance(stands(id)!, world.space.positionOf(late)!))));
+    }
+    expect(Math.max(...nearest)).toBeLessThan(2);
   });
 });
 

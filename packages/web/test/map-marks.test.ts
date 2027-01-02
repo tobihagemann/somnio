@@ -408,7 +408,7 @@ describe('the areas a quest held leads to', () => {
   it('are the pen to lead a Dust Rhino into, the tree to stand under, and the oak to find', () => {
     const quests = onlyHeld(held('show-it-your-back'), held('still-as-the-tree', [7]), held('the-hay-that-hums'));
     expect(marksOf(quests).areas.map(({ at, radius, says }) => [says.lines, at, radius])).toEqual([
-      [['Lead a Dust Rhino into the thorn pen and run out again: 0/1'], placeOf('Savanna', { x: 29.2, z: 26.4 }), 2.6],
+      [['Lead a Dust Rhino into the thorn pen and run out again: 0/1'], placeOf('Savanna', { x: 29.2, z: 26.4 }), 3],
       [['Stand under the great baobab for 20 seconds: 7/20'], placeOf('Savanna', { x: 14.8, z: 18.7 }), 1.4],
       [['Stand at the hollow oak in Early Summer: 0/1'], placeOf('EarlySummer', { x: 18.5, z: 12.8 }), 3],
     ]);

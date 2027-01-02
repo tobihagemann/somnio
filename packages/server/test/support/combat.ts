@@ -179,6 +179,7 @@ export function walkTo(world: { space: SpaceActor; clock: { ms: number } }, enti
     const next = { x: from.x + ((to.x - from.x) * stride) / away, z: from.z + ((to.z - from.z) * stride) / away };
     clock.ms += 300;
     space.handleMove({ ...next, facing: headingFromVector(to.x - from.x, to.z - from.z), gait: 'jog', placementRevision: 0 }, entityId);
+    if (distance(space.positionOf(entityId)!, from) === 0) throw new Error(`${entityId} cannot walk on from (${from.x}, ${from.z}) to (${to.x}, ${to.z})`);
   }
 }
 

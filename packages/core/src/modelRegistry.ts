@@ -217,7 +217,30 @@ export interface ObjectModelRule {
   light?: PropLight;
   /** Whether the model shows what is seen of its daylight itself, so it is drawn only while that light shines by day. Absent for any other. */
   byDay?: true;
+  /** What is drawn in place of a blanket while somebody sleeps under it. */
+  cover?: ModelCover;
+  /** What the curtain of a bed stands as while somebody sleeps behind it. */
+  drawn?: ModelDrawn;
 }
+
+/** The object model a curtain stands as while a body of the character model `sleeper` sleeps beside it. */
+export interface ModelDrawn {
+  sleeper: string;
+  as: string;
+}
+
+/**
+ * How a blanket goes with who sleeps under it. `stem` is a skinned model in the frame of the blanket's own. It
+ * carries `COVER_CLIPS`, each as long as the same clip of the character model `sleeper`, and lies as the blanket
+ * does where the first begins and the last ends.
+ */
+export interface ModelCover {
+  sleeper: string;
+  stem: string;
+}
+
+/** The clips a sleeper lies down, sleeps, and stands up by, which its cover carries too. */
+export const COVER_CLIPS = ['Lie_Down', 'Lie_Idle', 'Lie_StandUp'] as const;
 
 /**
  * What a movement is turned by as it is played: the dreamer it brings something to, the way a charge ran, or
@@ -429,12 +452,21 @@ export function parseModelRegistry(raw: unknown): ModelRegistry {
       ...(record['points'] === undefined ? {} : { points: heading(requireNumber(record['points'], `${path}.points`)) }),
       ...(record['light'] === undefined ? {} : { light: parsePropLight(record['light'], `${path}.light`) }),
       ...(requireByDay(record, path) ? { byDay: true as const } : {}),
+      ...(record['cover'] === undefined ? {} : { cover: parseCover(record['cover'], `${path}.cover`, characterModels) }),
+      ...(record['drawn'] === undefined ? {} : { drawn: parseDrawn(record['drawn'], `${path}.drawn`, characterModels) }),
     };
   });
   requireUniqueIds(
     objectModels.map((rule) => rule.id),
     'registry.objectModels',
   );
+
+  for (const [index, { drawn }] of objectModels.entries()) {
+    if (drawn === undefined) continue;
+    const shown = objectModels.find(({ id }) => id === drawn.as);
+    if (shown === undefined) throw new ModelRegistryError(`registry.objectModels[${index}].drawn.as: no object model "${drawn.as}"`);
+    if (shown.drawn !== undefined) throw new ModelRegistryError(`registry.objectModels[${index}].drawn.as: "${drawn.as}" is a curtain to be drawn itself`);
+  }
 
   const movements = parseMovements(root['movements'], objectModels);
 
@@ -587,10 +619,17 @@ export function modelForObjectId(registry: ModelRegistry, id: string): ModelEntr
   return objectModel(registry, id)?.model;
 }
 
-/** Every stem a placement of the model can draw: its own, and those of the movements that lead away from it. */
+/** Every stem a placement of the model can draw: its own, those of the movements that lead away from it, its cover's, and those of the model it is drawn to. */
 export function objectModelStems(registry: ModelRegistry, id: string): string[] {
   const entry = modelForObjectId(registry, id);
-  return entry === undefined ? [] : [entry.stem, ...registry.movements.filter(({ from }) => from === id).map(({ stem }) => stem)];
+  if (entry === undefined) return [];
+  const { cover, drawn } = objectModel(registry, id)!;
+  return [
+    entry.stem,
+    ...registry.movements.filter(({ from }) => from === id).map(({ stem }) => stem),
+    ...(cover === undefined ? [] : [cover.stem]),
+    ...(drawn === undefined ? [] : objectModelStems(registry, drawn.as)),
+  ];
 }
 
 /** How a placement gets from the object model `from` to `to`, and whether it only takes the movement's light, moving nothing. `undefined` for a change shown at once. */
@@ -603,8 +642,19 @@ export function movementBetween(registry: ModelRegistry, from: string, to: strin
   return undefined;
 }
 
+/** How a placement gets from `from` to `to` by the movement that leads the other way, played back. It lands as it ends. */
+function movementBack(registry: ModelRegistry, from: string, to: string): { movement: ModelMovement; lent: false; backward: true } | undefined {
+  const movement = registry.movements.find((forth) => forth.from === to && forth.to === from);
+  return movement && { movement: { ...movement, start: 0, contacts: [movement.seconds] }, lent: false, backward: true };
+}
+
+/** How a bed's curtain gets from `from` to `to`: by the movement that leads there, or else by the one that leads the other way, played back. */
+export function curtainMovement(registry: ModelRegistry, from: string, to: string): { movement: ModelMovement; lent: boolean; backward?: true } | undefined {
+  return movementBetween(registry, from, to) ?? movementBack(registry, from, to);
+}
+
 /**
- * Every entry, character models first, then object models, then movements, then the gaits with full hands, then
+ * Every entry, character models first, then object models, then movements, then covers, then the gaits with full hands, then
  * hand, ground, wardrobe ground, trophy, and coin models, dropping duplicate stems. A hand, ground, trophy, or coin model expects no clip. A worn
  * piece is no entry: it loads when a dreamer first wears it.
  */
@@ -613,6 +663,7 @@ export function allModelEntries(registry: ModelRegistry): ModelEntry[] {
     ...registry.characterModels.map((rule) => rule.model),
     ...registry.objectModels.map((rule) => rule.model),
     ...registry.movements.map(({ stem }) => ({ stem, expectedClips: [MOVEMENT_CLIP] })),
+    ...registry.objectModels.flatMap(({ cover }) => (cover === undefined ? [] : [{ stem: cover.stem, expectedClips: [...COVER_CLIPS] }])),
     ...(registry.carryGaits === undefined ? [] : [registry.carryGaits]),
     ...[
       ...registry.handModels.map((rule) => rule.stem),
@@ -1089,6 +1140,26 @@ function requireByDay(record: Record<string, unknown>, path: string): boolean {
     throw new ModelRegistryError(`${path}.byDay: the model carries no daylight to go by`);
   }
   return true;
+}
+
+function parseCover(raw: unknown, path: string, characterModels: readonly CharacterModelRule[]): ModelCover {
+  const record = requireRecord(raw, path);
+  return { sleeper: requireSleeper(record, path, characterModels), stem: requireNonEmptyString(record['stem'], `${path}.stem`) };
+}
+
+function parseDrawn(raw: unknown, path: string, characterModels: readonly CharacterModelRule[]): ModelDrawn {
+  const record = requireRecord(raw, path);
+  return { sleeper: requireSleeper(record, path, characterModels), as: requireNonEmptyString(record['as'], `${path}.as`) };
+}
+
+/** The character model a bed's things go by, which lies down and stands up again. */
+function requireSleeper(record: Record<string, unknown>, path: string, characterModels: readonly CharacterModelRule[]): string {
+  const sleeper = requireNonEmptyString(record['sleeper'], `${path}.sleeper`);
+  const model = characterModels.find(({ id }) => id === sleeper)?.model;
+  if (model === undefined) throw new ModelRegistryError(`${path}.sleeper: unknown character model "${sleeper}"`);
+  const missing = missingClips(COVER_CLIPS, model.expectedClips);
+  if (missing.length > 0) throw new ModelRegistryError(`${path}.sleeper: expected "${sleeper}" to carry ${missing.join(', ')}`);
+  return sleeper;
 }
 
 /** The movements: none when absent, else no two that lead from the same model to the same other, the changes they lend to included. */

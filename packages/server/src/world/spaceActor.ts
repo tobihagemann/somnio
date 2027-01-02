@@ -837,8 +837,10 @@ interface CutOff {
  * `from` and then following it, and `alerted` once it has stirred its own neighbors. In a `fight`
  * it chases, leashed to `from`, where the fight began, unless confined. On a `return` it walks back
  * to its `home`, `evading` everything after a give-up until stalled outside its area, and nothing
- * after a lead it lost. `penned`, led where a quest asked, it walks to the middle, `in`, and stands
- * there evading everything until `until`, and then returns.
+ * after a lead it lost. `penned`, led where a quest asked, it evades everything, walks to `in`, stands
+ * there until `until`, and then returns. With a `bed`, the way it faces in it, it lies down there instead.
+ * Its `rest` is `asleep` from when it begins to lie down and `rising` while it stands up, each with an
+ * `until` of its own.
  */
 type MonsterPhase =
   | { at: 'rest' }
@@ -846,7 +848,9 @@ type MonsterPhase =
   | { at: 'follow'; leaderId: string; from: number; alerted: boolean }
   | { at: 'fight'; from: Point }
   | { at: 'return'; evading: boolean }
-  | { at: 'penned'; until: number; in: Point };
+  | { at: 'penned'; until: number; in: Point; bed?: Heading; rest?: 'asleep' | 'rising' };
+
+type PennedPhase = Extract<MonsterPhase, { at: 'penned' }>;
 
 /**
  * A boss's moves, and how they stand: whom its fight is with, the telegraphs under way, when a boss
@@ -1151,8 +1155,10 @@ const PLACEMENT_ATTEMPTS = 64;
  * back only after it is driven off, not after every restart.
  */
 const FIRST_FILL_SECONDS = 60;
-/** How long a nightmare led where a quest asked stands there before it walks home. */
+/** How long a nightmare led where a quest asked is penned before it walks home, its way to the middle included. One with a bed has that long to come to it. */
 const PENNED_SECONDS = 60;
+/** How long one led to a bed sleeps there from when it starts to lie down, and how long it takes to stand up again. */
+const BEDTIME = { sleepSeconds: 55, riseSeconds: 4.5 };
 /** The nearest a minion is called up to its boss, center to center. */
 const MINION_NEAREST_METERS = 1;
 
@@ -1549,6 +1555,16 @@ function npcPosture({ sector, definition, seat }: NPCRuntime, log: QuestLog, thi
   const waker = wokenBy === undefined ? undefined : things.get(thingId(sector, wokenBy))?.thing;
   const awake = waker !== undefined && thingStanding(log, sector, waker) === 'done';
   return pose === 'sitting' || awake ? { pose: 'sitting', facing } : { pose };
+}
+
+/** How a nightmare asleep in its bed lies, or `undefined` for any other. */
+function nightmarePosture({ phase }: MonsterRuntime): Posture | undefined {
+  return phase.at === 'penned' && phase.rest === 'asleep' ? { pose: 'lying' } : undefined;
+}
+
+/** Where a nightmare led where the objective asks walks, and how it lies there where there is a bed for it. */
+function penOf({ place, bed }: Extract<QuestObjective, { kind: 'lead' }>, sector: Sector): Pick<PennedPhase, 'in' | 'bed'> {
+  return { in: sectorPointInSpace(sector, bed ?? place), ...(bed === undefined ? {} : { bed: bed.facing }) };
 }
 
 /** Whether the dreamer senses the fallen in the space, a passive of the Mystic's. */
@@ -3035,12 +3051,13 @@ export class SpaceActor {
 
   /**
    * A nightmare chasing a dreamer who has led it where a quest asks (`ledTo`) counts for every such
-   * dreamer it holds in its mind, and stands penned there (`PENNED_SECONDS`), its fight forgotten.
+   * dreamer it holds in its mind, and stands penned there (`PENNED_SECONDS`), its fight forgotten. Where
+   * another is penned already, it walks home at once.
    */
   private runLeads(): void {
     for (const monster of this.monsters.values()) {
       if (monster.phase.at !== 'fight' || confined(monster)) continue;
-      let pen: Point | undefined;
+      let pen: Pick<PennedPhase, 'in' | 'bed'> | undefined;
       for (const id of [...monster.threat.keys()]) {
         const slot = this.players.get(id);
         if (slot === undefined || isFallen(slot)) continue;
@@ -3048,14 +3065,46 @@ export class SpaceActor {
         this.advanceQuests(slot, (objective, progress) => {
           if (objective.kind !== 'lead' || progress >= 1) return progress;
           if (!ledTo(objective, monster.kindId, sector, monster.position, slot.character.position)) return progress;
-          pen = sectorPointInSpace(sector, objective.place);
+          pen = penOf(objective, sector);
           return 1;
         });
       }
       if (pen === undefined) continue;
+      const { in: middle } = pen;
+      const taken = [...this.monsters.values()].some(({ phase }) => phase.at === 'penned' && distance(phase.in, middle) <= EDGE_TOLERANCE);
       this.forgetFight(monster);
-      monster.phase = { at: 'penned', until: this.now() + PENNED_SECONDS * 1000, in: pen };
+      if (taken) this.enterReturn(monster, true);
+      else monster.phase = { at: 'penned', until: this.now() + PENNED_SECONDS * 1000, ...pen };
     }
+  }
+
+  /**
+   * A penned nightmare's step: to where it is penned, and there into its bed, where it has one. It lies down,
+   * sleeps, stands up where it lay, and walks home. One that has not come to its bed by `until` goes home
+   * without a sleep. All the while it heals as one that gave up does.
+   */
+  private runPenned(monster: MonsterRuntime, phase: PennedPhase, elapsedSeconds: number): void {
+    const now = this.now();
+    this.healGivenUp(monster, elapsedSeconds);
+    if (now >= phase.until) {
+      if (phase.rest !== 'asleep') this.enterReturn(monster, true);
+      else this.changeRest(monster, phase, 'rising', BEDTIME.riseSeconds);
+      return;
+    }
+    if (phase.rest !== undefined) return;
+    if (distance(monster.position, phase.in) > EDGE_TOLERANCE) {
+      this.walkWay(monster, errandTo('pen', monster, phase.in), elapsedSeconds, { waits: true, gait: 'walk' });
+    } else if (phase.bed !== undefined) {
+      monster.facing = phase.bed;
+      this.changeRest(monster, phase, 'asleep', BEDTIME.sleepSeconds);
+    }
+  }
+
+  /** The nightmare lies down to sleep or stands up, `seconds` long, and everyone who sees its sector is told. */
+  private changeRest(monster: MonsterRuntime, phase: PennedPhase, rest: 'asleep' | 'rising', seconds: number): void {
+    phase.rest = rest;
+    phase.until = this.now() + seconds * 1000;
+    this.broadcast({ tag: 'posture', payload: { entityId: monster.id, posture: nightmarePosture(monster) ?? {} } }, monster.sector);
   }
 
   private sectorNamed(name: string): Sector {
@@ -4208,8 +4257,8 @@ export class SpaceActor {
    * strikes the foremost dreamer in its reach, wherever they stand. Failing them, it strikes the foremost who
    * struck it from within its reach since its last turn, so a step in, a blow, and a step out between two turns
    * is still answered. A blow it cannot answer this turn it forgets. A confined one at rest strikes the same
-   * way across its chamber's edge, without entering a fight. No other strikes. It heals only on a return, but
-   * for a rotation boss, which its own fight heals too (`healBoss`). A boss also casts its moves and calls up
+   * way across its chamber's edge, without entering a fight. No other strikes. It heals only on a return and while
+   * penned (`healGivenUp`), but for a rotation boss, which its own fight heals too (`healBoss`). A boss also casts its moves and calls up
    * its summons (`runBoss`), and says its line as a fight begins. It holds still while a move that harms is
    * under way, but for a charge it runs. A rotation boss turns toward whom it chases rather than chasing them,
    * unless it `chases`, and one that `flings` strikes them from afar (`flingBlow`), or their Shade where it stands in its reach (`shadeBefore`). A summon that flies to feed its boss does nothing else (`flyToFeed`).
@@ -4233,8 +4282,7 @@ export class SpaceActor {
       return;
     }
     if (monster.phase.at === 'penned') {
-      if (now >= monster.phase.until) this.enterReturn(monster, true);
-      else this.walkWay(monster, errandTo('pen', monster, monster.phase.in), elapsedSeconds, { waits: true, gait: 'walk' });
+      this.runPenned(monster, monster.phase, elapsedSeconds);
       return;
     }
     const hatches = hatchesOf(monster);
@@ -4384,12 +4432,16 @@ export class SpaceActor {
       }
       this.walkHome(monster, elapsedSeconds);
     }
-    if (monster.health < monster.healthMax) {
-      monster.health = Math.min(monster.healthMax, monster.health + (monster.healthMax / COMBAT.giveUpHealSeconds) * elapsedSeconds);
-      this.setCondition(monster);
-    }
+    this.healGivenUp(monster, elapsedSeconds);
     const blocked = !rooted(monster) && now - monster.homeBestAt >= HOME_PROGRESS_SECONDS * 1000;
     if (monster.health >= monster.healthMax && (atHome() || (inside() && blocked))) this.settle(monster);
+  }
+
+  /** Heals a nightmare whose fight is over, whole within `COMBAT.giveUpHealSeconds`. */
+  private healGivenUp(monster: MonsterRuntime, elapsedSeconds: number): void {
+    if (monster.health >= monster.healthMax) return;
+    monster.health = Math.min(monster.healthMax, monster.health + (monster.healthMax / COMBAT.giveUpHealSeconds) * elapsedSeconds);
+    this.setCondition(monster);
   }
 
   /**
@@ -5694,8 +5746,8 @@ export class SpaceActor {
    * One step toward `goal`, ending no nearer than `stopWithin` less the stop slack. Reports whether
    * it moved. When the straight step is blocked and `straightOnly` is unset, it tries headings turned
    * off the bearing, every angle on the side it last turned to before any on the other. A confined
-   * one, and one wandering, keeps to its area. It steps round every body, the fallen too. A step that
-   * leaves its overlap with the bodies no deeper is never refused for them. At its area's edge or
+   * one, and one wandering, keeps to its area. It steps round every body, the fallen too, but for those
+   * `bodiesAround` leaves out. A step that leaves its overlap with the bodies no deeper is never refused for them. At its area's edge or
    * corner, though, every candidate can still deepen it, and then it stays. It faces its bearing to
    * `goal` even when blocked, except within `stopWithin` of it, where it does not turn. It runs at
    * its kind's chase speed and walks or jogs at its stroll speed, and a step it takes records its `gait`.
@@ -5773,18 +5825,21 @@ export class SpaceActor {
 
   /**
    * Every body a nightmare or a summon steps round: each dreamer, fallen or standing, and every
-   * nightmare not lying other than `monster`, those further than `meters` from it left out. A summon
-   * blocks no one.
+   * nightmare not driven off other than `monster`, those further than `meters` from it left out. A penned
+   * one may stand in the only way out of its pen, so it is in nobody's way but its own kind's. Those do step
+   * round it, since a dreamer may lead another to the same pen. A summon blocks no one.
    */
   private bodiesAround(monster?: MonsterRuntime, meters = Number.POSITIVE_INFINITY): Body[] {
     const bodies: Body[] = [];
+    const inTheWay = ({ lyingUntil, phase, kindId }: MonsterRuntime): boolean =>
+      lyingUntil === undefined && (phase.at !== 'penned' || kindId === monster?.kindId);
     const near = ({ x, z }: Point): boolean =>
       monster === undefined || (Math.abs(x - monster.position.x) <= meters && Math.abs(z - monster.position.z) <= meters);
     for (const { character } of this.players.values()) {
       if (near(character.position)) bodies.push({ x: character.position.x, z: character.position.z, radius: SOMNIO_CONSTANTS.playerRadius });
     }
     for (const other of this.monsters.values()) {
-      if (other !== monster && other.lyingUntil === undefined && near(other.position)) {
+      if (other !== monster && inTheWay(other) && near(other.position)) {
         bodies.push({ x: other.position.x, z: other.position.z, radius: other.kind.radius });
       }
     }
@@ -5905,7 +5960,7 @@ export class SpaceActor {
     if (straightLegClear(this.collision, summon.position, landing, this.npcBodies, SOMNIO_CONSTANTS.playerRadius)) this.placeSummon(summon, landing);
   }
 
-  /** A step of the summon toward `goal` at a dreamer's run, by a nightmare's steps round every dreamer and nightmare not lying, stopping `stopWithin` of it. */
+  /** A step of the summon toward `goal` at a dreamer's run, by a nightmare's steps round every dreamer and every nightmare neither driven off nor penned, stopping `stopWithin` of it. */
   private stepSummon(summon: SummonRuntime, goal: Point, elapsedSeconds: number, stopWithin: number): void {
     const away = distance(summon.position, goal);
     if (away <= stopWithin) return;
@@ -8228,6 +8283,7 @@ export class SpaceActor {
 
   private monsterEntity(monster: MonsterRuntime): EntityMessage {
     const rank = nightmareRankOf(monster);
+    const posture = nightmarePosture(monster);
     return {
       id: monster.id,
       kind: 'monster',
@@ -8242,6 +8298,7 @@ export class SpaceActor {
       level: monster.kind.level,
       ...(rank === undefined ? {} : { rank }),
       ...eliteOf(monster),
+      ...(posture === undefined ? {} : { posture }),
     };
   }
 

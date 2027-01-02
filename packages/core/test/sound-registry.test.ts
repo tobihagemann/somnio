@@ -17,6 +17,13 @@ describe('the committed sound registry', () => {
     expect(Object.keys(registry.cues).sort()).toEqual(requiredCueIds().sort());
   });
 
+  it("wants the second its sound starts played back whichever way a curtain's movement leads", () => {
+    const otherWay = models.movements.map((movement) =>
+      movement.stem === 'MoveBedCurtain' ? { ...movement, from: movement.to, to: movement.from } : movement,
+    );
+    expect(parseSoundRegistry(registryJSON, { ...models, movements: otherWay }).movements).toEqual(registry.movements);
+  });
+
   /** An unmapped sector is quiet, so this is the only detector for a committed sector left without sound. */
   it('puts every committed sector in a place', () => {
     expect(SECTOR_FIXTURE_NAMES.filter((name) => registry.sectors[name] === undefined)).toEqual([]);
@@ -143,6 +150,21 @@ describe('structural invariants the JSON shape cannot express', () => {
       'a movement sound north of anywhere but the thing',
       (registry: Raw) => (registry['movements']!['MoveSheaf'] = [{ cue: 'handle-sheaf', at: 1, north: 12 }]),
       /movements\.MoveSheaf\[0\]\.north: expected a sound at the thing/,
+    ],
+    [
+      'a sound played back before its movement begins',
+      (registry: Raw) => (registry['movements']!['MoveSheaf'] = [{ cue: 'handle-sheaf', at: 1, back: -1 }]),
+      /movements\.MoveSheaf\[0\]\.back: expected seconds not below 0/,
+    ],
+    [
+      'a curtain drawn back to no sound of its own',
+      (registry: Raw) => (registry['movements']!['MoveBedCurtain'] = [{ cue: 'handle-curtain', at: 0.1 }]),
+      /movements\.MoveBedCurtain\[0\]\.back: expected it where the movement is played back, and nowhere else/,
+    ],
+    [
+      'a sound for a movement never played back',
+      (registry: Raw) => (registry['movements']!['MoveSheaf'] = [{ cue: 'handle-sheaf', at: 1, back: 1 }]),
+      /movements\.MoveSheaf\[0\]\.back: expected it where the movement is played back, and nowhere else/,
     ],
     [
       'a handling cue no movement plays',

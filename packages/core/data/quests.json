@@ -619,8 +619,8 @@
         "kind": "lead",
         "monsterKind": "moss-troll",
         "sector": "TrollVillage",
-        "place": { "x": 37.2, "z": 37.4, "radius": 1.7 },
-        "things": "troll-bed",
+        "place": { "x": 37.2, "z": 35.8, "radius": 1.6 },
+        "bed": { "x": 37.16, "z": 37.38, "facing": 0 },
         "labelKey": "Lead a Moss Troll to the turf bed."
       }
     ],
@@ -1071,7 +1071,7 @@
         "kind": "lead",
         "monsterKind": "dust-rhino",
         "sector": "Savanna",
-        "place": { "x": 29.2, "z": 26.4, "radius": 2.6 },
+        "place": { "x": 29.2, "z": 26.4, "radius": 3 },
         "things": "thorn-pen",
         "labelKey": "Lead a Dust Rhino into the thorn pen and run out again."
       }

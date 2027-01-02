@@ -4,7 +4,7 @@ import { ABILITIES } from './abilities.ts';
 import type { AbilityId } from './abilities.ts';
 import { BASE_ITEMS, isBaseItemId, slotsFor } from './items.ts';
 import type { BaseItemId } from './items.ts';
-import { bundledModelRegistry } from './modelRegistry.ts';
+import { bundledModelRegistry, curtainMovement } from './modelRegistry.ts';
 import type { ModelRegistry } from './modelRegistry.ts';
 import { BOSS_KIND_IDS, BOSS_MOVES, MONSTER_KIND_IDS, bossCalls, bossTelegraphs, isMonsterKindId, monsterKind } from './monsterKinds.ts';
 import type { BossKindId, BossMoves, HidingPlace, MonsterKindId } from './monsterKinds.ts';
@@ -254,6 +254,8 @@ export interface MovementSound {
   cue: CueId;
   /** When it starts, in seconds, counted as the movement's own times are. */
   at: number;
+  /** When it starts where the movement is played back, in seconds from when that sets out. Absent for a movement never played back. */
+  back?: number;
   /** Whether it sounds at the thing rather than at the hands of the dreamer handling it. */
   atThing: boolean;
   /** How far north of the thing it sounds, in meters, for one that something far off answers with. */
@@ -505,18 +507,27 @@ function parseFall(raw: unknown, path: string, kind: MonsterKindId): FallSound[]
 
 function parseMovementSounds(raw: unknown, models: ModelRegistry): Partial<Record<string, MovementSound[]>> {
   const isMovement = (stem: string): stem is string => models.movements.some((movement) => movement.stem === stem);
-  return parseTable(raw, 'registry.movements', [], isMovement, 'movement', (value, path) =>
+  // Only a bed's curtain has its movement played back (`ModelDrawn`).
+  const ways = models.objectModels.flatMap(({ id, drawn }) =>
+    drawn === undefined ? [] : [curtainMovement(models, id, drawn.as), curtainMovement(models, drawn.as, id)],
+  );
+  const runsBack = new Set(ways.flatMap((way) => (way?.backward === true ? [way.movement.stem] : [])));
+  return parseTable(raw, 'registry.movements', [], isMovement, 'movement', (value, path, stem) =>
     requireArray(value, path).map((element, index) => {
       const soundPath = `${path}[${index}]`;
       const record = requireRecord(element, soundPath);
       const cue = requireCue(record['cue'], `${soundPath}.cue`);
       const at = record['at'];
       if (typeof at !== 'number' || !(at >= 0)) throw new SoundRegistryError(`${soundPath}.at: expected seconds not below 0`);
+      const back = record['back'];
+      if (back !== undefined && (typeof back !== 'number' || !(back >= 0))) throw new SoundRegistryError(`${soundPath}.back: expected seconds not below 0`);
+      if ((back !== undefined) !== runsBack.has(stem))
+        throw new SoundRegistryError(`${soundPath}.back: expected it where the movement is played back, and nowhere else`);
       const atThing = requireMark(record['atThing'], `${soundPath}.atThing`);
       const north = record['north'] ?? 0;
       if (typeof north !== 'number' || !(north >= 0)) throw new SoundRegistryError(`${soundPath}.north: expected meters not below 0`);
       if (north > 0 && !atThing) throw new SoundRegistryError(`${soundPath}.north: expected a sound at the thing`);
-      return { cue, at, atThing, north, own: requireMark(record['own'], `${soundPath}.own`) };
+      return { cue, at, ...(back === undefined ? {} : { back }), atThing, north, own: requireMark(record['own'], `${soundPath}.own`) };
     }),
   );
 }

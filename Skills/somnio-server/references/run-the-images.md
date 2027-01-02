@@ -38,5 +38,40 @@ Rootless Podman gives every connection to a published port the container's own a
 
 Ask before stopping the machine: that stops every container in it, the dev database included. After it starts again, run `docker start somnio-pg`.
 
-- `Could not find a working container runtime strategy` from `test:integration`: the run was sandboxed, or the machine stopped, as after a crash or a reboot. Run it with the sandbox disabled. If it still fails, run `podman machine start`.
+- `Could not find a working container runtime strategy` from `test:integration`: the run was sandboxed, or the machine stopped, as after a crash or a reboot. Run it with the sandbox disabled. If it still fails and `podman ps` fails too, run `podman machine start`. If `podman ps` works, the machine runs and only its socket on the Mac is gone (`ls -L /var/run/docker.sock` finds no file). Leave the machine running and go through [a relay](#run-the-integration-tests-through-a-relay).
 - `ssh: handshake failed: EOF` after the disk filled: `podman machine stop`, then `podman machine start`. `podman system check` lists the damaged images. Remove those this run made, whose names stand in the machine's `overlay-images/images.json`, since `inspect` fails on them. `podman system check --repair` then removes every other damaged image no container uses, so say first which ones it listed. `podman machine ssh 'sudo fstrim -av'` hands the freed blocks back.
+
+### Run the integration tests through a relay
+
+The relay listens on a socket of its own and carries each connection into the machine over `podman machine ssh`. Write it to a scratch directory:
+
+```js
+// relay.mjs <socket>
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+
+createServer((socket) => {
+  const machine = spawn('podman', ['machine', 'ssh', 'podman system dial-stdio'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const end = () => (socket.destroy(), machine.kill());
+  socket.pipe(machine.stdin);
+  machine.stdout.pipe(socket);
+  socket.on('error', end).on('close', end);
+  machine.stdin.on('error', end);
+  machine.on('error', end).on('exit', () => socket.end());
+}).listen(process.argv[2]);
+```
+
+Then run this from the repository root as one background task, with the sandbox disabled. The whole suite takes 5 to 12 minutes, and a run cut off early skips the cleanup.
+
+```bash
+sock=/tmp/somnio-relay-$$.sock   # a path of its own, since a relay of another session would answer on a shared one
+podman ps -aq | sort > <scratch>/before.txt
+node <scratch>/relay.mjs $sock & relay=$!
+sleep 2; curl -sS --unix-socket $sock http://d/_ping   # expect OK
+DOCKER_HOST=unix://$sock TESTCONTAINERS_HOST_OVERRIDE=127.0.0.1 TESTCONTAINERS_RYUK_DISABLED=true \
+  npm run test:integration -- --maxWorkers=3 > <scratch>/integration.log 2>&1; echo "exit $?"
+kill $relay; rm -f $sock
+podman ps -aq | sort | comm -13 <scratch>/before.txt -
+```
+
+The last line lists the containers made meanwhile. A test that ran out of time leaves its own behind. Remove one only once `podman inspect` shows the label `org.testcontainers` and a start within this run, `podman logs` shows what this suite does, and no other session runs the suite: its containers look the same.

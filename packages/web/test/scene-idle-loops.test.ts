@@ -310,7 +310,7 @@ describe('the big gesture of a nightmare at rest', () => {
 
   /** Sprites that carry the big gesture, or not, in the middle of the view. */
   function glade(ids: readonly string[], { carries = true, focus = HOME } = {}): WorldScene {
-    const names = ['Walking_A', 'Running_A', 'HitReact', 'Punch', ...(carries ? ['Idle_Gesture'] : [])];
+    const names = ['Walking_A', 'Running_A', 'HitReact', 'Punch', 'Lie_Down', 'Lie_Idle', 'Lie_StandUp', ...(carries ? ['Idle_Gesture'] : [])];
     const clips = [idle(), ...names.map((name) => new THREE.AnimationClip(name, name === 'Idle_Gesture' ? GESTURE_SECONDS : 1, []))];
     const world = new WorldScene(stubModelAssets({ character: () => body(), clipsFor: () => clips }), REGISTRY, 1, false, () => 0);
     for (const id of ids) world.placeEntity({ ...sprite(id), gait: 'walk' });
@@ -405,6 +405,17 @@ describe('the big gesture of a nightmare at rest', () => {
   it('comes to one that never strolls once it has stood longer than a stroller stands', () => {
     const [first] = begun(glade(['monster:1']), ['monster:1'], NIGHTMARE_WANDER.everySeconds.max + everySeconds.max + 1);
 
+    expect(first!.at).toBeGreaterThanOrEqual(NIGHTMARE_WANDER.everySeconds.max);
+  });
+
+  it('leaves one asleep in its bed lying there, and comes again only once it has stood a while', () => {
+    const world = glade(['monster:1']);
+    world.updatePosture('monster:1', { pose: 'lying' });
+
+    expect(begun(world, ['monster:1'], 200)).toEqual([]);
+    expect(entityStateOf(world, 'monster:1').action!.getClip().name).toBe('Lie_Idle');
+    world.updatePosture('monster:1', {});
+    const [first] = begun(world, ['monster:1'], NIGHTMARE_WANDER.everySeconds.max + everySeconds.max + 2);
     expect(first!.at).toBeGreaterThanOrEqual(NIGHTMARE_WANDER.everySeconds.max);
   });
 

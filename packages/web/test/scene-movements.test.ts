@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BOSS_MOVES, HANDLING, bundledModelRegistry, bundledSoundRegistry, movementBetween } from '@somnio/core';
-import type { CueId, ThingStanding } from '@somnio/core';
+import type { CueId, Point, ThingStanding } from '@somnio/core';
 import type { Placement, SectorView, Thing, ThingVerb } from '@somnio/protocol';
 import type { VoiceHandle } from '@/audio/soundEngine';
+import { ClientWorld } from '@/client/clientWorld';
 import { Movement, flameLevel, joinParts } from '@/scene/movements';
 import { MOVING_SHADOW_LAYER } from '@/scene/sunSnapshots';
 import { WorldScene } from '@/scene/worldScene';
@@ -33,13 +34,24 @@ interface LandOptions {
   /** What else the first thing changes. */
   also?: { id: string; modelId: string; doneModelId: string; after: number }[];
   room?: boolean;
+  /** Where the land lies, and how its placements are turned. */
+  origin?: Point;
+  yaw?: number;
   reducedMotion?: boolean;
   /** Whether the movements' models are here. */
   loaded?: boolean;
 }
 
 /** The player beside the things of a land, each open to them, with what is drawn and heard as the seconds run. */
-function land({ things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']], also, room = false, reducedMotion = false, loaded = true }: LandOptions = {}) {
+function land({
+  things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']],
+  also,
+  room = false,
+  origin = { x: 0, z: 0 },
+  yaw = 0,
+  reducedMotion = false,
+  loaded = true,
+}: LandOptions = {}) {
   const clock = { ms: 0 };
   const clips = new Map<THREE.Object3D, THREE.AnimationClip[]>();
   const box = new THREE.BoxGeometry(1, 1, 1);
@@ -72,7 +84,7 @@ function land({ things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']], also
   );
   const records = {
     placements: [...things.map(([id, modelId]) => ({ id, modelId })), ...(also ?? []).map(({ id, modelId }) => ({ id, modelId }))].map(
-      ({ id, modelId }, index): Placement => ({ id, modelId, x: 5 + 2 * index, z: 5, yaw: 0, elevation: 0 }),
+      ({ id, modelId }, index): Placement => ({ id, modelId, x: 5 + 2 * index, z: 5, yaw, elevation: 0 }),
     ),
     things: things.map(([id, , doneModelId, verb], index): Thing => ({
       id,
@@ -83,7 +95,7 @@ function land({ things = [['bell', 'wake-bell', 'wake-bell-rung', 'ring']], also
       ...(index > 0 || also === undefined ? {} : { also: also.map((piece) => ({ placement: piece.id, doneModelId: piece.doneModelId, after: piece.after })) }),
     })),
   };
-  const sector: SectorView = room ? interiorSector('Land', records) : outdoorSector('Land', { x: 0, z: 0 }, records);
+  const sector: SectorView = room ? interiorSector('Land', records) : outdoorSector('Land', origin, records);
   scene.addSector(sector);
   scene.placeEntity(clientEntity({ id: 'self', position: { x: 5, z: 6 } }));
   scene.placeEntity(clientEntity({ id: 'peer', kind: 'peer', position: { x: 4, z: 6 } }));
@@ -444,20 +456,91 @@ describe('a lamp the player lights', () => {
 });
 
 describe('a gate that falls shut for the player', () => {
-  const gate = { things: [['gate', 'thorn-pen-gate-open', 'thorn-pen-gate']] } satisfies LandOptions;
+  /** Spots by the gate, counted from its middle. A body at the first is in its leaf's way only because the gate is turned, and one at the second is just out of it. */
+  const IN_THE_WAY = { x: -1, z: 1.4 };
+  const CLEAR = { x: -1, z: 1.7 };
+  const AT = { x: 45, z: -15 };
+
+  /** The gate standing open, turned, in a land away from the origin, with the player and a peer well out of its way. */
+  const gate = () => {
+    const at = land({ things: [['gate', 'thorn-pen-gate-open', 'thorn-pen-gate']], origin: { x: 40, z: -20 }, yaw: 14 });
+    const move = (id: string, by: Point): void => at.scene.updatePosition(id, { x: AT.x + by.x, z: AT.z + by.z }, 0, undefined);
+    move('self', { x: 0, z: 4 });
+    move('peer', { x: 0, z: 5 });
+    return { ...at, move };
+  };
 
   it('swings to as their quests change, and slams with its sound', () => {
-    const { run, drawn, heard, stand } = land(gate);
+    const { run, drawn, heard, stand } = gate();
     stand('gate', 'done');
     run(0.62);
     expect(typeof drawn()[0]).toBe('number');
-    expect(heard).toEqual([{ cue: 'handle-pen-gate', at: expect.closeTo(0.62, 2), from: { at: { x: 5, z: 5 } }, stopped: false }]);
+    expect(heard).toEqual([{ cue: 'handle-pen-gate', at: expect.closeTo(0.62, 2), from: { at: AT }, stopped: false }]);
     run(1);
     expect(drawn()).toEqual(['thorn-pen-gate']);
   });
 
+  it.each(['self', 'peer'])('stands open while %s is where its leaf swings, and falls shut as soon as they are out of its way', (id) => {
+    const { run, drawn, heard, stand, move } = gate();
+    move(id, IN_THE_WAY);
+    stand('gate', 'done');
+    run(3);
+    stand('gate', 'done', false);
+    run(1);
+    expect([drawn(), heard]).toEqual([['thorn-pen-gate-open'], []]);
+    move(id, CLEAR);
+    run(0.62);
+    expect(typeof drawn()[0]).toBe('number');
+    expect(heard).toEqual([{ cue: 'handle-pen-gate', at: expect.closeTo(4.62, 1), from: { at: AT }, stopped: false }]);
+    run(1.5);
+    expect(drawn()).toEqual(['thorn-pen-gate']);
+  });
+
+  it('stays open where the quest is given up while somebody is in its way', () => {
+    const { run, drawn, heard, stand, move } = gate();
+    move('self', IN_THE_WAY);
+    stand('gate', 'done');
+    run(0.5);
+    stand('gate', 'scenery');
+    move('self', CLEAR);
+    run(2);
+    expect([drawn(), heard]).toEqual([['thorn-pen-gate-open'], []]);
+  });
+
+  it('opens again at once where the quest is given up, whoever stands in it', () => {
+    const { run, drawn, stand, move } = gate();
+    stand('gate', 'done');
+    run(2);
+    move('peer', IN_THE_WAY);
+    expect(drawn()).toEqual(['thorn-pen-gate']);
+    stand('gate', 'scenery');
+    expect(drawn()).toEqual(['thorn-pen-gate-open']);
+  });
+
+  it.each<[string, (scene: WorldScene) => void]>([
+    ['the land is let go', (scene) => scene.removeSector('Land')],
+    ['the player enters another space', (scene) => scene.enterSpace(new ClientWorld('EdariaInn', registry))],
+  ])('is forgotten as %s while it waits', (_, leave) => {
+    const { scene, run, heard, stand, move } = gate();
+    move('self', IN_THE_WAY);
+    stand('gate', 'done');
+    run(0.5);
+    leave(scene);
+    scene.placeEntity(clientEntity({ id: 'self', position: { x: AT.x, z: AT.z + 4 } }));
+    expect(() => run(3)).not.toThrow();
+    expect(heard).toEqual([]);
+  });
+
+  it('shuts where the model it stands open as is unknown, whoever stands there', () => {
+    const { run, drawn, stand } = land({ things: [['gate', 'gate-of-another-build', 'thorn-pen-gate']] });
+    stand('gate', 'done');
+    run(FRAME);
+    expect(drawn()).toEqual(['thorn-pen-gate']);
+  });
+
   it('is found shut as the quests come', () => {
-    const { run, drawn, heard, stand } = land(gate);
+    const { run, drawn, heard, stand, move } = gate();
+    move('self', IN_THE_WAY);
     stand('gate', 'done', false);
     run(1);
     expect([drawn(), heard]).toEqual([['thorn-pen-gate'], []]);

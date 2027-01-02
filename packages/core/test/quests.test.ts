@@ -35,15 +35,16 @@ import {
   withFall,
   withTurnedIn,
   withoutQuest,
+  ledTo,
 } from '../src/quests.ts';
 import type { CarrierMark, QuestCarrier, QuestId, QuestLog, QuestObjective, SharedQuest } from '../src/quests.ts';
 import { bountyIdOf } from '../src/bounties.ts';
 import type { Bounty } from '../src/bounties.ts';
-import { buildSpaceCollision, canStand, npcsInWalk } from '../src/collision.ts';
+import { buildSpaceCollision, canStand, npcBodies, npcsInWalk } from '../src/collision.ts';
 import { rectContains } from '../src/geometry.ts';
 import { LAND_TABLE, keeperOf } from '../src/lands.ts';
 import { bundledModelRegistry } from '../src/modelRegistry.ts';
-import { isEggKindId } from '../src/monsterKinds.ts';
+import { isEggKindId, monsterKind } from '../src/monsterKinds.ts';
 import { fixtureCarrierId, npcEntityId, sectorPointInSpace, sectorRect } from '../src/sector.ts';
 import { OUTDOOR_SPACE_ID } from '../src/world.ts';
 import { PEOPLES } from '../src/people.ts';
@@ -260,6 +261,50 @@ describe('the quest table', () => {
         expect(stands, `${questId} at (${place.x}, ${place.z}) of ${land.name}`).toBe(true);
       }
     }
+  });
+
+  it('has a nightmare led only to a place its body fits, at the middle and in the bed it has there', () => {
+    const sectors = loadSectorFixtures();
+    const registry = bundledModelRegistry();
+    const led = QUEST_IDS.flatMap((questId) =>
+      quest(questId).objectives.flatMap((objective) => (objective.kind === 'lead' ? [{ questId, ...objective }] : [])),
+    );
+    const blocked = led.filter(({ monsterKind: kind, sector, place, bed = place }) => {
+      const land = sectors.find(({ name }) => name === sector)!;
+      const space = { id: land.name, sectors: [land] };
+      const collision = buildSpaceCollision(space, registry);
+      return ![place, bed].every((at) => canStand(collision, sectorPointInSpace(land, at), npcBodies(space), monsterKind(kind).radius));
+    });
+    expect(blocked.map(({ questId }) => questId)).toEqual([]);
+    expect(led.map(({ questId }) => questId)).toEqual(['bring-him-to-bed', 'show-it-your-back']);
+  });
+
+  it.each(['bring-him-to-bed', 'show-it-your-back'] as const)('has %s count once its nightmare is in the place and whoever led it 0.4 m past it', (questId) => {
+    const clear = 0.4;
+    const objective = quest(questId).objectives[0]!;
+    if (objective.kind !== 'lead') throw new Error('nothing is led there');
+    const { place, monsterKind: kind } = objective;
+    const land = loadSectorFixtures().find(({ name }) => name === objective.sector)!;
+    const south = (meters: number) => sectorPointInSpace(land, { x: place.x, z: place.z + meters });
+    const counts = (led: number, point: number): boolean => ledTo(objective, kind, land, south(led), south(point));
+    expect(counts(place.radius - 0.01, place.radius + clear + 0.01)).toBe(true);
+    expect(counts(place.radius - 0.01, place.radius + clear - 0.01)).toBe(false);
+    expect(counts(place.radius + 0.01, place.radius + clear + 0.01)).toBe(false);
+  });
+
+  it('leaves out a Moss Troll led past beside the walls of his bed', () => {
+    const objective = quest('bring-him-to-bed').objectives[0]!;
+    const land = loadSectorFixtures().find(({ name }) => name === 'TrollVillage')!;
+    const at = (x: number, z: number) => sectorPointInSpace(land, { x, z });
+    const { radius } = monsterKind('moss-troll');
+    const walls = { west: 35.875 - radius, east: 38.514 + radius };
+    const counted = Object.entries(walls).flatMap(([wall, x]) =>
+      Array.from({ length: 27 }, (_, step) => 35.4 + step / 10)
+        .filter((z) => ledTo(objective, 'moss-troll', land, at(x, z), at(x, z + 1.2)) || ledTo(objective, 'moss-troll', land, at(x, z), at(x, z - 1.2)))
+        .map((z) => [wall, z]),
+    );
+    expect(counted).toEqual([]);
+    expect(ledTo(objective, 'moss-troll', land, at(37.2, 36.7), at(38, 39))).toBe(true);
   });
 
   /**

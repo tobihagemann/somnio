@@ -96,7 +96,8 @@ export const WAKE_SECTOR = 'EdariaInn';
  * What the rules name that the loaded sectors lack. The world loads all the same: without the inn's spawn a
  * dreamer who gives up wakes at the starter spawn, and a quest that names a carrier or a sector not loaded, a
  * place outside the sector it names, more things than the sector holds, or a named elite no sector keeps cannot
- * be taken, passed, or turned in.
+ * be taken, passed, or turned in. A nightmare led to a bed it cannot come to, as one off
+ * the world's edge, goes home without a sleep.
  */
 export function ruleSectorIssues(sectors: ReadonlyMap<string, Sector>): string[] {
   const issues: string[] = [];
@@ -121,7 +122,7 @@ export function ruleSectorIssues(sectors: ReadonlyMap<string, Sector>): string[]
   return issues;
 }
 
-/** What an objective names that the loaded sectors lack: its sector, its place in it, as many things of its group, or a spawn that keeps its named elite. */
+/** What an objective names that the loaded sectors lack: its sector, its place and its bed in it, as many things of its group, or a spawn that keeps its named elite. */
 function objectiveIssues(objective: QuestObjective, sectors: ReadonlyMap<string, Sector>): string[] {
   if (objective.kind === 'driveOff' && objective.named !== undefined) {
     const { named } = objective;
@@ -132,9 +133,11 @@ function objectiveIssues(objective: QuestObjective, sectors: ReadonlyMap<string,
   const sector = sectors.get(objective.sector);
   if (sector === undefined) return [`names sector ${objective.sector}, which is not loaded`];
   const issues: string[] = [];
-  const place = 'place' in objective ? objective.place : undefined;
-  if (place !== undefined && !rectContains({ x: 0, z: 0, ...sector.size }, place)) {
-    issues.push(`names a place at (${place.x}, ${place.z}) outside sector ${objective.sector}`);
+  const points = { place: 'place' in objective ? objective.place : undefined, bed: 'bed' in objective ? objective.bed : undefined };
+  for (const [what, point] of Object.entries(points)) {
+    if (point !== undefined && !rectContains({ x: 0, z: 0, ...sector.size }, point)) {
+      issues.push(`names a ${what} at (${point.x}, ${point.z}) outside sector ${objective.sector}`);
+    }
   }
   const group = 'things' in objective ? objective.things : undefined;
   const wanted = objective.kind === 'handle' ? objective.count : 1;

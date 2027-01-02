@@ -76,6 +76,13 @@ describe('the models a sector shows', () => {
     expect(missing).toEqual([]);
   });
 
+  it('hold what a curtain is drawn to, though no record names it', () => {
+    const shown = new Set(sectors.flatMap((sector) => sectorModels(sector, registry).map(({ stem }) => stem)));
+    const drawn = registry.objectModels.flatMap(({ drawn }) => (drawn === undefined ? [] : [modelForObjectId(registry, drawn.as)!.stem]));
+    expect(drawn).toEqual(['BedCurtain']);
+    expect(drawn.filter((stem) => !shown.has(stem))).toEqual([]);
+  });
+
   it('hold every movement the registry names, so each is here before it is played', () => {
     const shown = new Set(sectors.flatMap((sector) => sectorModels(sector, registry).map(({ stem }) => stem)));
     expect(registry.movements.map(({ stem }) => stem).filter((stem) => !shown.has(stem))).toEqual([]);

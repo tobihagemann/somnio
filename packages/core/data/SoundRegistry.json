@@ -2196,7 +2196,7 @@
     "MoveBearHead": [{ "cue": "handle-wood", "at": 0.4 }],
     "MoveBearBody": [{ "cue": "handle-wood", "at": 0.4 }],
     "MoveBearLegs": [{ "cue": "handle-wood", "at": 0.4 }],
-    "MoveBedCurtain": [{ "cue": "handle-curtain", "at": 0.1, "atThing": true, "own": true }],
+    "MoveBedCurtain": [{ "cue": "handle-curtain", "at": 0.1, "back": 1.76, "atThing": true }],
     "MoveRuinLampA": [{ "cue": "handle-nave-lamp", "at": 1.2, "atThing": true, "own": true }],
     "MoveRuinLampB": [{ "cue": "handle-nave-lamp", "at": 1.2, "atThing": true, "own": true }],
     "MoveRuinLampC": [{ "cue": "handle-nave-lamp", "at": 1.2, "atThing": true, "own": true }],
